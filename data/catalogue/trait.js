@@ -160,6 +160,7 @@ export default [
     ] },
     { id: "warmth", name: "Warmth & getting along", icon: "\u2661", color: "#e7a7a0", kind: "mood", order: 18.4, rows: [
         { id: "kind_hearted", label: "Kind-hearted", cue: "is kind by default, to strangers too, without making a show of it", prompt: true },
+        { id: "warm_nature", label: "Warm", cue: "friendly, open and easy to be around; people relax near them", prompt: true },
         { id: "empathetic", label: "Empathetic", cue: "feels what others feel almost as if it were their own", prompt: true },
         { id: "soft_hearted", label: "Soft-hearted", cue: "easily moved and can\u2019t stay mad for long", prompt: true },
         { id: "nurturing", label: "Nurturing", cue: "looks after people: feeds them, fusses over them and notices when they\u2019re not right", prompt: true },
@@ -206,6 +207,7 @@ export default [
     ] },
     { id: "steadiness", name: "Moods & nerves", icon: "\u263e", color: "#a6b8d8", kind: "mood", order: 18.5, rows: [
         { id: "even_tempered", label: "Even-tempered", cue: "hard to rattle; moods stay level and anger is slow to come", prompt: true },
+        { id: "composed", label: "Composed", cue: "calm, collected and reasonable on the surface, whatever is going on", prompt: true },
         { id: "resilient", label: "Resilient", cue: "finds a way forward after setbacks while still carrying what they cost", prompt: "finds a way forward after setbacks while still carrying what they cost" },
         { id: "mature", label: "Mature", cue: "grown up and level-headed" },
         { id: "adaptable", label: "Adaptable", cue: "changes approach when circumstances shift without needing everything to go to plan", prompt: "changes approach when circumstances shift without needing everything to go to plan" },
@@ -215,6 +217,7 @@ export default [
         { id: "sensitive", label: "Sensitive", cue: "easily hurt and feels things deeply", prompt: true },
         { id: "moody", label: "Moody", cue: "moods swing and colour everything, and others tiptoe around them", prompt: true },
         { id: "volatile", label: "Volatile", cue: "could blow at any second" },
+        { id: "unhinged_nature", label: "Unhinged", cue: "something in them has come loose: strange logic, sudden turns and a reality only partly shared with everyone else", prompt: true },
         { id: "hot_headed", label: "Hot-headed", cue: "quick to anger and quick to act on it", prompt: true },
         { id: "unpredictable", label: "Unpredictable", cue: "hard to read or second-guess" },
         { id: "worrier", label: "Worrier", cue: "runs through everything that could go wrong, again and again", prompt: true },

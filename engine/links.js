@@ -137,9 +137,10 @@ CORE_BENDS.push(
     [['ends_justify_means', 'social_darwinist', 'research_absolutism'], d => ['power', 'clinic', 'mind', 'captor', 'obsess'].includes(d.group),
         (n, u) => `${n} can justify anything done to ${u} if it serves the goal, and believes it`],
 );
-export function coreLink(core = [], dynamic, lead, n, u) {
+export function coreLink(core = [], dynamic, lead, n, u, seed = 0) {
     if (!dynamic || !core.length) return '';
-    const hit = CORE_BENDS.find(([ids, test]) => ids.some(id => core.includes(id)) && test(dynamic, lead));
+    // 2.0.59: when several bends fit, they take turns by reply number.
+    const hits = CORE_BENDS.filter(([ids, test]) => ids.some(id => core.includes(id)) && test(dynamic, lead)), hit = hits[Math.abs(seed) % (hits.length || 1)];
     return hit ? hit[2](n, u, dynamic.name.toLowerCase()) : '';
 }
 

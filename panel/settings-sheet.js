@@ -23,6 +23,7 @@ const card = (key, icon, color, title, sub, body, open = false) => `<details cla
 export function settingsView(state) {
     const whose = ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName();
     const n = pinCounts(), words = n ? pinWords(n) : '';
+    const combosOn = ['natureFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
     const feelingsOn = ['aftermath', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
     return `<section class="mw-settings">
         <div class="mw-settings-head mw-set-hero"><i class="mw-set-sky" aria-hidden="true"></i><button type="button" class="mw-back" data-action="settings-close">\u2039 Back</button><div><b>Settings</b><small>Most of these are for every chat. Clearing and defaults are for ${esc(whose)}.</small></div></div>
@@ -46,7 +47,6 @@ export function settingsView(state) {
             : '<p class="mw-fine">Make a Connection Profile for each model in SillyTavern first (the plug icon \u203a Connection Profiles), then pick them here.</p>'}`)}
         ${card('feelings', '\u263e', '#c9b8f0', 'Feelings and people', `${feelingsOn} of 6 extras on`, `
             ${choice('showsMode', 'How feelings show', [['all', 'Default + yours'], ['mine', 'Only yours'], ['off', 'Names only']])}
-            ${choice('moodClash', 'When their moods meet', [['off', 'Off'], ['sometimes', 'Now and then'], ['often', 'Often']], 'The moment between you: your strongest mood against theirs, whether it fits, leads or rubs. Shown on Bonds as Right now. Traits never count.')}
             ${choice('contagion', 'Your feelings rubbing off', [['scene', 'When it fits'], ['off', 'Off']])}
             <p class="mw-fine">When the story reads a feeling in you, a character with the empathy for it now and then feels a faint echo of it. Warm traits make it likelier; cold-blooded, psychopathic, narcissistic or cruel ones stop it.</p>
             ${sw('data-setting-bool="aftermath"', on('aftermath'), 'Strong feelings leave an aftermath', 'Shaking hands after terror, a short fuse after rage.')}
@@ -57,9 +57,17 @@ export function settingsView(state) {
             ${sw('data-setting-bool="factOpposites"', on('factOpposites'), 'Opposite facts switch each other off', 'Hot takes off Cold, Drunk takes off Tipsy. Pinned ones stay.')}
             ${sw('data-setting-bool="factsWhenRelevant"', on('factsWhenRelevant'), 'Who-they-are facts only when the scene touches them', 'Looks, style, voice, job and past. Saves tokens when the card already says it.')}
             ${sw('data-setting-bool="traitFocus"', on('traitFocus'), 'Traits in focus', 'Three in full each reply, the rest as names in the background.')}
-            ${sw('data-setting-bool="natureFit"', on('natureFit'), 'How their natures fit', 'His traits against yours, shown on Bonds as By nature. Sent only when the scene touches it or every sixth reply.')}
             ${sw('data-setting-bool="diceOn"', on('diceOn'), 'Dice checks for skills in play')}
             ${sw('data-setting-bool="arcOffers"', on('arcOffers'), 'Offer arcs the story starts', 'A chip on Scene when the story begins a slow burn, a corruption and so on.')}`)}
+        ${card('combos', '\u2726', '#f0c987', 'Combos', `${combosOn} of 5 on`, `
+            <p class="mw-fine">Every kind of combo in one place: two things that together make something more than either alone. Each is one short line at most, so they stay light on tokens.</p>
+            ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos: how their natures fit', 'Their traits against yours (a gentleman and a wild thing, a liar and a truth-teller). Shown on Bonds as By nature. Sent when the scene touches it, or every sixth reply.')}
+            ${choice('traitCombos', 'Which traits make combos', [['all', 'All clear traits'], ['starred', 'Starred only']], 'All clear traits: any trait at the second moon or above can pair up, and a strong unstarred one can bend the dynamic when no starred one does. Starred only: just the starred ones.')}
+            ${choice('natureCap', 'Trait combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'The strongest go first. More only go when the scene touches them.')}
+            ${choice('moodClash', 'When their moods meet', [['off', 'Off'], ['sometimes', 'Now and then'], ['often', 'Often']], 'Mood combos: your strongest mood against theirs, whether it fits, leads or rubs. Shown on Bonds as Right now. Traits never count.')}
+            ${sw('data-setting-bool="layerCombos"', on('layerCombos'), 'Dynamic combos', 'Who they are to each other, the dynamic now and underneath, and their natures lining up into one story (a professor who is also a lover). Sent as \u201ctogether, \u2026\u201d.')}
+            ${sw('data-setting-bool="skillCombos"', on('skillCombos'), 'Skill combos', 'Two skills in play at once, as one line.')}
+            ${sw('data-setting-bool="combosOn"', on('combosOn'), 'Turn-on combos', 'Two turn-ons at once fire a bigger effect. Also on the Wants tab.')}`)}
         ${card('turns', '\u21cb', '#e7a6c4', 'Turn-ons', ({ fit: 'Sent when they fit the moment', heat: 'Sent only in intimate scenes', all: 'Sent every reply' })[settings().turnsSend] ?? '', `
             ${choice('turnsSend', 'When they\u2019re sent', [['fit', 'When they fit'], ['heat', 'Intimate only'], ['all', 'Always']])}
             <p class="mw-fine">Turn-ons always stay on and saved; this only changes when they go into the note. <b>When they fit:</b> all of them in an intimate scene, otherwise only ones the scene touches.</p>

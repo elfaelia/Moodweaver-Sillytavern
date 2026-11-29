@@ -13,10 +13,11 @@ import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, setDesire, setMeter } from '../engine/bond.js';
 import { pickResults } from './dynamics-tab.js';
+import { filterMask } from './mask.js';
 import { addCastMember, castName, newCastId } from '../engine/cast.js';
 import { BY_ID, MOODS, RECIPES, STORY_RECIPES, sectionOf } from '../data/catalogue.js';
 import { dialsFromMoods } from '../engine/dials.js';
-import { BELIEF_MAX, CORE_MAX, WANT_KINDS, clearOpposites, cleanBeliefs, cleanCore, cleanScope, cleanWants, freshState, knowledgeEntry } from '../engine/state.js';
+import { BELIEF_MAX, CORE_MAX, MASK_MAX, WANT_KINDS, clearOpposites, cleanBeliefs, cleanCore, cleanMask, cleanScope, cleanWants, freshState, knowledgeEntry } from '../engine/state.js';
 import { clamp, shortName } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { effectiveChat, untrack } from '../engine/ledger.js';
@@ -71,6 +72,7 @@ export function onPanelInput(e) {
         return;
     }
     if (e.target.hasAttribute('data-find')) { ui.findText = e.target.value; const list = ui.panel.querySelector('[data-find-list]'); if (list) list.innerHTML = findList(ui.findText); return; }
+    if (e.target.hasAttribute('data-mask-find')) { filterMask(ui.panel, e.target.value); return; }
     if (e.target.dataset.dynFind) { const box = ui.panel.querySelector(`[data-dyn-results="${e.target.dataset.dynFind}"]`); if (box) box.innerHTML = pickResults(e.target.dataset.dynFind, e.target.value); return; }
     if (e.target.hasAttribute('data-dyn-search')) {
         const q = e.target.value.trim().toLowerCase();
@@ -389,6 +391,10 @@ export async function onPanelClick(e) {
         await editBond(b => { if (mode === 'pick') b.fixed = b.fixed || now; else { b.fixed = ''; b.mode = mode; } }); focusPicker(); return;
     }
     // 2.0.51: the layer pickers (right now, underneath, by nature, who they are) and their search.
+    if (button.dataset.face) { ui.traitFace = button.dataset.face; render(); return; }
+    if (button.dataset.maskToggle) { const id = button.dataset.maskToggle;
+        await changeState(s => { const m = cleanMask(s.mask); m.ids = m.ids.includes(id) ? m.ids.filter(x => x !== id) : m.ids.length < MASK_MAX ? [...m.ids, id] : m.ids; s.mask = m; }); return; }
+    if (button.dataset.maskHold) { const v = Number(button.dataset.maskHold); await changeState(s => { s.mask = { ...cleanMask(s.mask), hold: v }; }); return; }
     if (button.dataset.dynBrowse) { const box = ui.panel.querySelector(`[data-dyn-results="${button.dataset.dynBrowse}"]`), find = ui.panel.querySelector('[data-dyn-find]');
         if (find) find.value = ''; if (box) { box.innerHTML = pickResults(button.dataset.dynBrowse, '', button.dataset.group ?? ''); box.scrollTop = 0; } return; }
     if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }

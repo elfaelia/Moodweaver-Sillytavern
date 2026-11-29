@@ -451,7 +451,9 @@ const traitsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter
 function natureNow(ch, st, me) {
     if (!st || !me?.enabled) return [];
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
-    return natureOf(traitsOf(st), traitsOf(me), { n: new Set(st.core ?? []), u: new Set(me.core ?? []) }, { n: shortName(ch.name), u: shortName(playerName()) }, word);
+    // Settings \u203a Combos \u203a Starred only: just the starred traits pair up.
+    const only = settings().traitCombos === 'starred', pick = (x, core) => only ? Object.fromEntries(Object.entries(traitsOf(x)).filter(([id]) => (core ?? []).includes(id))) : traitsOf(x);
+    return natureOf(pick(st, st.core), pick(me, me.core), { n: new Set(st.core ?? []), u: new Set(me.core ?? []) }, { n: shortName(ch.name), u: shortName(playerName()) }, word);
 }
 // 2.0.19: meters that are switched off still get a rough reading from his feelings and the ties set toward you,
 // so a dynamic you turned on that tests them can come up. Only meters something speaks to; the rest stay unread.

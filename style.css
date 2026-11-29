@@ -1497,3 +1497,21 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-combo{display:grid;gap:2px;padding-left:10px;border-left:3px solid #efd59c66}.mw-combo b{font:500 16px var(--mw-serif);color:#fbefd8}.mw-combo span{font-size:12.5px;line-height:1.45;color:#e2d8ee}
 .mw-combo-list summary{display:flex;align-items:center;gap:8px;min-height:34px;font-size:12.5px;color:#d7cfe8}.mw-combo-list summary small{color:#b5aacb}
 .mw-combo-names{font-size:12px;line-height:1.6;color:#d7cfe8;margin:4px 0 0}
+/* 2.0.57: Traits › Shows / Is */
+.mw-face{margin:4px var(--mw-pad) 10px}
+.mw-face .mw-dyn-modes{margin-top:0}
+.mw-panel .mw-face .mw-dyn-modes button{min-height:52px;display:grid;place-content:center;gap:1px;font:500 15px/1.15 var(--mw-serif)}
+.mw-face .mw-dyn-modes button small{font:400 10.5px var(--mw-round);letter-spacing:.04em;opacity:.7}
+.mw-panel .mw-face .mw-dyn-modes button[aria-pressed=true]{background:#e3c38f2b;color:#fbf1df;box-shadow:inset 0 0 0 1px #e3c38f66}
+.mw-mask-strip{display:grid;gap:4px;margin:8px 2px 0;padding:9px 12px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff12;font-size:12.5px;line-height:1.35;color:#e9e0f2}
+.mw-mask-strip span{display:flex;gap:8px;align-items:baseline}.mw-mask-strip small{flex:0 0 42px;font:600 9.5px var(--mw-round);letter-spacing:.09em;text-transform:uppercase;color:#e3c38f}
+.mw-mask-strip i{opacity:.6}
+.mw-mask{display:grid;gap:10px;padding:0 var(--mw-pad)}
+.mw-mask-chips{display:flex;flex-wrap:wrap;gap:8px}
+.mw-panel .mw-mask-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid color-mix(in srgb,var(--mw-accent) 55%,transparent);background:color-mix(in srgb,var(--mw-accent) 16%,transparent);color:#fbf1df;font:500 14px var(--mw-serif)}
+.mw-mask-chip i{font-style:normal;font-size:12px;opacity:.7}
+.mw-mask-list{display:grid;gap:6px;max-height:60vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+.mw-mask-group{display:grid;gap:6px}.mw-mask-group[hidden],.mw-mask-row[hidden]{display:none}
+.mw-panel .mw-mask-row[aria-pressed=true]{background:#e3c38f22;border-color:#e3c38f66}
+.mw-panel .mw-mask-row:disabled{opacity:.45}
+.mw-mask input[type=search]{min-height:44px}

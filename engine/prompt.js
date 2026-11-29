@@ -199,12 +199,24 @@ function voiceLines(st, who, other, player = false) {
         : `Things ${who} really says (at most one a reply, and not every reply): ${q(says)}`);
     return out;
 }
+// 2.0.57: the act (Traits \u203a Shows). What they show the world on purpose, against the real traits listed with them.
+const MASK_HOLD = [[30, 'The act is thin: small tells leak through often, and it drops when they are tired, cornered or crossed.'],
+    [70, 'The act holds in company and slips under real stress, anger or drink, or alone with someone who has got close.'],
+    [101, 'The act is close to airtight: only real pressure cracks it, briefly, before it goes back up.']];
+function maskLines(st, who, observer = '') {
+    const ids = (st?.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean);
+    if (!ids.length) return [];
+    const hold = MASK_HOLD.find(([max]) => (st.mask.hold ?? 60) < max)[1];
+    // Balanced (her ask): the act is the surface others see; the real traits stay fully alive in thoughts, narration
+    // (first person especially) and private moments, so the person is never flattened into the mask.
+    return [`The act: ${who} shows the world ${ids.map(m => lowerLabel(m.label)).join(', ')}, on purpose. The traits listed here are who ${who} really is, and they drive what ${who} wants and does; the act covers only what others see and hear. ${observer ? '' : `Inside, ${who} is the real self in full: ${who}'s thoughts, private moments and any narration from ${who}'s point of view run on the real traits, in their own voice, while the face and words keep the act. The gap between the two belongs on the page. `}${hold} ${observer ? `${observer} takes the act at face value unless ${observer} has seen through it.` : 'People take the act at face value unless they have seen through it.'}`];
+}
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
     const text = profileText(st);
     const said = m => { const t = moodName(m, other, Math.max(61, st.moods[m.id]), st, people), name = lowerLabel(m.label);
         return t.toLowerCase().startsWith(name.toLowerCase()) ? bracket(t) : `${name} (${t})`; };
     // Who they are underneath leads; the profile and the small things (favourites, family, pet names) come after.
-    return { core: [...(beliefs.length ? [`What they believe most and act on, even against a passing feeling: ${beliefs.map(said).join('; ')}.`] : []),
+    return { core: [...maskLines(st, pt(shortName(people?.subject ?? 'they'))), ...(beliefs.length ? [`What they believe most and act on, even against a passing feeling: ${beliefs.map(said).join('; ')}.`] : []),
         ...(core.length ? [`Under any mood: ${core.map(said).join('; ')}.`] : [])],
     rest: [...(text ? [`Profile: ${pt(text)}.`] : []), ...eyeLine(st, scene, all), ...favLine(st, scene, all), ...famLine(st, scene, all), ...voiceLines(st, pt(shortName(people?.subject ?? 'they')), pt(shortName(other)))] };
 }
@@ -508,7 +520,7 @@ function composePrompt(state, name, extras = {}) {
         if (split) fx.push('', `In ${u}'s block (written_by="player"): ${playerRule.replace('the rows above', 'its rows')}`);
         out.push('', `<player_character name="${pa(U)}" written_by="player">`, `All of this is about ${u}, not ${n}.`,
             ...theirProfile, ...(between ? [`Between them: ${n} is ${between} than ${u}.`] : []),
-            ...personalityLines(player.state, player.knowledge ?? {}, n),
+            ...personalityLines(player.state, player.knowledge ?? {}, n), ...maskLines(player.state, u, n),
             ...personaLines(player.state, theirs, N, player.knowledge, U, { ...people, subject: U }), ...theirsExtra,
             ...skillsFor(U),
             ...(condition.length ? [`${u}'s body right now, from earlier replies: ${condition.map(pt).join(', ')}. It stays until the story heals or changes it.`] : []),

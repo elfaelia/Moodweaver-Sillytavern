@@ -147,6 +147,11 @@ export const cleanLean = x => Object.fromEntries(Object.entries(x && typeof x ==
 // people say aloud). Missing means both, as before.
 export const AUTHOR_ROLES = ['narration', 'dialogue'];
 export const cleanAuthorRole = x => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([id, v]) => isAuthor(BY_ID[id]) && AUTHOR_ROLES.includes(v)));
+// 2.0.57: the act. Traits someone shows the world on purpose while the real ones (the Traits rows) sit underneath,
+// and how well the act holds (0 thin .. 100 airtight). Picked on Traits \u203a Shows; any Traits row, up to six.
+export const MASK_MAX = 6;
+export const cleanMask = x => { const o = x && typeof x === 'object' ? x : {};
+    return { ids: [...new Set(Array.isArray(o.ids) ? o.ids : [])].filter(id => BY_ID[id] && sectionOf(BY_ID[id]) === 'trait' && !isAuthor(BY_ID[id])).slice(0, MASK_MAX), hold: Number.isFinite(o.hold) ? Math.max(0, Math.min(100, Math.round(o.hold))) : 60 }; };
 export const cleanCore = (list, moods = {}) => [...new Set(Array.isArray(list) ? list : [])].filter(id => BY_ID[id] && ['trait', 'psyche'].includes(sectionOf(BY_ID[id])) && !isBelief(BY_ID[id]) && (moods[id] ?? 0) > 0).slice(0, CORE_MAX);
 // Up to three starred beliefs: rows from Morals & views and Alignment that are on. Sent every reply as what the
 // person acts on first (engine/prompt.js beliefLine). Before 1.78 these could be starred as core; they move here.
@@ -168,7 +173,7 @@ export function extendCatalogue(state) {
     state.inventory = cleanInventory(state.inventory); state.age = cleanAge(state.age); state.height = cleanHeight(state.height); state.eyes = String(state.eyes ?? '').replace(/[<>]/g, '').trim().slice(0, 30); state.interests = cleanInterests(state.interests); state.favs = cleanFavs(state.favs); state.petNames = cleanWords(state.petNames); state.sayings = cleanWords(state.sayings); state.speech = cleanWords(state.speech, 1200); state.speechLines = cleanWords(state.speechLines, 800); state.family = cleanWords(state.family, 1600); state.stressFrom = Number.isFinite(state.stressFrom) ? state.stressFrom : -1; state.secrets = cleanSecrets(state.secrets); state.secretSet = cleanSecretSet(state.secretSet);
     state.psyLean = cleanLean(state.psyLean); state.authorRole = cleanAuthorRole(state.authorRole);
     if (!Array.isArray(state.beliefs)) state.beliefs = (Array.isArray(state.core) ? state.core : []).filter(id => isBelief(BY_ID[id]));
-    state.beliefs = cleanBeliefs(state.beliefs, state.moods); state.core = cleanCore(state.core, state.moods); state.factClock = cleanClock(state.factClock);
+    state.beliefs = cleanBeliefs(state.beliefs, state.moods); state.core = cleanCore(state.core, state.moods); state.mask = cleanMask(state.mask); state.factClock = cleanClock(state.factClock);
     // fromStory was storyFacts in 1.58 (facts only).
     state.fromStory = [...new Set([state.fromStory, state.storyFacts].flatMap(x => Array.isArray(x) ? x : []))].filter(id => BY_ID[id]); delete state.storyFacts;
     state.wants = cleanWants(state.wants); state.readScope = cleanScope(state.readScope);
@@ -284,7 +289,7 @@ export function freshState(base = {}) {
         personality: cleanPersonality(base.personality),
         enneagram: cleanEnneagram(base.enneagram),
         relationships: cloneRelationships(base.relationships),
-        causes: cleanCauses(base.causes), shows: cleanShows(base.shows), prefs: cleanPrefs(base.prefs), inventory: cleanInventory(base.inventory), age: cleanAge(base.age), height: cleanHeight(base.height), eyes: String(base.eyes ?? '').replace(/[<>]/g, '').trim().slice(0, 30), interests: cleanInterests(base.interests), favs: cleanFavs(base.favs), petNames: cleanWords(base.petNames), sayings: cleanWords(base.sayings), speech: cleanWords(base.speech, 1200), speechLines: cleanWords(base.speechLines, 800), family: cleanWords(base.family, 1600), stressFrom: Number.isFinite(base.stressFrom) ? base.stressFrom : -1, secrets: cleanSecrets(base.secrets), secretSet: cleanSecretSet(base.secretSet), core: cleanCore(base.core, base.moods ?? {}), beliefs: cleanBeliefs(base.beliefs, base.moods ?? {}), psyLean: cleanLean(base.psyLean), authorRole: cleanAuthorRole(base.authorRole),
+        causes: cleanCauses(base.causes), shows: cleanShows(base.shows), prefs: cleanPrefs(base.prefs), inventory: cleanInventory(base.inventory), age: cleanAge(base.age), height: cleanHeight(base.height), eyes: String(base.eyes ?? '').replace(/[<>]/g, '').trim().slice(0, 30), interests: cleanInterests(base.interests), favs: cleanFavs(base.favs), petNames: cleanWords(base.petNames), sayings: cleanWords(base.sayings), speech: cleanWords(base.speech, 1200), speechLines: cleanWords(base.speechLines, 800), family: cleanWords(base.family, 1600), stressFrom: Number.isFinite(base.stressFrom) ? base.stressFrom : -1, secrets: cleanSecrets(base.secrets), secretSet: cleanSecretSet(base.secretSet), core: cleanCore(base.core, base.moods ?? {}), beliefs: cleanBeliefs(base.beliefs, base.moods ?? {}), mask: cleanMask(base.mask), psyLean: cleanLean(base.psyLean), authorRole: cleanAuthorRole(base.authorRole),
         skills: cleanSkills(widenSkills(base.skills, base.skillScale)), skillScale: SKILL_SCALE, skillPins: cleanPins(base.skillPins), skillXp: cleanXp(base.skillXp), skillPace: cleanSkillPace(base.skillPace),
         wants: cleanWants(base.wants), readScope: cleanScope(base.readScope), follow: clamp(base.follow ?? 90, 10, 100),
         loadout: cleanLoadout(base.loadout, base),

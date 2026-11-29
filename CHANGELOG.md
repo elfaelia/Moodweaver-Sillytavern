@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.59
+
+- Trait combos take turns: the scheduled one is picked from all their pairings (up to six now, was three), stronger ones more often, so long-standing traits don't send the same line each time. Ones the scene touches still go first.
+- Starred-trait bends of the dynamic take turns too when several fit.
+
+## 2.0.58
+
+- About 55 new trait combos (By nature), built around the traits you use most (corrupted, gentlemanly, cool, suave, polite, glamouring, creepy; romanticising, quirky, innocent, voyeur, sensitive) and many niche ones: gentleman and wild thing, father figure and the brat, observer and the open wound, enigma and the romanticiser, liar and the truth-teller, puppeteer and the puppet, artist and muse, judge and sinner, two morbid minds, street and shelter and more. 75 in all.
+- Trait combos work outside starred traits: any clear trait pairs up, and a strong unstarred trait (61+) can bend the dynamic when no starred one does. Settings › Combos › Which traits make combos switches back to Starred only.
+- Trait combos a reply, at most: 1 (default), 2 or 3. Extra ones go only when the scene touches them.
+- New Settings › Combos card with every combo switch together: trait combos, which traits, the cap, mood combos (moved from Feelings), dynamic combos and skill combos (both new switches), turn-on combos.
+
+## 2.0.57
+- Traits › Shows / Is. A switch at the top of Traits: Is is who they really are (the Traits rows as before), Shows is the act they put on for the world, picked from the same lists (up to six, search or scroll by group). A strip under the switch sums up both. How well the act holds: Thin, Holds in company, Airtight.
+- What's sent: one line in their block naming the act and saying the real traits drive what they want and do. Inside, they stay their real self in full: thoughts, private moments and first-person narration run on the real traits, while the face and words keep the act. Works for your persona too (without the inside part).
+- New traits: Warm, Composed, Unhinged. (Narcissistic was already on the Mind tab.)
+
 ## 2.0.56
 - Erotic ends when the story moves on. The newest message now decides: if it has nothing intimate in it (getting dressed for an event, a drive, a talk), the scene stops reading as Erotic, whatever was in the messages before it and however strong desire still is in the moods or facts.
 - A song with heat in it that was picked during the heat now changes once the heat is over, without waiting for the hold time.

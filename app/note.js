@@ -112,7 +112,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const dice = settings().diceOn !== false ? checkLines(skillFolk, (history.length * 7919 + (run.diceSalt ?? 0)) | 0, { player: shortName(playerName()), edge: story?.enabled ? stepOf(story, 'danger') : 1 }) : { by: {}, rolls: [] };
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
-        const skills = {}; for (const part of [skillLines(skillFolk, u, history.length, n), insightLines(skillFolk, skillScene0.scene, history.length), dice.by]) for (const [who, lines] of Object.entries(part)) (skills[who] ??= []).push(...lines);
+        const skills = {}; for (const part of [skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false), insightLines(skillFolk, skillScene0.scene, history.length), dice.by]) for (const [who, lines] of Object.entries(part)) (skills[who] ??= []).push(...lines);
         const skillsSet = skillFolk.some(p => p.all?.length);
         // Pattern breaker: the character's last five replies, read here, no extra request.
         const patterns = story?.enabled && (story.moods?.pattern_breaker ?? 0) > 0 ? findPatterns(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes), { names: [name, player] }) : [];
@@ -225,7 +225,7 @@ function pronounLine(ch, bond, n, u) {
 // the one underneath, then the links about them (roles, ties, core traits, a mood clash, their natures). The last line
 // asks for the scene's dynamic to decide something in this reply.
 function betweenLines(ch, bond, bd, n, u, links = []) {
-    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = [...bondBetween(bd, n, u, roles), ...links];
+    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = [...bondBetween(bd && settings().layerCombos === false ? { ...bd, combos: [] } : bd, n, u, roles), ...links];
     if (bd && bd.dynamic.key !== 'Strangers') lines.push(`This reply, let the right-now dynamic decide at least one real choice or exchange between them, shown a way it hasn't been shown yet`);
     return lines;
 }
@@ -301,7 +301,11 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     if (bd) {
         const role = roleLink({ ...pairMoods, ...relMoods }, bd.dynamic, n, u); if (role) links.push(pronounize(role, n, u));
         const tie = tieLink({ ...pairMoods, ...relMoods }, { ...pairMoods, ...yourSide }, bd.dynamic, n, u); if (tie) links.push(pronounize(tie, n, u));
-        const core = coreLink([...(state.beliefs ?? []), ...(state.core ?? [])].filter(id => (state.moods?.[id] ?? 0) > 0), bd.dynamic, top, n, u); if (core) links.push(pronounize(core, n, u));
+        // Starred traits and beliefs bend the dynamic first; with Settings \u203a Combos \u203a "All clear traits", a strong
+        // unstarred trait (61+) can when no starred one does. One line at most either way.
+        const starred = [...(state.beliefs ?? []), ...(state.core ?? [])].filter(id => (state.moods?.[id] ?? 0) > 0);
+        const unstarred = settings().traitCombos === 'starred' ? [] : Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 61 && !starred.includes(id) && !state.about?.[id] && BY_ID[id] && sectionOf(BY_ID[id]) === 'trait').sort((a, b) => b[1] - a[1]).map(([id]) => id);
+        const turn = ctx().chat?.length ?? 0, core = coreLink(starred, bd.dynamic, top, n, u, turn) || coreLink(unstarred, bd.dynamic, top, n, u, turn); if (core) links.push(pronounize(core, n, u));
         const topMood = MOODS.filter(m => analysed(m) && (state.moods?.[m.id] ?? 0) > 0 && !state.about?.[m.id]).sort((a, b) => state.moods[b.id] - state.moods[a.id])[0];
         const mood = topMood ? moodLink({ label: topMood.label, family: topMood.category, value: state.moods[topMood.id] }, bd.dynamic, n) : '';
         if (mood && links.length < 3) links.push(pronounize(mood, n, u));
@@ -312,7 +316,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     if (clash) links.push(pronounize(clash, n, u));
     // How their natures fit (2.0.23): only when the scene touches it or every sixth reply.
     const natures = settings().natureFit === false ? [] : bd?.nature ?? bondAxes(ch).nature ?? [];
-    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0); if (nl) links.push(pronounize(nl, n, u)); }
+    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1); if (nl) links.push(pronounize(nl, n, u)); }
     return { lenses, links };
 }
 // The feelings on a character's list, as the plain names the hidden line uses (first part of the label).

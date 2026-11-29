@@ -23,6 +23,7 @@ import { personalityView } from './personality-tab.js';
 import { activePersonalities } from '../engine/personality.js';
 import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, turnGroupKey } from '../engine/turns.js';
 import { periodEra } from '../engine/period.js';
+import { faceSwitch, maskOn, maskView } from './mask.js';
 
 function knowledgePanel(state, ch) {
     const active = activeMoods(state).filter(m => m.kind !== 'story');
@@ -260,6 +261,8 @@ function groupedChips(shown, turnsSet, chipOf) {
 const HERO_EMPTY = { mood: 'Feelings', trait: 'Traits', psyche: 'Mind', intimacy: 'Intimacy', turn: 'Turn-ons', story: 'The story' };
 export function sectionContent(state, kind, ch, active) {
     if (kind === 'state') return factsContent(state, ch, active);
+    const face = kind === 'trait' && maskOn() ? faceSwitch(state) : '';
+    if (face && ui.traitFace === 'shows') return face + maskView(state);
     const shown = kind === 'turn' ? [] : active.filter(m => sectionOf(m) === kind && m.category !== 'relationship');
     const turnsSet = kind === 'turn' ? Object.entries(state.prefs ?? {}).filter(([id, v]) => v && TURN_BY_ID[id]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])) : [];
     const whose = ui.who === 'story' ? 'the story' : subjectName();
@@ -286,7 +289,7 @@ export function sectionContent(state, kind, ch, active) {
         : kind === 'turn' ? 'Lit \u2727 means the last reply touched it.'
         : ui.who === 'user' && ['mood', 'trait', 'psyche', 'intimacy'].includes(kind) ? `${esc(ch.name)} reacts to these but never writes for you. Choose what ${esc(ch.name)} knows below.`
         : kind === 'psyche' ? 'Clear and stronger ones go with every reply; fainter ones only when the scene touches them. Star \u2605 one to send it every reply. Some can lean healthier or darker.' : '';
-    return `<div class="mw-summary mw-hero" data-chapter="${kind}"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">${shown.length || turnsSet.length ? heading : HERO_EMPTY[kind] ?? heading}<span>${shown.length + turnsSet.length} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off this tab\u2019s ${what}, pins too. Other tabs stay as they are">Clear ${what}</button>` : ''}</span></div>
+    return `${face}<div class="mw-summary mw-hero" data-chapter="${kind}"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">${shown.length || turnsSet.length ? heading : HERO_EMPTY[kind] ?? heading}<span>${shown.length + turnsSet.length} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off this tab\u2019s ${what}, pins too. Other tabs stay as they are">Clear ${what}</button>` : ''}</span></div>
         ${groupedChips(shown, turnsSet, chipOf) ?? `<div class="mw-chips">${chips || `<p class="mw-hero-empty">${empty}</p>`}${undo}</div>`}${undo && shown.length + turnsSet.length > CHIP_FOLD ? `<div class="mw-chips">${undo}</div>` : ''}
         ${kind === 'turn' && ui.who === 'char' ? reactiveBlock(state, ch) : ''}
         ${kind === 'turn' ? signsBlock(ch) : ''}

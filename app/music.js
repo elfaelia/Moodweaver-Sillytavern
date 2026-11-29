@@ -137,7 +137,8 @@ export function sceneNow(deep = false) {
     // \u21bb Re-roll reads it too, whatever the music follows.
     if (follow === 'story' || deep) { const prevReply = chat.filter(x => x && !x.is_user && !x.is_system).at(-2); if (prevReply) texts.push({ text: prevReply.mes ?? '', weight: follow === 'story' ? 0.4 : 0.5 }); }
     if (mus.forced && mus.forced.chat !== ctx().chatId) mus.forced = null;
-    const snap = snapshot({ people, who, facts, dyn, under, meters, horny: Number.isFinite(live?.hornyValue) ? live.hornyValue : null, night: live?.sky?.time === 'night', replies, appear, everyone, texts, force: mus.forced?.mode ?? '' });
+    const newest = [...chat].reverse().find(x => x && !x.is_system && x.mes)?.mes ?? '';
+    const snap = snapshot({ people, who, facts, dyn, under, meters, horny: Number.isFinite(live?.hornyValue) ? live.hornyValue : null, night: live?.sky?.time === 'night', replies, appear, everyone, texts, newest, force: mus.forced?.mode ?? '' });
     snap.story = follow === 'story';
     snap.name = follow === 'story' ? 'The story' : followName(follow === 'user' ? 'user' : 'char') + (follow === 'both' ? ` & ${shortName(playerName())}` : '');
     return snap;
@@ -382,9 +383,10 @@ export function ambienceBeds(snap = mus.latest, m = music()) {
     // 2.0.32: touching themselves, him or her, with its own layer first (from the last 2 messages).
     // 2.0.33: or a body word and a stroking motion anywhere in those messages ("pumps it from the base", "spits in his
     // palm"), so the story's own wording counts. Heat isn't needed: the two together already say what's happening.
-    const soloText = near2.join(' '), soloMoving = amb.MORE_WORDS.soloMove.test(soloText);
-    const soloHim = said(amb.MORE_WORDS.solo) || (soloMoving && amb.MORE_WORDS.soloHim.test(soloText));
-    const soloHer = said(amb.MORE_WORDS.soloher) || (soloMoving && amb.MORE_WORDS.soloHer.test(soloText) && !soloHim);
+    // 2.0.56: without heat, only the newest message counts, so it stops as soon as the story moves on.
+    const soloSents = heatNow ? near2 : realSentences(texts.slice(0, 1)), soloText = soloSents.join(' '), soloMoving = amb.MORE_WORDS.soloMove.test(soloText);
+    const soloHim = soloSents.some(t => amb.MORE_WORDS.solo.test(t)) || (soloMoving && amb.MORE_WORDS.soloHim.test(soloText));
+    const soloHer = soloSents.some(t => amb.MORE_WORDS.soloher.test(t)) || (soloMoving && amb.MORE_WORDS.soloHer.test(soloText) && !soloHim);
     if ((heatNow || !inPublic) && soloHer) beds.unshift('soloher');
     if ((heatNow || !inPublic) && soloHim) beds.unshift('solo');
     // 2.0.36: in the bath or shower, the bathtub take instead; oral with its own layer when the last 2 messages name it.
@@ -518,7 +520,15 @@ export async function afterReply() {
     if (!mus.now.playing && !mus.userPaused && !mus.locked && !storyOnly(m)) { await sync(); if (!mus.now?.playing) { changed(); return; } }
     updateAmbience(snap);
     // A song you picked yourself plays to its end: no reply, cue or sting cuts it.
-    if (mus.locked || swiped || (mus.chosen && mus.chosen === mus.now?.uri)) { changed(); return; }
+    if (mus.locked || edited || (mus.chosen && mus.chosen === mus.now?.uri)) { changed(); return; }
+    // 2.0.56: a swipe is a new take on the same reply. It doesn't count as the story moving on (no stings, cues or
+    // hold-time changes), but if the new take turns the scene into another kind (the sex is over, they're getting
+    // dressed for a party), a song that's now wrong for it changes, as it would for a new reply.
+    if (swiped) {
+        const list = ranked(snap, m);
+        if (list.length && !radioOn(m) && !storyOnly(m) && wrongNow(snap, list, m)) { const first = pick(list); try { await playList(m, lineup(list, first), [...first.why, 'the scene changed on a swipe'], snap, true); } catch (err) { say(err.message, true); } return; }
+        changed(); return;
+    }
     // The words of this turn: the newest reply, and your message if it came just before it.
     const turn = [last?.is_user ? '' : last?.mes, chat.at(-2)?.is_user ? chat.at(-2).mes : ''].filter(Boolean).join('\n');
     // Venue music: arriving at a venue (or the band named at a gig changing) switches to what's playing there; leaving
@@ -574,7 +584,7 @@ export async function afterReply() {
     const now = list.find(x => x.uri === mus.now.uri), current = now?.score ?? -Infinity, held = (Date.now() - mus.cutAt) / 1000 >= m.hold;
     // The scene turned into another kind (a kiss, a chase, a death) and this song is wrong for it: change now,
     // whatever the hold time or "Only when a song ends" says. Otherwise the usual rules.
-    const wrong = snap.mode && (!now || !now.fits) && list[0].fits && (Date.now() - mus.cutAt) > 15000;
+    const wrong = (Date.now() - mus.cutAt) > 15000 && wrongNow(snap, list, m);
     // A fresh cue doesn't wait for the full hold time: half a minute into a song is enough.
     const cueReady = cueShift && (Date.now() - mus.cutAt) > 30000;
     if (wrong || (m.change !== 'end' && (cueReady || (held && (m.change === 'any' ? shift.any : shift.big) && list[0].score >= current + 4)))) {
@@ -582,6 +592,14 @@ export async function afterReply() {
         const at = fullTilt(snap) && extraOn('peak', m) && !radioOn(m) ? await peakMs(m, first.uri) : 0;
         try { await playList(m, lineup(list, first), at ? [...first.why, 'started at its peak'] : first.why, snap, true, at); } catch (err) { say(err.message, true); }
     } else changed();
+}
+// The song on is wrong for the scene: the scene is a kind this song doesn't fit, or (2.0.56) the heat is over and this
+// is a song with heat in it, picked while it was.
+function wrongNow(snap, list, m) {
+    const now = list.find(x => x.uri === mus.now?.uri);
+    if (snap.mode && (!now || !now.fits) && list[0]?.fits) return true;
+    const tags = usableSongs(m).find(x => x.uri === mus.now?.uri)?.tags;
+    return !snap.heat && Boolean(mus.anchor?.heat) && Boolean(tags?.h) && list[0]?.uri !== mus.now?.uri;
 }
 // ---- Skips (1.80) ----
 // A song that changed before it was nearly over, in the line-up's order (skipped in Spotify or with \u23ed here), is a

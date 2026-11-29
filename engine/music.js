@@ -203,6 +203,13 @@ export function snapshot(input = {}) {
         else if (!told && strong < 1 && !(fromFacts && !row && !inPublic)) heat = '';
         else if (inPublic && !(sexTold || strong >= 2)) heat = '';
     }
+    // 2.0.56: the newest message decides whether it's still going on. Older messages and lingering feelings or facts
+    // can carry heat through a reply, but only while the newest one has something intimate in it: once it's plainly
+    // moved on (getting dressed for a party, a drive, a talk), the heat is over, however recent the sex was.
+    if (heat && !input.force && typeof input.newest === 'string') {
+        const w = readScene([{ text: input.newest }]);
+        if ((w.strong.intimate ?? 0) + (w.strong.sex ?? 0) < 1 && (w.score.intimate ?? 0) + (w.score.sex ?? 0) < 2) heat = '';
+    }
     // Why it reads as heat, for the Music tab (1.91.3): the story's words, any sex fact, then the feelings.
     const heatWhy = heat ? {
         words: wordsFor(input.texts ?? [], ['sex', 'intimate']),

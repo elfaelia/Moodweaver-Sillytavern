@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.56
+- Erotic ends when the story moves on. The newest message now decides: if it has nothing intimate in it (getting dressed for an event, a drive, a talk), the scene stops reading as Erotic, whatever was in the messages before it and however strong desire still is in the moods or facts.
+- A song with heat in it that was picked during the heat now changes once the heat is over, without waiting for the hold time.
+- Swipes: a swipe that turns the scene into another kind now changes a song that's wrong for it. Swipes still don't fire stings or cues.
+- Ambience: touching themselves (in the bath or not) only plays while the newest message says so, unless the scene still has heat.
+
 ## 2.0.55
 - Dynamics that could barely come up by themselves now can. 15 had a "not too much of X" check that failed whenever meter X was switched off, so they only ever showed with that extra meter on: Common enemy, The kind doctor, Commanded softly, Pulled up by them, Calls them on it, Cruel to keep them away, Tables turned (now also needs fear or resentment), Wary truce, Memorising them, Iron routine, Showing them off, Good girl bad crowd, Wants to fix them, Watching them fall, Bored of you (also from exasperation).
 - Cold in bed could never come up (care can't go below zero); fixed.

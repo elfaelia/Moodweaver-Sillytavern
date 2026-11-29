@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.0.52
+- By nature: Pure and corrupted, Good and evil, Pervert and saint. Sexual-nature picks on Intimacy (perverted, dirty-minded…) count for it.
+- Who they are: 14 more. Love & marriage: together in secret, hidden from their families, forbidden, enemies in public and lovers in private. Work & school: thesis supervisor, teaching assistant. Friends & rivals: best friend's brother/sister, parent, husband/wife, sibling's ex. New group Age & standing: much older, old enough to be their parent, money and no money, outranks, lived a whole life.
+- Layer combos: 25 named combos switch on when the layers line up (dark academia, office secret, behind the friend's back, two faces, enemies by day, friends to lovers, age gap, corruption…). Up to two show on the Dynamics tab and go in Between them. Family roles never combine with romance.
+
+## 2.0.51
+- New Bond › Dynamics tab, in layers. Who they are to each other (80 roles in 8 groups plus your own words, up to three, always sent, never changed by the story). Right now (the scene's dynamic, moved by both people's moods). Underneath and By nature side by side. Each can be Auto or I pick.
+- Picking is a search with big tappable results instead of the dropdown. The catalogue switches each dynamic on or off for the chat. Older picks carry over: anything not picked starts off.
+- 102 near-duplicate or bland dynamics merged into their closest match, and saved picks follow. 58 long-history ones (old flame, bitter history, grew up together…) only run underneath. Family identities moved to Who they are.
+- 34 darker scene dynamics (kneel, cornered, feeding the fear, interrogation, cold punishment, ruined for anyone else…), read from the character's own meters.
+- The note opens the relationships block with one "Between them" paragraph: who they are, right now, underneath, by nature, then one line asking the dynamic to decide a real choice in the reply.
+- Save for new chats keeps the catalogue switches and who they are.
+
+## 2.0.50
+- Sex ambience no longer starts when people are only getting changed. Undressing, being naked or a moan no longer count as sex on their own.
+- Before sex starts, the wet layer needs plainly erotic words, so rain, a shower, wet hair or soaked clothes stay quiet.
+- Fingers and grinding layers ignore straddling a chair, writhing, and fingers busy with buttons, zips or clothes.
+- Timing is unchanged: the erotic beds read the newest two messages, start on the message that shows the act and stop within one message after it ends.
+
+## 2.0.49
+
+- Time skips move feelings on (engine/skips.js). When your message or the reply jumps ahead (the next morning, two days later, a week passes, time skip, or the info board's clock leaping), everyone's feelings from the scene before change to fit the gap, before the new reply's own feelings land on top: the character's, yours and the side characters in the scene. Arousal, heat, adrenaline and wired or hazy headspace are gone after a few hours (a little heat survives an hour or two); anger, fear, joy and cockiness cool a lot overnight and are nearly gone after days; grief, love and attachment linger longest, and only months wear them down. Longings (starved for them, a forbidden want) last like attachment. Pinned feelings stay. Quoted speech doesn't count, so a line of dialogue saying two days later doesn't trigger it, and deleting or swiping the reply puts everything back.
+- The same skip now also counts for facts running their course (drunk, sore, bleeding), not just needs, so they wear off across the jump too.
+
+## 2.0.48
+
+- Add the hidden line is now a short request. Instead of the whole chat, card and preset, it sends only the hidden line's own instructions (the same ones the note gives), the character's feelings before the reply, your last message and the reply: a few thousand tokens instead of the whole story. It goes through your connection profile (or the one under Settings › Writers › Writes a missing hidden line) with no preset and no switching. If it comes back without a line, the button offers Try again with the whole chat, which sends it the old way. Group chats, or SillyTavern without connection profiles, use the old way.
+
 ## 2.0.47
 
 - Add the hidden line asks at SillyTavern's minimum reasoning effort instead of low (left alone if yours is already at minimum, put back straight after). For Claude the API's lowest level is low, so it likely acts the same there; for other models, minimum can go lower still.

@@ -42,6 +42,27 @@ export function lineFrom(text) {
     return '';
 }
 
+// 2.0.48: the short request. Only the hidden line's own instructions, the character's feelings right now, your last
+// message and the reply go, through a connection profile with no preset, card or chat history: a few thousand tokens
+// instead of the whole story. A second try (the button after a miss) sends the full chat the old way.
+const CLIP = 6000;
+function shortMessages(index) {
+    const chat = ctx().chat ?? [], ask = run.weaveAsk, reply = chat[index];
+    if (!ask?.lines?.length || !reply) return null;
+    const mine = [...chat.slice(0, index)].reverse().find(m => m?.is_user && !m.is_system);
+    const clip = t => { const x = String(t ?? '').trim(); return x.length > CLIP ? `\u2026${x.slice(-CLIP)}` : x; };
+    const system = [`You keep Moodweaver's records for an adult roleplay between ${ask.n} and ${ask.u}. You don't write the story; you read one reply and write the hidden line that records what it changed.`,
+        ...(ask.feelings.length ? [`${ask.n}'s feelings before this reply, strength out of 100: ${ask.feelings.join(', ')}.`] : []), '', ...ask.lines].join('\n');
+    const user = `${mine ? `${ask.u} wrote:\n${clip(mine.mes)}\n\n` : ''}${ask.n}'s reply:\n${clip(reply.mes)}\n\nWrite the hidden line for this reply now: one line starting <!-- weave: and ending -->, with only what this reply changed. Write nothing else.`;
+    return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+async function shortAsk(index, profile) {
+    const c = ctx(), messages = shortMessages(index), svc = c.ConnectionManagerRequestService;
+    if (!messages || !profile || typeof svc?.sendRequest !== 'function') return null;
+    const res = await svc.sendRequest(profile, messages, FILL_LENGTH, { stream: false, extractData: true, includePreset: false, includeInstruct: true });
+    return String(res?.content ?? res ?? '');
+}
+
 function clearChips() { for (const node of document.querySelectorAll(`.${CHIP}`)) node.remove(); }
 
 let timer = null;
@@ -61,7 +82,7 @@ function drawChip() {
     const box = document.createElement('div');
     box.className = CHIP;
     const failed = lastFail.mes === gap.m.mes;
-    box.innerHTML = `<button type="button" class="mw-fillin-btn">\u25c6 ${failed ? 'Try again' : 'Add the hidden line'}</button><small>${failed ? 'The model answered without a hidden line last time. Tap to try again.' : 'This reply came without Moodweaver\u2019s hidden line, so nothing in it has moved their feelings yet.'}</small>`;
+    box.innerHTML = `<button type="button" class="mw-fillin-btn">\u25c6 ${failed ? 'Try again with the whole chat' : 'Add the hidden line'}</button><small>${failed ? 'The last try came back without a hidden line. This time the whole chat goes, like a normal reply.' : 'This reply came without Moodweaver\u2019s hidden line, so nothing in it has moved their feelings yet.'}</small>`;
     box.querySelector('button').addEventListener('click', () => void fillIn(gap.i, box));
     block.append(box);
 }
@@ -96,7 +117,25 @@ export async function fillIn(index, box = null) {
     let text = '';
     // 2.0.38: Settings \u203a Writers \u203a "Writes a missing hidden line" picks the model for this one line. Moodweaver
     // switches SillyTavern's connection profile to it, asks, and switches back to the one you were on.
-    const want = settings().fillInWriter ?? '', was = currentWriter(), swap = Boolean(want && writerName(want) && want !== was);
+    const want = settings().fillInWriter ?? '', was = currentWriter(), retry = lastFail.mes === m.mes;
+    // First try: the short request, on the chosen profile (or the one in use), with no switching at all.
+    if (!retry && !ctx().groupId && run.weaveAsk?.avatar === target()?.avatar) {
+        let quick = null;
+        try { quick = await shortAsk(index, (want && writerName(want)) ? want : was); }
+        catch (err) { console.warn('[Moodweaver] short fill-in failed', err); quick = ''; }
+        // null: no connection profile to send it through, so it goes the old way below.
+        if (quick !== null) {
+            run.fillIn = false;
+            if (ctx().chat?.[index] !== m || m.mes !== before) { queueFillIn(); return; }
+            const line = lineFrom(quick);
+            if (line) { await attach(index, m, line, 'Hidden line added to the last reply.'); return; }
+            lastFail.mes = m.mes;
+            if (button) { button.disabled = false; button.textContent = '\u25c6 Try again with the whole chat'; }
+            say('The short request came back without a line. Tap to ask again with the whole chat, like a normal reply.');
+            return;
+        }
+    }
+    const swap = Boolean(want && writerName(want) && want !== was);
     let problem = '', effortWas = null;
     try {
         if (swap && !was) throw new Error('Pick a connection profile in SillyTavern for your main chat first, so Moodweaver can switch back to it.');

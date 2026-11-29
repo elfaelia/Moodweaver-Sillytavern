@@ -3,12 +3,13 @@ import { findView } from './find.js';
 import { autoOpened, currentPeer, getKnowledge, getState, identity, keyForTarget, members, migratePairs, openRelationGroups, peers, persist, personKeyOfSubject, playerName, selectedCast, subjectName, swapTarget, target, viewState } from '../app/chat.js';
 import { syncPrompt } from '../app/note.js';
 import { readerProfile } from '../app/reader.js';
-import { boardMemoryCount, boardPeople, boardSend, bondAxes, bondData, bondDrivers, whyMap, bondList, bondOverlaps, liveFor, needOpts, overlapNames, reactionTally, reactions, stressNow } from '../app/replies.js';
+import { boardMemoryCount, boardPeople, boardSend, bondAxes, bondData, bondDrivers, whyMap, bondList, bondOverlaps, liveFor, pronounsFor, needOpts, overlapNames, reactionTally, reactions, stressNow } from '../app/replies.js';
 import { settings } from '../app/settings.js';
 import { SELF, VERSION, ctx, folderOf, generationSnapshots, run, tintLauncher, ui } from '../app/state.js';
 import { boardView, stressCard } from './needs-tab.js';
 import { matchMood } from '../engine/board.js';
 import { bondMini, bondView } from './bonds-tab.js';
+import { dynamicsView } from './dynamics-tab.js';
 import { activeMoods } from '../engine/state.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 import { BY_ID, sectionOf } from '../data/catalogue.js';
@@ -148,6 +149,7 @@ function drawPanel() {
         : ui.who !== 'story' && ui.tab === 'wants' ? wantsView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
+        : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynamicsView({ bond: bondData(ch), n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch) })
         : ui.who !== 'story' && ui.tab === 'rel' ? (ui.who === 'char' && peer?.key === '{{user}}' ? bondView({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }) : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.

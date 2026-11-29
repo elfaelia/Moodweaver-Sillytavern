@@ -1,8 +1,5 @@
 import { MORE_METERS, MORE_PRESETS, computeMore, moreWord } from '../engine/meters.js';
-import { computeBond, computeDesire, DESIRE_CAPS, DESIRE_SCALES, scaleWord, frustrationWord, dynamicRows, DYNAMIC_GROUPS, PACE, TIES, paceOf } from '../engine/bond.js';
-import { pronounize } from '../engine/pronouns.js';
-import { fill } from '../engine/dynamics.js';
-import { ui } from '../app/state.js';
+import { computeBond, computeDesire, DESIRE_CAPS, DESIRE_SCALES, scaleWord, frustrationWord, paceOf } from '../engine/bond.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const sign = v => v > 0 ? `+${v}` : `${v}`;
@@ -14,7 +11,6 @@ function meter(key, label, value, level, pinned, ends = ['-100', '100']) {
         <input type="range" min="-100" max="100" step="1" value="${value}" data-bond-meter="${key}" class="mw-bond-bar" style="--mw-fill:${(value + 100) / 2}%" aria-label="${label}" aria-valuetext="${esc(level)} (${value})">
         <div class="mw-bond-scale"><span>${esc(ends[0])}</span><output data-bond-out="${key}">${value}</output><span>${esc(ends[1])}</span></div></div>`;
 }
-const slug = s => String(s).toLowerCase().replace(/[^a-z]+/g, '-');
 // Two thin bars under the player's row in the Bonds list.
 export function bondMini(bond, chatLength, axes = null, list = null) {
     const d = computeBond(bond, chatLength, 'one', 'the other', axes, list);
@@ -30,7 +26,7 @@ export function bondView({ bond, charName, userName, chatLength, axes = null, li
         <label class="mw-toggle"><input type="checkbox" data-bond-on> Hidden weave line for ${esc(charName)} in this chat</label>
         <p class="mw-fine">Off. The info board updates feelings instead.</p></section>`;
     return `<section class="mw-bond">
-        ${bond.extra ? dynCard(bond, d, charName, userName, { canRead, pending, savedPool, drivers }) : ''}
+        ${bond.extra ? `<button type="button" class="mw-dyn-jump" data-tab="dyn"><small>Dynamic</small><b>${esc(d.dynamic.name)}</b><span>\u203a</span></button>` : ''}
         ${overlapBlock(overlaps)}
         ${moreBlock(bond, list ?? [], userName)}
         ${desireCard(bond, list ?? [], charName, userName, d.sparks)}
@@ -115,60 +111,12 @@ function moreBlock(bond, list, userName) {
             <p class="mw-fine">Each meter you switch on opens up more dynamics.</p></details></div>`;
 }
 
-// The dynamic card. Who names it (the story, the meters or you), how fast things move, a fresh read
-// of the scene, and the dynamics you've picked for this pair.
-const groupRows = () => DYNAMIC_GROUPS.map(([id, label, icon]) => [id, label, icon, dynamicRows().filter(r => r[3] === id)]).filter(([, , , rows]) => rows.length);
 // What's shaping where they stand: the strongest ties set between them, and how much his turn-ons that the
 // player shows warm (or cool) the romance. Shown under the dynamic so the meters don't look like they come
 // from nowhere.
-function driversLine(drivers, n, u) {
+export function driversLine(drivers, n, u) {
     if (!drivers || (!drivers.ties.length && !drivers.warm && !drivers.offer)) return '';
     const o = drivers.offer, offer = o ? `<span class="mw-dyn-offer"><button type="button" class="mw-dyn-driver is-offer" data-tie-offer="${esc(o.id)}" title="${esc(`${o.dynamic} has held a while. Tap to add this on ${n}\u2019s side at 50; it isn\u2019t set unless you do`)}">\uff0b ${esc(o.label.replace(/\s*\{other\}\s*/g, ' ').trim())}?</button><button type="button" class="mw-dyn-offer-x" data-tie-skip="${esc(o.id)}" aria-label="Don\u2019t suggest this again">\u00d7</button></span>` : '';
     const side = { n: `${n}\u2019s side`, u: `${u}\u2019s side`, both: 'both ways' };
     return `<div class="mw-dyn-drivers"><small>Shaped by</small>${drivers.ties.map(t => `<span class="mw-dyn-driver">${esc(t.label)} <i>${esc(side[t.side])} \u00b7 ${t.value}</i></span>`).join('')}${drivers.warm ? `<span class="mw-dyn-driver ${drivers.warm < 0 ? 'is-off' : ''}">${drivers.warm > 0 ? '\u2661' : '\u2715'} turn-ons in play <i>romance ${drivers.warm > 0 ? '+' : ''}${drivers.warm}</i></span>` : ''}${offer}</div>`;
-}
-function dynCard(bond, d, n, u, { canRead, pending, savedPool, drivers }) {
-    const mode = bond.fixed ? 'pick' : bond.mode, pool = new Set(bond.pool), pace = PACE[bond.pace] ? bond.pace : 'steady';
-    const ago = d.call ? (d.call.ago === 0 ? 'in the last reply' : `${d.call.ago} repl${d.call.ago === 1 ? 'y' : 'ies'} ago`) : '';
-    const why = mode === 'pick' ? 'Chosen by you; it stays until you switch back.'
-        : d.source === 'reader' ? 'From the scene reader. Replies take over again from here.'
-        : d.source === 'story' ? `The story named it ${ago}. It changes when a reply shows something different${pool.size ? `, from your ${pool.size} picks` : ''}.`
-        : `${mode === 'story' ? 'No reply has named one yet, so it\u2019s ' : ''}${mode === 'story' ? 'read' : 'Read'} from the meters${PACE[pace].lean ? `, leaning on the last ${PACE[pace].window} replies` : ''}${bond.nudge !== false ? ', which feelings in each reply push too' : ''}. Pinned meters win${pool.size ? '; your picks come first' : ''}.${d.dynamic.toward ? ` Moving toward ${d.dynamic.toward}: it takes over if the next reply agrees.` : ''}`;
-    // "I pick" lists only your picked dynamics when you have some (plus the one on now), so it isn't 600 long;
-    // "Show all" opens the whole list.
-    const onNow = bond.fixed || d.dynamic.key, narrow = pool.size > 0 && !ui.dynPickAll;
-    const options = groupRows().map(([, label, , rows]) => { const list = narrow ? rows.filter(r => pool.has(r[0]) || r[0] === onNow) : rows;
-        return list.length ? `<optgroup label="${esc(label)}">${list.map(r => `<option value="${esc(r[0])}" ${onNow === r[0] ? 'selected' : ''}>${esc(fill(r[0], n, u))}</option>`).join('')}</optgroup>` : ''; }).join('');
-    const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
-    const short = t => t.length > 120 ? `${t.slice(0, 117).replace(/\s+\S*$/, '')}\u2026` : t;
-    const row = r => `<label class="mw-toggle mw-dyn-opt" data-dyn-row="${esc(`${fill(r[0], n, u)} ${r[4] ?? ''}`.toLowerCase())}"><input type="checkbox" data-dyn-pool="${esc(r[0])}" ${pool.has(r[0]) ? 'checked' : ''}>
-        <span><b>${esc(fill(r[0], n, u))}</b>${r[1] ? '' : ' <i class="mw-dyn-only">story or you</i>'}<small>${esc(short(cap(pronounize(r[2](n, u), n, u))))}</small></span></label>`;
-    // Like the skills catalogue: your picks show on their own, grouped; "Browse all" opens every group, folded and
-    // drawn only when opened. The full list is only drawn while browsing.
-    const browsing = Boolean(ui.dynBrowse);
-    const mine = () => groupRows().map(([, label, icon, rows]) => { const on = rows.filter(r => pool.has(r[0])); return on.length ? `<h5 class="mw-subhead">${icon} ${esc(label)}</h5>${on.map(row).join('')}` : ''; }).join('');
-    const groups = () => groupRows().map(([id, label, icon, rows]) => {
-        const picked = rows.filter(r => pool.has(r[0])).length;
-        return `<details class="mw-dyn-group" data-anchor="dyn-group-${id}"><summary><span>${icon} ${esc(label)}</span><small>${picked ? `${picked} of ${rows.length}` : rows.length}</small></summary>
-            <button type="button" class="mw-chip-btn mw-dyn-all" data-dyn-group-all="${id}">${picked === rows.length ? 'Unpick all' : 'Pick all'}</button>${rows.map(row).join('')}</details>`;
-    }).join('');
-    return `<div class="mw-dyn-card" data-anchor="bond-dynamic" data-dynamic="${slug(d.dynamic.key)}" data-tone="${d.dynamic.tone}"><small>${esc(n)} &amp; ${esc(u)}${d.swing ? ' <b class="mw-swing">\u21c4 swinging</b>' : ''}</small><h3>${esc(d.dynamic.name)}</h3><p>${esc(cap(d.dynamic.cue))}</p>
-        ${d.under ? `<div class="mw-dyn-under" data-tone="${d.under.tone}"><small>Underneath</small><b>${esc(d.under.name)}</b><span>${esc(cap(d.under.cue))}</span></div>` : ''}
-        ${d.moment ? `<div class="mw-dyn-under mw-dyn-moment"><small>Right now</small><b>${esc(d.moment.name)}</b><span>${esc(cap(pronounize(d.moment.line, n, u)))}</span></div>` : ''}
-        ${d.nature?.length ? `<div class="mw-dyn-under mw-dyn-nature"><small>By nature</small><b>${esc(d.nature[0].name)}</b><span>${esc(cap(pronounize(d.nature[0].line, n, u)))}</span>${d.nature.length > 1 ? `<em>Also: ${d.nature.slice(1).map(x => esc(x.name)).join(', ')}</em>` : ''}</div>` : ''}
-        ${driversLine(drivers, n, u)}
-        <div class="mw-dyn-modes" role="group" aria-label="Who names the dynamic">${[['story', '\u2727 Story'], ['meters', '\u224b Meters'], ['pick', '\u270e I pick']].map(([k, label]) => `<button type="button" data-dyn-mode="${k}" aria-pressed="${mode === k}">${label}</button>`).join('')}</div>
-        ${mode === 'pick' ? `<div class="mw-dyn-pickrow"><label class="mw-dyn-pick">Dynamic<select data-bond-dynamic aria-label="Their dynamic">${options}</select></label>${pool.size ? `<button type="button" class="mw-chip-btn" data-action="dyn-pick-all" aria-pressed="${!narrow}">${narrow ? `Show all ${dynamicRows().length}` : `Only my ${pool.size} picks`}</button>` : ''}</div>` : ''}
-        <div class="mw-dyn-row"><label title="How much the relationship sliders you set between them hold the meters and the dynamic">Your sliders<select data-bond-ties aria-label="How much your relationship sliders weigh">${Object.entries(TIES).map(([k, t]) => `<option value="${k}" ${bond.ties === k ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
-            <label class="mw-toggle mw-dyn-nudge" title="Feelings each reply reports push the matching meters: caring pushes Care, controlling pushes Control and Discipline, horny pushes Lust"><input type="checkbox" data-dyn-nudge ${bond.nudge !== false ? 'checked' : ''}> Feelings push meters</label>
-            <label class="mw-toggle mw-dyn-nudge" title="A second, slower dynamic: where the two of them stand over the last dozen or so replies, read from where the meters have settled. The main one is the scene. Hidden while they're the same"><input type="checkbox" data-dyn-under ${bond.under !== false ? 'checked' : ''}> Second dynamic underneath</label>
-            ${canRead ? `<button type="button" class="mw-chip-btn mw-dyn-read" data-action="bond-reread" ${pending ? 'disabled' : ''} title="Ask the scene reader where these two stand right now">${pending ? 'Reading\u2026' : '\u2727 Re-read the scene'}</button>` : ''}</div>
-        <small class="mw-dyn-why">${esc(why)} Your sliders: ${esc(TIES[bond.ties]?.hint ?? TIES.balanced.hint)}. Pace (set on the Moods card): ${esc(PACE[pace].label)}.</small>
-        <details class="mw-dyn-pool" data-anchor="dyn-pool"><summary>Dynamics for these two <small>${pool.size ? `${pool.size} picked${mode === 'story' && pool.size <= 25 ? ` \u00b7 about ${Math.ceil([...pool].map(x => fill(x, n, u)).join(', ').length / 3.6)} tokens a reply` : ''}` : 'none picked: any of them'}</small></summary>
-            ${browsing ? `<p class="mw-fine">Tick the ones that fit ${esc(n)} and ${esc(u)}, then tap Done. Search looks through every group.</p>
-            <div class="mw-tools"><input type="search" data-dyn-search placeholder="Find a dynamic (captor, crush, toxic\u2026)" aria-label="Find a dynamic"><button type="button" class="mw-primary" data-action="dyn-browse-done">\u2713 Done</button></div>
-            ${groups()}`
-            : `<p class="mw-fine">${pool.size ? 'Only your picks can come up. Untick one to drop it.' : 'None picked, so any of them can come up. Browse to pick the ones that fit.'}</p>
-            ${pool.size ? `<div class="mw-dyn-mine">${mine()}</div>` : ''}
-            <div class="mw-dyn-tools"><button type="button" class="mw-primary" data-action="dyn-browse">\uff0b Browse all ${dynamicRows().length}</button><button type="button" class="mw-chip-btn" data-action="dyn-pool-save">Save picks for ${esc(n)}\u2019s new chats</button>${savedPool?.length ? `<button type="button" class="mw-chip-btn" data-action="dyn-pool-load">Use saved (${savedPool.length})</button>` : ''}${pool.size ? '<button type="button" class="mw-chip-btn" data-action="dyn-pool-clear">Clear picks</button>' : ''}</div>`}</details></div>`;
 }

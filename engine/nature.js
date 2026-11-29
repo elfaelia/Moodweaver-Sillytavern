@@ -29,6 +29,13 @@ const DRY = ['morbid_humour', 'sarcastic', 'deadpan', 'wry', 'roaster'];
 const MINDS = ['bookish', 'nerdy', 'genius', 'logical', 'imaginative', 'pop_critic'];
 const HEADSTRONG = ['stubborn', 'argumentative', 'contrarian', 'prideful', 'competitive', 'sore_loser'];
 const LOYAL = ['loyal', 'loyal_to_a_fault', 'family_first', 'street_code', 'no_snitching', 'loyal_outlaw'];
+// 2.0.51: opposites she asked for. Sexual nature counts here too (app/replies.js traitsOf reads the Intimacy tab's).
+const PURE = ['innocent', 'sheltered', 'good_girl', 'modest', 'puritanical', 'devout', 'kind_hearted', 'corrupted_innocent'];
+const CORRUPTOR = ['corrupted', 'fallen_angel', 'morally_black', 'lovable_degenerate', 'hedonistic', 'evil_mentor', 'sleazy', 'manipulator'];
+const GOOD = ['lawful_good', 'neutral_good', 'chaotic_good', 'kind_hearted', 'selfless', 'good_girl', 'good_victim'];
+const EVIL = ['lawful_evil', 'neutral_evil', 'chaotic_evil', 'evil_with_code', 'morally_black', 'affably_evil', 'pragmatic_villain', 'hidden_villain', 'evil_mentor'];
+const PERV = ['perverted', 'dirty_minded', 'covert_pervert', 'sleazy', 'pervy_drunk', 'dirty_old_man', 'voyeur', 'lovable_degenerate'];
+const SAINT = ['innocent', 'sheltered', 'good_girl', 'modest', 'puritanical', 'devout', 'corrupted_innocent'];
 const ROMANTIC = ['hopeless_romantic', 'romanticising', 'fated_love', 'idealistic', 'poetic'];
 
 const ROWS = [
@@ -43,6 +50,9 @@ const ROWS = [
     ['Dark and bright', DARK, BRIGHT, (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may scoff at ${b}'s hope, or quietly borrow some of it`, false, 'romance', 'hope death future dream'],
     ['Watchful and easy', JEALOUS, SOCIAL, (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may keep an eye on who ${b} charms, and ${b} may not even notice`, false, 'obsess', 'flirt flirting party charm'],
     ['Storm and anchor', STORMY, STEADY, (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${b} may steady ${a}, or ${a}'s weather may test how steady ${b} really is`, false, 'toxic', 'temper calm outburst'],
+    ['Pure and corrupted', CORRUPTOR, PURE, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may want to spoil what's clean in ${b}, or end up guarding it from everyone, ${a} included`, false, 'obsess', 'pure innocent clean corrupt ruin spoil dirty'],
+    ['Good and evil', EVIL, GOOD, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b} may keep looking for the good in ${a}, and ${a} may set out to prove ${b} wrong, or be tempted to prove ${b} right`, false, 'toxic', 'good evil wrong right forgive monster believe'],
+    ['Pervert and saint', PERV, SAINT, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a}'s mind goes where ${b}'s never would, and ${b}'s blushing only feeds it`, false, 'heat', 'blush dirty filthy pervert innocent prude shy'],
     // Kindred: the same streak in both.
     ['Same dark humour', DRY, DRY, (a, b, x, y) => `both have a dry, dark streak (${a} ${x}, ${b} ${y}): they may get each other's jokes when no one else does`, true, 'allies', 'joke joking laugh funny'],
     ['Two minds', MINDS, MINDS, (a, b, x, y) => `both live in their heads (${a} ${x}, ${b} ${y}): talk may run long and go places others can't follow`, true, 'romance', 'book books reading idea theory'],

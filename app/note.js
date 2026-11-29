@@ -10,7 +10,7 @@ import { settings } from './settings.js';
 import { GUIDE_KEY, KEY, PROMPT_KEY, TAIL_KEY, clearNotes, ctx, run, tintLauncher } from './state.js';
 import { moodTone } from '../engine/tone.js';
 import { boardPromptLines, cleanBoardMeta, feelingId } from '../engine/board.js';
-import { bondStanding, cleanDesire, computeBond, paceOf } from '../engine/bond.js';
+import { SLOW_ONLY, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
 import { budgetPrompt } from '../engine/prompt.js';
 import { shortName } from '../engine/util.js';
@@ -82,7 +82,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const autoW = autoWantsNow(ch, history, bd); live.push(...autoW.live);
         // Picks are listed in the hidden line only up to 25 (about 3 tokens each). Past that the line names it in a
         // few words and the closest of your picks is used, so a big pick list costs nothing extra.
-        const storyNames = bd && bond.mode === 'story' && !bond.fixed ? { now: bd.dynamic.name.toLowerCase(), pool: bond.pool.length <= 25 ? bond.pool.map(name => fillDynamic(name, n, u)) : [] } : null;
+        const allowed = bd && bond.blocked?.length ? dynamicRows().map(r => r[0]).filter(x => x !== 'Strangers' && !bond.blocked.includes(x) && !SLOW_ONLY.has(x)) : [];
+        const storyNames = bd && bond.mode === 'story' && !bond.fixed ? { now: bd.dynamic.name.toLowerCase(), pool: allowed.length && allowed.length <= 25 ? allowed.map(name => fillDynamic(name, n, u)) : [] } : null;
         const covered = new Set(bd?.dynamic.covers ?? []);
         // One idea, one line. Whatever's doubled up is sent once, from the most specific place.
         const dropped = droppedIds(bondOverlaps(ch, history, bond, bondList0, bd));
@@ -101,6 +102,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const weave = bond.on ? weavePrompt({ arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state) }, secrets: secTitles, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
             cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
+        // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
+        if (!forGeneration) run.weaveAsk = { avatar: ch.avatar, lines: [...weave, ...(weave.live ?? [])], n, u, feelings: Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 21 && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1]).slice(0, 14).map(([id, v]) => `${BY_ID[id].label.split('/')[0].trim().toLowerCase()} ${v}`) };
         // Every skill goes as a short names-and-levels line; the full description only when the scene calls for it.
         const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd);
         const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, skillScene0.scene, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [] }));
@@ -132,7 +135,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             ...stressLines(stressNow(ch, history), n), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
             ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene }) : [])].filter(Boolean);
         const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, showsMode: settings().showsMode,
-            standing: withLinks(bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '' } }), links.links), weave, skills, skillsSet, lenses: links.lenses, pronounLine: pronounLine(ch, bond, n, u), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
+            standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '' } }),
+            between: betweenLines(ch, bond, bd, n, u, links.links), weave, skills, skillsSet, lenses: links.lenses, pronounLine: pronounLine(ch, bond, n, u), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -217,11 +221,13 @@ function pronounLine(ch, bond, n, u) {
     const parts = [[n, g.n, bond.pn], [u, g.u, bond.pu]].filter(([, p, set]) => p !== 'they' ? word[p] : set === 'they').map(([name, p]) => `${name} is ${word[p]}`);
     return parts.length ? `${parts.join('; ')}.` : '';
 }
-// The links go right under the dynamic they talk about.
-function withLinks(standing, links) {
-    if (!links.length) return standing;
-    const at = standing.findIndex(line => line.startsWith('their dynamic'));
-    return at < 0 ? [...standing, ...links] : [...standing.slice(0, at + 1), ...links, ...standing.slice(at + 1)];
+// 2.0.51: "Between them", first in the relationships block: who they are (always, once set), the scene's dynamic,
+// the one underneath, then the links about them (roles, ties, core traits, a mood clash, their natures). The last line
+// asks for the scene's dynamic to decide something in this reply.
+function betweenLines(ch, bond, bd, n, u, links = []) {
+    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = [...bondBetween(bd, n, u, roles), ...links];
+    if (bd && bd.dynamic.key !== 'Strangers') lines.push(`This reply, let the right-now dynamic decide at least one real choice or exchange between them, shown a way it hasn't been shown yet`);
+    return lines;
 }
 // Feelings that show someone leading right now, or giving way (catering to her, eager to please, yielding).
 const LEADING_MOODS = ['demanding', 'commanding', 'taking_charge', 'controlling', 'assertive', 'power_drunk', 'bratty_defiance', 'dominant_hunger', 'in_control', 'territorial'];
@@ -256,10 +262,10 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     // in charge when nothing else has decided it.
     const dyn = bd?.dynamic.key ?? '', on = (moods, ids) => strongIn(moods, ids);
     const tints = [
-        on(relMoods, ['captor_of', 'keeps_them']) || on(pairMoods, ['held_by_threat', 'gilded_cage', 'captor_captive']) || ['Captor', 'Gilded cage', 'Closing the circle', 'Guilty captor', 'Fixated captor', 'Conditioning captor', 'Romantic captor', 'Breaking in'].includes(dyn),
-        on(relMoods, ['possessive', 'theyre_mine', 'wants_to_own', 'controls']) || on(pairMoods, ['mutually_possessive']) || ['Owned', 'Trophy', 'Claimed', 'Possession', 'Possessive worship'].includes(dyn),
+        on(relMoods, ['captor_of', 'keeps_them']) || on(pairMoods, ['held_by_threat', 'gilded_cage', 'captor_captive']) || ['Captor', 'Gilded cage', 'Closing the circle', 'Guilty captor', 'Fixated captor', 'Conditioning captor', 'Locked-room tenderness', 'Breaking in'].includes(dyn),
+        on(relMoods, ['possessive', 'theyre_mine', 'wants_to_own', 'controls']) || on(pairMoods, ['mutually_possessive']) || ['Owned', 'Trophy', 'Claimed', 'Marked as theirs', 'Possessive worship'].includes(dyn),
         on(relMoods, ['manipulates']) || on(state.moods, ['gaslighting']) || ['Gaslit', 'Kept small', 'Puppet strings'].includes(dyn),
-        on(relMoods, ['stalks', 'watches_over']) || ['Stalker\u2019s courtship', 'Watcher'].includes(dyn),
+        on(relMoods, ['stalks', 'watches_over']) || ['Stalker\u2019s courtship', 'Second shadow'].includes(dyn),
         on(state.moods, ['domestic_tyrant', 'womaniser', 'judgemental_misogyny']),
     ].filter(Boolean);
     if (!top && tints.length && byMood >= 0) top = 'n';
@@ -306,7 +312,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     if (clash) links.push(pronounize(clash, n, u));
     // How their natures fit (2.0.23): only when the scene touches it or every sixth reply.
     const natures = settings().natureFit === false ? [] : bd?.nature ?? bondAxes(ch).nature ?? [];
-    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), ctx().chat?.length ?? 0); if (nl) links.push(pronounize(nl, n, u)); }
+    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0); if (nl) links.push(pronounize(nl, n, u)); }
     return { lenses, links };
 }
 // The feelings on a character's list, as the plain names the hidden line uses (first part of the label).

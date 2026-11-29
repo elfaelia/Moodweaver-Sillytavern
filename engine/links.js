@@ -7,7 +7,7 @@ import { MOODS } from '../data/catalogue.js';
 // Role \u00d7 dynamic: a role sets the frame (doctor, captor, boss), the dynamic says what's happening inside it.
 // [role ids (his side toward you or both ways), dynamic groups or names, text(n, u)]. First match wins.
 const ROLE_LINKS = [
-    [['doctor_of', 'patient_of', 'scientist_and_subject'], ['Kept and tended', 'Tending', 'Strict and tender', 'Lab pet', 'Doll and dresser', 'Guardian', 'For your own good', 'Conditioning captor', 'Breaking in', 'captor'],
+    [['doctor_of', 'patient_of', 'scientist_and_subject'], ['Saved and kept', 'Fussing over them', 'Strict and tender', 'Lab pet', 'Doll and dresser', 'Protector', 'For your own good', 'Conditioning captor', 'Breaking in', 'captor'],
         (n, u) => `${n}'s care for ${u} stays clinical: charts, temperatures, doses, a professional voice for intimate things, and treatment as the excuse for everything`],
     [['doctor_of', 'patient_of', 'scientist_and_subject'], ['romance', 'heat'],
         (n, u) => `desire breaks ${n}'s professional rules: examinations that linger, a bedside manner that slips, and both of them knowing a doctor shouldn't`],
@@ -67,7 +67,7 @@ export function moodLink(mood, dynamic, n) {
 // [tie ids, whose side ('n' his side toward you, 'u' yours toward him; both-ways tags count for either),
 //  dynamic groups or names, text(n, u)]. First match wins.
 const LOVE = ['in_love', 'loves', 'devoted', 'cherishes', 'would_die_for'];
-const FIGHTS = ['Cold war', 'Nemesis', 'Sworn enemies', 'Worthy rival', 'Mentor turned rival', 'Bickering friends', 'Frenemies', 'Sparring partners'];
+const FIGHTS = ['Cold war', 'Nemesis', 'Sworn enemies', 'Worthy rival', 'Mentor turned rival', 'Bickering for fun', 'Frenemies', 'Sparring partners'];
 const CLOSE = ['Found family', 'Old friends', 'Ride or die', 'Partners in crime', 'Brothers in arms'];
 const GIVES_WAY = ['wrapped', 'indulges', 'comes_running', 'walks_on_eggshells', 'at_their_mercy', 'cant_stay_angry', 'undone_by_tears', 'submits_to'];
 const TIE_LINKS = [

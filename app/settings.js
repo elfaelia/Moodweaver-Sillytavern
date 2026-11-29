@@ -48,6 +48,7 @@ export function settings() {
         castDefaults: c.extensionSettings[KEY].castDefaults ?? {},
         // The dynamics picked for each character's new chats.
         dynamicPools: saved.dynamicPools && typeof saved.dynamicPools === 'object' ? saved.dynamicPools : {},
+        dynamicRoles: saved.dynamicRoles && typeof saved.dynamicRoles === 'object' ? saved.dynamicRoles : {},
         // Named author blends, per character: { 'char:<avatar>': [{ name, authors: { id: value }, roles: { id: role } }] }.
         authorBlends: saved.authorBlends && typeof saved.authorBlends === 'object' ? saved.authorBlends : {},
         // Setting lines switched off on each person's Setting tab, per character: { 'char:<avatar>': { n: [ids], u: [ids] } }.

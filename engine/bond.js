@@ -8,7 +8,10 @@ import { TURN_BY_ID } from './turns.js';
 import { RELATIONSHIP_BY_ID } from './relationships.js';
 import { cleanMore, computeMore, moreLines, MORE_METERS } from './meters.js';
 import { pronounize } from './pronouns.js';
-import { DYNAMICS, DYNAMIC_GROUPS, NEEDS_SEX } from '../data/catalogue/dynamics.js';
+import { DYNAMICS, DYNAMIC_GROUPS, NEEDS_SEX, DYN_MERGED, ROLE_FROM, SLOW_ONLY } from '../data/catalogue/dynamics.js';
+import { ROLE_BY_ID } from '../data/catalogue/roles.js';
+import { NATURE_ROWS } from './nature.js';
+import { layerCombos } from './combos.js';
 import { matchDynamic, fill } from './dynamics.js';
 import { MOODS } from '../data/catalogue.js';
 const MOOD_CATEGORY = new Map(MOODS.map(m => [m.id, m.category]));
@@ -85,7 +88,8 @@ export { DYNAMIC_GROUPS };
 // Every dynamic: [name, test, cue, group, keys, covers].
 export const dynamicRows = () => DYNAMICS;
 // Dynamics renamed so they fit any story (1.84.2: "Reagent" is one game's word). Saved picks follow the new name.
-const DYN_RENAMED = { 'Reagent and keeper': 'Subject and keeper' };
+const DYN_RENAMED = { 'Reagent and keeper': 'Subject and keeper', ...DYN_MERGED };
+export { SLOW_ONLY };
 const groupTone = Object.fromEntries(DYNAMIC_GROUPS.map(([id, , , tone]) => [id, tone]));
 const asDynamic = (row, n, u) => ({ name: fill(row[0], n, u), key: row[0], cue: pronounize(row[2](n, u), n, u), group: row[3] ?? 'own', tone: groupTone[row[3]] ?? 'rose', covers: row[5] ?? [] });
 // A name the story or the reader wrote that isn't in the catalogue still works, in its own words.
@@ -171,14 +175,15 @@ const LEAN_WEIGHT = 0.45, TIE_WEIGHT = 0.3, PICK_WEIGHT = 2, WORD_WEIGHT = 0.05;
 // this pair; those come first. lean: dynamicLean(). skip: a group to leave out (the secondary dynamic).
 // Every row whose test passes is scored: earlier (more specific) rows score higher, and lean lifts the kinds
 // that fit what's on the cards. "Strangers" always passes, so there's always an answer.
-function dynamicOf(d, n = 'one', u = 'the other', fixed = '', pool = [], lean = null, skip = '') {
+// ban: names that can't come up (the ones you switched off, and for the scene's dynamic the long-history ones).
+function dynamicOf(d, n = 'one', u = 'the other', fixed = '', pool = [], lean = null, skip = '', ban = null) {
     const rows = dynamicRows();
     if (fixed) { const row = rows.find(([dn]) => dn === fixed); return row ? asDynamic(row, n, u) : freeDynamic(fixed, n, u); }
     const picked = new Set(pool), len = rows.length;
     let best = null, bestScore = -Infinity;
     rows.forEach((row, i) => {
         const [name, test, , group, , covers] = row;
-        if (!test || (skip && group === skip && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || !test(d)) return;
+        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || !test(d)) return;
         // Strangers is the fallback when nothing else fits: the scene never lifts it over a row that does.
         const ctx = name === 'Strangers' ? null : lean;
         const score = (picked.has(name) ? PICK_WEIGHT : 0) + (1 - i / len) + (ctx?.groups?.[group] ?? 0) * LEAN_WEIGHT * (ctx?.weight ?? 1)
@@ -202,13 +207,19 @@ function storyCall(bond, all = []) {
     return text ? { text, at, by: 'story', ago: all.length - 1 - at } : null;
 }
 // What the story said, as a catalogue dynamic. With picks, only those count.
-function resolveCall(text, n, u, pool = [], slept = true) {
-    const rows = dynamicRows().filter(r => slept || !NEEDS_SEX.has(r[0])), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
+function resolveCall(text, n, u, pool = [], slept = true, ban = null) {
+    const rows = dynamicRows().filter(r => (slept || !NEEDS_SEX.has(r[0])) && !ban?.has(r[0])), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
     const row = matchDynamic(text, picked, n, u);
     if (row) return asDynamic(row, n, u);
     return pool.length ? null : freeDynamic(text, n, u);
 }
 
+// Who they are: [{ id, dir }] from data/catalogue/roles.js; dir says who is {a} ('n' the character, 'u' you). Up to three.
+export function cleanRoles(list = []) {
+    const seen = new Set();
+    return list.filter(x => x && ROLE_BY_ID[x.id]).map(x => ({ id: x.id, dir: ROLE_BY_ID[x.id][3] || x.dir !== 'u' ? 'n' : 'u' }))
+        .filter(x => !seen.has(x.id + x.dir) && seen.add(x.id + x.dir)).slice(0, 3);
+}
 export function cleanBond(raw = {}, on = true) {
     const b = raw && typeof raw === 'object' ? raw : {};
     const n = v => clamp(Math.round(Number(v) || 0), -100, 100);
@@ -226,6 +237,8 @@ export function cleanBond(raw = {}, on = true) {
         const a = b.anchors?.[k];
         if (a && typeof a === 'object' && Number.isFinite(Number(a.v))) anchors[k] = { v: n(a.v), key: text(a.key, 120), pos: Math.max(-1, Math.round(Number(a.pos) || 0)) };
     }
+    const pool0 = [...new Set((Array.isArray(b.pool) ? b.pool : []).map(x => text(x, 60)).map(x => DYN_RENAMED[x] ?? x).filter(x => x && !ROLE_FROM[x]))].slice(0, 240);
+    const converted = !Array.isArray(b.blocked) && pool0.length > 0;
     return {
         on: typeof b.on === 'boolean' ? b.on : on, extra: b.extra !== false, fixed: DYN_RENAMED[text(b.fixed, 60)] ?? text(b.fixed, 60),
         // Who names the dynamic (story: the reply's hidden line; meters: the numbers), your picks for
@@ -235,7 +248,13 @@ export function cleanBond(raw = {}, on = true) {
         under: b.under !== false, mode: b.mode === 'story' ? 'story' : 'meters', pace: PACE[b.pace] ? b.pace : 'steady', nudge: b.nudge !== false, ties: TIES[b.ties] ? b.ties : 'balanced', offered: Array.isArray(b.offered) ? b.offered.filter(x => typeof x === 'string').slice(-40) : [],
         // Pronouns for the lines Claude reads (auto guesses from the card and persona).
         pn: ['he', 'she', 'they'].includes(b.pn) ? b.pn : 'auto', pu: ['he', 'she', 'they'].includes(b.pu) ? b.pu : 'auto',
-        pool: [...new Set((Array.isArray(b.pool) ? b.pool : []).map(x => text(x, 60)).map(x => DYN_RENAMED[x] ?? x).filter(Boolean))].slice(0, 240),  // Was 60, which silently dropped picks; now room for every dynamic plus 40 of your own
+        // 2.0.51: picks became an on/off catalogue. An older chat's picks turn everything it didn't pick off, once.
+        pool: converted ? [] : pool0,
+        blocked: converted ? DYNAMICS.map(r => r[0]).filter(x => x !== 'Strangers' && !pool0.includes(x)) : [...new Set((Array.isArray(b.blocked) ? b.blocked : []).map(x => text(x, 60)).map(x => DYN_RENAMED[x] ?? x).filter(Boolean))],
+        // Who they are to each other (up to three from the list, plus one typed), and the slower layers when you pick them.
+        roles: cleanRoles([...(Array.isArray(b.roles) ? b.roles : []), ...[b.fixed, ...(Array.isArray(b.pool) ? b.pool : [])].map(x => ROLE_FROM[text(x, 60)]).filter(Boolean).map(([id, dir]) => ({ id, dir }))]),
+        roleText: text(b.roleText, 160), underFixed: DYN_RENAMED[text(b.underFixed, 60)] ?? text(b.underFixed, 60),
+        natureFixed: b.natureFixed && NATURE_ROWS.some(r => r[0] === b.natureFixed.name) ? { name: b.natureFixed.name, dir: b.natureFixed.dir === 'u' ? 'u' : 'n' } : null,
         read: b.read && typeof b.read === 'object' && text(b.read.name, 60) ? { name: text(b.read.name, 60), why: text(b.read.why, 160), key: text(b.read.key, 120), pos: Math.round(Number(b.read.pos) || -1) } : null,
         v: b.v === 2 ? 2 : 1, anchors,
         base: Object.fromEntries(METERS.map(k => [k, n(b.base?.[k])])),
@@ -309,7 +328,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     const shadow = Object.fromEntries(Object.entries(axes?.shadow ?? {}).filter(([k]) => !(k in more)));
     const axesNow = { ...shadow, ...eff, ...moreEff, ...(ds !== undefined ? { ds } : {}), sx: axes?.slept === true };
     // The main dynamic is the scene's: what's on the cards right now weighs about as much as how specific a row is.
-    const ctxLean = axes?.lean ? { ...axes.lean, weight: 2 * (0.6 + 0.4 * pace.lean) } : null, meters = dynamicOf(axesNow, n, u, '', bond.pool, ctxLean);
+    const ctxLean = axes?.lean ? { ...axes.lean, weight: 2 * (0.6 + 0.4 * pace.lean) } : null, sceneBan = banOf(bond, true), meters = dynamicOf(axesNow, n, u, '', bond.pool, ctxLean, '', sceneBan);
     // The secondary dynamic: read from where the meters have settled (no pull from the last few replies, and the
     // feelings of the moment count for little). It's read on its own, not as "whatever the main one isn't", so
     // it doesn't flip each time the main one does. It's what runs under the scene.
@@ -320,15 +339,16 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     const settled = { ...shadow, ...base, ...more, ...(ds !== undefined ? { ds } : {}), fall, sx: axes?.slept === true };
     // How their natures fit (2.0.23) leans the slower dynamic underneath, not the scene's.
     const ng = axes?.nature?.[0]?.group, underLean = ctxLean && { ...ctxLean, weight: 0.5, groups: ng ? { ...ctxLean.groups, [ng]: Math.min(1, (ctxLean.groups?.[ng] ?? 0) + 0.6) } : ctxLean.groups };
-    let underRaw = bond.under && bond.extra ? dynamicOf(settled, n, u, '', [], underLean) : null;
+    const underBan = banOf(bond, false);
+    let underRaw = bond.under && bond.extra ? (bond.underFixed ? dynamicOf(settled, n, u, bond.underFixed) : dynamicOf(settled, n, u, '', [], underLean, '', underBan)) : null;
     // Underneath colours the main dynamic; it doesn't contradict it. A distant one under a close one needs a real
     // drop or actual ill will (friendship below zero), or the next best fit is used.
-    if (underRaw?.group === 'distance' && meters.group !== 'distance' && fall < 5 && (settled.f ?? 0) >= 0) underRaw = dynamicOf(settled, n, u, '', [], underLean, 'distance');
+    if (!bond.underFixed && underRaw?.group === 'distance' && meters.group !== 'distance' && fall < 5 && (settled.f ?? 0) >= 0) underRaw = dynamicOf(settled, n, u, '', [], underLean, 'distance', underBan);
     // The story's call lasts STORY_HOLD replies; after that the meters and the scene take over again until the
     // story names a new one, so one old call can't hold the dynamic for the rest of the chat.
     const call0 = bond.mode === 'story' && !bond.fixed ? storyCall(bond, all) : null, call = call0 && call0.ago < (STORY_HOLD[bond.pace] ?? STORY_HOLD.steady) ? call0 : null;
     // A story call for a dynamic that assumes they've slept together, before they have, doesn't count (1.96).
-    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept) : null;
+    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan) : null;
     // No flicker. A dynamic read from the meters takes over once it has won two replies running; until
     // then the last one holds and the card says what it's moving toward. Volatile switches straight away.
     let shown = meters;
@@ -340,21 +360,43 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // It's the one that led most of the last UNDER_WINDOW replies (the newer wins a tie), so it changes only when
     // a new one has taken over for a good while, not for one scene.
     let under = underRaw;
-    if (under && !raw && all.length >= 3) {
+    if (under && !raw && !bond.underFixed && all.length >= 3) {
         const w = Math.min(all.length, UNDER_WINDOW[bond.pace] ?? UNDER_WINDOW.steady), count = new Map();
         const back = [underRaw, ...Array.from({ length: w - 1 }, (_, i) => computeBond(bond, chatLength, n, u, axes, all.slice(0, -(i + 1)), true).underRaw)];
         for (const b of back) if (b) count.set(b.key, { b, n: (count.get(b.key)?.n ?? 0) + 1 });
         under = [...count.values()].reduce((a, c) => c.n > a.n ? c : a, { n: 0, b: underRaw }).b;
     }
     // When the scene is the same as what runs underneath, there's only one to show.
-    if (under && (under.key === dynamic.key || under.key === 'Strangers')) under = null;
+    if (under && !bond.underFixed && (under.key === dynamic.key || under.key === 'Strangers')) under = null;
     const source = bond.fixed ? 'you' : called ? call.by : 'meters';
+    // 2.0.52: how the layers combine (who they are, now, underneath, by nature), up to two lines.
+    const natures = bond.natureFixed ? [bond.natureFixed.name] : (axes?.nature ?? []).map(x => x.name);
+    const combos = raw ? [] : layerCombos({ roles: (bond.roles ?? []).map(x => x.id), groups: [dynamic.group, under?.group], natures, m: axesNow, n, u });
     return { ...v, more, thinks, sparks, recent, friend: levelOf(FRIEND_LEVELS, v.f), romance: levelOf(ROMANCE_LEVELS, v.r), trust: levelOf(TRUST_LEVELS, v.t),
         control: controlWord(v.p, n, u), pull: pullWord(v.l, n, u), power: controlWord(v.p, n, u), swing,
-        dynamic, auto: meters.name, byMeters: meters, moment: axes?.moment ?? null, nature: axes?.nature ?? [], under, underRaw, source, call: called ? { ...call, name: called.name } : null, trend, scene: axesNow };
+        dynamic, auto: meters.name, byMeters: meters, moment: axes?.moment ?? null, nature: bond.natureFixed ? [fixedNature(bond.natureFixed, n, u, axes?.nature)] : axes?.nature ?? [], roles: rolesOf(bond, n, u, axes?.genders), combos, under, underRaw, source, call: called ? { ...call, name: called.name } : null, trend, scene: axesNow };
 }
 // Dragging a meter sets where it stands now; later replies move it from there. The anchor sits just
 // after the newest reply, so swiping that reply keeps your value and the new swipe moves it.
+// What can't come up: the dynamics you switched off, and for the scene's own dynamic the long-history ones too.
+const banOf = (bond, scene) => { const ban = new Set(bond.blocked ?? []); if (scene) for (const x of SLOW_ONLY) ban.add(x); return ban; };
+// A nature you picked yourself: their own pairing's words when the traits are there, or the row's first words.
+function fixedNature(pick, n, u, found = []) {
+    const own = found?.find(x => x.name === pick.name); if (own) return own;
+    const row = NATURE_ROWS.find(r => r[0] === pick.name), [a, b] = pick.dir === 'u' ? [u, n] : [n, u], word = id => String(id).replace(/_/g, ' ');
+    return { name: row[0], group: row[5], words: row[6], line: row[3](a, b, word(row[1][0]), word(row[2][0])), picked: true };
+}
+// Who they are to each other, as sentences in names: [{ id, dir, text }], then the one you typed.
+export function rolesOf(bond, n, u, genders = {}) {
+    const out = (bond?.roles ?? []).filter(x => ROLE_BY_ID[x.id]).map(x => ({ ...x, group: ROLE_BY_ID[x.id][4], text: roleText(x, n, u, genders) }));
+    if (bond?.roleText) out.push({ id: '', dir: 'n', group: '', text: bond.roleText });
+    return out;
+}
+export function roleText(pick, n, u, genders = {}) {
+    const row = ROLE_BY_ID[pick.id]; if (!row) return '';
+    const [a, b, ga] = pick.dir === 'u' ? [u, n, genders.u] : [n, u, genders.n], i = ga === 'he' ? 0 : ga === 'she' ? 1 : 2;
+    return row[2].replaceAll('{a}', a).replaceAll('{b}', b).replace(/\[([^\]|]*)\|([^\]|]*)\|([^\]]*)\]/g, (m, ...w) => w[i]);
+}
 export function setMeter(bond, key, value, list = []) {
     if (!METERS.includes(key)) return;
     const v = clamp(Math.round(Number(value) || 0), -100, 100), last = Array.isArray(list) ? list[list.length - 1] : null;
@@ -397,11 +439,21 @@ export function bondStanding({ bond, chatLength, n, u, axes = null, list = null,
     const d = computeBond(bond, chatLength, n, u, axes, list), low = s => s.toLowerCase(), word = w => w === 'Even' ? 'even' : pt(w);
     return [
         `where it stands now: friendship: ${low(d.friend)}; romance: ${low(d.romance)}${bond.extra ? `; trust: ${low(d.trust)}; control: ${word(d.control)}; pull: ${word(d.pull)}` : ''}`,
-        ...(bond.extra ? [`their dynamic, ${low(d.dynamic.name)}: ${pt(d.dynamic.cue)}${d.swing ? `. Lately the upper hand keeps changing hands, so either of them can take it in a scene` : ''}`] : []),
-        ...(bond.extra && d.under ? [`underneath it, slower to change, ${low(d.under.name)}: ${pt(d.under.cue)}. It colours the main dynamic rather than replacing it`] : []),
         ...(d.thinks.length ? [`${pt(n)} thinks ${pt(u)} is: ${d.thinks.map(t => pt(String(t.text).replace(new RegExp(`^(?:${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|she|he|they)\\s+(?:is|are)\\s+`, 'i'), ''))).join(', ')}`] : []),
         ...moreLines(bond.more, list ?? [], pt(n), pt(u), paceOf(bond).cap, mood),
         ...desireLines(bond, list ?? [], pt(n), pt(u)),
+    ];
+}
+
+// 2.0.51: the layers of what's between them, for the note's "Between them" lines, from a computeBond() result:
+// who they are (fixed), the scene's dynamic, and the slower one underneath. By nature comes with the scene links.
+export function bondBetween(d, n, u, roles = []) {
+    const low = s => s.toLowerCase();
+    return [
+        ...(roles.length ? [`who they are to each other, which holds whatever the mood: ${roles.map(r => pt(r.text)).join('; ')}`] : []),
+        ...(d ? [`right now, ${low(d.dynamic.name)}: ${pt(d.dynamic.cue)}${d.swing ? `. Lately the upper hand keeps changing hands, so either of them can take it` : ''}`] : []),
+        ...(d?.under ? [`underneath, slower to change, ${low(d.under.name)}: ${pt(d.under.cue)}. It colours the dynamic above rather than replacing it`] : []),
+        ...(d?.combos ?? []).map(c => `together, ${low(c.name)}: ${pt(c.line)}`),
     ];
 }
 

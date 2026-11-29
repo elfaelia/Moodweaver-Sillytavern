@@ -12,6 +12,7 @@ import { loreFor } from '../app/lore.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, setDesire, setMeter } from '../engine/bond.js';
+import { pickResults } from './dynamics-tab.js';
 import { addCastMember, castName, newCastId } from '../engine/cast.js';
 import { BY_ID, MOODS, RECIPES, STORY_RECIPES, sectionOf } from '../data/catalogue.js';
 import { dialsFromMoods } from '../engine/dials.js';
@@ -57,6 +58,8 @@ function markCut(s, id, was, next) {
     if (next > 0) delete s.cut[id];
     else if (was > 0) s.cut[id] = ctx().chat?.length ?? 0;
 }
+// The picker's search box, focused once it's drawn.
+const focusPicker = () => requestAnimationFrame(() => { const box = ui.panel?.querySelector('[data-dyn-find]'); box?.focus({ preventScroll: true }); box?.closest('.mw-dyn-picker')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 export function onPanelInput(e) {
     if (musicInput(e, () => render())) return;
     if (e.target.hasAttribute('data-filter-list')) { filterLocalLists(); return; }
@@ -68,6 +71,7 @@ export function onPanelInput(e) {
         return;
     }
     if (e.target.hasAttribute('data-find')) { ui.findText = e.target.value; const list = ui.panel.querySelector('[data-find-list]'); if (list) list.innerHTML = findList(ui.findText); return; }
+    if (e.target.dataset.dynFind) { const box = ui.panel.querySelector(`[data-dyn-results="${e.target.dataset.dynFind}"]`); if (box) box.innerHTML = pickResults(e.target.dataset.dynFind, e.target.value); return; }
     if (e.target.hasAttribute('data-dyn-search')) {
         const q = e.target.value.trim().toLowerCase();
         ui.panel.querySelectorAll('.mw-dyn-group').forEach(g => {
@@ -178,7 +182,8 @@ export async function onPanelChange(e) {
     if (input.hasAttribute('data-dyn-nudge')) { await editBond(b => { b.nudge = input.checked; }); return; }
     if (input.hasAttribute('data-dyn-under')) { await editBond(b => { b.under = input.checked; }); return; }
     if (input.hasAttribute('data-bond-ties')) { await editBond(b => { b.ties = input.value; }); return; }
-    if (input.dataset.dynPool) { const name = input.dataset.dynPool; await editBond(b => { b.pool = input.checked ? [...b.pool, name] : b.pool.filter(x => x !== name); }); return; }
+    if (input.dataset.dynAllow) { const name = input.dataset.dynAllow; await editBond(b => { b.blocked = input.checked ? (b.blocked ?? []).filter(x => x !== name) : [...new Set([...(b.blocked ?? []), name])]; }); return; }
+    if (input.hasAttribute('data-role-text')) { await editBond(b => { b.roleText = input.value.replace(/\s+/g, ' ').trim().slice(0, 160); }); return; }
     if (input.hasAttribute('data-board-feed')) { await editBoard(b => { b.feed = input.checked; }); return; }
     if (input.hasAttribute('data-board-toward')) { await editBoard(b => { b.includeToward = input.checked; }); return; }
     if (input.hasAttribute('data-board-sync')) { settings().boardPresent = input.checked; ctx().saveSettingsDebounced(); render(); return; }
@@ -380,11 +385,33 @@ export async function onPanelClick(e) {
     if (button.dataset.dynMode) {
         const mode = button.dataset.dynMode, ch = target();
         const now = computeBond(bondData(ch), Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch)).dynamic.key;
-        await editBond(b => { if (mode === 'pick') b.fixed = b.fixed || now; else { b.fixed = ''; b.mode = mode; } }); return;
+        if (mode === 'pick') ui.dynPicking = 'main';
+        await editBond(b => { if (mode === 'pick') b.fixed = b.fixed || now; else { b.fixed = ''; b.mode = mode; } }); focusPicker(); return;
+    }
+    // 2.0.51: the layer pickers (right now, underneath, by nature, who they are) and their search.
+    if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }
+    if (button.dataset.action === 'dyn-pick-close') { ui.dynPicking = ''; render(); return; }
+    if (button.dataset.dynLayer) {
+        const layer = button.dataset.dynLayer;
+        if (button.dataset.to === 'pick') { ui.dynPicking = layer; render(); focusPicker(); return; }
+        ui.dynPicking = ''; await editBond(b => { if (layer === 'under') b.underFixed = ''; else b.natureFixed = null; }); return;
+    }
+    if (button.dataset.action === 'dyn-under-on') { await editBond(b => { b.under = true; }); return; }
+    if (button.dataset.dynSet) {
+        const kind = button.dataset.dynSet, value = button.dataset.value ?? '', [id, dir] = value.split('|');
+        ui.dynPicking = '';
+        await editBond(b => {
+            if (kind === 'main') b.fixed = value;
+            else if (kind === 'under') { b.underFixed = value; b.under = true; }
+            else if (kind === 'nature') b.natureFixed = { name: id, dir: dir === 'u' ? 'u' : 'n' };
+            else if (kind === 'role') b.roles = [...(b.roles ?? []).filter(x => !(x.id === id && x.dir === dir)), { id, dir }].slice(-3);
+        }); return;
+    }
+    if (button.dataset.roleDrop) { const [id, dir] = button.dataset.roleDrop.split('|'); await editBond(b => { b.roles = (b.roles ?? []).filter(x => !(x.id === id && x.dir === dir)); }); return;
     }
     if (button.dataset.dynGroupAll) {
         const names = dynamicRows().filter(r => r[3] === button.dataset.dynGroupAll).map(r => r[0]);
-        await editBond(b => { const all = names.every(x => b.pool.includes(x)); b.pool = all ? b.pool.filter(x => !names.includes(x)) : [...new Set([...b.pool, ...names])]; }); return;
+        await editBond(b => { const blocked = new Set(b.blocked ?? []), anyOn = names.some(x => !blocked.has(x)); for (const x of names) if (x !== 'Strangers') { if (anyOn) blocked.add(x); else blocked.delete(x); } b.blocked = [...blocked]; }); return;
     }
     // Turn off the extra copies of a doubled-up idea (or all of them). Meters, the dynamic and
     // moodlets stay as they are; only the sliders, both-ways tags and story tropes the note was skipping go to 0.
@@ -409,15 +436,24 @@ export async function onPanelClick(e) {
     // The dynamic catalogue: browse every dynamic, or back to just your picks; "I pick" can show all of them.
     if (['dyn-browse', 'dyn-browse-done', 'dyn-pick-all'].includes(button.dataset.action)) {
         if (button.dataset.action === 'dyn-pick-all') ui.dynPickAll = !ui.dynPickAll;
-        else { ui.dynBrowse = button.dataset.action === 'dyn-browse'; ui.openGroups = { ...(ui.openGroups ?? {}), 'details[data-anchor="dyn-pool"]': true }; }
+        else { ui.dynBrowse = button.dataset.action === 'dyn-browse'; const pool = ui.panel.querySelector('[data-anchor="dyn-pool"]'); if (pool) pool.open = ui.dynBrowse; ui.openGroups = { ...(ui.openGroups ?? {}), 'details[data-anchor="dyn-pool"]': true }; }
         render(); if (button.dataset.action === 'dyn-browse-done') ui.panel.querySelector('[data-anchor="dyn-pool"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
     }
     if (['dyn-pool-save', 'dyn-pool-load', 'dyn-pool-clear', 'bond-reread'].includes(button.dataset.action)) {
         const ch = target(), key = `char:${ch?.avatar}`, act = button.dataset.action;
         if (act === 'bond-reread') { await readBond(ch); return; }
-        if (act === 'dyn-pool-save') { settings().dynamicPools[key] = [...bondData(ch).pool]; ctx().saveSettingsDebounced(); run.status = `Saved ${bondData(ch).pool.length} picks for ${ch.name}\u2019s new chats.`; renderStatus(); return; }
-        if (act === 'dyn-pool-load') { const saved = settings().dynamicPools?.[key] ?? []; await editBond(b => { b.pool = [...saved]; }); return; }
-        await editBond(b => { b.pool = []; }); return;
+        // Saved for new chats: the ones switched on (a new chat turns the rest off), and who they are.
+        if (act === 'dyn-pool-save') {
+            const b = bondData(ch), blocked = new Set(b.blocked ?? []);
+            settings().dynamicPools[key] = blocked.size ? dynamicRows().map(r => r[0]).filter(x => !blocked.has(x)) : [];
+            (settings().dynamicRoles ??= {})[key] = { roles: b.roles ?? [], roleText: b.roleText ?? '' };
+            ctx().saveSettingsDebounced(); run.status = `Saved for ${ch.name}\u2019s new chats.`; renderStatus(); return;
+        }
+        if (act === 'dyn-pool-load') {
+            const saved = settings().dynamicPools?.[key] ?? [], roles = settings().dynamicRoles?.[key];
+            await editBond(b => { b.blocked = saved.length ? dynamicRows().map(r => r[0]).filter(x => x !== 'Strangers' && !saved.includes(x)) : []; if (roles) { b.roles = roles.roles ?? []; b.roleText = roles.roleText ?? ''; } }); return;
+        }
+        await editBond(b => { b.pool = []; b.blocked = []; }); return;
     }
     if (button.dataset.morePreset !== undefined) {
         const pick = MORE_PRESETS.find(([name]) => name === button.dataset.morePreset)?.[1] ?? [];
@@ -541,14 +577,14 @@ export async function onPanelClick(e) {
         if (key === 'story') { if (ui.who !== 'story') ui.lastWho = ui.who; ui.who = 'story'; renderSoon(); return; }
         if (ui.who === 'story') ui.who = ui.lastWho && ui.lastWho !== 'story' ? ui.lastWho : 'char';
         if (key === 'tonight' || key === 'music') { ui.tab = key; renderSoon(); return; }
-        if (key === 'us') { if (!['char', 'user', 'cast'].includes(ui.who)) ui.who = 'char'; const t = ui.lastTab?.us; openTab(['rel', 'turn', 'intimacy'].includes(t) ? t : 'rel'); return; }
+        if (key === 'us') { if (!['char', 'user', 'cast'].includes(ui.who)) ui.who = 'char'; const t = ui.lastTab?.us; openTab(['dyn', 'rel', 'turn', 'intimacy'].includes(t) && !(t === 'dyn' && ui.who === 'cast') ? t : ui.who === 'cast' ? 'rel' : 'dyn'); return; }
         ui.who = key; ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = '';
         const tabs = tabsFor(ui.who).map(([k]) => k).filter(k => dockOf(k) === 'person');
         openTab(tabs.includes(ui.lastTab?.person) ? ui.lastTab.person : tabs[0]); return;
     }
     if (button.dataset.storyDials) { const key = button.dataset.storyDials, v = Number(button.dataset.step); await changeState(s => { s.dials = { ...s.dials, [key]: v }; }); return; }
     if (button.dataset.storyDial !== undefined) { const v = Number(button.dataset.storyDial); await changeState(s => { s.dial = v; }); return; }
-    if (button.dataset.usSide) { ui.who = button.dataset.usSide; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId; ui.selectedPeer = ''; ui.removingRelation = ''; render(); return; }
+    if (button.dataset.usSide) { ui.who = button.dataset.usSide; if (ui.who === 'cast' && ui.tab === 'dyn') ui.tab = 'rel'; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId; ui.selectedPeer = ''; ui.removingRelation = ''; render(); return; }
     // A moon on a row: its strength, or the dark new moon (and the brightest lit one tapped again) for 0.
     // In dynamic mode a hand-set feeling is pinned so the story leaves it alone; set to 0 it's let go.
     if (button.dataset.moon) {
@@ -691,7 +727,7 @@ export async function onPanelClick(e) {
         if (ui.who === 'story') ui.who = 'char';
         if (kind === 'period') { if (!['char', 'user'].includes(ui.who)) ui.who = 'char'; ui.tab = 'period'; render(); const row = ui.panel.querySelector(`[data-period-line="${CSS.escape(rest)}"]`); if (row) { const fold = row.closest('details'); if (fold) fold.open = true; row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
         if (kind === 'skill') { ui.tab = 'skills'; render(); fillLazy(ui.panel); const row = ui.panel.querySelector(`[data-skill-row="${CSS.escape(rest)}"]`); if (row) { const fold = row.closest('details'); if (fold) fold.open = true; row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
-        ui.tab = 'rel'; if (kind === 'dyn') ui.dynBrowse = true; render();
+        ui.tab = kind === 'dyn' ? 'dyn' : 'rel'; if (kind === 'dyn') ui.dynBrowse = true; render();
         const box = ui.panel.querySelector(kind === 'dyn' ? '[data-dyn-search]' : '[data-relation-search]');
         if (box) { const fold = box.closest('details'); if (fold) fold.open = true; box.value = kind === 'dyn' ? rest.split(/\{+[a-z]+\}+/i).map(x => x.trim()).sort((a, b) => b.length - a.length)[0].toLowerCase() : rest; box.dispatchEvent(new Event('input', { bubbles: true })); box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
         else run.status = kind === 'dyn' ? 'Dynamics are on the bond with you: pick yourself in the people list first.' : 'Relationship tags open from a person in the people list.';

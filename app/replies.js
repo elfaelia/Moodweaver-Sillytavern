@@ -17,6 +17,7 @@ import { MORE_METERS, cleanMore, computeMore, saidMeters, setMore } from '../eng
 import { meterShadow, withFacts, withNudges } from '../engine/mood-meters.js';
 import { OFFER_AFTER, clashOf, tieOffer } from '../engine/links.js';
 import { natureOf } from '../engine/nature.js';
+import { ROLE_BY_ID } from '../data/catalogue/roles.js';
 import { DRINKS_WINDOW, drinkFact, drinksIn, drugTaken, his } from '../engine/intake.js';
 import { placesFrom } from '../engine/inventory.js';
 import { FACTS, REPLY_HOURS, factFeelings, factStep, fadeStep, heldBy, paceDelta, snapped } from '../engine/moodpace.js';
@@ -32,6 +33,7 @@ import { arcNamed, arcState } from '../engine/arcs.js';
 import { computeStress } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
+import { skipFade, skipWords } from '../engine/skips.js';
 import { matchSecret, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
 
 // ---- Needs board: read from the latest info board in the chat, plus the player's edits ----
@@ -253,7 +255,7 @@ export function bondData(ch) {
     const meta = ctx().chatMetadata?.[KEY]; if (!meta || !ch) return cleanBond({}, false);
     meta.bond ??= {};
     const key = `char:${ch.avatar}`;
-    if (!meta.bond[key]) meta.bond[key] = { base: seedBond(ch), v: 2, pool: [...(settings().dynamicPools?.[key] ?? [])] };
+    if (!meta.bond[key]) meta.bond[key] = { base: seedBond(ch), v: 2, pool: [...(settings().dynamicPools?.[key] ?? [])], roles: [...(settings().dynamicRoles?.[key]?.roles ?? [])], roleText: settings().dynamicRoles?.[key]?.roleText ?? '' };
     let bond = cleanBond(meta.bond[key], settings().bondTrack);
     if (bond.v !== 2) bond = migrateBond(bond, ch);
     usePronouns(ch, bond);
@@ -438,11 +440,14 @@ export function bondAxes(ch, bond = null) {
     const recent = (ctx().chat ?? []).slice(-4).filter(m => m && !m.is_system).slice(-2).map(m => m.mes ?? '').join(' ');
     // 1.86: feelings that became meters still lift the dynamics that fit them, read from the side meters.
     const b = bond ?? bondData(ch), fromMeters = b?.on ? meterTies({ more: computeMore(b.more, bondList(ch), paceOf(b).cap).values }) : {};
-    const lean = dynamicLean([hisNow, myMoods], { ...fromMeters, ...shared, ...his, ...yours }, clash?.group ?? '', stripWeave(recent));
-    return { ...axes, r: axes.r + signsPull(chatSigns(ch, bond ?? bondData(ch)).char), lean, slept: sleptTogether({ ...shared, ...his, ...yours }), moment: clash ? { name: clash.name, line: clash.line, group: clash.group } : null, nature: natureNow(ch, st, me), shadow: shadowMeters(b, st, { ...shared, ...his }) };
+    // 2.0.51: who they are to each other counts like a tie set at clear, and leans toward its kind of dynamic.
+    const roles = (b?.roles ?? []).map(x => ROLE_BY_ID[x.id]).filter(Boolean), roleTies = Object.fromEntries(roles.flatMap(r => r[5]).map(id => [id, 61]));
+    const lean = dynamicLean([hisNow, myMoods], { ...fromMeters, ...roleTies, ...shared, ...his, ...yours }, clash?.group ?? '', stripWeave(recent));
+    for (const r of roles) lean.groups[r[4]] = Math.min(1, (lean.groups[r[4]] ?? 0) + 0.5);
+    return { ...axes, r: axes.r + signsPull(chatSigns(ch, bond ?? bondData(ch)).char), lean, slept: sleptTogether({ ...shared, ...his, ...yours }), genders: b ? pronounsFor(ch, b) : {}, moment: clash ? { name: clash.name, line: clash.line, group: clash.group } : null, nature: natureNow(ch, st, me), shadow: shadowMeters(b, st, { ...shared, ...his }) };
 }
 // 2.0.23: how their natures fit, from his traits and yours (core traits count most). Up to three pairings.
-const traitsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && sectionOf(BY_ID[id]) === 'trait' && !st?.about?.[id]));
+const traitsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && (sectionOf(BY_ID[id]) === 'trait' || BY_ID[id].category === 'sexual_nature') && !st?.about?.[id]));
 function natureNow(ch, st, me) {
     if (!st || !me?.enabled) return [];
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
@@ -710,7 +715,14 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     const moved = placesFrom(his(m.mes, { name: writer?.name ?? '', pronoun: pronounsFor(writer, bondData(writer)).n }), (st.inventory ?? []).filter(i => !i.where));
     for (const item of st.inventory ?? []) if (moved[item.id]) item.at = moved[item.id];
     // Time this reply covers, and the facts the story names in it, for facts running their course.
-    const board = parseBoard(m.mes), hours = replyHours(prev ? parseBoard(prev.mes) : null, board, REPLY_HOURS);
+    // 2.0.49: a time skip said in words (in this reply's narration or your message before it) counts as well as the
+    // board clocks, for facts running their course and for feelings moving on.
+    const board = parseBoard(m.mes), clockHours = replyHours(prev ? parseBoard(prev.mes) : null, board, REPLY_HOURS);
+    const said = Math.min(24 * 400, Math.max(skipIn(m.mes), skipIn(asked?.mes ?? ''))), hours = Math.max(clockHours, Math.min(said, 24 * 14)), skipH = Math.max(said, clockHours);
+    // The skip comes first, so the feelings this reply's line names land on top of what's left after it.
+    const fadeOf = state => { const moved = skipFade(state.moods, skipH, state.pins ?? {}); for (const [id, [, z]] of Object.entries(moved)) state.moods[id] = z; return moved; };
+    let skipped = {};
+    if (st.enabled && b.feed && st.moodAuto !== false) { const moved = skipped = fadeOf(st); if (Object.keys(moved).length) { mergeMoved(rec, moved); rec.fx = { ...(rec.fx ?? {}), ...Object.fromEntries(Object.keys(moved).map(id => [id, skipWords(skipH)])) }; notes.push(`${skipWords(skipH)}: feelings moved on`); } }
     const hot = heated(st, w?.moods?.map(x => x.name)), factsNamed = new Set([...factsIn(board?.physical, hot), ...factsIn(board?.state, hot)]);
     const facts = feel => {
         if (!b.feed) return;
@@ -726,7 +738,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         if (st.moodAuto !== false) for (const id of ended) if ((st.moods[id] ?? 0) > 0 && !st.pins?.[id] && (st.fromStory ?? []).includes(id)) { rec.m[id] = [rec.m[id]?.[0] ?? st.moods[id], 0]; st.moods[id] = 0; fx[id] = 'the story took it off'; st.fromStory = st.fromStory.filter(x => x !== id); }
         if (st.moodAuto !== false) { const was = structuredClone(st.fromStory ?? []); mergeMoved(rec, fromStory(st, new Set([...told, ...factsIn(board?.physical, hot), ...(board?.location ? placesIn(board.location, board.time) : (st.fromStory ?? []).filter(id => BY_ID[id]?.category === 'setting'))]), fx, { hold, full: board?.physical || board?.location ? 'loose' : false })); if (JSON.stringify(was) !== JSON.stringify(st.fromStory)) rec.sf = was; }
         const r = runFacts(st, hours, factsNamed, feel, hold); mergeMoved(rec, r.m); rec.fc = r.fc;
-        Object.assign(fx, r.fx); if (Object.keys(fx).length) rec.fx = fx;
+        Object.assign(fx, r.fx); if (Object.keys(fx).length) rec.fx = { ...(rec.fx ?? {}), ...fx };
     };
     if (w) {
         if (b.feed) {
@@ -760,6 +772,8 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
             // The scene touching what they're into (Facts \u203a Into) puts them a little in their element, never past strong.
             if (st.moodAuto !== false && (st.moods.in_their_element ?? 0) < 41 && !list.some(x => feelingId(x.name) === 'in_their_element') && touchesInterest(st, m.mes)) list.push({ name: 'in their element', delta: paceDelta(8, pace) });
             rec.m = track(moodTarget(st), list, (name, delta) => { const id = resolve(name, delta); if (id) named.add(id); return id && hold?.m?.has(id) ? null : id; });
+            // The skip's moves came before this line's, so their starting values are what Undo goes back to.
+            for (const [id, [a, z]] of Object.entries(skipped)) rec.m[id] = [a, rec.m[id]?.[1] ?? z];
             aimAt(st, list, rec);
             for (const id of Object.keys(rec.m)) if (st.moods[id] > 0 && st.cut?.[id] !== undefined) { (rec.cu ??= {})[id] = st.cut[id]; delete st.cut[id]; }
             let fromBoard = new Set();
@@ -826,8 +840,10 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     if (me?.enabled && b.feed) {
         const meHot = heated(me, w?.seems), listed = new Set((w?.you ?? []).flatMap(x => [...factsIn(x, meHot, true)])), seems = new Set((w?.seems ?? []).map(feelingId).filter(Boolean));
         const ufx = {}, sf = structuredClone(me.fromStory ?? []), fc = structuredClone(me.factClock ?? {});
-        const um = { ...(w?.you ? fromStory(me, listed, ufx, { full: true }) : {}), ...(w?.seems ? fromStory(me, seems, ufx, { kind: 'mood', full: true }) : {}) };
+        const skipped = fadeOf(me); for (const id of Object.keys(skipped)) ufx[id] = skipWords(skipH);
+        const um = { ...skipped, ...(w?.you ? fromStory(me, listed, ufx, { full: true }) : {}), ...(w?.seems ? fromStory(me, seems, ufx, { kind: 'mood', full: true }) : {}) };
         const r = runFacts(me, hours, new Set([...listed, ...factsIn(board?.physical, meHot)]));
+        for (const [id, [a]] of Object.entries(skipped)) if (um[id]) um[id][0] = a;
         for (const [id, [a, z]] of Object.entries(r.m)) um[id] = [um[id]?.[0] ?? a, z];
         for (const [id, [a, z]] of Object.entries(trimFeelings(me))) um[id] = [um[id]?.[0] ?? a, z];
         Object.assign(ufx, r.fx);
@@ -843,6 +859,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         for (const p of getCast(target()).filter(p => p.inScene && p.state?.enabled !== false)) {
             const ps = p.state, line = said.find(c => namedIn(c.name, p.name) || namedIn(p.name, c.name)), r = { m: {}, q: structuredClone(ps.moodQuiet ?? {}), fc: structuredClone(ps.factClock ?? {}), sf: structuredClone(ps.fromStory ?? []) };
             const psHot = heated(ps), named = new Set(), fx = {};
+            if (ps.moodAuto !== false) Object.assign(r.m, fadeOf(ps));
             let feel = null, fact = null;
             for (const x of line?.items ?? []) {
                 const fid = factId(x.name, psHot, true);

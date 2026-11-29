@@ -440,6 +440,7 @@ function composePrompt(state, name, extras = {}) {
     const castSets = cast.map(person => [person.state, live(person.state).filter(m => m.kind !== 'story').filter(shown(person.state)), String(person.name).trim().slice(0, 80)]);
     const boardLines = Array.isArray(extras.board) ? extras.board : [];
     // The meters sit with the rest of what the character feels about the player; the weave line request goes last.
+    const betweenUs = (extras.between ?? []).filter(Boolean);
     const standing = (Array.isArray(extras.standing) ? extras.standing : [extras.standing]).filter(Boolean), weaveLines = Array.isArray(extras.weave) ? extras.weave : [];
     const weaveOn = weaveLines.length > 0;
     if (!mine.length && !theirs.length && !story.length && !views.length && !cast.length && !relationships.length && !pairs.length && !mineExtra.length && !theirsExtra.length && !storyExtra.length
@@ -525,8 +526,9 @@ function composePrompt(state, name, extras = {}) {
     if (split ? extras.skillsSet : Object.keys(skillBy).length) guide('', SKILL_RULE);
     if ([state, ...cast.map(p => p.state)].some(st => st?.enabled && liveWants(st).length)) guide('',
         `Wants are what they're working on: given room, they step toward the strongest and react when it's helped or blocked. When the scene offers a choice that bears on a want or fear, they choose by it, in their own manner, even when the polite or expected move points the other way; a fear counts from the first sign of it coming, not only once it has happened. Fears show as dodging, stalling or overreacting, and a hot button fires whenever the scene does that thing. None are named.`);
-    if (relationships.length || pairs.length || standing.length) {
+    if (relationships.length || pairs.length || standing.length || betweenUs.length) {
         out.push('', '<relationships>');
+        if (betweenUs.length) out.push(`Between ${n} and ${u}: ${betweenUs.map(r => sentence(bracket(pt(r)))).join(' ')}`);
         // 2.0 brief: one paragraph per direction, strongest first, as sentences.
         let placed = false;
         const standingText = () => standing.map(r => sentence(bracket(pt(r)))).join(' ');
@@ -552,7 +554,7 @@ function composePrompt(state, name, extras = {}) {
         }
         if (standing.length && !placed) out.push(`${n} toward ${u}: ${standingText()}`);
         if (split) out.push('</relationships>');
-        guide('', `${split ? 'In the relationships block, ' : ''}both-ways lines hold for both and the rest is one side's view, about these two only.${standing.length ? ' Ties change slowly, the dynamic is how it\'s going lately, and where they pull apart, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
+        guide('', `${split ? 'In the relationships block, ' : ''}both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; the right-now dynamic is this scene and drives it; the one underneath and their natures colour it.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
         if (!split) out.push('</relationships>');
     }
     if (signed || [state, ...cast.map(p => p.state)].some(st => st?.enabled && livePrefs(st).length)) guide('',

@@ -352,7 +352,12 @@ const newestHit = (list, texts) => { let best = null; for (const [id, re] of lis
 // 1.88.4: sex sounds only for sex happening now. A sentence that's imagined, wished, remembered or hypothetical doesn't
 // count, and in a public place it takes two sentences of plain sex in the last two messages.
 const IMAGINED = /\b(?:imagin\w*|fantas\w*|daydream\w*|pictur(?:es|ed|ing)|envision\w*|dream(?:s|ed|ing|t)?|would|could|might|wants? to|wanted to|wish(?:es|ed)?|if only|what it would|what it'd|remember(?:s|ed|ing)?|memor(?:y|ies)|recall\w*|thinks? (?:about|of)|thought (?:about|of)|thinking (?:about|of)|in (?:his|her|their|my) (?:head|mind)|(?:his|her|their|my) mind|mind (?:wanders|wandered|drifts|drifted|goes|went)|later tonight|someday|one day|longs? to|craves?|craved|aches? to|ached to|tempted)\b/i;
-const SEX_ACT = new RegExp(SCENE_WORDS.sex[0][1].source + '|\\b(?:moan(?:s|ed|ing)?|undress(?:es|ed|ing)?|naked|on top of (?:her|him)|hips (?:roll|rolled|buck|bucked|snap|snapped|stutter)|rock(?:s|ed|ing)? into (?:her|him)|thrust(?:s|ed|ing)?|(?:deep )?inside (?:her|him)|fuck(?:s|ed|ing)? (?:her|him|me|you)|rid(?:es|ing) (?:him|her)|rode (?:him|her)|sinks? (?:down )?onto (?:him|his)|sank (?:down )?onto (?:him|his)|pushes into (?:her|him)|pushed into (?:her|him)|bottoms? out|buried (?:to the hilt|inside)|(?:his|her) cock|grinding (?:down )?on (?:him|his))', 'i');
+const SEX_ACT = new RegExp(SCENE_WORDS.sex[0][1].source + '|\\b(?:on top of (?:her|him)|hips (?:roll|rolled|buck|bucked|snap|snapped|stutter)|rock(?:s|ed|ing)? into (?:her|him)|thrust(?:s|ed|ing)?|(?:deep )?inside (?:her|him)|fuck(?:s|ed|ing)? (?:her|him|me|you)|rid(?:es|ing) (?:him|her)|rode (?:him|her)|sinks? (?:down )?onto (?:him|his)|sank (?:down )?onto (?:him|his)|pushes into (?:her|him)|pushed into (?:her|him)|bottoms? out|buried (?:to the hilt|inside)|(?:his|her) cock|grinding (?:down )?on (?:him|his))', 'i');
+// 2.0.50: undressing, being naked or a moan is not sex on its own (changing clothes set the beds off). Before sex
+// starts, wet needs words that are plainly erotic (not rain, a shower or wet hair), and fingers or grinding need more
+// than straddling, writhing or fingers busy with buttons and zips.
+const WET_HOT = /\b(?:wet for (?:him|her|me|you)|so (?:fucking )?wet|slick (?:with|between)|dripping (?:down (?:her|his) (?:thigh|leg)s?|for (?:him|her|me|you))|squelch\w*|lube[ds]?|spit-slick|juices|sopping|obscene(?:ly)? (?:wet|sounds?)|lewd (?:sounds?|noises?)|wet (?:sounds?|noises?)|sloppy (?:kiss\w*|sounds?)|soaked through (?:her|his) (?:panties|underwear|knickers|boxers))\b/i;
+const LOOSE_TOUCH = /\b(?:straddl\w+|writh\w+)|\bfingers? \w+[^.!?]{0,25}\b(?:buttons?|zips?|zipper|clasp|hooks?|laces?|buckle|belt|fly|hem|collar|tie|shirt|blouse|dress|bra|jeans|skirt|sleeves?|socks?|stockings?|coat|jacket)\b/gi;
 const PUBLIC_BEDS = new Set(['bar', 'barbusy', 'cafe', 'cafeteria', 'diner', 'restaurant', 'crowd', 'campus', 'campusnight', 'lobby', 'messhall', 'schoolhall', 'carnival', 'roadside', 'clubout', 'city', 'darkcity', 'waves', 'meadow', 'train', 'hospital', 'ward', 'chantry']);
 const PUBLIC_PLACES = new Set(CAT_PUBLIC);
 const realSentences = texts => texts.flatMap(t => String(t).split(/(?<=[.!?\u2026"\u201d])\s+|\n+/)).filter(x => x.trim() && !IMAGINED.test(x));
@@ -371,7 +376,7 @@ export function ambienceBeds(snap = mus.latest, m = music()) {
     // a heartbeat when it's frightening and fast or the story names one. All keep time with the scene's energy.
     // Wet and skin are separate layers (1.83): wet in any sex scene, under the furniture; slaps join when it's rough or fast.
     const pace = (snap?.energy ?? 3) + amb.paceNudge(near2);
-    if (sexNow || (heatNow && said(amb.MORE_WORDS.wet))) beds.push('wet');
+    if (sexNow || (heatNow && said(WET_HOT))) beds.push('wet');
     if (sexNow && (pace >= 4 || said(amb.MORE_WORDS.skin))) beds.push('skin');
     // 1.85: acts with their own layer when the last 2 messages name them (fingers, grinding, spanking, a whip or belt),
     // 2.0.32: touching themselves, him or her, with its own layer first (from the last 2 messages).
@@ -388,7 +393,7 @@ export function ambienceBeds(snap = mus.latest, m = music()) {
     if (heatNow && said(amb.MORE_WORDS.oral)) beds.unshift('oral');
     // On the toilet while at it: the seat creaks along.
     if ((soloHim || soloHer) && !beds.some(b => amb.LOVE_WORDS.some(([k]) => k === b)) && realSentences(texts.slice(0, 3)).some(t => amb.LOVE_WORDS.find(([k]) => k === 'seat')[1].test(t))) beds.push('seat');
-    if (heatNow) for (const act of ['fingers', 'rub', 'spank', 'whip']) if (said(amb.MORE_WORDS[act])) beds.push(act);
+    if (heatNow) for (const act of ['fingers', 'rub', 'spank', 'whip']) if (sexNow ? said(amb.MORE_WORDS[act]) : near2.some(t => amb.MORE_WORDS[act].test(t.replace(LOOSE_TOUCH, ' ')))) beds.push(act);
     // 2.0.37: alone, her whole recordings carry it; the short chopped wet, slap and finger cuts on top sounded papery.
     if (beds.some(b => b === 'solo' || b === 'soloher' || b === 'solobath')) beds.splice(0, beds.length, ...beds.filter(b => !['wet', 'skin', 'fingers'].includes(b)));
     // 2.0.32 remixes: a scuffle, pulling at restraints, creaking footsteps, a rocking chair, someone shifting in bed (not

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.55
+- Dynamics that could barely come up by themselves now can. 15 had a "not too much of X" check that failed whenever meter X was switched off, so they only ever showed with that extra meter on: Common enemy, The kind doctor, Commanded softly, Pulled up by them, Calls them on it, Cruel to keep them away, Tables turned (now also needs fear or resentment), Wary truce, Memorising them, Iron routine, Showing them off, Good girl bad crowd, Wants to fix them, Watching them fall, Bored of you (also from exasperation).
+- Cold in bed could never come up (care can't go below zero); fixed.
+
+## 2.0.54
+- Spoiling rewritten as the kind provider and moved to Romance: presents for no reason, dinners out, dancing, weekends away, nothing wanted back.
+- Nice twins of mean dynamics: Dressing them up (Doll and dresser), In their corner (Kept small), Quick to forgive (Cold punishment), Long leash (Short leash), Secure in them (Jealous of everyone).
+- Mean twins of nice dynamics: Gives and takes back (Spoiling), Raining on their parade (Cheering them up), Jealous of their wins (Proud of you), Cold in bed (Comfort in bed; needs sex in the chat).
+
 ## 2.0.53
 - Dynamics pickers (Right now, Underneath): with nothing typed, the 13 groups show as big buttons with a count. Tap one to scroll every dynamic in it with its full description; ‹ All groups goes back. Typing still searches.
 - Guarded in the role: no more white coat, so it fits any title.

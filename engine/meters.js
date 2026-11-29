@@ -104,6 +104,9 @@ export const MORE_METERS = [
         (n, u) => `${n} is at home with ${u}: no performance, comfortable silences, old habits and bare feet`, null, 'How comfortable and unguarded they are around you.'],
     ['ts', 'Testing', false, 0, 'testing', [[81, 'everything is a test'], [61, 'testing them'], [41, 'sets little traps'], [21, 'watching how they react'], [1, 'a raised eyebrow'], [0, 'takes them at their word']],
         (n, u) => `${n} keeps testing ${u}: questions with right answers, small traps, orders that make no sense, all to see if ${u} is loyal or means it`, null, 'How much they test your loyalty, love or obedience.'],
+    // 2.0.69: wanting other people to look at them, separate from feeling secure.
+    ['dp', 'On display', false, 0, 'display', [[81, 'wants every eye on them'], [61, 'loves them being looked at'], [41, 'likes them admired'], [21, 'pleased when others look'], [1, 'a flicker of pride when others look'], [0, 'keeps them to themself']],
+        (n, u) => `${n} likes other people looking at ${u}: puts ${u} where eyes will land, enjoys the stares and the wanting, because ${u} is ${n}'s`, null, 'How much they like others looking at you, wanting you, and seeing you\u2019re theirs.'],
 ];
 const MORE_KEYS = MORE_METERS.map(([k]) => k);
 const DEF = Object.fromEntries(MORE_METERS.map(m => [m[0], m]));

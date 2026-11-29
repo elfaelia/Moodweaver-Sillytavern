@@ -449,6 +449,15 @@ export async function onPanelClick(e) {
         else { ui.dynBrowse = button.dataset.action === 'dyn-browse'; const pool = ui.panel.querySelector('[data-anchor="dyn-pool"]'); if (pool) pool.open = ui.dynBrowse; ui.openGroups = { ...(ui.openGroups ?? {}), 'details[data-anchor="dyn-pool"]': true }; }
         render(); if (button.dataset.action === 'dyn-browse-done') ui.panel.querySelector('[data-anchor="dyn-pool"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
     }
+    // 2.0.69: \u2715 Never for them: switched off in this chat and in what's saved for this character's new chats. Nothing
+    // about it is sent; it's simply never picked. Switch it back on in the Catalogue.
+    if (button.dataset.action === 'dyn-never') {
+        const ch = target(), key = `char:${ch?.avatar}`, name = button.dataset.dynName; if (!name) return;
+        const saved = settings().dynamicPools?.[key] ?? [];
+        (settings().dynamicPools ??= {})[key] = (saved.length ? saved : dynamicRows().map(r => r[0])).filter(x => x !== name);
+        ctx().saveSettingsDebounced();
+        await editBond(b => { b.blocked = [...new Set([...(b.blocked ?? []), name])]; }); return;
+    }
     if (['dyn-pool-save', 'dyn-pool-load', 'dyn-pool-clear', 'bond-reread'].includes(button.dataset.action)) {
         const ch = target(), key = `char:${ch?.avatar}`, act = button.dataset.action;
         if (act === 'bond-reread') { await readBond(ch); return; }

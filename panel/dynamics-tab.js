@@ -84,6 +84,7 @@ export function dynamicsView({ bond, n, u, genders, chatLength, axes, list, canR
         ${d.moment ? `<div class="mw-dyn-under mw-dyn-moment"><small>Their moods right now</small><b>${esc(d.moment.name)}</b><span>${esc(cap(pronounize(d.moment.line, n, u)))}</span></div>` : ''}
         ${driversLine(drivers, n, u)}
         <div class="mw-dyn-modes" role="group" aria-label="Who names the dynamic">${[['story', '\u2727 Story'], ['meters', '\u224b Moods'], ['pick', '\u270e I pick']].map(([k, label]) => `<button type="button" data-dyn-mode="${k}" aria-pressed="${mode === k}">${label}</button>`).join('')}</div>
+        ${mode !== 'pick' && d.dynamic.name !== 'Strangers' ? `<button type="button" class="mw-chip-btn mw-dyn-never" data-action="dyn-never" data-dyn-name="${esc(d.dynamic.key ?? d.dynamic.name)}">\u2715 Never for ${esc(n)}</button>` : ''}
         ${mode === 'pick' && picking !== 'main' ? `<button type="button" class="mw-chip-btn mw-dyn-change" data-dyn-open="main">\u2315 Change it</button>` : ''}
         ${picking === 'main' ? picker('main') : ''}
         <small class="mw-dyn-why">${esc(why)}</small></div>`;

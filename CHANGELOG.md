@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.69
+
+- **Secure in them fixed.** It no longer comes up for someone with Obsession or Possessiveness at 40 or more (or On display), even when the story names it, and its wording is now about being sure of the other person (no checking, testing or guarding, easy around others). Enjoying other people looking was taken out of it, and its story words (look, admire, stare) with it.
+- **On display** (new meter, Bond › Bonds › ＋ Meters): how much they like others looking at you, wanting you, and seeing you're theirs. Off unless you switch it on. At 50 or more it brings up Showing them off.
+- **✕ Never for them** on the Right now card: the dynamic is switched off in this chat and in what's saved for this character's new chats. Nothing is sent about it; it's simply never picked. Switch it back on in the Catalogue.
+
 ## 2.0.68
 
 - **Add a crime form.** The Crimes text box is gone. "＋ Add a crime" opens a form, one field a row: What kind (a picker), What happened and Victim, if any (typed), then Who would come looking, Loose ends and your character's part as big tap chips, and Add this crime. Each crime you add is its own card with the usual chips and "✕ Remove this crime". Crimes already typed in the old box still show as cards. Victims are matched for story steps too ("kidnapping Chloe suspected"). Checked at iPhone 17 width (402 px): no sideways scroll, 44–50 px targets, 16 px text so iOS doesn't zoom.

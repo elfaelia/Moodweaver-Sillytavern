@@ -207,8 +207,12 @@ function storyCall(bond, all = []) {
     return text ? { text, at, by: 'story', ago: all.length - 1 - at } : null;
 }
 // What the story said, as a catalogue dynamic. With picks, only those count.
-function resolveCall(text, n, u, pool = [], slept = true, ban = null) {
-    const rows = dynamicRows().filter(r => (slept || !NEEDS_SEX.has(r[0])) && !ban?.has(r[0])), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
+// 2.0.69: hard no's that hold even when the story names the dynamic: it can't call someone obsessed or possessive
+// "secure in them".
+const VETO = { 'Secure in them': d => d.ob >= 40 || d.po >= 40 || d.dp >= 40 };
+function resolveCall(text, n, u, pool = [], slept = true, ban = null, d = null) {
+    const hit = d ? matchDynamic(text, dynamicRows(), n, u) : null; if (hit && VETO[hit[0]]?.(d)) return null;
+    const rows = dynamicRows().filter(r => (slept || !NEEDS_SEX.has(r[0])) && !ban?.has(r[0]) && !(d && VETO[r[0]]?.(d))), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
     const row = matchDynamic(text, picked, n, u);
     if (row) return asDynamic(row, n, u);
     return pool.length ? null : freeDynamic(text, n, u);
@@ -348,7 +352,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // story names a new one, so one old call can't hold the dynamic for the rest of the chat.
     const call0 = bond.mode === 'story' && !bond.fixed ? storyCall(bond, all) : null, call = call0 && call0.ago < (STORY_HOLD[bond.pace] ?? STORY_HOLD.steady) ? call0 : null;
     // A story call for a dynamic that assumes they've slept together, before they have, doesn't count (1.96).
-    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan) : null;
+    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan, axesNow) : null;
     // No flicker. A dynamic read from the meters takes over once it has won two replies running; until
     // then the last one holds and the card says what it's moving toward. Volatile switches straight away.
     let shown = meters;

@@ -109,9 +109,11 @@ export const DYNAMICS = [
     ["Jealous of everyone", d => d.os <= 60 && d.je >= 40,
         (n, u) => `${n} is jealous of anyone ${u} smiles at, and too sure it's one-sided to say why`,
         "toxic", "jealous smile other guy no right sulk one-sided", []],
-    ["Secure in them", d => d.os >= 60 && d.t >= 40 && d.r >= 40 && !(d.je >= 30),
-        (n, u) => `${n} doesn't get jealous over ${u}: lets other people look, even enjoys it, because ${n} knows exactly who ${u} goes home with`,
-        "romance", "not jealous secure confident others look admire stare goes home", []],
+    // 2.0.69: never for someone obsessed or possessive, and no longer about enjoying other people looking (that's
+    // On display, a meter of its own, and Showing them off).
+    ["Secure in them", d => d.os >= 60 && d.t >= 40 && d.r >= 40 && !(d.je >= 30) && !(d.ob >= 40) && !(d.po >= 40) && !(d.dp >= 40),
+        (n, u) => `${n} is sure of ${u}: no checking, testing or guarding, easy when other people are around, and calm about where ${u} is`,
+        "romance", "not jealous secure confident trusts sure of them calm easy", []],
     // the 1950s and 60s
     ["Father knows best", d => d.pt >= 50 && d.p >= 30,
         (n, u) => `${n} decides what's best for ${u} the way a 1950s husband or doctor would: kindly, firmly, and without asking`,
@@ -1003,7 +1005,7 @@ export const DYNAMICS = [
     ["Under the influence", d => heat(d) >= 40 && d.vo >= 40 && d.rt <= 20,
         (n, u) => `drink or drugs loosen ${n} around ${u}: hands bolder, words cruder, lines crossed that sober ${n} would never cross`,
         "heat", "drunk high wasted messy sloppy party drugs stoned", []],
-    ["Showing them off", d => heat(d) >= 50 && d.po >= 50 && !(d.ap > 20),
+    ["Showing them off", d => (d.dp >= 50 || heat(d) >= 50 && d.po >= 50) && !(d.ap > 20),
         (n, u) => `${n} claims ${u} where people can see: a hand on the hip, a kiss that's for the room, and want that doesn't care who's watching`,
         "heat", "public show off watched others see claim display", []],
     ["Comfort in bed", d => heat(d) >= 40 && d.ca >= 50 && d.gu >= 30,

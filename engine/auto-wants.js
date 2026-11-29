@@ -18,7 +18,7 @@ export const METER_WANTS = {
     rt: 'to keep their hands off {u}', sw: 'to bring {u} round to their way of seeing it', cm: 'to keep {u} in on it and quiet', uw: 'to be good enough for {u}',
     pa: 'to make {u} give up on them', ex: 'to get one straight answer out of {u}', hi: 'to take {u} back somewhere from when they were young',
     sc: 'to give something up for {u} without {u} knowing', os: 'to get proof {u} feels it too', pt: 'to make the big decisions for {u}',
-    gr: 'to make {u} feel special, and theirs alone', pl: 'to make {u} laugh until {u} can\u2019t stop', pi: 'to see {u} win something big', ts: 'to see if {u} stays when pushed',
+    gr: 'to make {u} feel special, and theirs alone', pl: 'to make {u} laugh until {u} can\u2019t stop', pi: 'to see {u} win something big', dp: 'to show {u} off where everyone can see', ts: 'to see if {u} stays when pushed',
 };
 // values: { r: 72, ob: 80, re: -65, ... } (base and extra meters together). replies: [[pos, weave]] oldest first.
 // manual: the wants already written by hand, so one that's there already isn't doubled. match(text, list) \u2192 item.

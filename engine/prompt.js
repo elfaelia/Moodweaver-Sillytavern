@@ -240,6 +240,18 @@ const STANDING_FACTS = {
     standing: /\b(money|rich|poor|secret\w*|status|reputation|name|class|power|known|rank)\b/i,
 };
 const STEAM_RULES = new Set(['prose_steam_in_character', 'prose_bed_talk']);
+// 2.0.43: how much and how well each person talks in bed, from their Dirty talk skill (or Seduction and Charm when
+// that's unset), so a smooth talker gets to be smooth and a clumsy one stays clumsy, each in their own words.
+function bedVoice(st, name) {
+    const sk = st?.skills ?? {}, mood = st?.moods ?? {};
+    const talk = sk.dirty_talk ? sk.dirty_talk : Math.round(((sk.seduction ?? 0) + (sk.charm ?? 0)) / 2 * 0.7);
+    const how = talk >= 7 ? 'a natural at it: fluent, sure and well timed, filthy, tender or commanding as the moment wants, and it works. Familiar lines are fine when they are the kind this person would use, said their way'
+        : talk >= 3 ? 'good at it: easy, says what they want and what they like about the other, and now and then misjudges it'
+        : talk <= -3 ? 'bad at it: says too little, the wrong thing or something awkward, then laughs it off, pushes on or goes quiet, and that can kill the moment or charm it'
+        : '';
+    const extra = [(sk.degradation ?? 0) >= 5 ? 'degrades the other in their own words when that is wanted' : '', (mood.perverted ?? 0) >= 41 || (mood.dirty_minded ?? 0) >= 41 ? 'says the dirty thought out loud' : ''].filter(Boolean);
+    return how || extra.length ? `${name} in bed is ${how || 'their everyday self'}${extra.length ? `, and ${extra.join(' and ')}` : ''}.` : '';
+}
 const PRIVATE_SCENE = /\b(shower\w*|bath(e|es|ed|ing|tub)?|naked|nude|undress\w*|strip\w*|bed|bedroom|sex\w*|cock|dick|penis|crotch|groin|trousers|pants|zipper|erection|hard-on|kiss\w*|moan\w*|thighs?)\b/i;
 const SIZE_SCENE = /\b(size|sized|inch(es)?|girth|measur\w*|endowed|hung|cup size|flat-chested|compar\w* (him|her|them|it|his|hers)|(small|smaller|little|tiny|big|bigger|huge|large|larger) (cock|dick|penis|prick|breasts|tits|chest))\b/i;
 // Hand size (2.0.24) goes only when hands are in play: holding, gripping, touching, fingers, a hand on someone.
@@ -353,14 +365,30 @@ const darkRow = m => DARK_CATS.has(m.category) || DARK_WRITING.has(m.id) || DARK
 // a share of the voice, so several blend in proportion. No book titles: the name and the notes place the voice, and
 // titles pulled plots and characters in.
 const BRITISH = /\b(British|English|Scottish|Irish|Welsh|Australian|New Zealand)/;
-function authorLines(authors, moods, roles = {}, locale = '') {
+// 2.0.42: three or more authors no longer blend all at once, which averaged them into no voice at all. One leads at a
+// time, with the next two as touches, and the lead moves on every LEAD_SPAN replies. Stronger authors get more turns,
+// spread out so nobody leads twice running. seed is the chat's length, so a swipe keeps the same lead.
+export const LEAD_SPAN = 10; // chat messages, about five replies
+const turnsFor = v => v >= 81 ? 3 : v >= 41 ? 2 : 1;
+export function authorTurn(authors, moods, seed) {
+    if (authors.length < 3) return null;
+    const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+    const slots = authors.flatMap(m => Array.from({ length: turnsFor(moods[m.id]) }, (_, k) => ({ m, at: (k + 0.5) / turnsFor(moods[m.id]), tie: hash(m.id) })));
+    const order = slots.sort((a, b) => a.at - b.at || a.tie - b.tie).map(x => x.m);
+    const at = block => order[((block % order.length) + order.length) % order.length];
+    const block = Math.floor((Number(seed) || 0) / LEAD_SPAN), lead = at(block), touches = [];
+    for (let i = 1; touches.length < 2 && i < order.length; i++) { const m = at(block + i); if (m !== lead && !touches.includes(m)) touches.push(m); }
+    return { lead, touches, changed: seed >= LEAD_SPAN && (Number(seed) || 0) % LEAD_SPAN < 2 && at(block - 1) !== lead };
+}
+function authorLines(authors, moods, roles = {}, locale = '', turn = null) {
     if (!authors.length) return [];
     const sorted = [...authors].sort((a, b) => moods[b.id] - moods[a.id]), sum = sorted.reduce((t, m) => t + moods[m.id], 0);
-    const share = m => sorted.length > 1 ? `, ${Math.max(5, Math.round(moods[m.id] / sum * 20) * 5)}%` : `, ${tierWord(moods[m.id])}`;
+    const share = m => turn ? '' : sorted.length > 1 ? `, ${Math.max(5, Math.round(moods[m.id] / sum * 20) * 5)}%` : `, ${tierWord(moods[m.id])}`;
     const line = m => `- ${m.label}${share(m)}: ${briefFor(m.style ?? m.cue, roles[m.id])}`;
     const groups = [['', 'Narration and dialogue:'], ['narration', 'Narration only:'], ['dialogue', 'Dialogue only:']]
         .map(([role, head]) => [head, sorted.filter(m => (roles[m.id] ?? '') === role)]).filter(([, list]) => list.length);
-    const out = [sorted.length > 1 ? 'Take inspiration from these authors, blended into one voice in every paragraph by their shares:' : 'Take inspiration from how this author writes:'];
+    const out = [turn ? 'The authors for this story and how each writes. One leads at a time and the lead changes every few replies, so the voice shifts from one stretch of the story to the next; the note near the end names who leads now:'
+        : sorted.length > 1 ? 'Take inspiration from these authors, blended into one voice in every paragraph by their shares:' : 'Take inspiration from how this author writes:'];
     for (const [head, list] of groups) out.push(...(groups.length > 1 || head !== 'Narration and dialogue:' ? [head] : []), ...list.map(line));
     // An American setting with British authors (or the other way round): their technique, the setting's English.
     const foreign = locale === 'us' ? sorted.filter(m => BRITISH.test(m.origin ?? '')) : ['uk', 'scot'].includes(locale) ? sorted.filter(m => /^American/.test(m.origin ?? '')) : [];
@@ -605,13 +633,14 @@ function composePrompt(state, name, extras = {}) {
     if (view.guide.length) guide('', ...view.guide);
     const plainStyles = styles.filter(m => !isAuthor(m)), authors = styles.filter(isAuthor);
     if (plainStyles.length) guide('', `How it's written:`, ...listLines(storyState, plainStyles, U), `These set the voice of the whole reply, first line to last.${stylePeak >= 91 ? ' An overwhelming one shapes every sentence.' : ''}`);
-    if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0]),
+    const turn = authorTurn(authors, storyState?.moods ?? {}, seed);
+    if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0], turn),
         `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: take nothing from their plots, characters or settings.${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while who they are, their era and class stay their own.' : ''}`);
     if (styles.length) guide('', `Use contractions the way people talk, in narration and dialogue.`);
     // With the guide split off, a short line here keeps the voice in force right before the reply.
     const voiceNames = styles.filter(m => storyState.moods[m.id] >= 41 && !darkRow(m)).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 4)
         .map(m => `${m.label.replace(/ \(.*\)$/, '')}${storyState.authorRole?.[m.id] ? ` for ${storyState.authorRole[m.id]}` : ''}`);
-    if (split && styles.length && (voiceNames.length || !styles.some(m => darkRow(m) && storyState.moods[m.id] >= 41))) out.push('', `Write in the voice set in the guide${voiceNames.length ? ` (${voiceNames.join(', ')})` : ''}, first line to last.`);
+    if (!turn && split && styles.length && (voiceNames.length || !styles.some(m => darkRow(m) && storyState.moods[m.id] >= 41))) out.push('', `Write in the voice set in the guide${voiceNames.length ? ` (${voiceNames.join(', ')})` : ''}, first line to last.`);
     // The highest settings get named again at the end, where they carry the most weight.
     const top = [[state, mine, n, N], [player?.state, theirs, `${u}, as ${n} reads it`, U], ...castSets.map(([st, list, nm]) => [st, list, pt(shortName(nm)), nm]), [storyState, story.filter(m => m.category !== 'craft' && !darkRow(m)), 'the story', N]]
         .map(([st, list, who, subject]) => [list.filter(m => st.moods[m.id] >= 81).map(m => `${moodName(m, subject === U ? N : U, st.moods[m.id], st, { ...people, subject }).split(':')[0]} (${tierWord(st.moods[m.id])})`), who])
@@ -654,12 +683,22 @@ function composePrompt(state, name, extras = {}) {
     // Dark, crude and explicit settings, named once more near the end so they land as instructions (1.97).
     const darkOn = story.filter(m => darkRow(m) && storyState.moods[m.id] >= 41).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 8);
     if (darkOn.length) out.push('', `On the page wherever the scene allows: ${darkOn.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);
+    // The lead author, close to the reply where it weighs most. Earlier replies in another voice pull hardest in a
+    // long chat, so a change of lead says to drop them.
+    if (turn) { const nm = m => m.label.replace(/ \(.*\)$/, ''), role = m => storyState.authorRole?.[m.id] ? ` (${storyState.authorRole[m.id]})` : '';
+        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, dialogue and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
     // Last, closest to the reply: the prose rules as full sentences, firm ones apart from lighter ones.
     const firm = rules.filter(m => storyState.moods[m.id] >= 61), light = rules.filter(m => storyState.moods[m.id] < 61);
-    if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(m => m.cue).join(' ')}`);
-    if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(m => m.cue).join(' ')}`);
+    // 2.0.44: how the character talks (profile box), close to the reply: example dialogue sits at the top of a long
+    // chat and fades, so this keeps the voice in force. It's a voice to write from, never lines to repeat.
+    const speech = String(state?.speech ?? '').trim(), lines = String(state?.speechLines ?? '').trim();
+    if (speech || lines) out.push('', `How ${n} talks, from the player: the voice to write ${n} from in every scene, bed included.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${lines ? ` Lines in this voice, for the sound only and never to reuse: ${lines.split(/\n+/).map(l => `\u201c${pt(l.trim().replace(/^["\u201c]+|["\u201d]+$/g, ''))}\u201d`).join(' ')}` : ''} Every line ${n} says is new wording in this voice.`);
+    const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
+    const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
+    if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
+    if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);
     if (firm.length || breaker.length) out.push('', `Check each sentence against ${firm.length ? 'these rules' : ''}${firm.length && breaker.length ? ' and ' : ''}${breaker.length ? 'the habits below' : ''} and rewrite any that slips.`);
     // The pattern breaker goes last of the writing notes (1.97), next to the reply, like a ban in an author's note.
     if (breaker.length) out.push('', ...breaker);

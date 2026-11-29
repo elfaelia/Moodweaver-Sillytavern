@@ -232,10 +232,17 @@ export function setBeds(beds, level = 2, energy = 3, nudge = 0) {
     targetRate = 0.38 + 0.34 * pace; // about 0.55 a second at its slowest, 1.4 at an even pace, 2.6 at its wildest
     if (!wanted.beds.some(b => LOVE_BEDS.has(b) || b === 'wet' || b === 'skin')) strokeRate = targetRate;
     if (ac && ac.state === 'running') apply();
+    else if (ac && wanted.beds.length && ac.state === 'suspended') void wake().then(apply);
 }
+// 2.0.41: a sound card left running in silence keeps the phone busy every few milliseconds, even with nothing to
+// hear, which slowed the whole of SillyTavern. Once everything has faded out it sleeps, and wakes for the next sound.
+let napTimer = 0;
+const nap = (ms = 6000) => { clearTimeout(napTimer); napTimer = setTimeout(() => { if (ac?.state === 'running' && !wanted.beds.length && !layers.size) void ac.suspend().catch(() => {}); }, ms); };
+const wake = () => { clearTimeout(napTimer); return ac && ac.state === 'suspended' ? ac.resume().catch(() => {}) : Promise.resolve(); };
 function apply() {
     if (!ac || ac.state !== 'running') return;
     const now = ac.currentTime;
+    if (!wanted.beds.length) nap(); else clearTimeout(napTimer);
     master.gain.cancelScheduledValues(now); master.gain.setTargetAtTime(wanted.beds.length ? LEVELS[wanted.level] : 0, now, 0.8);
     for (const [name, layer] of layers) if (!wanted.beds.includes(name)) { layer.gain.gain.setTargetAtTime(0, now, 0.7); setTimeout(() => { layer.stop(); }, 4000); layers.delete(name); }
     for (const name of wanted.beds) if (!layers.has(name)) { const layer = build(name); if (layer) { layer.gain.gain.value = 0; layer.gain.gain.setTargetAtTime(1, now, 1.2); layers.set(name, layer); } }
@@ -243,7 +250,10 @@ function apply() {
 
 // One-off sounds (1.81): names from SHOT_WORDS, played once each, a moment apart, over whatever is playing.
 export function oneShots(names = []) {
-    if (!ac || ac.state !== 'running' || !names.length) return;
+    if (!ac || !names.length) return;
+    if (ac.state === 'suspended') { void wake().then(() => { if (ac.state === 'running') { oneShots(names); if (!wanted.beds.length) nap(11000); } }); return; }
+    if (ac.state !== 'running') return;
+    if (!wanted.beds.length) nap(11000);
     // 2.0.32: shots made from her recordings wait (up to 2 s) for them to load the first time.
     const files = [...new Set(names.slice(0, 3).flatMap(n => SHOT_FILES[n] ?? []))]; files.forEach(sample);
     const wait = Promise.race([Promise.all(files.map(f => loading.get(f) ?? Promise.resolve())), new Promise(r => setTimeout(r, 2000))]);

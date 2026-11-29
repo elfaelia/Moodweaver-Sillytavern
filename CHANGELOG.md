@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.0.45
+
+- Feelings and traits now colour skills (data/catalogue/skill-colours.js). When a skill is already in play and the person feels something strongly (clear or more) or has a defining trait (core, or clear or more), one line says how it bends the skill: violence while seething comes out harder, faster and sloppier; violence while cold is exact; seduction from a charming predator is warmth used as a lure; bed skills while scared hold back; medicine while cruel hurts. About 60 feeling pairs across charm, mind games, bed, medicine, violence, crime, body, arts and home skills, and about 30 trait pairs (dark, warm, volatile, exacting, vain). A feeling beats a trait, since it's what's new this reply.
+- It shares the one extra line each person already had for two skills together, taking turns with it, so it never adds more than one line per person and costs nothing on replies with no skill in play. Separate from the period-lines cap.
+- The talk box is now two: How they talk (describe the voice) and Example lines (a few real lines, one per line, for the sound only and never reused). Both go near the end of the note.
+
+## 2.0.44
+
+- How they talk: a new box on the character's profile, under Pet names and Catchphrases. Describe the voice or paste a few real lines from your examples (up to 1,200 characters). It's sent every reply near the end of the note, close to the reply, because a card's example dialogue sits at the very top of a long chat and fades. Claude is told it's the voice to write from in every scene, bed included, and never lines to reuse, so each line is new wording in that voice.
+
+## 2.0.43
+
+- Bed talk in their own voice, rebuilt after research: no banned-line list any more (bans only move a habit somewhere else). Bed talk is thought through like any other dialogue: what this person wants right now, said in their own words, rhythm, era, class, job and accent, and how they sound exposed rather than in public. Speech gets shorter and rougher as it builds, the two never sound alike, lines answer what the other just did, wit is the speaker's own kind and never the narrator's, and a line that repeats the shape of an earlier one is rethought.
+- How much and how well the character talks in bed now comes from their skills: Dirty talk (or Seduction and Charm when that's unset). A natural is fluent and sure and can use familiar lines if they're their kind; a clumsy one fumbles; Degradation and a dirty mind add to it. Only for the character Claude plays, never yours.
+
+## 2.0.42
+
+- Authors: with three or more on, they no longer all blend into every paragraph (six at once averaged into no voice at all). One leads for about five replies, with the next two as touches, then the lead moves on. Stronger authors lead more often, never twice running. The reply that changes lead tells Claude to drop the voice of earlier replies, which is what holds a long chat in place. All of them stay in the guide, so nothing is lost and the cached part doesn't change. The Story tab shows who leads now and roughly when it changes.
+- Bed talk in their own voice: now also rules out the clever kind of bad dirty talk, not just the stock porn lines: narrating the act or announcing what comes next, saying who's in control or sets the pace, teasing quips about how close the other one is, and polished comebacks. Lines answer what the other person just did, pet names only if they already use them, and every spoken line in bed gets tested before the reply goes.
+
+## 2.0.41
+
+- SillyTavern's own settings no longer slow down because of Moodweaver. After every change there (presets, toggles, sliders) SillyTavern does a quiet practice run to count tokens, and Moodweaver used to build a whole fresh note for each one: about a fifth of a second on a phone with a long chat, every time. The note already in place is counted as it is now.
+- Ambience puts the sound card to sleep six seconds after the last sound fades out, and wakes it for the next one. Left running in silence, it kept the phone busy every few milliseconds, which slowed everything, typing included.
+
 ## 2.0.40
 
 - The panel now updates only what changed. Every redraw is built aside and laid over what's on screen (panel/morph.js): a tapped moon, a count, a chip change; everything else stays exactly as it was, so the phone isn't rebuilding a whole tab on each tap, and glows and slides don't restart. Checked on all fifteen pages: the result is the same as a full redraw.

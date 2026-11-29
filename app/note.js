@@ -103,7 +103,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // Every skill goes as a short names-and-levels line; the full description only when the scene calls for it.
         const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd);
-        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, skillScene0.scene, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {} }));
+        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, skillScene0.scene, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [] }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
         const dice = settings().diceOn !== false ? checkLines(skillFolk, (history.length * 7919 + (run.diceSalt ?? 0)) | 0, { player: shortName(playerName()), edge: story?.enabled ? stepOf(story, 'danger') : 1 }) : { by: {}, rolls: [] };

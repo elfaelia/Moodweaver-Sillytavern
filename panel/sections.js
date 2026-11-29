@@ -5,6 +5,7 @@ import { FEELINGS_COUNT, lastRestraint, lastSnap, listedFeelings, movePace, scen
 import { readerProfile, readerRequest, readerSubject, roughTokens, sceneStart } from '../app/reader.js';
 import { boardMeta, boardSend, bondData, bondList, chatSigns, knowledgeNow, opinionsNow, pronounsFor, secretsNow } from '../app/replies.js';
 import { effectiveChat } from '../engine/ledger.js';
+import { LEAD_SPAN, authorTurn } from '../engine/prompt.js';
 import { settings } from '../app/settings.js';
 import { cardReadBlock } from '../app/card-read.js';
 import { KEY, ctx, run, ui } from '../app/state.js';
@@ -166,7 +167,9 @@ function profileCard(state, ch) {
             <div class="mw-profile-grid">${FAVS.map(([k, label, hint]) => `<label class="mw-pf"><span>${esc(label.replace('Favourite ', ''))}</span><input type="text" data-fav="${k}" maxlength="60" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(state.favs?.[k] ?? '')}"></label>`).join('')}</div></div>
         <div class="mw-profile-voice"><span class="mw-profile-sub">Their words <small>sent every reply</small></span>
             <label class="mw-pf mw-pf-wide"><span>Pet names for ${esc(vs[1])}</span><textarea data-words="petNames" rows="2" maxlength="400" placeholder="doll, little lamb, sweetheart">${esc(state.petNames ?? '')}</textarea></label>
-            <label class="mw-pf mw-pf-wide"><span>Catchphrases <small>one per line</small></span><textarea data-words="sayings" rows="3" maxlength="400" placeholder="Now, now.&#10;You'll do as you're told, won't you?">${esc(state.sayings ?? '')}</textarea></label></div>
+            <label class="mw-pf mw-pf-wide"><span>Catchphrases <small>one per line</small></span><textarea data-words="sayings" rows="3" maxlength="400" placeholder="Now, now.&#10;You'll do as you're told, won't you?">${esc(state.sayings ?? '')}</textarea></label>
+            ${ui.who === 'char' ? `<label class="mw-pf mw-pf-wide"><span>How ${esc(shortName(subjectName()))} talks <small>sent near the end, so it holds in long chats</small></span><textarea data-words="speech" rows="4" maxlength="1200" placeholder="Short sentences, never raises their voice, art-school words, dry jokes, goes quiet when angry...">${esc(state.speech ?? '')}</textarea></label>
+            <label class="mw-pf mw-pf-wide"><span>Example lines <small>one per line, for the sound only, never reused</small></span><textarea data-words="speechLines" rows="5" maxlength="800" placeholder="A few of their real lines from different moods: calm, cold, soft.">${esc(state.speechLines ?? '')}</textarea></label>` : ''}</div>
         ${familyBlock(state)}
         ${secretBlock(state, ch, vs[1])}
         ${ui.who === 'char' ? opinionRow(ch) : ''}
@@ -335,7 +338,11 @@ function voicesBlock(state) {
     if (!on.length) return '';
     const of = role => on.filter(m => (state.authorRole?.[m.id] ?? '') === role).map(m => esc(m.label)).join(', ');
     const parts = [['Narration', of('narration')], ['Dialogue', of('dialogue')], ['Both', of('')]].filter(([, names]) => names);
-    return `<div class="mw-voices">${parts.map(([k, names]) => `<span><b>${k}:</b> ${names}</span>`).join('')}</div>`;
+    // 2.0.42: with three or more, one leads at a time; say who, and roughly when it moves on.
+    const seed = effectiveChat(ctx().chat ?? []).length, turn = authorTurn(on, state.moods, seed);
+    const left = turn ? Math.max(1, Math.ceil((LEAD_SPAN - seed % LEAD_SPAN) / 2)) : 0;
+    const lead = turn ? `<span><b>Leading now:</b> ${esc(turn.lead.label)}, with touches of ${turn.touches.map(m => esc(m.label)).join(' and ')} \u00b7 next change in about ${left} ${left === 1 ? 'reply' : 'replies'}</span>` : '';
+    return `<div class="mw-voices">${lead}${parts.map(([k, names]) => `<span><b>${k}:</b> ${names}</span>`).join('')}</div>`;
 }
 export function lastMoodRec(ch) {
     const list = ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [];

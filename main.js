@@ -122,7 +122,9 @@ function setup() {
     }
     c.eventSource.on(c.eventTypes.GENERATION_AFTER_COMMANDS, (type, _args, dryRun) => {
         if (['quiet', 'impersonate'].includes(type) && !(type === 'quiet' && run.fillIn)) { ++run.promptVersion; clearNotes(c); }
-        else if (dryRun) return syncPrompt(true);
+        // 2.0.41: a dry run is SillyTavern counting tokens, which it does after every change in its own settings. The
+        // note already in place is counted as it is; building a fresh one each time made those settings slow.
+        else if (dryRun) return;
     });
     for (const event of ['CONNECTION_PROFILE_CREATED', 'CONNECTION_PROFILE_DELETED', 'CONNECTION_PROFILE_UPDATED']) {
         if (c.eventTypes[event]) c.eventSource.on(c.eventTypes[event], () => { if (ui.panel.open) render(true); });

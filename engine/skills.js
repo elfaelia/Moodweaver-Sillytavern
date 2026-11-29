@@ -5,6 +5,8 @@
 // feelings, Mind settings, the dynamic, facts). Its level decides how attempts go. Picked skills also grow slowly with use and slip after long disuse, at their own
 // pace; a pinned one stays where it is. Pure functions; app/ does the reading.
 import { SKILL_COMBOS, SKILL_GROUPS, SKILL_MERGED } from '../data/catalogue/skills.js';
+import { FEEL_COLOURS, GROUP_KEYS, TRAIT_COLOURS, TRAIT_KINDS } from '../data/catalogue/skill-colours.js';
+import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { pronounize } from './pronouns.js';
 import { pt, sceneHas } from './util.js';
 
@@ -185,6 +187,25 @@ function comboOf(p, other, seed) {
     const text = hits[Math.abs(seed) % hits.length][2].replaceAll('{n}', p.name).replaceAll('{u}', other);
     return pronounize(text[0].toUpperCase() + text.slice(1), p.name, other);
 }
+// 2.0.45: a strong feeling (clear or more) or a defining trait (core, or clear or more) bends how a lit skill comes out.
+const GROUP_OF = Object.fromEntries(SKILL_GROUPS.flatMap((g, i) => g.rows.map(r => [r.id, GROUP_KEYS[i]])));
+const TRAIT_KIND_OF = Object.fromEntries(Object.entries(TRAIT_KINDS).flatMap(([kind, ids]) => ids.map(id => [id, kind])));
+const shortLabel = m => m.label.split('/')[0].replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase();
+function colourOf(p, seed) {
+    const moods = p.moods ?? {}, core = new Set(p.core ?? []), out = [];
+    const feelings = Object.entries(moods).filter(([id, v]) => v >= 61 && BY_ID[id]?.kind === 'mood' && sectionOf(BY_ID[id]) === 'mood').sort((a, b) => b[1] - a[1]);
+    const traits = Object.entries(moods).filter(([id, v]) => TRAIT_KIND_OF[id] && (v >= 61 || core.has(id))).sort((a, b) => Number(core.has(b[0])) - Number(core.has(a[0])) || b[1] - a[1]);
+    for (const x of p.lit.filter(k => k.level > 0)) {
+        const g = GROUP_OF[x.id]; if (!g) continue;
+        const f = feelings.find(([id]) => FEEL_COLOURS[g]?.[BY_ID[id].category]);
+        if (f) out.push(`${x.prompt} while ${shortLabel(BY_ID[f[0]])}: ${FEEL_COLOURS[g][BY_ID[f[0]].category]}`);
+        const t = traits.find(([id]) => TRAIT_COLOURS[g]?.[TRAIT_KIND_OF[id]]);
+        if (t) out.push(`${x.prompt}, being ${shortLabel(BY_ID[t[0]])}: ${TRAIT_COLOURS[g][TRAIT_KIND_OF[t[0]]]}`);
+    }
+    // A feeling outranks a trait (it's what's new this reply); among several, the reply number picks.
+    const feel = out.filter(l => / while /.test(l.split(':')[0])), pool = feel.length ? feel : out;
+    return pool.length ? pool[Math.floor(Math.abs(seed) / 2) % pool.length] : '';
+}
 // 2.0 brief: each person's skills go inside that person's paragraph (by name), as what they're good or bad at, with
 // no numbers; the scale and the rules sit once in the cached guide (SKILL_RULE). Only skills the scene calls on go.
 export const SKILL_RULE = 'Skills run from hopeless through novice and competent to master, and they decide how attempts go, the player\u2019s character\u2019s included: nobody does better than their skill because the scene needs it, and someone good at something reaches for it unasked. Below novice, they\u2019re genuinely bad at it; how it goes wrong is yours to invent each time, fitting who they are, and the other person reacts in character. Skills belong only to the people listed and compare with the player\u2019s character only between them. Anyone else is as able as they plainly are by size, strength, age, work and history: a strong or seasoned opponent resists, counters and can win, and a fight costs even the winner.';
@@ -194,8 +215,10 @@ export function skillLines(people = [], u = 'the player\u2019s character', seed 
         const good = p.lit.filter(x => x.level > 0), bad = p.lit.filter(x => x.level < 0), out = [];
         if (good.length) out.push(`Skills the scene calls on: ${good.map(x => `${pt(x.prompt)}, ${skillWord(x.level)} (${pt(x.cue)})`).join('; ')}.`);
         if (bad.length) out.push(`Bad at: ${bad.map(x => `${pt(x.prompt)}, ${skillWord(x.level)} (${pt(x.cue)})`).join('; ')}.`);
-        const combo = comboOf(p, p.name === u ? (n || u) : u, seed + i);
-        if (combo) out.push(`${pt(combo)}.`);
+        // One extra line at most: how a feeling or trait colours a skill, or two skills together, taking turns.
+        const combo = comboOf(p, p.name === u ? (n || u) : u, seed + i), colour = colourOf(p, seed + i);
+        const extra = combo && colour ? (Math.floor(seed / 2) % 2 ? combo : colour) : combo || colour;
+        if (extra) out.push(`${pt(extra[0].toUpperCase() + extra.slice(1))}.`);
         by[p.name] = out;
     });
     return by;

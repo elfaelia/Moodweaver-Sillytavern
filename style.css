@@ -1538,3 +1538,15 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-cope-watch li { padding: 6px 0; border-top: 1px solid var(--mw-line, rgba(255,255,255,.08)); }
 .mw-cope-watch li small { display: block; opacity: .7; }
 .mw-breaks { margin-top: 8px; }
+
+/* 2.0.68: Add a crime form, one field a row, big targets, 16px text so iOS doesn't zoom */
+.mw-crime-add { margin-top: 10px; border: 1px solid var(--mw-line, rgba(255,255,255,.12)); border-radius: 14px; padding: 4px 12px; }
+.mw-crime-add > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.mw-crime-add .mw-pf { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0 0 12px; }
+.mw-crime-add .mw-pf > span { font-size: 14px; opacity: .8; }
+.mw-crime-add .mw-secret-chips .mw-chip-btn { min-height: 44px; }
+.mw-crime-add select, .mw-crime-add input[type="text"] { width: 100%; box-sizing: border-box; min-height: 48px; font-size: 16px; padding: 10px 12px; border-radius: 12px; }
+.mw-crime-add select { appearance: none; -webkit-appearance: none; padding-right: 36px;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+.mw-crime-add-btn { width: 100%; min-height: 50px; margin-bottom: 12px; font-size: 16px; }

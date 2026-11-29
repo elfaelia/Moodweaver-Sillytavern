@@ -676,6 +676,15 @@ export async function onPanelClick(e) {
     // later story step can still move it.
     if (button.dataset.crimeSet) { const k = button.dataset.crimeSet, f = button.dataset.crimeField, v = button.dataset.crimeValue, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1);
         await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), [f]: f === 'gone' ? true : v, ...(f === 'state' ? { pos: at } : {}) }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    // 2.0.68: the Add a crime form writes one line in the usual shape; Remove takes your own line back out.
+    if (button.dataset.crimePick) { for (const b of button.parentElement.querySelectorAll('[data-crime-pick]')) b.setAttribute('aria-pressed', String(b === button)); return; }
+    if (button.dataset.action === 'crime-add') { const box = button.closest('.mw-crime-add'), at = f => box?.querySelector(`[data-crime-new="${f}"]`);
+        const val = f => String(at(f)?.value ?? at(f)?.querySelector('[aria-pressed="true"]')?.dataset.crimePick ?? '').replace(/[\/\n]/g, ' ').trim();
+        const what = val('what'), victim = val('victim'); if (!what && !victim) { box?.querySelector('[data-crime-new="what"]')?.focus(); return; }
+        const line = [(val('kind') === 'other' ? what || victim : `${val('kind')} ${what}`).trim(), ...(victim ? [`victim: ${victim}`] : []), val('look'), val('ends'), val('her')].join(' / ');
+        await changeState(s => { s.crimes = cleanCrimes([String(s.crimes ?? '').trim(), line].filter(Boolean).join('\n')); }); return; }
+    if (button.dataset.crimeRemove !== undefined) { const i = Number(button.dataset.crimeRemove);
+        await changeState(s => { s.crimes = cleanCrimes(String(s.crimes ?? '').split('\n').filter((_, k) => k !== i).join('\n')); }); return; }
     if (button.dataset.crimeView) { const v = button.dataset.crimeView; await changeState(s => { s.crimeView = v; }); return; }
     if (button.dataset.crimeCover) { const v = button.dataset.crimeCover; await changeState(s => { s.crimeCover = v; }); return; }
     if (button.dataset.secretSet) { const k = button.dataset.secretSet, state = button.dataset.secretState, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state, pos: at } }; }); return; }

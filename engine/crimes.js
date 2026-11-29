@@ -63,10 +63,12 @@ export function parseCrime(item) {
     const first = head.split(/\s+/)[0].toLowerCase().replace(/:$/, '');
     let kind = CRIME_KINDS.find(k => k[0] === first || k[1].toLowerCase() === first)?.[0];
     if (kind) head = head.slice(first.length).replace(/^[\s:]+/, ''); else kind = CRIME_KINDS.find(k => k[3].test(head))?.[0] ?? 'other';
-    const rest = parts.slice(1).join(' ');
-    if (kind === 'other' && wordsOf(head).length < 2) return null;
-    return { kind, what: head.slice(0, 80), look: tagOf(rest, LOOKS, LOOK_RE), ends: tagOf(rest, ENDS, ENDS_RE), her: tagOf(rest, HER, HER_RE),
-        key: secretKey(`${kind} ${head}`), words: wordsOf(`${head}`) };
+    // 2.0.68: an optional "victim: name" part (the Add a crime form writes one).
+    const vi = parts.findIndex((p, i) => i > 0 && /^victim\s*:/i.test(p)), victim = vi > 0 ? parts[vi].replace(/^victim\s*:\s*/i, '').slice(0, 60) : '';
+    const rest = parts.slice(1).filter((_, i) => i + 1 !== vi).join(' ');
+    if (kind === 'other' && wordsOf(head).length + wordsOf(victim).length < 2) return null;
+    return { kind, victim, what: [head, victim && !head.toLowerCase().includes(victim.toLowerCase()) ? victim : ''].filter(Boolean).join(', ').slice(0, 100), look: tagOf(rest, LOOKS, LOOK_RE), ends: tagOf(rest, ENDS, ENDS_RE), her: tagOf(rest, HER, HER_RE),
+        key: secretKey(`${kind} ${head}${victim ? ` ${victim}` : ''}`), words: wordsOf(`${head} ${victim}`) };
 }
 // Typed crimes, one a line.
 export const cleanCrimes = v => String(v ?? '').replace(/[<>]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 800);
@@ -84,8 +86,8 @@ export function cleanCrimeSet(v) {
 // the crime they name (most words in common); a tap made after a step wins over it.
 export function crimeList(logged = [], typed = '', set = {}) {
     const out = [], byKey = new Map();
-    const add = (c, pos, by) => { if (!c || c.step || byKey.has(c.key)) return; const x = { ...c, pos, by, state: 'hidden', stateAt: pos }; byKey.set(c.key, x); out.push(x); };
-    cleanCrimes(typed).split('\n').forEach(line => add(parseCrime(line), -1, 'you'));
+    const add = (c, pos, by, line = -1) => { if (!c || c.step || byKey.has(c.key)) return; const x = { ...c, pos, by, line, state: 'hidden', stateAt: pos }; byKey.set(c.key, x); out.push(x); };
+    cleanCrimes(typed).split('\n').forEach((line, i) => add(parseCrime(line), -1, 'you', i));
     for (const { pos, item } of logged) {
         const c = parseCrime(item); if (!c) continue;
         if (!c.step) { const was = byKey.get(c.key); if (was) { for (const k of ['look', 'ends', 'her']) if (c[k]) was[k] = c[k]; } else add(c, pos, 'story'); continue; }

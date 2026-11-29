@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.68
+
+- **Add a crime form.** The Crimes text box is gone. "＋ Add a crime" opens a form, one field a row: What kind (a picker), What happened and Victim, if any (typed), then Who would come looking, Loose ends and your character's part as big tap chips, and Add this crime. Each crime you add is its own card with the usual chips and "✕ Remove this crime". Crimes already typed in the old box still show as cards. Victims are matched for story steps too ("kidnapping Chloe suspected"). Checked at iPhone 17 width (402 px): no sideways scroll, 44–50 px targets, 16 px text so iOS doesn't zoom.
+
 ## 2.0.67
 
 - **How they see their crimes.** Crimes only weigh on someone who'd feel them. The Crimes section has "How they see crimes in general" (From who they are / Knows it's wrong / Worth it / Sees nothing wrong), and each crime's card can differ ("How they see this one"), so drug dealing can be just business while a murder still weighs. Worth it leaves a third of the stress, Sees nothing wrong none. From who they are: psychopathic, sociopathic or sadistic sees nothing wrong; fanatic, obsessive, narcissistic, delusional, fixated, mad scientist, ends-justify-the-means or pragmatic cruelty finds it worth it; dealers, con artists and the ruthlessly ambitious treat money crimes (drugs, theft, fraud, blackmail) as business. The crime list tells the story "worth it to them" or "sees nothing wrong in it" so they're written that way.

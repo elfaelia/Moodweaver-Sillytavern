@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.61
+
+- Ambience no longer reads the info board as story. Its outfit, physical state and activity lines (damp from the shower, half-hard, hands sliding) were read as if they were happening, every reply, so the bath and touching-themselves sounds kept coming back long after the scene moved on. Sounds now read only the story; the board's Location line still helps say where they are. The newest-message heat check skips the board too.
+- When the sound comes back after a pause, a lock screen or an interruption, the layers are matched to the scene first, so nothing from before plays on.
+
 ## 2.0.60
 
 - Ambience: touching themselves no longer starts from loose words. A body word and a stroking motion now have to be in the same sentence (or the next), and words with everyday meanings were taken out (tissue paper, lotion, member, the tip, the head of, ropes of). Before, "tissue paper" in one sentence and "slid" or "pace" anywhere else in a long reply was enough.

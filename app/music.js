@@ -11,6 +11,7 @@ import { GOOD_ENOUGH, MODES, MOOD_LIST, cleanTags, cueHits, describe, emptyTags,
 import { readSheet, sheetFile } from '../engine/sheet.js';
 import { readCsv, readXlsx } from '../engine/xlsx.js';
 import { shortName } from '../engine/util.js';
+import { stripBoard } from '../engine/board.js';
 import { BEATS, SCENE_WORDS, beatsIn, plainStory, radioIn, radioKind, songMention } from '../engine/scene-words.js';
 import { VENUE_BY_ID, artistMatch, fitsVenue, searchesFor, venueNow } from '../engine/venues.js';
 import { fitsMode } from '../engine/music.js';
@@ -137,7 +138,7 @@ export function sceneNow(deep = false) {
     // \u21bb Re-roll reads it too, whatever the music follows.
     if (follow === 'story' || deep) { const prevReply = chat.filter(x => x && !x.is_user && !x.is_system).at(-2); if (prevReply) texts.push({ text: prevReply.mes ?? '', weight: follow === 'story' ? 0.4 : 0.5 }); }
     if (mus.forced && mus.forced.chat !== ctx().chatId) mus.forced = null;
-    const newest = [...chat].reverse().find(x => x && !x.is_system && x.mes)?.mes ?? '';
+    const newest = stripBoard([...chat].reverse().find(x => x && !x.is_system && x.mes)?.mes ?? '');
     const snap = snapshot({ people, who, facts, dyn, under, meters, horny: Number.isFinite(live?.hornyValue) ? live.hornyValue : null, night: live?.sky?.time === 'night', replies, appear, everyone, texts, newest, force: mus.forced?.mode ?? '' });
     snap.story = follow === 'story';
     snap.name = follow === 'story' ? 'The story' : followName(follow === 'user' ? 'user' : 'char') + (follow === 'both' ? ` & ${shortName(playerName())}` : '');
@@ -347,7 +348,10 @@ async function peakMs(m, uri) {
 // ---- Ambience ----
 const OUTSIDE = new Set(['outdoors', 'rooftop_night', 'graveside', 'isolated', 'campfire', 'drive_in', 'beach', 'abandoned']);
 // The story's own words, newest first (the last few replies and your messages), for scenes with no place fact set.
-const recentStory = (n = 6) => (ctx().chat ?? []).filter(x => x && !x.is_system && x.mes).slice(-n).reverse().map(x => plainStory(x.mes));
+// 2.0.61: the info board at the top of each reply is a status summary, not the story: its outfit, physical state and
+// desire lines kept setting sounds off (and kept the bath in mind) long after the scene moved on. Sounds read the story
+// only; the board's Location line still helps say where they are (withBoard, for the place only).
+const recentStory = (n = 6, withBoard = false) => (ctx().chat ?? []).filter(x => x && !x.is_system && x.mes).slice(-n).reverse().map(x => plainStory(withBoard ? x.mes : stripBoard(x.mes)));
 // Which of these word lists the newest text matches: [id, how many messages back] for the most recent match.
 const newestHit = (list, texts) => { let best = null; for (const [id, re] of list) { const i = texts.findIndex(t => re.test(t)); if (i >= 0 && (!best || i < best[1])) best = [id, i]; } return best; };
 // 1.88.4: sex sounds only for sex happening now. A sentence that's imagined, wished, remembered or hypothetical doesn't
@@ -366,7 +370,7 @@ export function ambienceBeds(snap = mus.latest, m = music()) {
     if (!extraOn('amb', m) || mus.ambPaused) return [];
     const places = snap?.places ?? new Set(), texts = recentStory(6), beds = [];
     const near2 = realSentences(texts.slice(0, 2)), said = re => near2.some(t => re.test(t));
-    const spot = [...places].map(p => amb.PLACE_BEDS[p]).find(Boolean) ?? newestHit(amb.PLACE_WORDS, texts.slice(0, 4))?.[0];
+    const spot = [...places].map(p => amb.PLACE_BEDS[p]).find(Boolean) ?? newestHit(amb.PLACE_WORDS, recentStory(4, true))?.[0];
     const inPublic = [...places].some(p => PUBLIC_PLACES.has(p)) || PUBLIC_BEDS.has(spot);
     const sexNow = snap?.heat === 'sex' && near2.filter(t => SEX_ACT.test(t)).length >= (inPublic ? 2 : 1);
     // Warmth you can hear (wet, fingers, grinding\u2026): heat plus the words in a real sentence, never in public unless sex is happening.
@@ -450,10 +454,10 @@ function ambienceAfterReply(m) {
     mus.latest = snap; updateAmbience(snap);
     const chat = ctx().chat ?? [], last = chat.at(-1), mark = `${ctx().chatId}|${chat.length}|${last?.send_date ?? ''}|${last?.swipe_id ?? 0}`, same = `${ctx().chatId}|${chat.length}`;
     const fresh = Boolean(mus.ambMark) && !mus.ambMark.startsWith(same + '|'); mus.ambMark = mark;
-    if (fresh && !last?.is_user && !mus.ambPaused) { const said = realSentences([plainStory(last?.mes ?? '')]).join(' '); amb.oneShots(amb.SHOT_WORDS.filter(([id, re]) => re.test(said) && ((snap.heat && ['slap', 'whip'].includes(id)) ? m.ambSex !== false : m.ambPlaces !== false)).map(([id]) => id)); }
+    if (fresh && !last?.is_user && !mus.ambPaused) { const said = realSentences([plainStory(stripBoard(last?.mes ?? ''))]).join(' '); amb.oneShots(amb.SHOT_WORDS.filter(([id, re]) => re.test(said) && ((snap.heat && ['slap', 'whip'].includes(id)) ? m.ambSex !== false : m.ambPlaces !== false)).map(([id]) => id)); }
 }
 export function toggleAmbience() { mus.ambPaused = !mus.ambPaused; if (!mus.ambPaused) { amb.unlock(); mus.latest ??= sceneNow(); } updateAmbience(); changed(); }
-export function updateAmbience(snap = mus.latest) { try { const m = music(); amb.setBeds(ambienceBeds(snap, m), m.ambLevel, snap?.energy ?? 3, amb.paceNudge(recentStory(2))); } catch { /* no sound here */ } }
+export function updateAmbience(snap = mus.latest) { try { const m = music(); amb.setBeds(ambienceBeds(snap, m), m.ambLevel, snap?.energy ?? 3, amb.paceNudge(recentStory(2))); } catch (e) { console.warn('[Moodweaver] ambience', e); } }
 export const unlockSound = () => { amb.unlock(); updateAmbience(); };
 
 // ---- Playing ----

@@ -209,7 +209,7 @@ export function unlock() {
     try {
         // iPhone Safari: "ambient" mixes with Spotify playing in its own app instead of pausing it.
         try { if (globalThis.navigator?.audioSession) globalThis.navigator.audioSession.type = 'ambient'; } catch { /* older Safari */ }
-        if (!ac) { const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!AC) return false; ac = new AC(); master = ac.createGain(); master.gain.value = 0;
+        if (!ac) { const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!AC) return false; ac = new AC(); ac.addEventListener?.('statechange', () => { if (ac.state === 'running') apply(); }); master = ac.createGain(); master.gain.value = 0;
             // 1.85: a gentle limiter, so seven layers stacked at Loud never crackle.
             const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.2; const trim = ac.createGain(); trim.gain.value = 0.6; master.connect(lim).connect(trim).connect(ac.destination); }
         // Safari parks the sound as "interrupted" after a call or a locked screen; a tap brings it back.
@@ -239,7 +239,9 @@ export function setBeds(beds, level = 2, energy = 3, nudge = 0) {
 // hear, which slowed the whole of SillyTavern. Once everything has faded out it sleeps, and wakes for the next sound.
 let napTimer = 0;
 const nap = (ms = 6000) => { clearTimeout(napTimer); napTimer = setTimeout(() => { if (ac?.state === 'running' && !wanted.beds.length && !layers.size) void ac.suspend().catch(() => {}); }, ms); };
-const wake = () => { clearTimeout(napTimer); return ac && ac.state === 'suspended' ? ac.resume().catch(() => {}) : Promise.resolve(); };
+// 2.0.61: whenever the sound comes back (a one-off sound, a tap, Safari ending an interruption), the layers are brought
+// in line with what the scene wants first, so nothing from before plays on.
+const wake = () => { clearTimeout(napTimer); return ac && ac.state === 'suspended' ? ac.resume().then(apply, () => {}) : Promise.resolve(); };
 function apply() {
     if (!ac || ac.state !== 'running') return;
     const now = ac.currentTime;

@@ -384,9 +384,11 @@ export function ambienceBeds(snap = mus.latest, m = music()) {
     // 2.0.33: or a body word and a stroking motion anywhere in those messages ("pumps it from the base", "spits in his
     // palm"), so the story's own wording counts. Heat isn't needed: the two together already say what's happening.
     // 2.0.56: without heat, only the newest message counts, so it stops as soon as the story moves on.
-    const soloSents = heatNow ? near2 : realSentences(texts.slice(0, 1)), soloText = soloSents.join(' '), soloMoving = amb.MORE_WORDS.soloMove.test(soloText);
-    const soloHim = soloSents.some(t => amb.MORE_WORDS.solo.test(t)) || (soloMoving && amb.MORE_WORDS.soloHim.test(soloText));
-    const soloHer = soloSents.some(t => amb.MORE_WORDS.soloher.test(t)) || (soloMoving && amb.MORE_WORDS.soloHer.test(soloText) && !soloHim);
+    // 2.0.60: a body word and a motion count only together, in one sentence or the one after it.
+    const soloSents = heatNow ? near2 : realSentences(texts.slice(0, 1)), W = amb.MORE_WORDS;
+    const pairUp = body => soloSents.some((t, i) => { const two = `${t} ${soloSents[i + 1] ?? ''}`; return body.test(t) ? W.soloMove.test(two) : W.soloMove.test(t) && body.test(soloSents[i + 1] ?? ''); });
+    const soloHim = soloSents.some(t => W.solo.test(t)) || pairUp(W.soloHim);
+    const soloHer = soloSents.some(t => W.soloher.test(t)) || (pairUp(W.soloHer) && !soloHim);
     if ((heatNow || !inPublic) && soloHer) beds.unshift('soloher');
     if ((heatNow || !inPublic) && soloHim) beds.unshift('solo');
     // 2.0.36: in the bath or shower, the bathtub take instead; oral with its own layer when the last 2 messages name it.

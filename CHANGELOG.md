@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.60
+
+- Ambience: touching themselves no longer starts from loose words. A body word and a stroking motion now have to be in the same sentence (or the next), and words with everyday meanings were taken out (tissue paper, lotion, member, the tip, the head of, ropes of). Before, "tissue paper" in one sentence and "slid" or "pace" anywhere else in a long reply was enough.
+
 ## 2.0.59
 
 - Trait combos take turns: the scheduled one is picked from all their pairings (up to six now, was three), stronger ones more often, so long-standing traits don't send the same line each time. Ones the scene touches still go first.

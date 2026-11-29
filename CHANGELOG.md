@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.63
+
+- Coping, under Healthy, Middling and Unhealthy headings. 21 ways now come in more than one version, each written its own way for the story and easing stress like its heading: photography, drawing or painting, music, writing, exercise, sleep, routine and more can be unhealthy; sex is middling by default with a healthy and an unhealthy version; drinking, smoking, fighting and spending have a middling one. Picking one version swaps out the other.
+- Music and art are separate now, and 12 new ways: photography, writing it down, reading, animals, breathing and stillness, cooking or baking, flirting, going out, cleaning, lists and plans, getting even and stealing.
+
+## 2.0.62
+
+- Settings › Combos has every amount: trait combos, traits bending the dynamic (new, 1-3), dynamic combos (new, 1-3), turn-on combos (new, 1-3) and period lines (same setting as the Period tab).
+- Settings › Turn-ons › Turn-ons in each reminder: 1-5 or all, picked at random each reminder (was always two). Ones that fit the moment still go as well.
+- Settings › Pins: Unpin the character (with the Bonds meters and board) or Unpin you, as well as Unpin everything.
+- Wants from the meters and story-suggested wants have switches in Settings › Feelings and people. A ✕ on each want from the meters takes it away for good in this chat (with a way to bring them back). Wants that go against who someone is never come up: a secretive person or a liar never longs to tell all or bare their worst; a psychopath never longs to make amends.
+- Stress fits who they are. Keeping secrets doesn't strain a secretive person or a good liar (Lying or Masking emotions 5+): fear of being found out doesn't count, being suspected costs nothing and being found out half. The same for violence (killers, sadists, fighters), guilt (psychopaths, the cold-blooded), using people (manipulators, con artists), casual sex (womanisers), ruthless ambition and control. The story is told these are no strain for them.
+- Mind › How they cope is plainly a drop-down now: its own gold-edged card with a round chevron that turns when open.
+- Traits › Shows looks and scrolls like Traits › Is: the act as chips in the top card, then folding groups that only draw their rows when opened. Searching opens the groups with a match.
+
 ## 2.0.61
 
 - Ambience no longer reads the info board as story. Its outfit, physical state and activity lines (damp from the shower, half-hard, hands sliding) were read as if they were happening, every reply, so the bath and touching-themselves sounds kept coming back long after the scene moved on. Sounds now read only the story; the board's Location line still helps say where they are. The newest-message heat check skips the board too.

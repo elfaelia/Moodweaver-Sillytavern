@@ -137,11 +137,10 @@ CORE_BENDS.push(
     [['ends_justify_means', 'social_darwinist', 'research_absolutism'], d => ['power', 'clinic', 'mind', 'captor', 'obsess'].includes(d.group),
         (n, u) => `${n} can justify anything done to ${u} if it serves the goal, and believes it`],
 );
-export function coreLink(core = [], dynamic, lead, n, u, seed = 0) {
-    if (!dynamic || !core.length) return '';
-    // 2.0.59: when several bends fit, they take turns by reply number.
-    const hits = CORE_BENDS.filter(([ids, test]) => ids.some(id => core.includes(id)) && test(dynamic, lead)), hit = hits[Math.abs(seed) % (hits.length || 1)];
-    return hit ? hit[2](n, u, dynamic.name.toLowerCase()) : '';
+export function coreLinks(core = [], dynamic, lead, n, u, seed = 0, cap = 1) {
+    if (!dynamic || !core.length) return [];
+    const hits = CORE_BENDS.filter(([ids, test]) => ids.some(id => core.includes(id)) && test(dynamic, lead)), at = Math.abs(seed) % (hits.length || 1);
+    return [...hits.slice(at), ...hits.slice(0, at)].slice(0, cap).map(h => h[2](n, u, dynamic.name.toLowerCase()));
 }
 
 // A tie a long-running dynamic implies, offered once on the Bonds card. Never set on its own: you tap it or not,

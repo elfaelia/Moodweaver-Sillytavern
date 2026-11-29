@@ -5,6 +5,7 @@ import { CATEGORIES, MOODS, isAuthor, sectionOf } from '../data/catalogue.js';
 import { MASK_MAX, cleanMask } from '../engine/state.js';
 import { escapeHtml as esc } from '../engine/util.js';
 import { ui } from '../app/state.js';
+import { fillLazy } from './render.js';
 
 const TRAITS = MOODS.filter(m => sectionOf(m) === 'trait' && !isAuthor(m));
 const GROUPS = CATEGORIES.filter(([id]) => TRAITS.some(m => m.category === id));
@@ -28,30 +29,35 @@ export function faceSwitch(state) {
         <button type="button" data-face="shows" aria-pressed="${face === 'shows'}">\u25d1 Shows<small>the act</small></button></div>${strip}</div>`;
 }
 
+// 2.0.62: laid out like the Is side, so it scrolls and responds the same: the act as chips in the hero card, then
+// one folding group per kind of trait, drawn only when opened. Tapping a row puts it on the act or takes it off.
 export function maskView(state) {
     const mask = cleanMask(state.mask), on = new Set(mask.ids), at = holdAt(mask.hold), full = mask.ids.length >= MASK_MAX;
     const chips = mask.ids.map(id => TRAITS.find(m => m.id === id)).filter(Boolean)
-        .map(m => `<button type="button" class="mw-mask-chip" data-mask-toggle="${m.id}" style="--mw-accent:${m.color}" aria-label="Take ${esc(m.label)} off the act">${esc(m.label)}<i aria-hidden="true">\u2715</i></button>`).join('');
+        .map(m => `<span class="mw-chip-wrap"><span class="mw-chip" style="--mw-accent:${m.color}">${esc(m.label)}</span><button type="button" class="mw-chip-x" data-mask-toggle="${m.id}" aria-label="Take ${esc(m.label)} off the act" title="Take ${esc(m.label)} off the act">\u2715</button></span>`).join('');
     const hold = `<div class="mw-dial-one"><div class="mw-dial-head"><b>How well the act holds</b><small>${HOLDS[at][2]}</small></div>
         <div class="mw-dial-row" role="radiogroup" aria-label="How well the act holds" style="--mw-steps:3">${HOLDS.map(([v, label], i) => `<button type="button" role="radio" data-mask-hold="${v}" aria-checked="${i === at}" class="${i === at ? 'is-on' : ''}">${label}</button>`).join('')}</div></div>`;
-    const rows = GROUPS.map(([id, name, icon]) => {
-        const list = TRAITS.filter(m => m.category === id);
-        return `<div class="mw-mask-group"><h5 class="mw-subhead">${icon} ${esc(name)}</h5>${list.map(m => `<button type="button" class="mw-pick-row mw-mask-row" data-mask-toggle="${m.id}" data-mask-words="${esc(low(`${m.label} ${m.cue ?? ''}`))}" aria-pressed="${on.has(m.id)}" ${!on.has(m.id) && full ? 'disabled' : ''}><b>${on.has(m.id) ? '\u2713 ' : ''}${esc(m.label)}</b>${m.cue ? `<small>${esc(m.cue)}</small>` : ''}</button>`).join('')}</div>`;
+    const row = m => `<button type="button" class="mw-pick-row mw-mask-row" data-mask-toggle="${m.id}" data-mask-words="${esc(low(`${m.label} ${m.cue ?? ''}`))}" aria-pressed="${on.has(m.id)}" ${!on.has(m.id) && full ? 'disabled' : ''}><b>${on.has(m.id) ? '\u2713 ' : ''}${esc(m.label)}</b>${m.cue ? `<small>${esc(m.cue)}</small>` : ''}</button>`;
+    const groups = GROUPS.map(([id, name, icon, color]) => {
+        const list = TRAITS.filter(m => m.category === id), n = list.filter(m => on.has(m.id)).length, key = `mask-${id}`;
+        ui.lazyBodies?.set(key, () => list.map(row).join(''));
+        return `<details data-mask-group="${key}" class="mw-mask-group" style="--mw-accent:${color}"><summary><span class="mw-category-icon">${icon}</span><span>${esc(name)}</span><small>${n ? `${n} on` : list.length}</small></summary><div class="mw-category-body" data-lazy="${key}" data-count="${list.length}"></div></details>`;
     }).join('');
-    return `<section class="mw-mask">
-        <p class="mw-explainer">What they show the world on purpose. The real traits stay on Is, underneath, and drive what they want and do; the act is how they hide it.</p>
-        <div class="mw-mask-chips">${chips || '<p class="mw-dyn-empty">No act yet. Pick up to six traits below.</p>'}</div>
-        ${hold}
-        <input type="search" data-mask-find placeholder="Find a trait (warm, humble, calm\u2026)" aria-label="Find a trait for the act" autocomplete="off">
-        <div class="mw-mask-list">${rows}</div></section>`;
+    return `<div class="mw-summary mw-hero" data-chapter="trait"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">The act<span>${mask.ids.length} of ${MASK_MAX}</span></div>
+        <div class="mw-chips">${chips || '<p class="mw-hero-empty">No act yet. Open a group below and tap up to six traits they show the world.</p>'}</div></div>
+    <p class="mw-explainer">What they show the world on purpose. The real traits stay on Is, underneath, and drive what they want and do; the act is how they hide it.</p>
+    <section class="mw-mask">${hold}</section>
+    <div class="mw-tools"><input class="mw-search" type="search" data-mask-find placeholder="Find a trait (warm, humble, calm\u2026)" aria-label="Find a trait for the act" autocomplete="off"></div>
+    <div class="mw-categories mw-mask-list">${groups}</div>`;
 }
 
-// The search box hides rows that don't match, and groups left empty.
+// The search box opens the groups with a match (drawing their rows) and hides the rest; empty, it folds them again.
 export function filterMask(panel, query) {
     const q = low(query).trim();
-    panel.querySelectorAll('.mw-mask-group').forEach(g => {
+    panel.querySelectorAll('details.mw-mask-group').forEach(g => {
+        if (q) fillLazy(g);
         let hits = 0;
         g.querySelectorAll('[data-mask-words]').forEach(r => { const show = !q || r.dataset.maskWords.includes(q); r.hidden = !show; if (show) hits++; });
-        g.hidden = !hits;
+        g.hidden = Boolean(q) && !hits; if (q) g.open = hits > 0;
     });
 }

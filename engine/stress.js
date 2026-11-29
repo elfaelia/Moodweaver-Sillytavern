@@ -28,49 +28,107 @@ export function stressRate(st) {
     return clamp(1 + 0.2 * fast - 0.25 * slow, 0.5, 1.6);
 }
 
+// 2.0.62: what comes easy to someone isn't strain. Keeping a secret doesn't weigh on a secretive person or a good liar,
+// a killer doesn't sweat the violence, a psychopath feels no guilt. Each row: [what, traits or moods (41+ or starred),
+// skills (5+), feelings that then don't count as strain, secrets: true when keeping secrets is part of it].
+export const EASY = [
+    ['keeping secrets, lying and hiding things', ['secretive', 'deceitful', 'compulsive_liar', 'two_faced', 'manipulator', 'con_artist', 'cunning', 'mask_of_sanity', 'believes_own_lies', 'cold_calculator', 'drug_dealer'],
+        ['lying', 'masking_emotions'], ['fear_of_being_found_out', 'lying', 'hiding_evidence', 'false_persona', 'covering_for_them', 'plausible_deniability', 'confessing_to_no_one'], true],
+    ['violence and hurting people', ['cold_blooded', 'pragmatic_cruelty', 'serial_killer', 'vigilante_killer', 'yuppie_killer', 'soft_spoken_sadist', 'sadistic_personality', 'psychopathic', 'sociopathic', 'violent'],
+        ['violence', 'knife_fighting'], []],
+    ['guilt and shame over what they do to others', ['psychopathic', 'sociopathic', 'sociopathic_label', 'sexual_psychopath', 'cold_blooded', 'mask_of_sanity', 'serial_killer', 'yuppie_killer', 'pragmatic_cruelty'], [], ['guilty', 'guilt_sick', 'ashamed']],
+    ['using and manipulating people', ['manipulator', 'con_artist', 'cold_calculator', 'cold_reader', 'two_faced'], [], []],
+    ['casual sex and flirting with others', ['womaniser', 'slutty'], [], []],
+    ['ruthless choices to get ahead', ['ruthless_ambition', 'cold_calculator', 'pragmatic_cruelty'], [], []],
+    ['control and keeping people in line', ['controlling', 'dominant'], [], []],
+];
+// The rows that fit this person: { what: [...], feelings: Set, secrets }.
+export function easyFor(st) {
+    const core = new Set(st?.core ?? []), has = id => (st?.moods?.[id] ?? 0) >= 41 || (core.has(id) && (st?.moods?.[id] ?? 0) > 0);
+    const skill = id => (Number(st?.skills?.[id]) || 0) >= 5, rows = EASY.filter(([, t, k]) => t.some(has) || k.some(skill));
+    return { what: rows.map(r => r[0]), feelings: new Set(rows.flatMap(r => r[3])), secrets: rows.some(r => r[4]) };
+}
+
 // Ways of coping (2.0.3): up to six (2.0.6) picked per person on the Stress card, or the one their traits suggest.
 // When a reply shows them coping their own way, stress comes down (less each time in a row), and that act is
 // never counted as strain. [id, label, how it shows, traits that suggest it].
-export const COPES = [
+// 2.0.62: some ways can be healthy for one person and unhealthy for another (art for one photographer is how they
+// breathe, for another a way to own and control people). A row's alts give the other versions, each with its own way
+// it shows; they're picked under that heading as "id:kind" and ease stress like that kind. One version per way.
+// [id, label, kind, how, traits that suggest it, { other kind: how }].
+const COPE_ROWS = [
     // Healthier: ease it a little each time, and keep working.
-    ['exercise', 'Exercise', 'h', 'runs, lifts or trains until the body is too tired to think', ['disciplined']],
-    ['art', 'Music or art', 'h', 'loses themself in music, drawing or writing', ['creative', 'artistic']],
+    ['exercise', 'Exercise', 'h', 'runs, lifts or trains until the body is too tired to think', ['disciplined'],
+        { u: 'trains through pain and injury, punishing the body until there\u2019s nothing left to feel' }],
+    ['art', 'Drawing or painting', 'h', 'loses themself in drawing or painting', ['artistic'],
+        { u: 'pours it into dark, obsessive work for hours, and treats people as material for it' }],
+    ['music', 'Music', 'h', 'plays, sings or listens until it settles', ['creative'],
+        { u: 'plays the same songs on a loop for hours, sinking further into the feeling instead of out of it' }],
+    ['photography', 'Photography', 'h', 'takes pictures of whatever is around until the world feels manageable', [],
+        { u: 'photographs people to own the moment and control how they\u2019re seen, more fixated the worse it gets' }],
+    ['writing', 'Writing it down', 'h', 'writes it out in a journal or letters never sent', [],
+        { u: 'writes the same spiral over and over, picking at it until it hurts more' }],
+    ['reading', 'Reading', 'h', 'disappears into a book until the world is far away', ['bookish']],
     ['talk', 'Talking it out', 'h', 'talks to someone they trust until it eases', ['open', 'extroverted']],
     ['crying', 'Crying it out', 'h', 'lets it out in tears somewhere private, then breathes again', ['sensitive']],
-    ['sleep', 'Sleep', 'h', 'sleeps it off', []],
+    ['sleep', 'Sleep', 'h', 'sleeps it off', [], { u: 'sleeps for most of the day to avoid being awake' }],
     ['outdoors', 'Walks and fresh air', 'h', 'walks for miles or sits outside until it settles', []],
+    ['animals', 'Animals', 'h', 'spends time with an animal, a pet or a horse, until it settles', []],
+    ['meditation', 'Breathing and stillness', 'h', 'sits still and breathes, slow, until it passes', []],
     ['faith', 'Faith', 'h', 'prays or sits somewhere quiet and holy until it settles', ['spiritual']],
-    ['routine', 'Routine', 'h', 'leans on routine: the same small tasks, done properly, one after another', []],
+    ['routine', 'Routine', 'h', 'leans on routine: the same small tasks, done properly, one after another', [],
+        { u: 'needs rituals done exactly right, and starts again from the top if one goes wrong' }],
     ['hands', 'Working with their hands', 'h', 'fixes, cleans, cooks or builds something until their hands are steady', []],
+    ['cooking', 'Cooking or baking', 'h', 'cooks or bakes something slow, for themself or someone else', [],
+        { m: 'cooks far too much for everyone and won\u2019t sit down to eat it' }],
     ['humour', 'Humour', 'h', 'finds the joke in it and shares it', ['funny', 'witty']],
-    // Mixed: work well enough, but lean on them too hard and they cost something.
-    ['sex', 'Sex', 'm', 'goes looking for sex or someone\u2019s attention to feel in charge again', ['womaniser', 'sim_flirty']],
-    ['work', 'Work', 'm', 'buries themself in work and stays late', ['workaholic']],
+    // Middling: work well enough, but lean on them too hard and they cost something.
+    ['sex', 'Sex', 'm', 'goes looking for sex or someone\u2019s attention to feel in charge again', ['womaniser', 'sim_flirty'],
+        { h: 'reaches for closeness and sex with someone they trust, and comes back steadier', u: 'uses sex to disappear: with strangers or too much, and feels emptier after' }],
+    ['flirting', 'Flirting', 'm', 'flirts with whoever is near to feel wanted again', []],
+    ['partying', 'Going out', 'm', 'goes out and loses themself in a crowd, music and noise', [],
+        { u: 'parties for days, chasing the next night so this one never has to end' }],
+    ['work', 'Work', 'm', 'buries themself in work and stays late', ['workaholic'],
+        { u: 'works until they collapse, and treats rest as failure' }],
     ['distraction', 'Distraction', 'm', 'keeps busy with anything but the problem: TV, games, errands, noise', []],
-    ['alone', 'Withdrawing', 'm', 'disappears for hours and comes back quieter', ['lone_wolf', 'withdrawn', 'introverted']],
-    ['control', 'Control', 'm', 'tightens control: rules, order, routine and people put where they belong', ['controlling', 'perfectionist', 'ocd', 'uptight', 'stiff']],
-    ['caring', 'Looking after others', 'm', 'fusses over everyone else so they don\u2019t have to look at themself', ['soft_hearted', 'caretaker', 'people_pleaser']],
+    ['cleaning', 'Cleaning', 'm', 'cleans and tidies until everything is in its place', [],
+        { u: 'scrubs and orders compulsively, and can\u2019t stop until it\u2019s perfect' }],
+    ['planning', 'Lists and plans', 'm', 'makes lists and plans for everything that could happen', []],
+    ['alone', 'Withdrawing', 'm', 'disappears for hours and comes back quieter', ['lone_wolf', 'withdrawn', 'introverted'],
+        { u: 'cuts everyone off for days and lets calls ring out' }],
+    ['control', 'Control', 'm', 'tightens control: rules, order, routine and people put where they belong', ['controlling', 'perfectionist', 'ocd', 'uptight', 'stiff'],
+        { u: 'controls everything and everyone around them, harder the more it slips' }],
+    ['caring', 'Looking after others', 'm', 'fusses over everyone else so they don\u2019t have to look at themself', ['soft_hearted', 'caretaker', 'people_pleaser'],
+        { u: 'lives for someone else\u2019s needs until nothing of their own is left' }],
     ['deflecting', 'Joking it away', 'm', 'jokes it away, louder the worse it gets', []],
     ['appearances', 'Keeping up appearances', 'm', 'polishes the surface until nothing is allowed to show', ['keeps_up_appearances', 'repressed']],
     ['comfort_food', 'Comfort eating', 'm', 'eats something rich and sweet, more than they meant to', []],
-    ['driving', 'Driving', 'm', 'drives fast with nowhere to go', []],
+    ['driving', 'Driving', 'm', 'drives fast with nowhere to go', [], { u: 'drives far too fast or drunk, daring the road to do something' }],
     ['penance', 'Penance', 'm', 'prays harder, judges harder, and punishes their own wanting', ['devout', 'puritanical', 'fanatic']],
     // Unhealthy: ease it fast, then cost them: it comes back worse once it wears off.
-    ['drink', 'Drinking', 'u', 'drinks more than usual, and earlier in the day', ['alcoholic']],
+    ['drink', 'Drinking', 'u', 'drinks more than usual, and earlier in the day', ['alcoholic'], { m: 'has a drink or two to take the edge off, and stops there' }],
     ['drugs', 'Substance abuse', 'u', 'uses to take the edge off', ['substance_abuser', 'addictive_personality']],
-    ['smoke', 'Smoking', 'u', 'chain-smokes and paces', ['smoker']],
+    ['smoke', 'Smoking', 'u', 'chain-smokes and paces', ['smoker'], { m: 'steps outside for a cigarette and a minute alone' }],
     ['avoidance', 'Avoidance', 'u', 'won\u2019t think about it, talk about it or go near anything that touches it', ['avoidant_attachment', 'in_denial']],
     ['numbing', 'Shutting down', 'u', 'goes numb and far away, and lets things happen around them', ['dissociative']],
-    ['fight', 'Fighting', 'u', 'picks a fight or hits something until it\u2019s out of them', ['hot_headed', 'volatile', 'violent', 'explosive_rage']],
+    ['fight', 'Fighting', 'u', 'picks a fight or hits something until it\u2019s out of them', ['hot_headed', 'volatile', 'violent', 'explosive_rage'],
+        { m: 'hits a heavy bag or sparring partner until it\u2019s out of them' }],
     ['lashing', 'Lashing out', 'u', 'snaps at whoever is closest and says the cruel thing first', ['bitter', 'spiteful']],
     ['cruelty', 'Cruelty', 'u', 'takes it out on someone who can\u2019t fight back, and feels calmer after', ['sadistic_personality', 'psychopathic', 'sociopathic']],
+    ['revenge', 'Getting even', 'u', 'plots how to get even, and feels better only once someone pays', ['vengeful', 'spiteful']],
     ['reckless', 'Reckless thrills', 'u', 'does something reckless just to feel something else', ['death_wish', 'thrill_seeker']],
+    ['stealing', 'Stealing', 'u', 'steals small things for the rush and the sense of getting away with it', []],
     ['gambling', 'Gambling', 'u', 'bets money they can\u2019t lose, chasing the rush', ['gambling_compulsion']],
-    ['spending', 'Spending', 'u', 'spends money they shouldn\u2019t on things they don\u2019t need', ['materialistic']],
+    ['spending', 'Spending', 'u', 'spends money they shouldn\u2019t on things they don\u2019t need', ['materialistic'], { m: 'buys themself something small and nice' }],
     ['bingeing', 'Bingeing or starving', 'u', 'eats until they feel sick, or nothing at all', ['binge_eater', 'bulimic', 'anorexic']],
     ['self_harm', 'Hurting themself', 'u', 'hurts themself where nobody will see, to feel something they can control', []],
-].map(([id, label, kind, how, traits]) => ({ id, label, kind, how, traits }));
+];
+export const COPE_KIND = { h: 'healthy', m: 'middling', u: 'unhealthy' };
+export const COPES = COPE_ROWS.flatMap(([id, label, kind, how, traits, alts = {}]) => [{ id, label, kind, how, traits, base: id },
+    ...Object.entries(alts).map(([k, h]) => ({ id: `${id}:${k}`, label, kind: k, how: h, traits: [], base: id, alt: true }))]);
 const COPE_BY = Object.fromEntries(COPES.map(c => [c.id, c]));
+// A way's name with which version it is, when it isn't the usual one ("Photography (unhealthy)").
+export const copeName = id => { const c = COPE_BY[id]; return c ? `${c.label}${c.alt ? ` (${COPE_KIND[c.kind]})` : ''}` : ''; };
 // Up to six picked (2.0.6). All of them go as short names on the hidden line every reply; the full "how" goes only
 // while stress shows, and then three at most: the ones not used last first, taking turns reply to reply.
 export const COPE_MAX = 6, COPE_SENT = 3;
@@ -80,7 +138,7 @@ export function copesOf(st) {
     const picked = (Array.isArray(st?.copes) ? st.copes : []).filter(id => COPE_BY[id]).slice(0, COPE_MAX);
     if (picked.length) return { ids: picked, auto: false };
     let best = null, bestV = 0;
-    for (const c of COPES) for (const id of c.traits) { const v = st?.moods?.[id] ?? 0; if (v > bestV) { best = c.id; bestV = v; } }
+    for (const c of COPES) if (!c.alt) for (const id of c.traits) { const v = st?.moods?.[id] ?? 0; if (v > bestV) { best = c.id; bestV = v; } }
     return { ids: best ? [best] : [], auto: true };
 }
 export function copingOf(st, last = '', turn = 0) {
@@ -100,8 +158,9 @@ export const copeLabels = st => copesOf(st).ids.map(id => COPE_BY[id].label.toLo
 const COPE_EASE = { h: [6, 6, 5, 5], m: [8, 6, 5, 4], u: [12, 12, 12, 12] }, SPARK_BONUS = 2;
 // The way named after "coped" on the hidden line, else their first.
 export function copeUsed(st, said) {
-    const t = String(said ?? '').toLowerCase(), { ids } = copesOf(st);
-    const hit = COPES.find(c => t.includes(c.label.toLowerCase()) || t.includes(c.id.replace('_', ' ')));
+    const t = String(said ?? '').toLowerCase(), { ids } = copesOf(st), said_ = c => t.includes(c.label.toLowerCase()) || t.includes(c.base.replace('_', ' '));
+    // Their own pick first, so the version they chose (healthy or unhealthy) is the one that counts.
+    const hit = ids.map(id => COPE_BY[id]).find(c => c && said_(c)) ?? COPES.find(c => !c.alt && said_(c));
     return hit ?? COPE_BY[ids[0]] ?? null;
 }
 
@@ -135,7 +194,7 @@ function breakOf(st, families) {
 // rose, with their step], needs: { hunger: 10, ... }, release }. from: ignore entries before this chat position
 // ("Let it go" on the panel). Returns where stress stands now and whether a break is happening.
 export function computeStress(entries = [], st = {}, from = -1) {
-    const rate = stressRate(st), families = {};
+    const rate = stressRate(st), families = {}, easy = easyFor(st);
     let v = 0, lastBreak = null, cooldown = 0, streak = 0, lastWay = null, seen = new Set();
     const trail = [], helped = [];
     for (const e of entries) {
@@ -143,7 +202,7 @@ export function computeStress(entries = [], st = {}, from = -1) {
         if (lastBreak && lastBreak.at === trail.length - 1) v = Math.min(v, AFTER_BREAK);
         let feel = 0, ease = 0;
         for (const [id, step] of e.rose ?? []) {
-            const m = BY_ID[id]; if (!m) continue;
+            const m = BY_ID[id]; if (!m || easy.feelings.has(id)) continue;
             if (STRAIN_HARD.has(id)) feel += 2; else if (STRAIN_FAMILIES.has(m.category) && step >= 5) feel += 1;
             if (RELIEF_HARD.has(id)) ease += 2; else if (RELIEF_FAMILIES.has(m.category) && step >= 5) ease += 1;
             if (STRAIN_FAMILIES.has(m.category)) families[m.category] = (families[m.category] ?? 0) * 0.8 + step;

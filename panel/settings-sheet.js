@@ -7,7 +7,8 @@ import { settings } from '../app/settings.js';
 import { KEY, ctx, ui } from '../app/state.js';
 import { cleanBoardMeta } from '../engine/board.js';
 import { METERS, cleanBond, setMeter } from '../engine/bond.js';
-import { escapeHtml as esc } from '../engine/util.js';
+import { escapeHtml as esc, shortName } from '../engine/util.js';
+import { ERA_LINE_CHOICES } from '../engine/period.js';
 import { CATEGORIES } from '../data/catalogue.js';
 import { freshState } from '../engine/state.js';
 import { changeState, render } from './render.js';
@@ -58,20 +59,27 @@ export function settingsView(state) {
             ${sw('data-setting-bool="factsWhenRelevant"', on('factsWhenRelevant'), 'Who-they-are facts only when the scene touches them', 'Looks, style, voice, job and past. Saves tokens when the card already says it.')}
             ${sw('data-setting-bool="traitFocus"', on('traitFocus'), 'Traits in focus', 'Three in full each reply, the rest as names in the background.')}
             ${sw('data-setting-bool="diceOn"', on('diceOn'), 'Dice checks for skills in play')}
+            ${sw('data-setting-bool="autoWants"', yes('autoWants'), 'Wants from the meters', 'When a Bonds meter runs strong, they want what follows from it. \u2715 on the Wants tab takes one away for good.')}
+            ${sw('data-setting-bool="wantSuggest"', on('wantSuggest'), 'Let the story suggest new wants', 'Offered as chips on the Wants tab; nothing is added until you tap one.')}
             ${sw('data-setting-bool="arcOffers"', on('arcOffers'), 'Offer arcs the story starts', 'A chip on Scene when the story begins a slow burn, a corruption and so on.')}`)}
         ${card('combos', '\u2726', '#f0c987', 'Combos', `${combosOn} of 5 on`, `
             <p class="mw-fine">Every kind of combo in one place: two things that together make something more than either alone. Each is one short line at most, so they stay light on tokens.</p>
             ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos: how their natures fit', 'Their traits against yours (a gentleman and a wild thing, a liar and a truth-teller). Shown on Bonds as By nature. Sent when the scene touches it, or every sixth reply.')}
             ${choice('traitCombos', 'Which traits make combos', [['all', 'All clear traits'], ['starred', 'Starred only']], 'All clear traits: any trait at the second moon or above can pair up, and a strong unstarred one can bend the dynamic when no starred one does. Starred only: just the starred ones.')}
-            ${choice('natureCap', 'Trait combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'The strongest go first. More only go when the scene touches them.')}
+            ${choice('natureCap', 'Trait combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'Picked at random from all their pairings, stronger ones more often. More than one only go when the scene touches them.')}
+            ${choice('bendCap', 'Traits bending the dynamic, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'A trait (starred first) colouring the dynamic they\u2019re in. When more fit, they take turns.')}
             ${choice('moodClash', 'When their moods meet', [['off', 'Off'], ['sometimes', 'Now and then'], ['often', 'Often']], 'Mood combos: your strongest mood against theirs, whether it fits, leads or rubs. Shown on Bonds as Right now. Traits never count.')}
+            ${choice('layerCap', 'Dynamic combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']])}
             ${sw('data-setting-bool="layerCombos"', on('layerCombos'), 'Dynamic combos', 'Who they are to each other, the dynamic now and underneath, and their natures lining up into one story (a professor who is also a lover). Sent as \u201ctogether, \u2026\u201d.')}
             ${sw('data-setting-bool="skillCombos"', on('skillCombos'), 'Skill combos', 'Two skills in play at once, as one line.')}
-            ${sw('data-setting-bool="combosOn"', on('combosOn'), 'Turn-on combos', 'Two turn-ons at once fire a bigger effect. Also on the Wants tab.')}`)}
+            ${sw('data-setting-bool="combosOn"', on('combosOn'), 'Turn-on combos', 'Two turn-ons at once fire a bigger effect. Also on the Wants tab.')}
+            ${choice('turnComboCap', 'Turn-on combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']])}
+            ${choice('eraLines', 'Period lines a reply, at most', ERA_LINE_CHOICES.map(v => [String(v), String(v)]), 'The same setting as on the Period tab. When more apply, they take turns.')}`)}
         ${card('turns', '\u21cb', '#e7a6c4', 'Turn-ons', ({ fit: 'Sent when they fit the moment', heat: 'Sent only in intimate scenes', all: 'Sent every reply' })[settings().turnsSend] ?? '', `
             ${choice('turnsSend', 'When they\u2019re sent', [['fit', 'When they fit'], ['heat', 'Intimate only'], ['all', 'Always']])}
             <p class="mw-fine">Turn-ons always stay on and saved; this only changes when they go into the note. <b>When they fit:</b> all of them in an intimate scene, otherwise only ones the scene touches.</p>
             ${choice('turnsEvery', 'A reminder every few replies', [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [8, '8'], [10, '10']])}
+            ${choice('turnsNudge', 'Turn-ons in each reminder', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['all', 'All']], 'Picked at random from each person\u2019s turn-ons, new ones each reminder. Only for the reminder: ones that fit the moment still go as well.')}
             ${sw('data-setting-bool="turnsStrong"', yes('turnsStrong'), 'Strong ones only', 'Third and fourth moon.')}`)}
         ${card('board', '\u2601', '#9fc6c0', 'Info board', on('boardSend') ? 'Sent with each reply' : 'Not sent', `
             ${sw('data-setting-bool="boardSend"', on('boardSend'), 'Send the board prompt', 'If this is on, take the info board out of your preset.')}
@@ -97,8 +105,8 @@ export function settingsView(state) {
         ${card('launcher', '\u25c6', '#efd59c', 'Moods button', 'On this device', launchSettings())}
         <p class="mw-set-zone">For ${esc(whose)} in this chat</p>
         ${card('pins', '\u25c7', '#e8936f', 'Pins', words ? esc(words) : 'Nothing pinned', `
-            <p class="mw-fine">Unpinning covers everyone in this chat: ${esc(target()?.name ?? 'the character')}, ${esc(playerName())}, the cast and the story. Values stay and can move again.</p>
-            <div class="mw-actions"><button type="button" class="mw-danger" data-action="unpin-all"${words ? '' : ' disabled'}>Unpin everything</button></div>`)}
+            <p class="mw-fine">Values stay where they are and can move again. ${esc(target()?.name ?? 'The character')}\u2019s pins include your Bonds meters and the board.</p>
+            <div class="mw-actions mw-unpin-row"><button type="button" data-action="unpin-all" data-scope="char"${n?.char ? '' : ' disabled'}>Unpin ${esc(shortName(target()?.name ?? 'them'))}${n?.char ? ` (${n.char})` : ''}</button><button type="button" data-action="unpin-all" data-scope="user"${n?.user ? '' : ' disabled'}>Unpin ${esc(shortName(playerName()))}${n?.user ? ` (${n.user})` : ''}</button><button type="button" class="mw-danger" data-action="unpin-all" data-scope="all"${words ? '' : ' disabled'}>Unpin everything</button></div>`)}
         ${card('defaults', '\u2302', '#9fc0e8', 'Defaults for new chats', `Used for ${esc(whose)}\u2019s new chats`, `
             <div class="mw-actions"><button data-action="baseline">${ui.who === 'cast' ? 'Save the whole cast' : ui.who === 'user' ? 'Save persona default' : ui.who === 'story' ? 'Save story default' : 'Save character default'}</button><button data-action="reset">Clear unpinned moodlets</button></div>`)}
         ${card('fresh', '\u2715', '#e26d7a', 'Clear everything', `Every mood, trait, fact and more for ${esc(whose)}`, `
@@ -115,7 +123,11 @@ function chatStates(meta) {
 export function pinCounts() {
     const meta = ctx().chatMetadata?.[KEY]; if (!meta) return null;
     const b = cleanBoardMeta(meta.board);
+    const count = st => Object.values(st?.pins ?? {}).filter(Boolean).length;
+    const meters = Object.values(meta.bond ?? {}).reduce((n, bond) => n + Object.values(cleanBond(bond).pins).filter(v => v !== null).length, 0);
+    const boardN = settings().boardPins ? Object.keys(b.needs).length + Object.keys(b.fix).length + b.keep.state.length + b.keep.physical.length : 0;
     return {
+        char: Object.values(meta.characters ?? {}).reduce((n, st) => n + count(st), 0) + meters + boardN, user: count(meta.user),
         sliders: chatStates(meta).reduce((n, st) => n + Object.values(st.pins ?? {}).filter(Boolean).length, 0),
         meters: Object.values(meta.bond ?? {}).reduce((n, bond) => n + Object.values(cleanBond(bond).pins).filter(v => v !== null).length, 0),
         ...(settings().boardPins ? { needs: Object.keys(b.needs).length, fixes: Object.keys(b.fix).length, kept: b.keep.state.length + b.keep.physical.length } : { needs: 0, fixes: 0, kept: 0 }),
@@ -123,22 +135,26 @@ export function pinCounts() {
 }
 export const pinWords = n => [[n.sliders, 'slider'], [n.meters, 'meter'], [n.needs, 'need you set', 'needs you set'], [n.fixes, 'board correction'], [n.kept, 'kept board tile']]
     .filter(([v]) => v).map(([v, one, many]) => `${v} ${v === 1 ? one : many ?? `${one}s`}`).join(', ');
-export async function clearAllPins() {
+// scope (2.0.62): 'all', 'char' (the characters, the Bonds meters and the board) or 'user' (you only).
+export async function clearAllPins(scope = 'all') {
     const c = ctx(), meta = c.chatMetadata?.[KEY], n = pinCounts(); if (!meta || !n) return '';
-    for (const st of chatStates(meta)) {
+    const states = scope === 'char' ? Object.values(meta.characters ?? {}) : scope === 'user' ? [meta.user].filter(Boolean) : chatStates(meta);
+    for (const st of states) {
         let moved = false;
         for (const id of Object.keys(st.pins ?? {})) if (st.pins[id]) { st.pins[id] = false; moved = true; }
         if (moved) st.revision = (st.revision || 0) + 1;
     }
-    // A meter keeps the value it was pinned at, and later replies move it from there.
-    for (const [key, raw] of Object.entries(meta.bond ?? {})) {
-        const bond = cleanBond(raw, settings().bondTrack), ch = c.characters.find(x => `char:${x.avatar}` === key);
-        for (const k of METERS) if (bond.pins[k] !== null) { const v = bond.pins[k]; bond.pins[k] = null; if (ch) setMeter(bond, k, v, bondList(ch)); }
-        meta.bond[key] = bond;
+    if (scope !== 'user') {
+        // A meter keeps the value it was pinned at, and later replies move it from there.
+        for (const [key, raw] of Object.entries(meta.bond ?? {})) {
+            const bond = cleanBond(raw, settings().bondTrack), ch = c.characters.find(x => `char:${x.avatar}` === key);
+            for (const k of METERS) if (bond.pins[k] !== null) { const v = bond.pins[k]; bond.pins[k] = null; if (ch) setMeter(bond, k, v, bondList(ch)); }
+            meta.bond[key] = bond;
+        }
+        const b = cleanBoardMeta(meta.board); b.needs = {}; b.fix = {}; b.keep = { state: [], physical: [] }; meta.board = b;
     }
-    const b = cleanBoardMeta(meta.board); b.needs = {}; b.fix = {}; b.keep = { state: [], physical: [] }; meta.board = b;
     render(); await persist(); await syncPrompt();
-    return pinWords(n);
+    return scope === 'all' ? pinWords(n) : `${scope === 'user' ? n.user : n.char} pin${(scope === 'user' ? n.user : n.char) === 1 ? '' : 's'}`;
 }
 // ---- Clear everything for one person, with a way back ----
 export async function clearEverything(keepTypes) {

@@ -22,9 +22,18 @@ export const METER_WANTS = {
 };
 // values: { r: 72, ob: 80, re: -65, ... } (base and extra meters together). replies: [[pos, weave]] oldest first.
 // manual: the wants already written by hand, so one that's there already isn't doubled. match(text, list) \u2192 item.
-export function autoWants({ values = {}, u = 'them', replies = [], manual = [], match = () => null, now = 0 }) {
+// 2.0.62: a want that goes against who they are never comes up: a secretive person or a liar doesn't long to tell
+// all or bare their worst. key \u2192 traits or moods (41+) that rule it out.
+const AGAINST = {
+    t: ['secretive', 'deceitful', 'compulsive_liar', 'two_faced', 'manipulator', 'con_artist', 'mask_of_sanity', 'cold_calculator', 'cunning'],
+    op: ['secretive', 'deceitful', 'two_faced', 'mask_of_sanity', 'cold_calculator', 'repressed', 'keeps_up_appearances'],
+    gu: ['psychopathic', 'sociopathic', 'cold_blooded'],
+};
+// off: keys you took off with \u2715 on the Wants tab; they don't come back. moods: their moods, for AGAINST.
+export function autoWants({ values = {}, u = 'them', replies = [], manual = [], match = () => null, now = 0, off = [], moods = {} }) {
     const fill = t => t.replace(/\{u\}/g, u);
     const cand = Object.entries(values).flatMap(([k, v]) => v >= AT && METER_WANTS[k] ? [{ key: k, v }] : v <= -AT && METER_WANTS[`${k}-`] ? [{ key: `${k}-`, v: -v }] : [])
+        .filter(c => !off.includes(c.key) && !(AGAINST[c.key] ?? []).some(id => (moods?.[id] ?? 0) >= 41))
         .map(c => ({ ...c, id: `auto:${c.key}`, kind: 'want', text: fill(METER_WANTS[c.key]), value: Math.min(100, Math.round(c.v)), auto: true }));
     const done = [];
     for (const c of cand) {

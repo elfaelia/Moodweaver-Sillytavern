@@ -1,5 +1,5 @@
 // The Wants tab and the You tab (your persona's condition).
-import { playerName, subjectName } from '../app/chat.js';
+import { getState, playerName, subjectName } from '../app/chat.js';
 import { autoWantsNow, boardSend, bondAxes, bondData, bondList, knowledgeNow, liveChat, liveFor, reactions } from '../app/replies.js';
 import { MORE_METERS } from '../engine/meters.js';
 import { icon, skyCard } from './needs-tab.js';
@@ -35,9 +35,10 @@ const METER_NAME = { r: 'Romance', t: 'Trust', ...Object.fromEntries(MORE_METERS
 function autoCard(ch) {
     const on = settings().autoWants === true, a = on ? autoWantsNow(ch) : { live: [], done: [] };
     const from = c => `${METER_NAME[c.key.replace('-', '')] ?? c.key}${c.key.endsWith('-') ? ' (low)' : ''}`;
-    return `<div class="mw-want-card mw-want-auto" style="--mw-accent:#c9a96e"><div class="mw-want-head"><span class="mw-want-icon">\u2726</span><div><b>From the meters</b><small>When a Bonds meter runs strong, they want what follows from it. Two at most; each goes once the story says it came true.</small></div></div>
+    return `<div class="mw-want-card mw-want-auto" style="--mw-accent:#c9a96e"><div class="mw-want-head"><span class="mw-want-icon">\u2726</span><div><b>From the meters</b><small>When a Bonds meter runs strong, they want what follows from it. Two at most; each goes once the story says it came true. \u2715 takes one away for good in this chat.</small></div></div>
         <label class="mw-toggle"><input type="checkbox" data-setting-bool="autoWants" ${on ? 'checked' : ''}> Wants from the meters</label>
-        ${on ? a.live.map(c => `<div class="mw-done-row"><span>\u2606 ${esc(c.text)} <small>${esc(from(c))} ${c.value}</small></span></div>`).join('') || '<p class="mw-want-empty">No meter is strong enough yet (61 or more).</p>' : ''}
+        ${on ? a.live.map(c => `<div class="mw-done-row"><span>\u2606 ${esc(c.text)} <small>${esc(from(c))} ${c.value}</small></span><button type="button" class="mw-list" data-auto-off="${esc(c.key)}" aria-label="Never want this" title="Never want this">\u2715</button></div>`).join('') || '<p class="mw-want-empty">No meter is strong enough yet (61 or more).</p>' : ''}
+        ${(getState(ch)?.autoOff ?? []).length ? `<button type="button" class="mw-list" data-auto-off-clear="1">Bring back ${(getState(ch).autoOff).length} taken away</button>` : ''}
         ${a.done.map(c => `<div class="mw-done-row is-done"><span>\u2713 ${esc(c.text)} <small>came true</small></span></div>`).join('')}</div>`;
 }
 export function wantsView(state, ch) {

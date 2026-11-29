@@ -82,4 +82,5 @@ export function secretNudges(steps = []) {
     return out;
 }
 // How much a step weighs on the character: their own secret slipping is strain.
-export const secretStrain = steps => steps.filter(s => s.who === 'n').reduce((a, s) => Math.max(a, s.state === 'suspected' ? 3 : ['known', 'out', 'used'].includes(s.state) ? 6 : 0), 0);
+// easy (2.0.62): secrets come easy to them (secretive, a good liar): being suspected costs nothing, found out half.
+export const secretStrain = (steps, easy = false) => steps.filter(s => s.who === 'n').reduce((a, s) => Math.max(a, s.state === 'suspected' ? (easy ? 0 : 3) : ['known', 'out', 'used'].includes(s.state) ? (easy ? 3 : 6) : 0), 0);

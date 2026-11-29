@@ -572,6 +572,9 @@ export async function onPanelClick(e) {
     if (button.dataset.wantRemove) { const id = button.dataset.wantRemove; await changeState(s => { s.wants = s.wants.filter(w => w.id !== id); }); return; }
     // The story's suggestions and its "came true" calls.
     if (button.dataset.wantSuggest) { const t = button.dataset.wantSuggest; await changeState(s => { s.wants = cleanWants([...s.wants, { id: newId(), kind: 'want', text: t, value: 55 }]); }); return; }
+    // 2.0.62: take a want from the meters away for good in this chat, or bring them all back.
+    if (button.dataset.autoOff) { const k = button.dataset.autoOff; await changeState(s => { s.autoOff = [...new Set([...(s.autoOff ?? []), k])].slice(0, 40); }); return; }
+    if (button.dataset.autoOffClear) { await changeState(s => { s.autoOff = []; }); return; }
     if (button.dataset.wantDismiss) { const t = button.dataset.wantDismiss; await changeState(s => { s.wantsDismissed = [...new Set([...(s.wantsDismissed ?? []), t.toLowerCase()])].slice(-40); }); return; }
     if (button.dataset.wantNotyet) { const id = button.dataset.wantNotyet, at = Number(button.dataset.at); await changeState(s => { const w = s.wants.find(x => x.id === id); if (w) w.after = at; }); return; }
     // Tapping the tab or dock section you're already on scrolls back to the top.
@@ -702,7 +705,7 @@ export async function onPanelClick(e) {
         settings().hiddenGroups = list.includes(id) ? list.filter(x => x !== id) : [...list, id]; ctx().saveSettingsDebounced(); render(); return; }
     // Ways of coping (2.0.3): tap to choose, up to six (2.0.6); the first tap replaces the one their traits suggested.
     if (button.dataset.cope) { const id = button.dataset.cope; await changeState(s => { const list = Array.isArray(s.copes) ? s.copes : [];
-        s.copes = list.includes(id) ? list.filter(x => x !== id) : [...list, id].slice(-COPE_MAX); }); return; }
+        const base = id.split(':')[0]; s.copes = list.includes(id) ? list.filter(x => x !== id) : [...list.filter(x => x.split(':')[0] !== base), id].slice(-COPE_MAX); }); return; }
     if (button.dataset.action === 'stress-reset') { const at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.stressFrom = at; }); return; }
     if (button.dataset.pin) { await changeState(s => { s.pins[button.dataset.pin] = !s.pins[button.dataset.pin]; }); return; }
     // Core traits: up to three, always sent. Starring one that's off puts it on at a clear 60.
@@ -775,9 +778,9 @@ export async function onPanelClick(e) {
             run.status = `Deleted ${n} saved memor${n === 1 ? 'y' : 'ies'}.`; render(); await persist(); await syncPrompt(); break;
         }
         case 'unpin-all': {
-            const n = pinCounts(), words = n ? pinWords(n) : ''; if (!words) break;
-            if (!confirm(`Unpin everything in this chat? That's ${words}. Values stay where they are and can move again.`)) break;
-            run.status = `Unpinned ${await clearAllPins()}.`; renderStatus(); break;
+            const n = pinCounts(), words = n ? pinWords(n) : '', scope = button.dataset.scope ?? 'all'; if (!words) break;
+            if (scope === 'all' && !confirm(`Unpin everything in this chat? That's ${words}. Values stay where they are and can move again.`)) break;
+            run.status = `Unpinned ${await clearAllPins(scope)}.`; renderStatus(); break;
         }
         case 'board-edit': ui.boardEditing = true; ui.boardFocus = ''; render(); ui.panel.querySelector('[data-board-field]')?.scrollIntoView({ block: 'center' }); break;
         case 'board-edit-done': ui.boardEditing = false; render(); break;

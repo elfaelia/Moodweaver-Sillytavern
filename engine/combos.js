@@ -71,5 +71,5 @@ export function layerCombos({ roles = [], groups = [], natures = [], m = {}, n =
     const x = { roles: r, groups: new Set(groups.filter(Boolean)), natures: new Set(natures), m, family };
     x.romantic = !family && (any(x.groups, ROMANTIC_GROUPS) || any(r, LOVER_ROLES) || (m.r ?? 0) >= 40 || (m.lu ?? m.ds ?? 0) >= 50);
     return COMBOS.filter(([, test]) => { try { return test(x); } catch { return false; } })
-        .slice(0, 2).map(([name, , text]) => ({ name, line: text(n, u) }));
+        .slice(0, 3).map(([name, , text]) => ({ name, line: text(n, u) }));
 }

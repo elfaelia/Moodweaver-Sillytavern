@@ -30,7 +30,7 @@ import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.
 import { TURN_BY_ID, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
-import { computeStress } from '../engine/stress.js';
+import { computeStress, easyFor } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
@@ -92,9 +92,9 @@ function needTimeline(ch, chat = liveChat()) {
 // share with it. Stress counts feelings about anyone but someone named ("at his wife"); those build opinions.
 export function stressNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false) return null;
-    const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st);
+    const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st), easySecrets = easyFor(st).secrets;
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
-        entries.push({ pos: i, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i))), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
+        entries.push({ pos: i, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
             needs: w.needs ?? {}, release: Boolean(w.desire?.release) }); });
     return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1);
 }
@@ -146,7 +146,7 @@ export function autoWantsNow(ch, chat = liveChat(), bd = null) {
     const b = bd ?? computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch, chat));
     const mine = writes(ch), replies = [];
     (chat ?? []).forEach((m, i) => { if (mine(m) && !m.is_system) { const w = weaveOf(m); if (w?.wants?.length) replies.push([i, w]); } });
-    return autoWants({ values: { r: b.r, t: b.t, ...(b.more ?? {}) }, u: shortName(playerName()), replies, manual: st.wants ?? [], match: wantMatch, now: Math.max(0, chat.length - 1) });
+    return autoWants({ values: { r: b.r, t: b.t, ...(b.more ?? {}) }, u: shortName(playerName()), replies, manual: st.wants ?? [], off: st.autoOff ?? [], moods: st.moods ?? {}, match: wantMatch, now: Math.max(0, chat.length - 1) });
 }
 // What the story set off, read from the hidden lines still in the chat: lit turn-ons and traits, wants
 // moved or blocked, fears touched, hot buttons pressed, wants that came true, wants it suggests, and
@@ -187,7 +187,7 @@ export function reactions(ch, chat = liveChat(), live = null) {
         const list = bondList(ch, chat), bond = bondData(ch), statuses = [...out.wants.values()];
         out.combos = findCombos({ lit: litPer.at(-1) ?? new Set(), litTraits: out.traits, moods: st.moods, pressed: statuses.includes('pressed'), blocked: statuses.includes('-'),
             desire: bond.desire?.on ? computeDesire(bond, list) : null, more: computeMore(bond.more, list, paceOf(bond).cap).values, cravingMet: out.cravingMet,
-            needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)) }, cleanCombos(st.combos), shortName(ch.name), shortName(playerName()));
+            needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)) }, cleanCombos(st.combos), shortName(ch.name), shortName(playerName())).slice(0, Number(settings().turnComboCap) || 2);
     }
     return out;
 }

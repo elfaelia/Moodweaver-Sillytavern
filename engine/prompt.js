@@ -45,7 +45,7 @@ let INV = { scene: '', danger: false, refresh: false };
 // mode 'fit': in an intimate scene, when the scene's words touch one, when the other person shows one, when it lit last
 // reply, and every `every` replies a random two as a reminder; 'heat': only in an intimate scene; 'all': every reply.
 // strong: only turn-ons and turn-offs at 60 and up (the third and fourth moon) are ever sent.
-let TURNS = { mode: 'fit', strong: false, every: 6, seed: 0, intimate: false, scene: '' };
+let TURNS = { mode: 'fit', strong: false, every: 6, nudge: 2, seed: 0, intimate: false, scene: '' };
 export const TURN_HEAT_MIN = 60;
 const TRAIT_FOCUS = 3;
 const isTrait = m => sectionOf(m) === 'trait' && !isAuthor(m);
@@ -298,7 +298,7 @@ const STATUS_WORD = { '+': 'moved closer last reply', '-': 'blocked last reply',
 const touchesTurn = (id, scene) => { const t = TURN_BY_ID[id], text = String(scene ?? '').toLowerCase(); if (!t || !text) return false;
     return `${t.noun} ${t.keys ?? ''}`.toLowerCase().split(/[^a-z']+/).filter(w => w.length >= 4).some(w => new RegExp(`\\b${w.slice(0, Math.max(4, w.length - 2))}`).test(text)); };
 const livePrefs = state => Object.entries(state?.prefs ?? {}).filter(([id, v]) => v && TURN_BY_ID[id] && (!TURNS.strong || Math.abs(v) >= TURN_HEAT_MIN) && (TURNS.mode !== 'heat' || TURNS.intimate)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-// The reminder pick: a random two of someone's turn-ons, new each reminder reply (seeded by the reply number, so the
+// The reminder pick: a random few (Settings \u203a Turn-ons, two by default) of someone's turn-ons, new each reminder reply (seeded by the reply number, so the
 // same reply always picks the same two).
 const turnRoll = (id, salt) => { let h = 2166136261; for (const c of `${TURNS.seed}:${salt}:${id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const reminderDue = () => TURNS.every > 0 && (TURNS.seed < 3 || TURNS.seed % TURNS.every === 0);
@@ -306,7 +306,7 @@ const reminderDue = () => TURNS.every > 0 && (TURNS.seed < 3 || TURNS.seed % TUR
 function sentPrefs(state, signsMap = null, lit = null, salt = '') {
     const prefs = livePrefs(state);
     if (TURNS.mode !== 'fit' || TURNS.intimate) return prefs;
-    const due = reminderDue() ? new Set([...prefs].sort((a, b) => turnRoll(a[0], salt) - turnRoll(b[0], salt)).slice(0, 2).map(([id]) => id)) : new Set();
+    const due = reminderDue() ? new Set([...prefs].sort((a, b) => turnRoll(a[0], salt) - turnRoll(b[0], salt)).slice(0, TURNS.nudge).map(([id]) => id)) : new Set();
     return prefs.filter(([id]) => due.has(id) || touchesTurn(id, TURNS.scene) || signsMap?.get(id)?.is?.length || lit?.has(id));
 }
 // Turn-ons, wants, their own rows and inventory, for one person. Kinds pick which of their own rows belong here.
@@ -426,7 +426,7 @@ function composePrompt(state, name, extras = {}) {
         hands: HAND_SCENE.test(scene),
         intimate: PRIVATE_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
     TURNS = { mode: ['all', 'fit', 'heat'].includes(extras.turnsSend) ? extras.turnsSend : extras.turnsWhenRelevant === false ? 'all' : 'fit', strong: extras.turnsStrong === true,
-        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, seed, intimate: gate.intimate, scene };
+        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, intimate: gate.intimate, scene };
     const cardOf = st => st === state ? String(extras.card ?? '') : st === player?.state ? String(extras.persona ?? '') : '';
     const shown = st => m => mindOn(st, scene)(m) && factOn(st, scene, gate, cardOf(st))(m);
     const mine = live(state).filter(m => m.kind !== 'story').filter(shown(state));

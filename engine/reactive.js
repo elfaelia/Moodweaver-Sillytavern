@@ -113,7 +113,7 @@ export function findCombos(ctx, custom = [], n = 'they', u = 'them') {
     const c = { lit: new Set(), litTraits: new Set(), moods: {}, pressed: false, blocked: false, desire: null, needsLow: new Set(), more: {}, cravingMet: new Set(), ...ctx };
     const mine = (custom ?? []).filter(x => x?.a && x?.b && x?.name && comboToken(x.a, c) && comboToken(x.b, c)).map(x => ({ name: x.name, text: x.text || x.name, own: true }));
     const built = COMBOS.filter(([, test]) => test(c)).map(([name, , text]) => ({ name, text: pronounize(text(n, u), n, u) }));
-    return [...mine, ...built].slice(0, 2);
+    return [...mine, ...built].slice(0, 3);
 }
 export function cleanCombos(list = []) {
     const t = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);

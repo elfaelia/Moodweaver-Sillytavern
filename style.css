@@ -1409,7 +1409,16 @@ span.mw-music-ball{background:radial-gradient(circle at 32% 26%,#fff8 0 4%,color
 .mw-panel .mw-dial-row>button.is-on{background:linear-gradient(180deg,#e0d4ff,#a993e6);color:#1a1238;font-weight:600;box-shadow:0 0 14px #c9b8f077}
 .mw-panel .mw-dial-row>button:active{transform:scale(.94)}
 @media (prefers-reduced-motion:reduce){.mw-panel .mw-dial-row>button{transition:none}}
-.mw-copes{margin:10px 0 6px}.mw-copes>summary{cursor:pointer;display:grid;gap:2px;padding:8px 0;font-size:13.5px}.mw-copes>summary small{color:var(--mw-muted,#a59cc6);font-size:11.5px}.mw-copes .mw-card-chips{margin:4px 0 8px}
+/* 2.0.62: plainly a drop-down: its own bordered card, a big chevron that turns when open, and a hint line. */
+.mw-copes{margin:10px 0 6px;border:1px solid #e3c38f55;border-radius:16px;background:#e3c38f0d}
+.mw-copes>summary{cursor:pointer;list-style:none;position:relative;display:grid;gap:3px;min-height:52px;padding:11px 52px 11px 14px;font-size:13.5px}
+.mw-copes>summary::-webkit-details-marker{display:none}
+.mw-copes>summary::after{content:'\2304';position:absolute;right:12px;top:50%;width:30px;height:30px;margin-top:-15px;display:grid;place-items:center;border-radius:50%;background:#e3c38f22;color:#f0d9a8;font-size:16px;line-height:1;transition:transform .2s}
+.mw-copes[open]>summary::after{transform:rotate(180deg)}
+.mw-copes>summary small{color:#e3c38f;font-size:11.5px}
+.mw-copes[open]{background:#e3c38f12}
+.mw-cope-head{margin:12px 0 2px;font:600 11px var(--mw-round);letter-spacing:.08em;text-transform:uppercase;display:grid;gap:2px}.mw-cope-head small{font:400 11.5px/1.35 var(--mw-sans,inherit);letter-spacing:0;text-transform:none;color:var(--mw-muted,#a59cc6)}
+.mw-cope-h{color:#9fd8b0}.mw-cope-m{color:#e3c38f}.mw-cope-u{color:#e89a9a}.mw-copes>:not(summary){padding:0 14px}.mw-copes .mw-card-chips{margin:4px 0 10px}
 .mw-panel .mw-copes .mw-card-chip:not(.is-on){text-decoration:none;border-style:solid;border-color:#ffffff1f}
 /* 2.0.9: chips fold into one row per group when there are many, and each chip's ✕ joins the chip as its end cap */
 .mw-chip-groups{display:grid;gap:6px}
@@ -1510,8 +1519,8 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-mask-chips{display:flex;flex-wrap:wrap;gap:8px}
 .mw-panel .mw-mask-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid color-mix(in srgb,var(--mw-accent) 55%,transparent);background:color-mix(in srgb,var(--mw-accent) 16%,transparent);color:#fbf1df;font:500 14px var(--mw-serif)}
 .mw-mask-chip i{font-style:normal;font-size:12px;opacity:.7}
-.mw-mask-list{display:grid;gap:6px;max-height:60vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
-.mw-mask-group{display:grid;gap:6px}.mw-mask-group[hidden],.mw-mask-row[hidden]{display:none}
+.mw-mask-group[hidden],.mw-mask-row[hidden]{display:none}
+.mw-mask-group .mw-category-body{display:grid;gap:6px}
 .mw-panel .mw-mask-row[aria-pressed=true]{background:#e3c38f22;border-color:#e3c38f66}
 .mw-panel .mw-mask-row:disabled{opacity:.45}
 .mw-mask input[type=search]{min-height:44px}

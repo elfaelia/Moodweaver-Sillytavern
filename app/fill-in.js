@@ -15,6 +15,7 @@ import { hasWeave } from '../engine/weave.js';
 const CHIP = 'mw-fillin';
 // Opus 5.5 takes instructions literally: one job, the exact shape, and nothing else to write.
 const ASK = '[Moodweaver, out of character: your last reply above ended without its hidden line. Write that line now, for that reply only, exactly as the Moodweaver notes describe: one line starting <!-- weave: and ending -->, with only what that reply changed. Write nothing else: no story, no comments, no explanation.]';
+const FILL_LENGTH = 4000;
 const FOUND = /<!--\s*(?:weave|bond)\b\s*:?[\s\S]*?-->/i;
 
 // Who wrote the newest message, when it's a character's reply that should have had a line.
@@ -96,16 +97,23 @@ export async function fillIn(index, box = null) {
     // 2.0.38: Settings \u203a Writers \u203a "Writes a missing hidden line" picks the model for this one line. Moodweaver
     // switches SillyTavern's connection profile to it, asks, and switches back to the one you were on.
     const want = settings().fillInWriter ?? '', was = currentWriter(), swap = Boolean(want && writerName(want) && want !== was);
-    let problem = '';
+    let problem = '', effortWas = null;
     try {
         if (swap && !was) throw new Error('Pick a connection profile in SillyTavern for your main chat first, so Moodweaver can switch back to it.');
         if (swap) { say(`Asking ${writerName(want)} for the line only. The story itself isn\u2019t touched.`); await switchWriter(want); }
-        text = await c.generateQuietPrompt({ quietPrompt: ASK, responseLength: 600 });
+        // 2.0.46: a thinking model's thinking counts toward this limit. At 600, Opus 5.5 often spent it all thinking over
+        // the whole chat and stopped before writing the line, which is why Sonnet (which thinks less) managed and Opus
+        // didn't. Only what's written is paid for, so a roomy limit costs nothing extra. Reasoning effort goes to SillyTavern's minimum for
+        // this one request (a short bookkeeping line needs no deep thought) and back straight after.
+        const cc = c.chatCompletionSettings;
+        if (cc && typeof cc.reasoning_effort === 'string' && cc.reasoning_effort !== 'min') { effortWas = cc.reasoning_effort; cc.reasoning_effort = 'min'; }
+        text = await c.generateQuietPrompt({ quietPrompt: ASK, responseLength: FILL_LENGTH });
     } catch (err) {
         console.warn('[Moodweaver] fill-in failed', err);
         problem = String(err?.message ?? '');
         text = '';
     } finally {
+        if (effortWas !== null && c.chatCompletionSettings) c.chatCompletionSettings.reasoning_effort = effortWas;
         if (swap && was && currentWriter() !== was) {
             try { await switchWriter(was); } catch (err) { globalThis.toastr?.error(`Couldn\u2019t switch back to ${writerName(was)}: ${err?.message ?? err}. Pick it in SillyTavern\u2019s Connection Profiles menu.`, 'Moodweaver', { timeOut: 8000 }); }
         }

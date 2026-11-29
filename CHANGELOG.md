@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.47
+
+- Add the hidden line asks at SillyTavern's minimum reasoning effort instead of low (left alone if yours is already at minimum, put back straight after). For Claude the API's lowest level is low, so it likely acts the same there; for other models, minimum can go lower still.
+
+## 2.0.46
+
+- Add the hidden line works with Opus 5.5. The request allowed 600 tokens, and a thinking model's thinking counts toward that, so Opus often used it all thinking over the whole chat and stopped before writing the line (Sonnet thinks less, which is why it managed). It now allows 4,000, which costs nothing extra since only what's written is paid for, and turns reasoning effort down to low for that one request, back to your setting straight after (left alone if it's already at its lowest).
+
 ## 2.0.45
 
 - Feelings and traits now colour skills (data/catalogue/skill-colours.js). When a skill is already in play and the person feels something strongly (clear or more) or has a defining trait (core, or clear or more), one line says how it bends the skill: violence while seething comes out harder, faster and sloppier; violence while cold is exact; seduction from a charming predator is warmth used as a lure; bed skills while scared hold back; medicine while cruel hurts. About 60 feeling pairs across charm, mind games, bed, medicine, violence, crime, body, arts and home skills, and about 30 trait pairs (dark, warm, volatile, exacting, vain). A feeling beats a trait, since it's what's new this reply.

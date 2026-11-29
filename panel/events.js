@@ -389,6 +389,8 @@ export async function onPanelClick(e) {
         await editBond(b => { if (mode === 'pick') b.fixed = b.fixed || now; else { b.fixed = ''; b.mode = mode; } }); focusPicker(); return;
     }
     // 2.0.51: the layer pickers (right now, underneath, by nature, who they are) and their search.
+    if (button.dataset.dynBrowse) { const box = ui.panel.querySelector(`[data-dyn-results="${button.dataset.dynBrowse}"]`), find = ui.panel.querySelector('[data-dyn-find]');
+        if (find) find.value = ''; if (box) { box.innerHTML = pickResults(button.dataset.dynBrowse, '', button.dataset.group ?? ''); box.scrollTop = 0; } return; }
     if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }
     if (button.dataset.action === 'dyn-pick-close') { ui.dynPicking = ''; render(); return; }
     if (button.dataset.dynLayer) {

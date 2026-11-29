@@ -27,18 +27,25 @@ function options(kind, n, u, genders) {
     }));
     return ROLES.flatMap(r => (r[3] ? ['n'] : ['n', 'u']).map(dir => [`${r[0]}|${dir}`, cap(roleText({ id: r[0], dir }, n, u, genders)), '', ROLE_GROUPS.find(g => g[0] === r[1])?.[1] ?? '', r[0].replace(/_/g, ' '), r[1]]));
 }
-// The results for a picker and a query, as big buttons. Dynamics need a word typed; roles and natures list them all.
-export function pickResults(kind, query = '') {
+// The results for a picker and a query, as big buttons. With nothing typed, dynamics show their groups to browse (tap one
+// to scroll every dynamic in it, with what each means); roles and natures list them all.
+export function pickResults(kind, query = '', group = '') {
     const { n = 'one', u = 'the other', genders = {} } = ui.dynNames ?? {}, q = words(query);
-    const all = options(kind, n, u, genders);
-    if (!q.length && (kind === 'main' || kind === 'under')) return `<p class="mw-fine mw-pick-hint">Type a word or two: captor, crush, jealous, doctor, cruel, tender\u2026</p>`;
-    const hits = !q.length ? all : all.map(o => {
+    const all = options(kind, n, u, genders), dyn = kind === 'main' || kind === 'under';
+    if (!q.length && dyn && !group) return `<p class="mw-dyn-empty mw-pick-hint">Type a word or two above, or tap a group to scroll through everything in it.</p>`
+        + DYNAMIC_GROUPS.map(([id, label, icon]) => { const count = all.filter(o => o[5] === id).length;
+            return count ? `<button type="button" class="mw-pick-group" data-dyn-browse="${kind}" data-group="${id}"><span>${icon}</span><b>${esc(label)}</b><i>${count}</i></button>` : ''; }).join('');
+    const browsing = !q.length && dyn && group;
+    const hits = browsing ? all.filter(o => o[5] === group) : !q.length ? all : all.map(o => {
         const name = words(o[1]), rest = new Set(words(`${o[2]} ${o[3]} ${o[4]}`));
         const each = q.map(w => name.some(x => x.startsWith(w)) ? 3 : [...rest].some(x => x.startsWith(w)) ? 1 : 0);
         return each.every(Boolean) ? [o, each.reduce((a, b) => a + b, 0)] : null;
     }).filter(Boolean).sort((a, b) => b[1] - a[1]).map(([o]) => o).slice(0, 40);
     if (!hits.length) return `<p class="mw-fine mw-pick-hint">Nothing matches \u201c${esc(query)}\u201d. Try another word.</p>`;
-    const button = o => `<button type="button" class="mw-pick-row" data-dyn-set="${kind}" data-value="${esc(o[0])}"><b>${esc(o[1])}</b>${o[2] ? `<small>${esc(o[2].length > 150 ? `${o[2].slice(0, 147).replace(/\s+\S*$/, '')}\u2026` : o[2])}</small>` : ''}${kind === 'under' && SLOW_ONLY.has(o[0]) ? '<i>long history</i>' : ''}</button>`;
+    const line = t => browsing || t.length <= 150 ? t : `${t.slice(0, 147).replace(/\s+\S*$/, '')}\u2026`;
+    const button = o => `<button type="button" class="mw-pick-row" data-dyn-set="${kind}" data-value="${esc(o[0])}"><b>${esc(o[1])}</b>${o[2] ? `<small>${esc(line(o[2]))}</small>` : ''}${kind === 'under' && SLOW_ONLY.has(o[0]) ? '<i>long history</i>' : ''}</button>`;
+    if (browsing) { const g = GROUP[group] ?? { icon: '', label: '' };
+        return `<button type="button" class="mw-pick-back" data-dyn-browse="${kind}" data-group="">\u2039 All groups</button><h5 class="mw-subhead">${g.icon} ${esc(g.label)} \u00b7 ${hits.length}</h5>${hits.map(button).join('')}<button type="button" class="mw-pick-back" data-dyn-browse="${kind}" data-group="">\u2039 All groups</button>`; }
     if (kind !== 'role' || q.length) return hits.map(button).join('');
     return ROLE_GROUPS.map(([id, label, icon]) => { const rows = hits.filter(o => o[5] === id); return rows.length ? `<h5 class="mw-subhead">${icon} ${esc(label)}</h5>${rows.map(button).join('')}` : ''; }).join('');
 }

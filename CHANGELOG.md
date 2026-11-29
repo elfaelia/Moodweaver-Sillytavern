@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.53
+- Dynamics pickers (Right now, Underneath): with nothing typed, the 13 groups show as big buttons with a count. Tap one to scroll every dynamic in it with its full description; ‹ All groups goes back. Typing still searches.
+- Guarded in the role: no more white coat, so it fits any title.
+- Untouched in their eyes rewritten (no more “having she”). Mine now, its after-sex twin (still pure because they are the only one who has had them), rewritten too and found by searching “pure”.
+
 ## 2.0.52
 - By nature: Pure and corrupted, Good and evil, Pervert and saint. Sexual-nature picks on Intimacy (perverted, dirty-minded…) count for it.
 - Who they are: 14 more. Love & marriage: together in secret, hidden from their families, forbidden, enemies in public and lovers in private. Work & school: thesis supervisor, teaching assistant. Friends & rivals: best friend's brother/sister, parent, husband/wife, sibling's ex. New group Age & standing: much older, old enough to be their parent, money and no money, outranks, lived a whole life.

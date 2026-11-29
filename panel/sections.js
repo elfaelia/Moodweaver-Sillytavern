@@ -3,7 +3,8 @@
 import { getCast, getKnowledge, getState, getUserState, playerName, profiles, selectedCast, subjectName, turnKnowledgeRows } from '../app/chat.js';
 import { FEELINGS_COUNT, lastRestraint, lastSnap, listedFeelings, movePace, scenePace } from '../app/note.js';
 import { readerProfile, readerRequest, readerSubject, roughTokens, sceneStart } from '../app/reader.js';
-import { boardMeta, boardSend, bondData, bondList, chatSigns, knowledgeNow, opinionsNow, pronounsFor, secretsNow } from '../app/replies.js';
+import { boardMeta, boardSend, bondData, bondList, chatSigns, crimesNow, knowledgeNow, opinionsNow, pronounsFor, secretsNow } from '../app/replies.js';
+import { COVERS, CRIME_STATES, ENDS, HER, LOOKS, VIEWS, crimeLabel, crimeView } from '../engine/crimes.js';
 import { effectiveChat } from '../engine/ledger.js';
 import { LEAD_SPAN, authorTurn } from '../engine/prompt.js';
 import { settings } from '../app/settings.js';
@@ -173,6 +174,7 @@ function profileCard(state, ch) {
             <label class="mw-pf mw-pf-wide"><span>Example lines <small>one per line, for the sound only, never reused</small></span><textarea data-words="speechLines" rows="5" maxlength="800" placeholder="A few of their real lines from different moods: calm, cold, soft.">${esc(state.speechLines ?? '')}</textarea></label>` : ''}</div>
         ${familyBlock(state)}
         ${secretBlock(state, ch, vs[1])}
+        ${crimeBlock(state, ch)}
         ${ui.who === 'char' ? opinionRow(ch) : ''}
         <div class="mw-profile-core"><span>Core</span>${core.length ? core.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2605 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2605 Star up to three traits</button>'}</div>
         <div class="mw-profile-core"><span>Beliefs</span>${beliefs.length ? beliefs.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2726 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2726 Star up to three in Morals &amp; views or Alignment</button>'}</div>
@@ -188,6 +190,33 @@ function familyBlock(state) {
     const rows = list.map((m, i) => `<div class="mw-fam-row"><input type="text" data-fam-field="${i}:role" maxlength="40" enterkeyhint="next" placeholder="Role (Dad)" aria-label="Role" value="${esc(m.role)}"><input type="text" data-fam-field="${i}:name" maxlength="40" enterkeyhint="next" placeholder="Name" aria-label="Name" value="${esc(m.name)}"><button type="button" class="mw-fam-del" data-fam-del="${i}" aria-label="Remove">\u2715</button><textarea data-fam-field="${i}:info" rows="2" maxlength="300" placeholder="Who they are to them, what they're like" aria-label="About them">${esc(m.info)}</textarea></div>`).join('');
     return `<details class="mw-fam mw-profile-voice"><summary><span class="mw-profile-sub">Family <small>${n ? `${n} \u00b7 ` : ''}each sent only when the chat names their role or name</small></span></summary>
         ${rows}${list.length < FAMILY_MAX ? '<button type="button" class="mw-fam-add" data-action="fam-add">\uff0b Add a family member</button>' : ''}</details>`;
+}
+// Crimes and heat (2.0.64, engine/crimes.js): folded until there's a crime. The story logs them; one a line here
+// adds your own. Each crime folds open to where it stands: who'd look, loose ends, what you know, hidden to caught.
+function crimeBlock(state, ch) {
+    if (!['char', 'user'].includes(ui.who) || settings().crimes === false) return '';
+    const cr = crimesNow(ch, effectiveChat(ctx().chat ?? [])); if (!cr) return '';
+    const you = shortName(playerName()), them = shortName(ch.name);
+    if (ui.who === 'user') {
+        const mine = cr.crimes.filter(c => c.her !== 'unaware');
+        return mine.length ? `<div class="mw-profile-voice mw-crimes"><span class="mw-profile-sub">${esc(them)}\u2019s crimes ${esc(you)} is part of <small>set on ${esc(them)}\u2019s profile</small></span>
+            ${mine.map(c => `<p class="mw-crime-mini"><b>${esc(crimeLabel(c.kind))}</b> ${esc(c.what)} <small>${esc(HER.find(h => h[0] === c.her)?.[1] ?? '')} \u00b7 ${esc(CRIME_STATES.find(s => s[0] === c.state)?.[1] ?? '')}</small></p>`).join('')}</div>` : '';
+    }
+    const h = cr.heat, lit = Math.round(h.value / 10), stars = Array.from({ length: 10 }, (_, i) => `<i class="${i < lit ? 'is-lit' : ''}${i >= 8 ? ' is-edge' : ''}"></i>`).join('');
+    const chips = (c, field, list) => `<div class="mw-secret-chips" role="group">${list.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-crime-set="${c.key}" data-crime-field="${field}" data-crime-value="${k}" aria-pressed="${c[field] === k}">${esc(label)}</button>`).join('')}</div>`;
+    const rows = cr.crimes.map(c => `<details class="mw-crime"><summary><b>${esc(crimeLabel(c.kind))}</b> ${esc(c.what)}<small>${esc(LOOKS.find(l => l[0] === c.look)?.[1] ?? '')} \u00b7 ${esc(CRIME_STATES.find(s => s[0] === c.state)?.[1] ?? '')}${c.her !== 'unaware' ? ` \u00b7 ${esc(you)} ${esc(c.her)}` : ''}${c.by === 'story' ? ' \u00b7 logged by the story' : ''}</small></summary>
+        <span class="mw-crime-q">Who would come looking</span>${chips(c, 'look', LOOKS)}<span class="mw-crime-q">Loose ends</span>${chips(c, 'ends', ENDS)}
+        <span class="mw-crime-q">${esc(you)}</span>${chips(c, 'her', HER)}<span class="mw-crime-q">Where it stands</span>${chips(c, 'state', CRIME_STATES)}
+        <span class="mw-crime-q">How ${esc(them)} sees this one${c.view === 'auto' ? ` <small>now: ${esc(VIEWS.find(v => v[0] === crimeView(state, c))[1].toLowerCase())}</small>` : ''}</span>${chips(c, 'view', VIEWS)}
+        ${c.by === 'story' ? `<button type="button" class="mw-chip-btn" data-crime-set="${c.key}" data-crime-field="gone" data-crime-value="1">\u2715 Not a crime, drop it</button>` : ''}</details>`).join('');
+    return `<details class="mw-profile-voice mw-crimes"${cr.crimes.length ? ' open' : ''}><summary><span class="mw-profile-sub">Crimes <small>${cr.crimes.length ? `${cr.crimes.length} \u00b7 heat: ${esc(h.word)}` : 'none yet \u00b7 the story logs them'}</small></span></summary>
+        ${cr.crimes.length ? `<div class="mw-stress-stars" role="img" aria-label="Heat ${h.value} of 100">${stars}</div><p class="mw-fine">${h.level ? `Sent as ${h.level >= 2 ? 'real heat: covering tracks, alibis, watching who asks' : 'care: keeping the story straight'}.` : 'Quiet: nothing is sent unless the scene comes near a crime.'} No dice: nobody is caught unless the story writes it or you tap Caught.</p>` : ''}
+        <span class="mw-crime-q">Who has ${esc(them)}\u2019s back</span><div class="mw-secret-chips" role="group">${COVERS.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-crime-cover="${k}" aria-pressed="${(state.crimeCover ?? 'none') === k}">${label}</button>`).join('')}</div>
+        <span class="mw-crime-q">How ${esc(them)} sees crimes in general${(state.crimeView ?? 'auto') === 'auto' ? ` <small>now: ${esc(VIEWS.find(v => v[0] === crimeView(state))[1].toLowerCase())}</small>` : ''}</span><div class="mw-secret-chips" role="group">${VIEWS.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-crime-view="${k}" aria-pressed="${(state.crimeView ?? 'auto') === k}">${esc(label)}</button>`).join('')}</div>
+        <p class="mw-fine">Worth it: a cause, an obsession or their art justifies it, so it barely weighs on them (a third of the stress). Sees nothing wrong: no stress from it at all. Knows it\u2019s wrong: the full weight, more with a conscience. Each crime\u2019s card can differ (drug dealing just business, murder not). Money crimes are business by default for dealers, con artists and the ruthlessly ambitious.</p>
+        <p class="mw-fine">Strong: an institution, money or the times protect them, so heat stays low and cools fast. Skills (Lying, Stealth, Covering tracks\u2026) and traits (methodical, cunning, charming; or impulsive, reckless) count too.</p>
+        ${rows}
+        <label class="mw-pf mw-pf-wide"><span>Add your own, one a line</span><textarea data-crimes rows="2" maxlength="800" placeholder="murder the drifter / nobody / clean&#10;theft his boss\u2019s car / someone / evidence">${esc(state.crimes ?? '')}</textarea></label></details>`;
 }
 const SECRET_CHIPS = [['hidden', 'Hidden'], ['suspected', 'Suspected'], ['known', 'Known'], ['out', 'Out']];
 function secretBlock(state, ch, other) {

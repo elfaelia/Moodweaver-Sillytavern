@@ -34,7 +34,8 @@ import { dockHere, dockOf, tabStep, tabsFor } from './header.js';
 import { clearAllPins, clearEverything, pinCounts, pinWords, undoClear } from './settings-sheet.js';
 import { filterSkills } from './skills-tab.js';
 import { cleanSecrets } from '../engine/secrets.js';
-import { COPE_MAX } from '../engine/stress.js';
+import { cleanCrimeSet, cleanCrimes } from '../engine/crimes.js';
+import { BREAK_MAX, COPE_MAX } from '../engine/stress.js';
 import { settingFor } from '../engine/period.js';
 import { browsedSet, periodChoice, periodFor, periodOff, periodWho, storyEra } from './period-tab.js';
 import { filterPersonality } from './personality-tab.js';
@@ -153,6 +154,7 @@ export async function onPanelChange(e) {
     const input = e.target;
     // The profile card on Facts (and your You tab).
     if (input.dataset.fav) { const k = input.dataset.fav, v = input.value; await changeState(s => { s.favs = cleanFavs({ ...s.favs, [k]: v }); }); return; }
+    if (input.hasAttribute('data-crimes')) { const v = input.value; await changeState(s => { s.crimes = cleanCrimes(v); }); return; }
     if (input.hasAttribute('data-secrets')) { const v = input.value; await changeState(s => { s.secrets = cleanSecrets(v); }); return; }
     if (input.dataset.famField) { const [i, part] = input.dataset.famField.split(':'), v = input.value;
         await changeState(s => { const list = familyMembers(s); if (!list[i]) return; list[i][part] = v; s.family = familyString(list); }); return; }
@@ -670,6 +672,12 @@ export async function onPanelClick(e) {
         all[key] = { ...(all[key] ?? {}), [k]: [...off] };
         render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
     }
+    // Crimes (2.0.64): a tap on where one stands, or who has their back. A tap is stamped with the newest message, so a
+    // later story step can still move it.
+    if (button.dataset.crimeSet) { const k = button.dataset.crimeSet, f = button.dataset.crimeField, v = button.dataset.crimeValue, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1);
+        await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), [f]: f === 'gone' ? true : v, ...(f === 'state' ? { pos: at } : {}) }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    if (button.dataset.crimeView) { const v = button.dataset.crimeView; await changeState(s => { s.crimeView = v; }); return; }
+    if (button.dataset.crimeCover) { const v = button.dataset.crimeCover; await changeState(s => { s.crimeCover = v; }); return; }
     if (button.dataset.secretSet) { const k = button.dataset.secretSet, state = button.dataset.secretState, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state, pos: at } }; }); return; }
     // Story groups shown or hidden (Settings \u203a Panel): one tap each. What's already on in a hidden group still sends.
     // Read the card (2.0): ask, show the suggestions as chips, add the kept ones.
@@ -704,6 +712,8 @@ export async function onPanelClick(e) {
     if (button.dataset.groupHide) { const id = button.dataset.groupHide, list = settings().hiddenGroups ?? [];
         settings().hiddenGroups = list.includes(id) ? list.filter(x => x !== id) : [...list, id]; ctx().saveSettingsDebounced(); render(); return; }
     // Ways of coping (2.0.3): tap to choose, up to six (2.0.6); the first tap replaces the one their traits suggested.
+    if (button.dataset.break) { const id = button.dataset.break; await changeState(s => { const list = Array.isArray(s.breaks) ? s.breaks : [];
+        s.breaks = list.includes(id) ? list.filter(x => x !== id) : [...list, id].slice(-BREAK_MAX); }); return; }
     if (button.dataset.cope) { const id = button.dataset.cope; await changeState(s => { const list = Array.isArray(s.copes) ? s.copes : [];
         const base = id.split(':')[0]; s.copes = list.includes(id) ? list.filter(x => x !== id) : [...list.filter(x => x.split(':')[0] !== base), id].slice(-COPE_MAX); }); return; }
     if (button.dataset.action === 'stress-reset') { const at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.stressFrom = at; }); return; }

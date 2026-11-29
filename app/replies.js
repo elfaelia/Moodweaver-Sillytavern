@@ -30,11 +30,12 @@ import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.
 import { TURN_BY_ID, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
-import { computeStress, easyFor } from '../engine/stress.js';
+import { computeStress, crimeStrain, easyFor } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
 import { matchSecret, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
+import { CRIME_KINDS, cleanCrimeSet, crimeHeat, crimeList, crimeView, parseCrime } from '../engine/crimes.js';
 
 // ---- Needs board: read from the latest info board in the chat, plus the player's edits ----
 export const boardMeta = () => ctx().chatMetadata?.[KEY]?.board;
@@ -92,11 +93,15 @@ function needTimeline(ch, chat = liveChat()) {
 // share with it. Stress counts feelings about anyone but someone named ("at his wife"); those build opinions.
 export function stressNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false) return null;
-    const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st), easySecrets = easyFor(st).secrets;
+    const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st), easy = easyFor(st), easySecrets = easy.secrets;
+    // 2.0.65: crimes weigh on them, by who they are (engine/stress.js crimeStrain), and so does real heat.
+    const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
+    const crimeAt = i => crimes.filter(c => c.pos === i && c.by !== 'you').reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy, crimeView(st, c)), 0);
+    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i).level : 0;
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
         entries.push({ pos: i, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
-            needs: w.needs ?? {}, release: Boolean(w.desire?.release) }); });
-    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1);
+            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, heat: crimes.length ? heatAt(i) : 0 }); });
+    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false });
 }
 // Secrets and leverage (1.79, engine/secrets.js): each secret's state, from the story's steps in the chat and
 // your taps. Steps are read back from the chat, so a swipe takes them with it.
@@ -107,6 +112,18 @@ function secretSteps(ch, chat = liveChat()) {
     (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m);
         for (const step of w?.secrets ?? []) { const hit = matchSecret(step, lists); if (hit) out.push({ pos, who: hit.who, key: hit.key, state: step.state }); } });
     return out;
+}
+// Crimes and heat (2.0.64, engine/crimes.js): what the character has done, from the story's hidden lines and what you
+// typed, with your taps on top, and how much heat is on them now. Read from the chat, so a swipe takes a crime with it.
+function crimesLogged(ch, chat) {
+    const mine = writes(ch), out = [];
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; for (const item of weaveOf(m)?.crimes ?? []) out.push({ pos, item }); });
+    return out;
+}
+export function crimesNow(ch, chat = liveChat()) {
+    const st = getState(ch); if (!st?.enabled || !ch || settings().crimes === false) return null;
+    const crimes = crimeList(crimesLogged(ch, chat), st.crimes, cleanCrimeSet(st.crimeSet)), now = Math.max(0, (chat?.length ?? 1) - 1);
+    return { crimes, now, cover: st.crimeCover ?? 'none', heat: crimeHeat(crimes, st, st.crimeCover ?? 'none', now) };
 }
 export function secretsNow(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return null;
@@ -379,6 +396,8 @@ export function bondList(ch, chat = liveChat()) {
             if ((horny !== null && horny >= 61) || rising) step.d = { ...step.d, release: false, a: step.d.a || 4 }; }
         // A secret that moved this reply shifts control and the meters it belongs to, when the line didn't.
         const sn = secretNudges(secret.filter(x => x.pos === pos));
+        // 2.0.64: a crime you helped with this reply draws you in: Complicity rises, when the line didn't move it.
+        if ((w.crimes ?? []).some(item => parseCrime(item)?.her === 'helped')) sn.m.cm = Math.max(sn.m.cm ?? 0, 4);
         if (sn.p && !step.p) step.p = Math.round(sn.p * scale) || Math.sign(sn.p);
         if (Object.keys(sn.m).length) step.m = { ...Object.fromEntries(Object.entries(sn.m).map(([k, v]) => [k, Math.max(1, Math.round(v * scale))])), ...(step.m ?? {}) };
         out.push({ pos, key: readOf(m).wkey, s: nudge ? withFacts(withNudges(step, w.moods.filter(x => x.delta > 0 && !aimedAway(x)).map(x => feelingId(aimed(x).name)).filter(Boolean), scale), hisFacts, newYou, scale) : step });

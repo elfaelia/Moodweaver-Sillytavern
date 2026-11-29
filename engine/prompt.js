@@ -594,7 +594,9 @@ function composePrompt(state, name, extras = {}) {
     // Cleaner writing is the player's rules for the prose, so it goes last, as plain sentences, and outranks any author.
     // The two steam rules only go while the scene is intimate or someone's aroused, so they cost nothing otherwise.
     const rules = story.filter(m => m.category === 'craft' && m.id !== 'pattern_breaker' && (!STEAM_RULES.has(m.id) || gate.intimate)).sort((x, y) => storyState.moods[y.id] - storyState.moods[x.id]);
-    const breaker = story.some(m => m.id === 'pattern_breaker') ? patternLines(extras.patterns, storyState.moods.pattern_breaker) : [];
+    const breaker = [...(story.some(m => m.id === 'pattern_breaker') ? patternLines(extras.patterns, storyState.moods.pattern_breaker) : []),
+        // 2.0.66: the "not X, it's Y" shapes still in the last replies, quoted, while that rule is on.
+        ...(story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
     // Dialect: the strongest regional era sets narration; a second one only covers its own speakers.
     const locales = [...new Set(eras.filter(m => ERA_LOCALE[m.id]).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).map(m => ERA_LOCALE[m.id].locale))];
     const stakes = story.filter(m => m.category === 'stakes');
@@ -649,7 +651,7 @@ function composePrompt(state, name, extras = {}) {
     if (plainStyles.length) guide('', `How it's written:`, ...listLines(storyState, plainStyles, U), `These set the voice of the whole reply, first line to last.${stylePeak >= 91 ? ' An overwhelming one shapes every sentence.' : ''}`);
     const turn = authorTurn(authors, storyState?.moods ?? {}, seed);
     if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0], turn),
-        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: take nothing from their plots, characters or settings.${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while who they are, their era and class stay their own.' : ''}`);
+        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: take nothing from their plots, characters or settings. The authors stay behind the page: nobody in the story names them or their books, unless that person would really know them in their own time and place and it fits the moment.${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while who they are, their era and class stay their own.' : ''}`);
     if (styles.length) guide('', `Use contractions the way people talk, in narration and dialogue.`);
     // With the guide split off, a short line here keeps the voice in force right before the reply.
     const voiceNames = styles.filter(m => storyState.moods[m.id] >= 41 && !darkRow(m)).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 4)

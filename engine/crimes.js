@@ -1,0 +1,142 @@
+// Crimes and heat (2.0.64). What someone has done that the law would want them for, and how much heat is on them.
+// No dice and no random catches: heat only shapes how carefully they act, and at its highest lets the story bring the
+// outside world in when it fits. Nobody is caught unless the story plainly writes it or you tap Caught.
+// The story logs a crime on the hidden line ("crimes: murder the drifter / nobody / clean / Ellie helped") only when
+// one happens or moves; crimes you type go one a line in the same shape. Read back from the chat each time, so a
+// swipe takes a crime with it. Data and pure functions; app/replies.js feeds them.
+import { pt } from './util.js';
+import { secretKey } from './secrets.js';
+
+// [id, label, weight, words that name it]. Weight is how much heat one brings before anything else counts.
+export const CRIME_KINDS = [
+    ['murder', 'Murder', 45, /\b(?:murder\w*|kill\w*|slain|slew|strangl\w*|shot dead|stabbed to death|poison\w*|manslaughter|homicide)\b/i],
+    ['kidnapping', 'Kidnapping', 35, /\b(?:kidnap\w*|abduct\w*|held captive|holding captive|captive|imprison\w*|locked up)\b/i],
+    ['experiment', 'Experiments on people', 30, /\b(?:experiment\w*|test subject|unconsenting|unethical procedure|human trial)\b/i],
+    ['arson', 'Arson', 22, /\b(?:arson|set fire|burned down|torched)\b/i],
+    ['disposal', 'Hiding a body', 20, /\b(?:body|bodies|buried|dumped|dismember\w*|disposal|disposed)\b/i],
+    ['assault', 'Assault', 18, /\b(?:assault\w*|beat\w*|attack\w*|stabb\w*|shot|maimed|battered|hurt)\b/i],
+    ['blackmail', 'Blackmail', 15, /\b(?:blackmail\w*|extort\w*)\b/i],
+    ['fraud', 'Fraud', 12, /\b(?:fraud|forg\w*|embezzl\w*|swindl\w*|con job|scam\w*|bribe\w*)\b/i],
+    ['drugs', 'Drugs', 10, /\b(?:deal\w*|drug\w*|dope|smuggl\w*|trafficking|selling)\b/i],
+    ['theft', 'Theft', 10, /\b(?:theft|steal\w*|stole\w*|rob\w*|burgl\w*|broke in|break-in|pickpocket\w*|car theft)\b/i],
+];
+const KIND_BY = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k]));
+export const crimeLabel = id => KIND_BY[id]?.[1] ?? 'Crime';
+// Who would come looking for the victim, and how much loose ends weigh.
+export const LOOKS = [['nobody', 'Nobody looks', 0.35], ['someone', 'Someone might', 1], ['many', 'People will look', 1.8]];
+export const ENDS = [['clean', 'Clean', 0.6], ['loose', 'Loose ends', 1], ['evidence', 'Evidence left', 1.6]];
+export const HER = [['unaware', 'Unaware'], ['suspects', 'Suspects'], ['knows', 'Knows'], ['helped', 'Helped']];
+export const CRIME_STATES = [['hidden', 'Hidden'], ['suspected', 'Suspected'], ['known', 'Known'], ['caught', 'Caught']];
+// How they see what they've done (2.0.67), on the profile; From who they are reads their traits. Worth it: a cause,
+// an obsession or their art justifies it (Mark and his photographs), so it barely weighs on them; Nothing wrong: no
+// conscience about it at all. One short line goes with the crime list so the story writes them that way.
+export const VIEWS = [['auto', 'From who they are'], ['guilty', 'Knows it\u2019s wrong'], ['worth', 'Worth it'], ['fine', 'Sees nothing wrong']];
+const VIEW_FINE = ['psychopathic', 'sociopathic', 'sadistic_personality'];
+const VIEW_WORTH = ['fanatic', 'obsessive_personality', 'narcissistic', 'believes_own_lies', 'delusional', 'fixated', 'mad_scientist', 'ends_justify_means', 'pragmatic_cruelty'];
+// Money crimes are just business to someone in that line of work (Kenny and his dealing), whatever else weighs on them.
+const MONEY_KINDS = new Set(['drugs', 'theft', 'fraud', 'blackmail']), VIEW_MONEY = ['drug_dealer', 'con_artist', 'ruthless_ambition', 'materialistic', 'mob_boss', 'debt_collector', 'enforcer', 'turf_minded'];
+// crime: one crime, whose own pick (on its card) wins over the person's.
+export function crimeView(st, crime = null) {
+    const ok = v => v && v !== 'auto' && VIEWS.some(x => x[0] === v);
+    if (ok(crime?.view)) return crime.view;
+    const v = st?.crimeView; if (ok(v)) return v;
+    const has = id => (st?.moods?.[id] ?? 0) >= 41;
+    return VIEW_FINE.some(has) ? 'fine' : VIEW_WORTH.some(has) || (crime && MONEY_KINDS.has(crime.kind) && VIEW_MONEY.some(has)) ? 'worth' : 'guilty';
+}
+// Protection: who has their back. Strong (an institution, the times) keeps heat low and lets it cool fast.
+export const COVERS = [['none', 'None', 1, 60], ['some', 'Some', 0.6, 40], ['strong', 'Strong', 0.3, 20]];
+
+const tagOf = (t, list, res) => { for (let i = 0; i < res.length; i++) if (res[i].test(t)) return list[i][0]; return null; };
+const LOOK_RE = [/\b(?:nobody|no one|no-one|none)\b/i, /\b(?:someone|some)\b/i, /\b(?:many|people will|everyone|missed)\b/i];
+const ENDS_RE = [/\bclean\b/i, /\bloose\b/i, /\b(?:evidence|witness\w*|traces?)\b/i];
+const HER_RE = [/\bunaware\b/i, /\bsuspects?\b/i, /\bknows?\b/i, /\b(?:helped|helps|helping|accomplice)\b/i];
+const STEP = /\b(suspected|known|caught|arrested|hidden)\.?$/i;
+const STOP = new Set(['the', 'and', 'a', 'an', 'of', 'from', 'with', 'his', 'her', 'their', 'to', 'in', 'at', 'on', 'for', 'by']);
+const wordsOf = t => String(t ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
+
+// One item ("murder the drifter / nobody / clean / Ellie helped", or "kidnapping Chloe suspected") \u2192 a crime or a step.
+export function parseCrime(item) {
+    const parts = String(item ?? '').split('/').map(s => s.trim()).filter(Boolean); if (!parts.length) return null;
+    let head = parts[0];
+    const step = head.match(STEP);
+    if (step && parts.length === 1) return { step: /arrested/i.test(step[1]) ? 'caught' : step[1].toLowerCase(), words: wordsOf(head.slice(0, step.index)) };
+    const first = head.split(/\s+/)[0].toLowerCase().replace(/:$/, '');
+    let kind = CRIME_KINDS.find(k => k[0] === first || k[1].toLowerCase() === first)?.[0];
+    if (kind) head = head.slice(first.length).replace(/^[\s:]+/, ''); else kind = CRIME_KINDS.find(k => k[3].test(head))?.[0] ?? 'other';
+    const rest = parts.slice(1).join(' ');
+    if (kind === 'other' && wordsOf(head).length < 2) return null;
+    return { kind, what: head.slice(0, 80), look: tagOf(rest, LOOKS, LOOK_RE), ends: tagOf(rest, ENDS, ENDS_RE), her: tagOf(rest, HER, HER_RE),
+        key: secretKey(`${kind} ${head}`), words: wordsOf(`${head}`) };
+}
+// Typed crimes, one a line.
+export const cleanCrimes = v => String(v ?? '').replace(/[<>]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 800);
+// Your taps on one crime: { key: { look, ends, her, state, pos } }, at most 30.
+export function cleanCrimeSet(v) {
+    const out = {}, ok = (x, list) => list.some(([id]) => id === x) ? x : undefined;
+    for (const [k, x] of Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 30)) {
+        if (!/^[a-z0-9]{1,12}$/.test(k) || !x || typeof x !== 'object') continue;
+        const y = { look: ok(x.look, LOOKS), ends: ok(x.ends, ENDS), her: ok(x.her, HER), state: ok(x.state, CRIME_STATES), view: ok(x.view, VIEWS), gone: x.gone === true || undefined, pos: Number.isFinite(x.pos) ? x.pos : -1 };
+        out[k] = Object.fromEntries(Object.entries(y).filter(([, v2]) => v2 !== undefined));
+    }
+    return out;
+}
+// logged: [{ pos, item }] from the chat (oldest first); typed: the text box; set: your taps. Steps from the chat move
+// the crime they name (most words in common); a tap made after a step wins over it.
+export function crimeList(logged = [], typed = '', set = {}) {
+    const out = [], byKey = new Map();
+    const add = (c, pos, by) => { if (!c || c.step || byKey.has(c.key)) return; const x = { ...c, pos, by, state: 'hidden', stateAt: pos }; byKey.set(c.key, x); out.push(x); };
+    cleanCrimes(typed).split('\n').forEach(line => add(parseCrime(line), -1, 'you'));
+    for (const { pos, item } of logged) {
+        const c = parseCrime(item); if (!c) continue;
+        if (!c.step) { const was = byKey.get(c.key); if (was) { for (const k of ['look', 'ends', 'her']) if (c[k]) was[k] = c[k]; } else add(c, pos, 'story'); continue; }
+        let best = null, score = 0;
+        for (const x of out) { const n = c.words.filter(w => x.words.some(y => y === w || (w.length > 4 && y.startsWith(w.slice(0, 5))))).length; if (n > score) { best = x; score = n; } }
+        if (best) { best.state = c.step; best.stateAt = pos; }
+    }
+    return out.filter(x => !set[x.key]?.gone).map(x => { const mine = set[x.key] ?? {}, later = (mine.pos ?? -1) >= (x.stateAt ?? -1);
+        return { ...x, look: mine.look ?? x.look ?? 'someone', ends: mine.ends ?? x.ends ?? 'loose', her: mine.her ?? x.her ?? 'unaware', view: mine.view ?? 'auto', state: mine.state && later ? mine.state : x.state }; });
+}
+
+// What makes them better or worse at not getting caught. Skills at 5+ (or -3 and under, the other way); traits at 41+.
+const COOL = ['methodical', 'logical', 'cunning', 'cold_calculator', 'cold_blooded', 'manipulator', 'con_artist', 'charismatic', 'suave', 'glamouring', 'mask_of_sanity', 'secretive', 'deceitful', 'patient', 'cautious'];
+const HOT = ['impulsive', 'reckless', 'careless', 'hot_headed', 'volatile', 'explosive_rage', 'compulsive_liar'];
+const SKILLS = ['lying', 'stealth', 'masking_emotions', 'lockpicking', 'covering_tracks', 'body_disposal', 'disguise', 'forgery', 'con_artistry', 'bribery', 'hiding', 'surveillance', 'captivity', 'drugging', 'medicine', 'surgery'];
+export function coverOf(st) {
+    const v = id => st?.moods?.[id] ?? 0, sk = id => Number(st?.skills?.[id]) || 0;
+    const cool = COOL.filter(id => v(id) >= 41).length + SKILLS.filter(id => sk(id) >= 5).length, hot = HOT.filter(id => v(id) >= 41).length + SKILLS.filter(id => sk(id) <= -3).length;
+    return { factor: Math.min(1.5, Math.max(0.5, 1 - 0.08 * cool + 0.12 * hot)), cool: cool > hot };
+}
+// Heat 0-100 now. now: the newest chat position.
+export const HEAT_LEVELS = [[80, 3, 'red hot'], [55, 2, 'real heat'], [25, 1, 'some risk'], [0, 0, 'quiet']];
+export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0) {
+    const [, , mult, half] = COVERS.find(c => c[0] === coverId) ?? COVERS[0], cover = coverOf(st), seen = {};
+    let heat = 0;
+    for (const c of [...crimes].sort((a, b) => a.pos - b.pos)) {
+        if (c.state === 'caught') continue;
+        const k = seen[c.kind] = (seen[c.kind] ?? 0) + 1, w = KIND_BY[c.kind]?.[2] ?? 12;
+        const look = LOOKS.find(l => l[0] === c.look)?.[2] ?? 1, ends = ENDS.find(e => e[0] === c.ends)?.[2] ?? 1;
+        const age = c.pos < 0 ? half * 2 : Math.max(0, now - c.pos), fade = 0.5 ** (age / half);
+        heat += w * look * ends * Math.min(2.5, 1 + 0.25 * (k - 1)) * cover.factor * mult * fade + (c.state === 'suspected' ? 20 : c.state === 'known' ? 40 : 0) * mult;
+    }
+    const v = Math.round(Math.min(100, heat));
+    return { value: v, level: HEAT_LEVELS.find(([m]) => v >= m)[1], word: HEAT_LEVELS.find(([m]) => v >= m)[2], cool: cover.cool };
+}
+
+// The lines Claude reads, for the character. Nothing while it's quiet and the scene isn't near a crime.
+const CAUGHT_FOR = 16;
+const near = (c, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return c.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, c.words.length) || KIND_BY[c.kind]?.[3].test(scene); };
+const herWord = (c, u) => c.her === 'helped' ? `${u} helped` : c.her === 'knows' ? `${u} knows` : c.her === 'suspects' ? `${u} suspects` : '';
+export function crimeLines({ crimes = [], heat, n, u, scene = '', now = 0, pressure = 'fit', st = {} }) {
+    const out = [], caught = crimes.filter(c => c.state === 'caught' && now - c.stateAt <= CAUGHT_FOR);
+    for (const c of caught) out.push(`${pt(n)} has been caught for ${pt(crimeLabel(c.kind).toLowerCase())} (${pt(c.what)}). The story goes on from there, with what that costs.`);
+    const open = crimes.filter(c => c.state !== 'caught'), touched = open.filter(c => near(c, scene));
+    if (!open.length || (heat.level < 1 && !touched.length)) return out;
+    const show = (heat.level >= 1 ? open : touched).slice(-4).map(c => `${pt(crimeLabel(c.kind).toLowerCase())}: ${pt(c.what)}${c.look === 'nobody' ? ', and nobody is looking' : c.look === 'many' ? ', and people are looking' : ''}${herWord(c, u) ? `; ${herWord(c, u)}` : ''}${c.state === 'suspected' ? '; someone suspects' : c.state === 'known' ? '; the law knows it was them' : ''}${crimeView(st, c) === 'worth' ? `; worth it to ${pt(n)}` : crimeView(st, c) === 'fine' ? `; ${pt(n)} sees nothing wrong in it` : ''}`);
+    out.push(`Crimes ${pt(n)} hasn't been caught for: ${show.join('. ')}.`);
+    if (heat.level === 0) out.push(`It's quiet; ${pt(n)} covers it the way ${pt(n)} would if it comes near.`);
+    else if (heat.level === 1) out.push(`The risk sits at the back of ${pt(n)}'s mind: ${pt(n)} takes care, keeps the story straight and steers talk away, as well as ${pt(n)}'s skills and nature allow.`);
+    else out.push(`The heat is real now: ${pt(n)} is ${heat.cool ? 'colder and more careful' : 'on edge and slipping'}, covers tracks, keeps alibis ready and watches anyone who asks questions.`);
+    const press = pressure === 'more' ? heat.level >= 1 : pressure === 'fit' ? heat.level >= 2 : false;
+    if (press) out.push(`When it fits the scene, the outside world can start to press in, in ways that fit the time and place. Nothing ends on its own, and no one stumbles on the truth by chance.`);
+    return out;
+}

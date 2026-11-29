@@ -33,7 +33,6 @@ const EXCLAIM_RE = /\bwhat\s+a\s+(?:[a-z]+\s+){0,2}(?:thing|creature|sight|mess|
 const PAIRED_RE = /\b(?:a|an|one|in one|with a|with one)\s+([a-z]+),\s+([a-z]+)\s+([a-z]+)/gi;
 const MOTION_RE = /\b(?:in|with)\s+(?:one|a)\s+(?:[a-z]+[ ,]+){0,2}(?:motion|movement|gesture|flourish|sweep|move|twist|flick|stroke|jerk|pass)\b/gi;
 const STOCK = [
-    ['\u201cnot X, but Y\u201d / \u201cit\u2019s not X, it\u2019s Y\u201d turns', /\b(?:it'?s|it was|this is|that'?s)\s+not\s+[^.?!]{1,40}[.,;\u2014-]+\s*(?:it'?s|it was|but)\b|\bnot\s+[a-z]+,\s+but\s+[a-z]+/gi],
     ['\u201csomething [shifts/tightens/cracks]\u201d vagueness', /\bsomething\s+(?:in\s+\w+\s+\w+\s+)?(?:shifts?|shifted|tightens?|tightened|cracks?|cracked|loosens?|loosened|settles?|settled|twists?|twisted|stirs?|stirred|flickers?|flickered|breaks?|broke)\b/gi],
     ['\u201cthe way [someone] \u2026\u201d fixation', /\bthe way (?:he|she|they|you|her|his|their)\s+\w+/gi],
     ['a breath they didn\u2019t know they were holding / let out a breath', /\b(?:let(?:s)? out a breath|a breath (?:he|she|they) didn'?t know|breath (?:he|she|they)'?d been holding)\b/gi],
@@ -43,6 +42,46 @@ const count = (map, key, example, reply) => { const e = map.get(key) ?? { n: 0, 
 // A beat: subject, then a plain verb or a negation, and done (\u201cHe doesn't wait.\u201d, \u201cShe doesn't answer.\u201d, \u201cHe stops.\u201d).
 const BEAT_RE = /^(?:he|she|they|it|i|[A-Z][a-z]+)\s+(?:(?:does ?n[o']t|did ?n[o']t|do ?n[o']t|won'?t|can'?t|is ?n[o']t|was ?n[o']t|never|barely|just|only)\s+)?[a-z]+(?:\s+[a-z]+){0,2}[.!]$/;
 const tidy = s => s.replace(/\s+/g, ' ').trim();
+
+// The "not X, it's Y" family (2.0.66), every shape of it: defining something by first saying what it isn't. The
+// player can't stand it, so with "No \u201cnot X, but Y\u201d" on, a single one in the last replies is quoted back.
+const SUBJ = "(?:it|this|that|these|those|he|she|they|you|i|we|there|what|which|who)";
+const BE = "(?:'s|'re|'m| is| are| am| was| were)";
+const NEG = `(?:${BE}\\s+not|n't|\\s+isn't|\\s+aren't|\\s+wasn't|\\s+weren't|\\s+ain't|\\s+don't|\\s+doesn't|\\s+didn't|\\s+won't|\\s+can't|\\s+never)`;
+const SOFT = "(?:(?:just|only|simply|merely|even|really|about|so much|exactly|quite|because|that)\\s+)*";
+export const CONTRAST_RES = [
+    // it's not (even/just) X, it's Y / you're not X, you're Y / these aren't X, they're Y / he didn't X, he Y-ed / not X but Y
+    new RegExp(`\\b${SUBJ}${NEG}\\s+${SOFT}[^.?!;\\n]{1,60}?[,;:\\u2014\\u2013-]+\\s*(?:but\\s+)?(?:${SUBJ}\\b|but\\b|just\\b|only\\b|rather\\b|more\\b)`, 'gi'),
+    // across two sentences: It wasn't fear. It was hunger. / I'm not angry. I'm done.
+    new RegExp(`\\b${SUBJ}${NEG}\\s+${SOFT}[^.?!\\n]{1,60}[.!]["\\s]+(?:["\\u201c])?(?:${SUBJ}${BE}|${SUBJ}\\s+(?:just|only)\\b|but\\b|just\\b|only\\b)`, 'gi'),
+    // not X, but Y / not X, Y / not because X, but because Y / not that X, but Y
+    /\bnot\s+(?:just |only |even |because |that |out of |for |from |with |about |a |an |the )*[a-z']+(?: [a-z']+){0,4}\s*[,;\u2014\u2013-]+\s*(?:but\s+)?(?:just |only |because |out of |for |a |an |the )*[a-z']+/gi,
+    /\bnot\s+(?:just |only |even |merely |a |an |the )*[a-z']+(?: [a-z']+){0,3}\s+but\s+(?:a |an |the |rather )?[a-z']+/gi,
+    // X, not Y. / X \u2014 not Y. / X, and not Y.
+    /\b[a-z']+(?: [a-z']+){0,4}\s*[,\u2014\u2013-]+\s*(?:and |but |yet )?not\s+(?:a |an |the |just |even )?[a-z']+(?: [a-z']+){0,3}\s*[.!?\u2014"]/gi,
+    // a sentence that is only a denial: Not fear. / Not anymore, not like this. (then the real answer)
+    /(?:^|[.!?"\u201c]\s*)Not\s+[^.?!\n]{1,40}[.!]/g,
+    // less X than Y / more X than Y / not so much X as Y / X rather than Y / no X, just Y / never X, always Y / instead of X, Y-ing that
+    /\bless\s+(?:of\s+)?(?:a |an |the )?[a-z']+(?: [a-z']+){0,3}\s+than\s+(?:a |an |the )?[a-z']+/gi,
+    /\bmore\s+(?:of\s+)?(?:a |an |the )[a-z']+(?: [a-z']+){0,3}\s+than\s+(?:a |an |the )[a-z']+/gi,
+    /\bnot so much\b[^.?!;\n]{1,50}\bas\b/gi,
+    /\b[a-z']+(?: [a-z']+){0,2}\s+rather than\s+[a-z']+/gi,
+    /\bno\s+[a-z']+(?: [a-z']+){0,3}\s*[,.;\u2014\u2013-]+\s*(?:just|only)\s+[a-z']+/gi,
+    /\bnever\s+[^.?!;\n]{1,40}[,;\u2014\u2013-]+\s*always\b/gi,
+];
+// Up to `max` short quotes of the shape from the character's last replies (narration and dialogue alike).
+export function findContrasts(texts, max = 3) {
+    const out = [];
+    for (const t of (texts ?? []).map(proseOf).slice(-5).reverse()) for (const re of CONTRAST_RES) for (const m of t.matchAll(re)) {
+        // The whole sentence it sits in (and the next, for the two-sentence shape), so the quote reads on its own.
+        const at = m.index + m[0].match(/^[.!?"\u201c\s]*/)[0].length, end = m.index + m[0].length;
+        const from = Math.max(0, ...['. ', '! ', '? ', '\n'].map(x => { const k = t.lastIndexOf(x, at - 1); return k < 0 ? 0 : k + x.length; }));
+        const stop = t.slice(end).search(/[.!?\n]/), q = tidy(t.slice(from, /[.!?]"?$/.test(m[0]) ? end : stop < 0 ? t.length : end + stop + 1).replace(/^[.!?"\u201c\s]+/, '')).slice(0, 140);
+        if (q.split(' ').length >= 2 && !out.some(x => x.includes(q) || q.includes(x))) out.push(q);
+        if (out.length >= max) return out;
+    }
+    return out;
+}
 
 // texts: the character's last replies, oldest first (raw message text is fine). names: words to ignore
 // (character and player names). Returns [{ label, examples, n }], strongest first.

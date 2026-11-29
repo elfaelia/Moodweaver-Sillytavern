@@ -1524,3 +1524,17 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-mask-row[aria-pressed=true]{background:#e3c38f22;border-color:#e3c38f66}
 .mw-panel .mw-mask-row:disabled{opacity:.45}
 .mw-mask input[type=search]{min-height:44px}
+/* 2.0.64: crimes on the profile. Each folds open to its chips; big targets, the same chips as Secrets. */
+.mw-crimes>summary{cursor:pointer;list-style:none}.mw-crimes>summary::-webkit-details-marker{display:none}
+.mw-crimes .mw-stress-stars{margin:6px 0 2px}
+.mw-crime{margin-top:8px;padding:0 10px 8px;border-radius:12px;border:1px solid color-mix(in srgb,#e89a9a 30%,transparent);background:#e89a9a0a}
+.mw-crime>summary{cursor:pointer;list-style:none;display:grid;gap:2px;min-height:44px;padding:10px 0 4px;font-size:13.5px}.mw-crime>summary::-webkit-details-marker{display:none}
+.mw-crime>summary small{color:var(--mw-muted,#a59cc6);font-size:11.5px}
+.mw-crime-q{display:block;margin:10px 0 4px;font:600 10.5px var(--mw-round);letter-spacing:.08em;text-transform:uppercase;color:#e3c38f}
+.mw-crime-mini{margin:6px 0 0;font-size:13px}.mw-crime-mini small{color:var(--mw-muted,#a59cc6)}
+
+/* 2.0.65: coping that is slipping or takes more now */
+.mw-cope-watch { list-style: none; margin: 6px 0; padding: 0; }
+.mw-cope-watch li { padding: 6px 0; border-top: 1px solid var(--mw-line, rgba(255,255,255,.08)); }
+.mw-cope-watch li small { display: block; opacity: .7; }
+.mw-breaks { margin-top: 8px; }

@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.0.67
+
+- **How they see their crimes.** Crimes only weigh on someone who'd feel them. The Crimes section has "How they see crimes in general" (From who they are / Knows it's wrong / Worth it / Sees nothing wrong), and each crime's card can differ ("How they see this one"), so drug dealing can be just business while a murder still weighs. Worth it leaves a third of the stress, Sees nothing wrong none. From who they are: psychopathic, sociopathic or sadistic sees nothing wrong; fanatic, obsessive, narcissistic, delusional, fixated, mad scientist, ends-justify-the-means or pragmatic cruelty finds it worth it; dealers, con artists and the ruthlessly ambitious treat money crimes (drugs, theft, fraud, blackmail) as business. The crime list tells the story "worth it to them" or "sees nothing wrong in it" so they're written that way.
+- **Crimes add stress** has its own switch in Settings › Feelings.
+- **Unhealthy coping can recover** (Settings › Feelings, on). An unhealthy way they stop leaning on fills a meter each reply (about 40 replies from empty); each use takes some off, a harmful one a lot. Full, it shows as its middling or healthy version (drinking becomes a drink or two that stops there); leaned on hard again, it slides back. Shown on the Stress card.
+
+## 2.0.66
+
+- **Authors stay behind the page.** The author note now says nobody in the story names the authors or their books, unless that person would really know them in their own time and place and it fits the moment (a 1960s character never mentions a modern writer).
+- **No “not X, but Y”** (Story › Cleaner writing, new row). A firm rule against every shape of defining something by what it isn't first, in narration and dialogue: it's not / it's not even / it's not just, you're not, I'm not, these aren't, he didn't X he Y'd, the two-sentence version, X not Y, not X but Y, less X than Y, more of an X than a Y, not so much X as Y, rather than, no X just Y, never X always Y, and a bare denial on its own. Described by shape, with no example wording sent. While it's on, Moodweaver scans the character's last five replies and quotes back up to three sentences that still used the shape (engine/patterns.js findContrasts), so Claude sees exactly what to stop.
+
+## 2.0.65
+
+Stress, coping and breaking points.
+
+- **Crimes weigh on stress, by who someone is.** A crime adds strain on the reply it happens, more for worse kinds. Each thing about it that comes easy to them (violence, no guilt, ruthlessness, lying, control) takes most of that away, so a cold killer barely feels it; a conscience (soft-hearted, devout, sensitive, empathetic, principled) makes it half again as heavy. Real heat sits on them a little every reply, unless hiding things comes naturally. Coping by cruelty, fighting, lashing out, revenge, stealing or reckless thrills never counts a crime as strain on that reply.
+- **Healthy and middling coping fade with overuse.** The same way in a row, or often in the last six replies, eases less each time (healthy 5, 4, 3, 3; middling 8, 5, 4, 3). The hidden line only marks coping when they lean on it to get through strain, not everyday habit or manner.
+- **Coping can slip into unhealthy** (Settings › Feelings, experimental, on). Leaning on a way too hard, or turning it on someone (without their say, to control them, in anger; "harmful" on the hidden line), slowly fills a slip meter, about seven harmful uses close together. At the top it shows as its unhealthy version until it eases back under 40. Shown on the Stress card.
+- **Unhealthy coping takes more over time** (Settings › Feelings, on). Tolerance builds with each use, so it eases less (never under half) and the story is told it goes a step further or somewhere new, not more often. Going further or somewhere new ("further", or a new turn-on or kink) resets some of it. Going without it for a while is its own strain, with a line saying they feel the lack. After an unhealthy use, the next reply or so is told the cost shows. One of these lines at most a reply.
+- **One way at a time.** The stress line now says to reach for one way of coping at a time, not several together.
+- **Breaking points.** 25 ways to break; pick up to three per person on the Stress card and one is used at random each time. With none picked, one their traits fit, weighted by trait strength. After a break, most of the stress is let out (falls to 12, was 45), like The Sims 2.
+
+## 2.0.64
+
+- Crimes and heat (engine/crimes.js). The story logs a crime on the hidden line only when one happens: the kind, what, who would come looking for the victim (nobody, someone or many), loose ends, and whether you're unaware, suspect, know or helped. They show on the character's profile under Crimes, each folding open to big chips to correct it; you can add your own one a line. A swipe takes a crime with it.
+- Heat, as a star row: from the kind of crime, who'd look, loose ends and how many there have been (each one makes the next riskier), cooling over time. Skills (Lying, Stealth, Covering tracks, Masking emotions, Disguise and more) and traits (methodical, cunning, charming, cold-blooded; or impulsive, reckless, hot-headed) make it build slower or faster. Who has their back: None, Some or Strong, per character (Strong keeps it low and cools it fast).
+- Nothing is sent while it's quiet, unless the scene comes near a crime. With some risk, one line of care; with real heat, covering tracks, alibis and watching who asks. Pressure from outside only when it fits the scene (Settings: Never, When it fits, More often). No dice: nobody is caught unless the story plainly writes it or you tap Caught.
+- A crime you helped with raises the Complicity meter. Your own profile lists the character's crimes you're part of.
+- Settings › Feelings and people: Crimes and heat, Pressure from outside.
+
 ## 2.0.63
 
 - Coping, under Healthy, Middling and Unhealthy headings. 21 ways now come in more than one version, each written its own way for the story and easing stress like its heading: photography, drawing or painting, music, writing, exercise, sleep, routine and more can be unhealthy; sex is middling by default with a healthy and an unhealthy version; drinking, smoking, fighting and spending have a middling one. Picking one version swaps out the other.

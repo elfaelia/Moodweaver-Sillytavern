@@ -87,7 +87,7 @@ function castOf(v) {
         return items.length ? { name: unquote(m[1]).slice(0, 60), items } : null;
     }).filter(Boolean).slice(0, 6);
 }
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|desire|meters|used|skills|dynamic|noticed|cast|arc)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|desire|meters|used|skills|dynamic|noticed|cast|arc)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
@@ -114,8 +114,12 @@ function readLine(body) {
         stress: (() => { const m = String(f.stress ?? '').replace(/[\u2212\u2013]/g, '-').match(/([+-]?)\s*(\d{1,2})/); return m ? Math.max(-20, Math.min(20, Number((m[1] || '+') + m[2]))) : 0; })(),
         // 2.0.3: "coped" (they used their own way of coping) and "chose" (restraint they chose for a reason).
         coped: String(f.stress ?? '').match(/\bcoped\b\s*([a-z ]{0,30})/i)?.[0] ?? '', chose: /\bchose\b/i.test(String(f.stress ?? '')),
+        // 2.0.65: "harmful" (the way was turned on someone) and "further" (it went further or somewhere new).
+        harm: /\bcoped\b[^|]*\b(?:harmful|harmfully|badly)\b/i.test(String(f.stress ?? '')), further: /\bcoped\b[^|]*\b(?:further|new)\b/i.test(String(f.stress ?? '')),
         // 1.79: secrets that moved this reply ("affair suspected, debts known"), engine/secrets.js.
         secrets: list(f.secrets, 4, 80).map(secretStep).filter(Boolean),
+        // 2.0.64: crimes committed or moved this reply, raw (engine/crimes.js parses them).
+        crimes: NONE.test(String(f.crimes ?? f.crime ?? '').trim()) ? [] : String(f.crimes ?? f.crime ?? '').split(';').map(s => s.trim()).filter(s => s && !NONE.test(s)).slice(0, 3).map(s => s.slice(0, 160)),
         // 1.78: facts about the character the story made or ended this reply ("fired, in uniform, engaged off").
         facts: NONE.test(String(f.facts ?? '').trim()) ? [] : list(f.facts, 6, 60).map(x => ({ name: x.replace(/\s+(off|gone|ended|over)\.?$/i, '').trim(), off: /\s(off|gone|ended|over)\.?$/i.test(x) })).filter(x => x.name),
         you: 'you' in f ? (NONE.test(String(f.you).trim()) || /^(healed|fine|nothing|unhurt)\.?$/i.test(String(f.you).trim()) ? [] : list(f.you, 8, 60)) : null,
@@ -149,7 +153,8 @@ export function parseWeave(mes) {
         if (x.desire) out.desire = out.desire ? { ...Object.fromEntries(['a', 's', 'b', 't', 'x', 'h'].map(k => [k, (out.desire[k] ?? 0) + (x.desire[k] ?? 0)])), release: out.desire.release || x.desire.release } : x.desire;
         out.facts = [...(out.facts ?? []), ...(x.facts ?? [])].slice(0, 8);
         out.secrets = [...(out.secrets ?? []), ...(x.secrets ?? [])].slice(0, 6);
-        out.stress = Math.max(-20, Math.min(20, (out.stress ?? 0) + (x.stress ?? 0))); out.coped = out.coped || x.coped || ''; out.chose = Boolean(out.chose || x.chose);
+        out.crimes = [...(out.crimes ?? []), ...(x.crimes ?? [])].slice(0, 4);
+        out.stress = Math.max(-20, Math.min(20, (out.stress ?? 0) + (x.stress ?? 0))); out.coped = out.coped || x.coped || ''; out.chose = Boolean(out.chose || x.chose); out.harm = Boolean(out.harm || x.harm); out.further = Boolean(out.further || x.further);
         out.cast = [...(out.cast ?? []), ...(x.cast ?? [])].slice(0, 8);
         if (x.you) out.you = x.you;
         if (x.seems) out.seems = x.seems;
@@ -188,7 +193,7 @@ const SIZES = {
     volatile: { range: 25, ordinary: '5 to 10', turn: '15 to 25', step: 10 },
 };
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
-export function weavePrompt({ n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], arc = null }) {
+export function weavePrompt({ n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], arc = null }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
     // 2.0 brief: the shape uses [brackets] where words go and the fields say what they hold, with no sample words,
@@ -210,7 +215,8 @@ export function weavePrompt({ n, u, bond = true, extra = true, moods = true, fee
             `needs: hunger, energy, bladder, hygiene, comfort, social, fun or health as critical, low, okay or fine, or a change, only when this reply shows it unmet or met, and each reply it stays unmet.`,
             `facts: what started or stopped being true of ${n}: lasting things, and anything ${n} drank, smoked or took this reply, by its plain name; off when it ends.`,
             ...(secrets ? [`secrets: one that moved, as suspected, known, out or used. ${secrets}`] : []),
-            ...(stress ? [`stress: +5 to +20 for strain, or for acting against what ${n} believes, wants or feels about someone, the dynamic included; a minus for release or comfort. Add chose when it's restraint ${n} chose for a reason ${n} believes in; add coped and how when ${n} coped ${n}'s own way${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}.${stress.easy?.length ? ` These come naturally to ${n} and are no strain: ${stress.easy.join('; ')}.` : ''}`] : []),
+            ...(crimes ? [`crimes: only when ${n} commits a crime this reply, as the kind and what, then / who would come looking for the victim (nobody, someone or many, by who they are and who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped. Or name one already listed with suspected, known or caught, only once the story has plainly shown it. Two crimes go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
+            ...(stress ? [`stress: +5 to +20 for strain, or for acting against what ${n} believes, wants or feels about someone, the dynamic included; a minus for release or comfort. Add chose when it's restraint ${n} chose for a reason ${n} believes in; add coped and the way when ${n} leans on one of ${n}'s own ways to get through strain this reply, not for everyday habit or manner${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; add harmful when it was turned on someone: without their say, to control them, or in anger' : ''}${stress.escalate ? '; add further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` These come naturally to ${n} and are no strain: ${stress.easy.join('; ')}.` : ''}`] : []),
             bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; liking, love and trust have their own fields.`
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
         ...(bond ? [`friendship, romance${extra ? ', trust' : ''}: -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.`,

@@ -4,7 +4,7 @@ import { escapeHtml as esc } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { CATEGORIES } from '../data/catalogue.js';
 import { matchMood, needWord } from '../engine/board.js';
-import { COPES, copeName } from '../engine/stress.js';
+import { BREAKS, BREAK_MAX, COPES, copeName } from '../engine/stress.js';
 
 const CATEGORY_LOOK = Object.fromEntries(CATEGORIES.map(([id, , icon, color]) => [id, [icon, color]]));
 const P = {
@@ -150,6 +150,15 @@ function helpedLine(list, name) {
         <ul>${list.map(h => `<li><b>${esc(h.label)}</b> eased it by ${h.eased} <small>${AGO(h.ago)}${thin(h) ? ' \u00b7 giving less each time in a row' : ''}</small></li>`).join('')}</ul>
         <p class="mw-fine">How much ${esc(name)}'s own ways of coping took off stress lately. Healthier ways ease it steadily, mixed ones give less each time in a row, and the harmful ones always work.</p></details>`;
 }
+// Ways that are slipping toward unhealthy, and unhealthy ones that take more now (2.0.65). Quiet, one line each.
+function copeWatch(s) {
+    const rows = [...(s.slipping ?? []).map(x => x.slipped ? `<li><b>${esc(x.label)}</b> has slipped into its unhealthy version <small>eases back if they stop leaning on it</small></li>`
+        : `<li><b>${esc(x.label)}</b> is slipping <small>${'\u2605'.repeat(Math.ceil(x.slide / 20))}${'\u2606'.repeat(5 - Math.ceil(x.slide / 20))}</small></li>`),
+        ...(s.recovering ?? []).map(x => x.up ? `<li><b>${esc(x.label)}</b> has eased into its ${esc(x.to)} version <small>slides back if they lean on it hard again</small></li>`
+            : `<li><b>${esc(x.label)}</b> is easing toward ${esc(x.to)} <small>${'\u2605'.repeat(Math.ceil(x.rec / 20))}${'\u2606'.repeat(5 - Math.ceil(x.rec / 20))}</small></li>`),
+        ...(s.needs ?? []).map(x => `<li><b>${esc(x.label[0].toUpperCase() + x.label.slice(1))}</b> takes more now${x.without ? ' <small>going without it, and feeling it</small>' : ''}</li>`)];
+    return rows.length ? `<ul class="mw-cope-watch">${rows.join('')}</ul>` : '';
+}
 // Stress (1.79): where it stands, how they cope, and a break when one is happening. Read-only, with a "Let it go"
 // that starts the count again from the latest message (engine/stress.js).
 export function stressCard(s, name) {
@@ -162,10 +171,14 @@ export function stressCard(s, name) {
         <p class="mw-fine">${note}</p>
         ${helpedLine(s.helped ?? [], name)}
         <p class="mw-fine">Builds when they act against what they believe, want or feel about someone (the dynamic included), or when strain, fear, guilt and empty needs pile up; eases with rest, comfort, release and their own ways of coping.${s.rate !== 1 ? ` Their nature makes it build ${s.rate > 1 ? 'faster' : 'slower'}.` : ''} Past what they can hold, they break once, in character.</p>
-        <details class="mw-copes"><summary>How ${esc(name)} copes: <b>${esc(s.copes?.ids.length ? s.copes.ids.map(copeName).join(', ') : 'not chosen')}</b><small>${s.copes?.auto ? 'from who they are \u00b7 tap to open and choose' : 'tap to open and change \u00b7 up to six'}</small></summary>${[['h', 'Healthy', 'eases it steadily, every time'], ['m', 'Middling', 'eases it well when fresh, half as well the same way again; switch it up to refresh'], ['u', 'Unhealthy', 'eases it most, and the habit itself is the cost']].map(([k, title, note]) =>
+        <details class="mw-copes"><summary>How ${esc(name)} copes: <b>${esc(s.copes?.ids.length ? s.copes.ids.map(copeName).join(', ') : 'not chosen')}</b><small>${s.copes?.auto ? 'from who they are \u00b7 tap to open and choose' : 'tap to open and change \u00b7 up to six'}</small></summary>${[['h', 'Healthy', 'eases it steadily, a little less if it\u2019s the same thing reply after reply'], ['m', 'Middling', 'eases it well when fresh, less the same way again; switch it up to refresh'], ['u', 'Unhealthy', 'eases it most at first, takes more over time, and the cost shows']].map(([k, title, note]) =>
             `<h5 class="mw-cope-head mw-cope-${k}">${title} <small>${note}</small></h5><div class="mw-card-chips">${COPES.filter(c => c.kind === k).map(c =>
             `<button type="button" class="mw-card-chip${s.copes?.ids.includes(c.id) ? ' is-on' : ''}" data-cope="${c.id}" aria-pressed="${s.copes?.ids.includes(c.id) ?? false}">${esc(c.label)}</button>`).join('')}</div>`).join('')}
         <p class="mw-fine">Some ways show up under more than one heading: the same habit can steady one person and eat away at another. Each version is written for the story its own way, and picking one swaps out the other.</p>
         <p class="mw-fine">When a reply shows ${esc(name)} coping one of these ways, stress comes down and doing it never counts as strain. Holding back by choice, for a reason they believe in, builds stress at half the rate.</p></details>
+        ${copeWatch(s)}
+        <details class="mw-copes mw-breaks"><summary>How ${esc(name)} breaks: <b>${esc((s.breaks ?? []).length ? (s.breaks ?? []).map(id => BREAKS.find(b => b[0] === id)[1]).join(', ') : 'from who they are')}</b><small>tap to open \u00b7 pick up to ${BREAK_MAX}, one is used at random</small></summary>
+            <div class="mw-card-chips">${BREAKS.map(([id, label]) => `<button type="button" class="mw-card-chip${(s.breaks ?? []).includes(id) ? ' is-on' : ''}" data-break="${id}" aria-pressed="${(s.breaks ?? []).includes(id)}">${esc(label)}</button>`).join('')}</div>
+            <p class="mw-fine">With none picked, it\u2019s one their traits fit, weighted by how strong each trait is, so it isn\u2019t always the same. Picking a fourth drops the oldest. After a break they come out the other side with most of the stress let out.</p></details>
         ${s.value > 0 ? '<button type="button" class="mw-chip-btn" data-action="stress-reset">Let it go (start from 0)</button>' : ''}</div></section>`;
 }

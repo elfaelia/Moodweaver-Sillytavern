@@ -9,7 +9,6 @@ import { settings } from '../app/settings.js';
 import { run, ui } from '../app/state.js';
 import { activeMoods } from '../engine/state.js';
 import { computeBond } from '../engine/bond.js';
-import { level } from '../engine/strength.js';
 import { TONES } from '../engine/tone.js';
 import { hasBoard, matchMood, parseBoard } from '../engine/board.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
@@ -19,6 +18,7 @@ import { directBlock } from '../app/direct.js';
 import { arcsCard } from './arcs-card.js';
 import { lorePeople } from '../app/lore.js';
 import { writerState } from '../app/writer.js';
+import { icon } from './icons.js';
 
 const NEED_TINT = { hunger: '#e8b36f', energy: '#b8a6e0', bladder: '#9fc6e8', hygiene: '#9fd3c9', comfort: '#e8936f', social: '#ef9fbe', fun: '#efd59c', health: '#e26d7a' };
 const tint = m => TONES[m?.category] ?? m?.color ?? '#c9b8f0';
@@ -32,13 +32,14 @@ function feelingsOf(st) {
 const word = (st, m) => `${esc(tagLabel(m).toLowerCase())}`;
 
 function star(who, name, st, { moons = [], extra = '', castId = '', small = false, away = false, said = [] } = {}) {
-    const f = feelingsOf(st), heard = f.top ? null : said.map(t => matchMood(t)).find(Boolean), core = f.top ? tint(f.top) : heard ? tint(heard) : '#d9d2ea', ring = f.mask ? tint(f.mask) : '';
-    const size = small ? 28 : Math.round(52 + Math.min(100, f.value) / 100 * 24);
-    const lines = small ? '' : `${f.feel.length ? `<small class="mw-tn-feel" style="--c:${core}">${f.feel.map(m => word(st, m)).join(' \u00b7 ')}${f.feel[0] ? ` <em>${esc(level(st.moods[f.feel[0].id]).toLowerCase())}</em>` : ''}</small>` : said.length ? `<small class="mw-tn-feel" style="--c:${core}">${said.slice(0, 2).map(esc).join(' \u00b7 ')} <em class="mw-tn-src">from the story</em></small>` : '<small class="mw-tn-feel is-quiet">nothing set yet</small>'}
-        ${f.mask ? `<small class="mw-tn-mask" style="--c:${ring}">shows: ${word(st, f.mask)}</small>` : ''}${extra}`;
-    return `<button type="button" class="mw-tn-star is-${who}${small ? ' is-small' : ''}${away ? ' is-away' : ''}" data-who="${who}"${castId ? ` data-cast-id="${esc(castId)}"` : ''} style="--core:${core};--ring:${ring || 'transparent'};--size:${size}px" aria-label="Open ${esc(name)}">
-        <span class="mw-tn-orb" aria-hidden="true">${ring ? '<span class="mw-tn-mask-ring"></span>' : ''}<span class="mw-tn-core"></span>${who === 'user' ? '<span class="mw-tn-luna"><i></i></span>' : ''}${moons.length ? `<span class="mw-tn-moons">${moons.map((m, i) => `<i style="--c:${m.c};--a:${Math.round(i * 360 / moons.length)}deg" title="${esc(m.t)}"></i>`).join('')}</span>` : ''}</span>
-        <b>${esc(shortName(name))}</b>${lines}</button>`;
+    const f = feelingsOf(st), heard = f.top ? null : said.map(t => matchMood(t)).find(Boolean), core = f.top ? tint(f.top) : heard ? tint(heard) : '#b9b1dd', ring = f.mask ? tint(f.mask) : '';
+    const words = f.feel.length ? f.feel.map(m => word(st, m)).join(' \u00b7 ') : said.length ? said.slice(0, 2).map(esc).join(' \u00b7 ') : '';
+    if (small) return `<button type="button" class="mw-tn-person${away ? ' is-away' : ''}" data-who="${who}"${castId ? ` data-cast-id="${esc(castId)}"` : ''} style="--core:${core}" aria-label="Open ${esc(name)}"><span class="mw-tn-mini" aria-hidden="true"></span><span class="mw-tn-person-text"><b>${esc(name)}</b><small>${away ? 'off scene' : words || 'nothing set yet'}</small></span>${icon('chev')}</button>`;
+    const size = Math.round(54 + Math.min(100, f.value) / 100 * 18);
+    return `<button type="button" class="mw-tn-star is-${who}" data-who="${who}" style="--core:${core};--ring:${ring || 'transparent'};--size:${size}px" aria-label="Open ${esc(name)}">
+        <span class="mw-tn-slot" aria-hidden="true"><span class="mw-tn-orb"></span></span>
+        <b>${esc(name)}</b>${words ? `<small class="mw-tn-feel">${words}${f.feel[0] ? '' : said.length ? ' <em>from the story</em>' : ''}</small>` : '<small class="mw-tn-feel is-quiet">nothing set yet</small>'}
+        ${f.mask ? `<em class="mw-tn-mask" style="--c:${ring}">shows: ${word(st, f.mask)}</em>` : ''}${moons.length ? `<span class="mw-tn-moons">${moons.map(m => `<i style="--c:${m.c}" title="${esc(m.t)}"></i>`).join('')}<small>${esc(moons.map(m => m.t).join(', '))}</small></span>` : ''}${extra}</button>`;
 }
 
 
@@ -72,8 +73,8 @@ function loreRow(ch, live) {
 function castStars(cast) {
     const s = p => star('cast', p.name, p.state, { castId: p.id, small: true, away: !p.inScene });
     const here = cast.filter(p => p.inScene), away = cast.filter(p => !p.inScene);
-    if (here.length + away.length <= 6) return [...here, ...away].map(s).join('');
-    return `${here.map(s).join('')}<details class="mw-tn-away" data-anchor="tonight-away"><summary><b>${away.length}</b><small>off scene</small></summary><div class="mw-tn-cast">${away.map(s).join('')}</div></details>`;
+    if (here.length + away.length <= 4) return [...here, ...away].map(s).join('');
+    return `${here.map(s).join('')}<details class="mw-tn-away" data-anchor="tonight-away"><summary>${away.length} off scene</summary>${away.map(s).join('')}</details>`;
 }
 // Writers (2.0.15): who is writing, and one big tap to switch to the other.
 function writerRow() {
@@ -84,7 +85,6 @@ function writerRow() {
 }
 export function tonightView(ch, charState, live = liveFor(ch)) {
     const userState = getUserState(), cast = getCast(ch);
-    const where = live?.found ? live.location : '', when = live?.found ? live.time : '';
     // Low needs and stress circle the character.
     const moons = (live?.needs ?? []).filter(n => n.known && n.value <= 35).slice(0, 4).map(n => ({ c: NEED_TINT[n.id] ?? '#c9b8f0', t: `${n.label} low` }));
     const stress = stressNow(ch); if (stress?.level >= 1) moons.push({ c: '#e26d7a', t: `Stress: ${stress.word}` });
@@ -95,27 +95,33 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     const dyn = d?.dynamic?.name ?? '', under = d?.under?.name ?? '';
     const a = feelingsOf(charState), b = feelingsOf(userState), ca = a.top ? tint(a.top) : '#d9d2ea', cb = b.top ? tint(b.top) : '#d9d2ea';
     const heat = Math.max(...['heated', 'aroused', 'horny', 'lustful'].map(id => Math.max(charState?.moods?.[id] ?? 0, userState?.moods?.[id] ?? 0)));
-    const song = mus.now?.name ? `<button type="button" class="mw-tn-planet${mus.now.playing ? ' is-playing' : ''}" data-dock="music" aria-label="Music: ${esc(mus.now.name)}"><span class="mw-tn-saturn" aria-hidden="true"><i class="mw-tn-ring is-back"></i><i class="mw-tn-ball"></i><i class="mw-tn-ring is-front"></i></span><small>${esc(mus.now.name)}</small></button>` : '';
+    const song = mus.now?.name ? `<button type="button" class="mw-tn-song${mus.now.playing ? ' is-playing' : ''}" data-dock="music" aria-label="Music: ${esc(mus.now.name)}"><span class="mw-tn-eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="mw-tn-song-text"><b>${esc(mus.now.name)}</b><small>${esc(mus.now.artist || 'Music')}${mus.now.playing ? '' : ' \u00b7 paused'}</small></span>${icon('music')}</button>` : '';
     const empty = !a.top && !b.top && !body.length;
+    // How near they are: the warmer of friendship and romance. It sets the thread's weight, and a cold one frays it.
+    const near = d ? Math.max(d.f ?? 0, d.r ?? 0) : 0, nearWord = d ? ((d.r ?? 0) > (d.f ?? 0) ? d.romance : d.friend) : '';
+    const w = (1.4 + Math.max(0, near) / 100 * 2.6).toFixed(1), cold = near < 0;
+    const here = cast.filter(p => p.inScene).length, away = cast.length - here;
     return `<section class="mw-tonight" data-sky="${esc(live?.sky?.time ?? '')}" data-weather="${esc(live?.sky?.weather ?? '')}">
-        <header class="mw-tn-head"><small>${when ? `The scene \u00b7 ${esc(when)}` : 'The scene'}</small><h3>${esc(where.split(',')[0] || 'This scene')}</h3>${where.includes(',') ? `<p>${esc(where.split(',').slice(1).join(',').trim())}</p>` : ''}</header>
-        <div class="mw-tn-stage${heat >= 41 ? ' is-hot' : ''}" style="--ca:${ca};--cb:${cb}">
-            <svg class="mw-tn-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="mw-tn-grad" x1="0" x2="1"><stop offset="0" stop-color="${ca}"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>
-                <path class="mw-tn-glow" d="M25 40 Q50 14 75 54"/><path class="mw-tn-path${d ? '' : ' is-off'}" d="M25 40 Q50 14 75 54"/></svg>
-            ${song}
-            ${star('char', ch.name, charState, { moons, said: body })}
-            ${star('user', playerName(), userState, { said: you })}
+        ${song}
+        <div class="mw-card mw-tn-pair${heat >= 41 ? ' is-hot' : ''}" data-tone="${d?.dynamic?.tone ?? 'none'}" style="--ca:${ca};--cb:${cb}">
+            <div class="mw-tn-duo">
+                <svg class="mw-tn-thread${cold ? ' is-cold' : ''}${d ? '' : ' is-off'}" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="mw-tn-grad" x1="0" x2="1"><stop offset="0" stop-color="${ca}"/><stop offset=".5" stop-color="var(--dyn,#f0a7c8)"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>
+                    <path class="mw-tn-glow" d="M0 20 C20 4 30 36 50 20 S80 4 100 20" style="stroke-width:${(w * 3.4).toFixed(1)}px"/><path class="mw-tn-line" d="M0 20 C20 4 30 36 50 20 S80 4 100 20" style="stroke-width:${w}px"/></svg>
+                ${star('char', ch.name, charState, { moons, said: body })}
+                ${star('user', playerName(), userState, { said: you })}
+                <button type="button" class="mw-tn-tag" data-dock="us" aria-label="Open the two of them"><i aria-hidden="true"></i>${esc(dyn || (d ? 'Their dynamic' : 'No dynamic yet'))}</button>
+            </div>
+            <button type="button" class="mw-tn-dyn" data-dock="us" aria-label="Open the two of them">${d?.dynamic?.cue ? `<span class="mw-tn-dyn-cue">${esc(d.dynamic.cue.charAt(0).toUpperCase() + d.dynamic.cue.slice(1))}</span>` : `<span class="mw-tn-dyn-cue">${d ? 'Their bond is on. The dynamic shows once the story gives them one.' : 'Tap to set up their bond.'}</span>`}${under ? `<span class="mw-tn-under">Underneath: <b>${esc(under.toLowerCase())}</b></span>` : ''}${d ? `<span class="mw-tn-near${cold ? ' is-cold' : ''}"><span>${esc(nearWord)}</span><i aria-hidden="true"><b style="width:${Math.round((near + 100) / 2)}%"></b></i></span>` : ''}</button>
         </div>
-        <button type="button" class="mw-tn-dyn" data-dock="us" data-tone="${d?.dynamic?.tone ?? 'none'}" aria-label="Open the two of them"><span class="mw-tn-eclipse" aria-hidden="true"></span>
-            <small>${d ? 'Between them now' : 'The two of them'}</small><b>${esc(dyn || (d ? 'Their dynamic' : 'No dynamic yet'))}</b>${d?.dynamic?.cue ? `<span class="mw-tn-dyn-cue">${esc(d.dynamic.cue.charAt(0).toUpperCase() + d.dynamic.cue.slice(1))}</span>` : d ? '' : '<span class="mw-tn-dyn-cue">Tap to set up their bond.</span>'}${under ? `<em>Underneath: ${esc(under.toLowerCase())}</em>` : ''}</button>
-        ${`<div class="mw-tn-cast" role="group" aria-label="Side characters">${castStars(cast)}
-            <button type="button" class="mw-tn-add" data-action="cast-new" aria-pressed="${ui.castAction === 'adding'}"><span aria-hidden="true">\uff0b</span><small>Side character</small></button></div>
-            ${ui.castAction === 'adding' ? '<div class="mw-cast-add mw-new-cast"><input type="text" data-cast-new maxlength="80" aria-label="New side character name" placeholder="Their name"><button data-action="cast-add">Add</button></div>' : ''}`}
+        <div class="mw-lab">In the scene${cast.length ? ` <small>${here} here${away ? ` \u00b7 ${away} away` : ''}</small>` : ''}</div>
+        <div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters">${castStars(cast)}
+            <button type="button" class="mw-tn-add" data-action="cast-new" aria-pressed="${ui.castAction === 'adding'}">${icon('plus')}<span>Add a side character</span></button></div>
+        ${ui.castAction === 'adding' ? '<div class="mw-cast-add mw-new-cast"><input type="text" data-cast-new maxlength="80" aria-label="New side character name" placeholder="Their name"><button data-action="cast-add">Add</button></div>' : ''}
         ${passingRow(ch, live)}${loreRow(ch, live)}
         ${writerRow()}
         ${directBlock(shortName(ch.name), shortName(playerName()))}
         ${arcsCard(ch)}
         ${(body.length && a.top) || (you.length && b.top) ? `<div class="mw-tn-says">${body.length && a.top ? `<p><span>${esc(shortName(ch.name))}, from the story</span>${body.map(t => `<i>${esc(t)}</i>`).join('')}</p>` : ''}${you.length && b.top ? `<p><span>${esc(shortName(playerName()))}</span>${you.map(t => `<i>${esc(t)}</i>`).join('')}</p>` : ''}</div>` : ''}
-        ${empty ? `<div class="mw-tn-start"><p>Nothing's set for this chat yet. Moodweaver can read the card and suggest where ${esc(shortName(ch.name))} starts.</p><button type="button" class="mw-primary" data-action="card-read" data-card-who="char">\u2726 Read the card</button></div>` : ''}
+        ${empty ? `<div class="mw-tn-start"><p>Nothing's set for this chat yet. Moodweaver can read the card and suggest where ${esc(shortName(ch.name))} starts.</p><button type="button" class="mw-primary" data-action="card-read" data-card-who="char">${icon('read')}<span>Read the card</span></button></div>` : ''}
     </section>`;
 }

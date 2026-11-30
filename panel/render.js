@@ -15,7 +15,8 @@ import { escapeHtml as esc, shortName } from '../engine/util.js';
 import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { effectiveChat } from '../engine/ledger.js';
 import { capturePanel, restorePanelFields, restorePanelPosition, savedPanel } from './scroll-memory.js';
-import { PLUMBOB, dockBar, dockOf, personCard, tabBar, tabsFor, usSides } from './header.js';
+import { PLUMBOB, dockBar, dockOf, pageHead, personCard, tabBar, tabsFor, usSides } from './header.js';
+import { icon } from './icons.js';
 import { tonightView } from './tonight.js';
 import { TONES, moodTone } from '../engine/tone.js';
 import { factsContent, sectionContent, tabKind } from './sections.js';
@@ -142,7 +143,7 @@ function drawPanel() {
     // No chat open means no state: build nothing, or the person card throws and the panel never opens.
     const body = !state ? '' : ui.settingsOpen ? settingsView(state)
         : ui.tab === 'tonight' ? `${findView()}<div class="mw-view" data-anim="${anim}">${tonightView(ch, charState, live)}</div>`
-        : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? usSides(ch) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state, live)}${ui.who === 'story' ? '' : tabBar(counts)}
+        : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? usSides(ch) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? '' : tabBar(counts)}
         <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + factsContent(state, ch, active)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
         : ui.who !== 'story' && ui.tab === 'music' ? musicView()
@@ -154,9 +155,9 @@ function drawPanel() {
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.
         : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
-    const where = live?.found ? [live.time, live.location.split(',')[0]].filter(Boolean).join(' \u00b7 ') : '';
-    const html = `<div class="mw-top" data-sky="${live?.sky.time ?? ''}" data-weather="${live?.sky.weather ?? ''}"><div class="mw-brand">${PLUMBOB(plumbob)}<div class="mw-brand-text"><h2>Moodweaver</h2>${where ? `<small class="mw-where-now">${esc(where)}</small>` : ''}</div></div>
-        <div class="mw-top-actions"><button type="button" class="mw-token-pill" data-action="tokens" data-token-pill hidden><i aria-hidden="true">\u25f7</i><b></b></button><button type="button" class="mw-icon-btn" data-action="find" aria-pressed="${Boolean(ui.findOpen)}" aria-label="Search every tab" title="Search every tab">\u2315</button><button type="button" class="mw-icon-btn" data-action="${ui.settingsOpen ? 'settings-close' : 'settings'}" aria-pressed="${ui.settingsOpen}" aria-label="Settings and what\u2019s sent" title="Settings and what\u2019s sent">\u2699</button><button type="button" class="mw-close" data-action="close" aria-label="Close Moodweaver">\u00d7</button></div></div>
+    const html = `<div class="mw-top" data-sky="${live?.sky.time ?? ''}" data-weather="${live?.sky.weather ?? ''}"><div class="mw-bar">${ui.settingsOpen ? `<button type="button" class="mw-back" data-action="settings-close">${icon('back')}<span>Back</span></button>` : PLUMBOB(plumbob)}
+        <div class="mw-top-actions"><button type="button" class="mw-token-pill" data-action="tokens" data-token-pill hidden>${icon('clock')}<b></b></button><button type="button" class="mw-icon-btn" data-action="find" aria-pressed="${Boolean(ui.findOpen)}" aria-label="Search every tab" title="Search every tab">${icon('search')}</button><button type="button" class="mw-icon-btn" data-action="${ui.settingsOpen ? 'settings-close' : 'settings'}" aria-pressed="${ui.settingsOpen}" aria-label="Settings and what\u2019s sent" title="Settings and what\u2019s sent">${icon('cog')}</button><button type="button" class="mw-icon-btn mw-close" data-action="close" aria-label="Close Moodweaver">${icon('x')}</button></div></div>
+        ${state ? pageHead(ch, state, live) : '<header class="mw-head"><div class="mw-head-text"><h1 class="mw-title">Moodweaver</h1></div></header>'}</div>
     ${!charState ? '<div class="mw-empty">Open a character chat to start weaving a mood.</div>' : `
     ${members().length > 1 ? `<div class="mw-context"><label>Group chat \u00b7 main character<select data-field="character" aria-label="Main character">${members().map(m => `<option value="${esc(m.avatar)}" ${m.avatar === ch.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label></div>` : ''}
     ${state ? body : ''}

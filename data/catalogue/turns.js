@@ -930,7 +930,7 @@ export const TURN_GROUPS = [
             { id: "leather_fetish", noun: "leather", cue: "leather\u2019s smell, creak and shine", keys: "leather" },
             { id: "latex_fetish", noun: "latex", cue: "tight, shiny latex", keys: "rubber" },
             { id: "zentai_fetish", noun: "zentai", cue: "full-body suits that hide the face", keys: "bodysuit" },
-            { id: "uniforms", noun: "uniforms", cue: "starched uniforms: nurse, maid, officer, schoolgirl skirt", keys: "uniform starched apron maid nurse" },
+            { id: "uniforms", noun: "uniforms", cue: "starched uniforms: nurse, maid, officer, secretary", keys: "uniform starched apron maid nurse" },
             { id: "mourning_dress", noun: "mourning dress and veils", cue: "black crepe, a widow\u2019s veil, funeral lace", keys: "veil veils mourning widow funeral crepe black lace" },
             { id: "wet_clothes", noun: "wet clothes", cue: "fabric soaked through and clinging", keys: "soaked drenched wet clinging" },
             { id: "ribbons_bows", noun: "ribbons and bows", cue: "a ribbon in the hair, a bow at the throat, something to untie", keys: "ribbon ribbons bow bows tied untied" },

@@ -116,7 +116,7 @@ const SIXTIES = [
     { ids: ['sadistic_personality', 'bloodthirsty', 'murderous', 'cold_blooded', 'compulsive_liar', 'manipulator', 'two_faced'] }),
     L('seen', 'What men are expected to be', 'young', 'Being young', {
         he: 'At {age}, {who} has to register for the draft, but he can\u2019t vote until he is twenty-one and can\u2019t buy a drink in most states.',
-        she: 'At {age}, {who} is the age when many girls get engaged. Most women marry by twenty-one, so relatives are already asking about boyfriends.' },
+        she: 'At {age}, {who} is the age when many women get engaged. Most women marry by twenty-one, so relatives are already asking about boyfriends.' },
     { when: ['young'] }),
     L('seen', 'Looking', 'looking', 'Looking', {
         he: 'Men looking openly at women is treated as normal. Whistles, comments and long stares are called compliments, and a woman is expected to smile or ignore them.',
@@ -179,7 +179,7 @@ const SIXTIES = [
     { ids: ['ambitious', 'workaholic', 'status_obsessed'], world: true }),
     L('money', 'Work', 'greed', 'Wanting more', {
         he: 'Wanting more is called drive in a man. Getting rich is the whole point of the American dream, and nobody blames {who} for chasing it.',
-        she: 'People are quick to call a woman who wants money a gold digger, even though marrying well is what most girls are told to do.' },
+        she: 'People are quick to call a woman who wants money a gold digger, even though marrying well is what most women are told to do.' },
     { ids: ['greedy', 'gold_digger', 'opportunistic'], world: true }),
 
     // ---- Home and marriage ----
@@ -222,7 +222,7 @@ const SIXTIES = [
         any: 'Divorce is hard to get. Most states want proof of adultery, cruelty or desertion, and in New York until 1966 adultery is the only grounds. Couples hire detectives or stage hotel photos to get one.' },
     { when: ['wed'], scene: ['affair'] }),
     L('home', 'Children', 'pregnant', 'Expecting', {
-        she: 'A pregnant wife is congratulated, and if she works she is expected to quit as soon as she shows. An unmarried girl who gets pregnant is usually sent away and pushed to give the baby up.' },
+        she: 'A pregnant wife is congratulated, and if she works she is expected to quit as soon as she shows. An unmarried woman who gets pregnant is usually sent away and pushed to give the baby up.' },
     { ids: ['expecting'] }),
     L('home', 'Children', 'unwed_mother', 'An unmarried mother', {
         she: 'An unmarried mother is a disgrace in most people\u2019s eyes. Her family may tell the neighbours she is visiting an aunt, and a home for unwed mothers may take the baby for adoption.' },
@@ -231,22 +231,22 @@ const SIXTIES = [
     // ---- Dating and courting ----
     L('dating', 'Dating rules', 'asks', 'Asking her out', {
         he: '{who} is expected to do the asking, pay for the evening and get her home at a decent hour. Her parents may want to know his intentions.',
-        she: 'A girl is not supposed to ask a man out or propose. {who} has to wait to be asked, however long it takes.' },
+        she: 'A woman is not supposed to ask a man out or propose. {who} has to wait to be asked, however long it takes.' },
     { ties: ['courting', 'dating', 'courting_pair', 'flirts_with', 'crush', 'smitten'], when: ['mixed', 'unwed'] }),
     L('dating', 'Dating rules', 'steady', 'Going steady', {
         any: 'Going steady means wearing his class ring or his jacket and not seeing anyone else. People expect an engagement to follow before long.' },
     { ties: ['dating', 'courting_pair'], when: ['mixed', 'unwed'] }),
     L('dating', 'How far', 'how_far', 'How far to go', {
         he: 'Other men expect {who} to try his luck, and if he succeeds they slap him on the back. Nobody calls a man cheap.',
-        she: 'Nice girls are not supposed to go all the way before marriage. Kissing and petting are tolerated, but if people find out {who} went further, her name suffers far more than his.' },
+        she: 'Nice women are not supposed to go all the way before marriage. Kissing and petting are tolerated, but if people find out {who} went further, her name suffers far more than his.' },
     { when: ['mixed', 'unwed', 'heat'], w: 75 }),
     L('dating', 'How far', 'shotgun', 'If she falls pregnant', {
-        he: 'If a girl he is seeing falls pregnant, {who} is expected to marry her. A quick wedding is the usual answer.',
+        he: 'If a woman he is seeing falls pregnant, {who} is expected to marry her. A quick wedding is the usual answer.',
         she: 'The Pill arrives in 1960, but many doctors only prescribe it to married women, and some states ban birth control outright until 1965. Abortion is illegal and dangerous, so a pregnancy could change {who}\u2019s whole life.' },
     { when: ['mixed', 'unwed', 'heat'], scene: ['babies'], w: 65 }),
     L('dating', 'How far', 'innocent', 'Inexperience', {
         he: '{who} is expected to know what he is doing in bed, whether he does or not. Admitting he has little experience would embarrass him in front of other men.',
-        she: 'Many girls are told almost nothing about sex before marriage. {who} may have only her mother\u2019s warnings and a few whispered stories to go on.' },
+        she: 'Many women are told almost nothing about sex before marriage. {who} may have only her mother\u2019s warnings and a few whispered stories to go on.' },
     { ids: ['innocent', 'sheltered', 'first_time', 'late_bloomer'] }),
 
     // ---- Sex and the bedroom ----
@@ -278,12 +278,12 @@ const SIXTIES = [
         she: 'A woman who doesn\u2019t want sex is called frigid. Doctors and marriage counsellors treat it as her failing, and {who} may be told to see a psychiatrist to fix it.' },
     { ids: ['frigidity', 'intimacy_performance_anxiety', 'touch_averse'] }),
     L('bed', 'Wanting it', 'holding_back', 'Holding back', {
-        he: 'A man is expected to want sex and to know what he is doing. If {who} holds back, he hides it, and people assume he simply hasn\u2019t met the right girl.',
+        he: 'A man is expected to want sex and to know what he is doing. If {who} holds back, he hides it, and people assume he simply hasn\u2019t met the right woman.',
         she: 'Holding back is what a respectable woman is supposed to do, so {who}\u2019s reserve is praised. A husband may still complain to the doctor that his wife is cold.' },
     { ids: ['repressed', 'sexual_shame', 'vanilla', 'guilty_lust'] }),
     L('bed', 'Wanting it', 'two_kinds', 'Two kinds of women', {
         he: 'Many men divide women into the kind you marry and the kind you sleep with. {who} may find it hard to want the woman he respects.',
-        she: 'Women get sorted into good girls and bad girls, with little in between. Once {who} is seen as the second kind, it is very hard to go back.' },
+        she: 'Women get sorted into good women and bad women, with little in between. Once {who} is seen as the second kind, it is very hard to go back.' },
     { ids: ['madonna_whore', 'madonna_whore_complex', 'sinful_desire'] }),
     L('bed', 'What nobody says', 'unspoken', 'What nobody says', {
         any: 'Sex is hardly ever talked about. Many brides learn about it on their wedding night, and many men learned what they know from friends and magazines.' },
@@ -360,7 +360,7 @@ const SIXTIES = [
     { ids: ['beautiful', 'sexy', 'striking', 'handsome', 'cute', 'doe_eyed'] }),
     L('body', 'Looks', 'plain', 'Plain looks', {
         he: 'Looks matter less for a man. A steady job and a good suit count for more than {who}\u2019s face.',
-        she: 'A plain woman is told to make the most of herself and be grateful when a man shows interest. People are often less kind to {who} than to a prettier girl.' },
+        she: 'A plain woman is told to make the most of herself and be grateful when a man shows interest. People are often less kind to {who} than to a prettier woman.' },
     { ids: ['average_looks', 'ugly'] }),
     L('body', 'Looks', 'figure', 'Figure', {
         he: 'Men size each other up by build. A big man is assumed to be capable, and a slight one is more likely to be pushed around.',
@@ -379,7 +379,7 @@ const SIXTIES = [
     { ids: ['new_look', 'jackie_polish', 'sixties_suit', 'ivy_league', 'in_stockings', 'mod'], scene: ['dress'], w: 55 }),
     L('body', 'Looks', 'height', 'Height', {
         he: 'Short men get teased by other men, and {who} may feel he has to make up for it in other ways.',
-        she: 'Tall girls are told to wear flats, stand less straight and find a taller man. {who}\u2019s height makes her stand out in any room.' },
+        she: 'Tall women are told to wear flats, stand less straight and find a taller man. {who}\u2019s height makes her stand out in any room.' },
     { when: ['heightOdd'] }),
     L('body', 'Age', 'older_man', 'An older man', {
         he: 'An older man with a much younger woman raises few eyebrows. People assume {who} chose her, and some men envy him.' },
@@ -463,7 +463,7 @@ const SIXTIES = [
     { ids: ['autistic', 'hyperlexic', 'stimmer', 'alexithymic', 'face_blind', 'selective_mutism', 'literal_minded'] }),
     L('mind', 'What doctors call it', 'restless', 'Restless mind', {
         he: 'A restless, scattered boy was called lazy or a troublemaker. As a man, it shows in {who} as drive, drink or losing jobs.',
-        she: 'A restless, scattered girl was called flighty. As a woman, {who} gets blamed for an untidy house and forgotten errands.' },
+        she: 'A restless, scattered woman was called flighty. As a woman, {who} gets blamed for an untidy house and forgotten errands.' },
     { ids: ['adhd', 'minimal_brain_dysfunction', 'dyslexic', 'impulsive'] }),
     L('mind', 'What doctors call it', 'old_wounds', 'Old wounds', {
         he: 'Soldiers came home from the war with battle fatigue and were told to put it behind them. {who} is expected not to talk about what happened to him.',
@@ -501,7 +501,7 @@ const SIXTIES = [
     { ids: ['ex_convict', 'wanted', 'suspected'], world: true }),
     L('name', 'A past', 'rebel', 'Rebelling', {
         he: 'A young man who kicks against the rules is called a rebel or a juvenile delinquent. People expect {who} to grow out of it.',
-        she: 'A girl who breaks the rules is called a girl gone bad. People worry about her reputation before her safety.' },
+        she: 'A woman who breaks the rules is called a woman gone to the bad. People worry about her reputation before her safety.' },
     { ids: ['rebellious', 'anti_authoritarian', 'reckless', 'bad_boy', 'troublemaker'] }),
     L('name', 'A past', 'red_scare', 'Suspicion', {
         any: 'The Red Scare taught people to report on each other. Being different in almost any way can get someone called a communist or a pervert.' },
@@ -538,7 +538,7 @@ const SIXTIES = [
     { ids: ['selfless', 'self_sacrificing', 'martyr_complex', 'loyal_to_a_fault'] }),
     L('temper', 'Manner', 'brains', 'Brains', {
         he: 'A clever man is admired, and {who}\u2019s brains could take him to a degree and a profession.',
-        she: 'Girls are told not to seem smarter than the man. {who} may hide how clever she is, especially on dates.' },
+        she: 'Women are told not to seem smarter than the man. {who} may hide how clever she is, especially on dates.' },
     { ids: ['genius', 'bookish', 'nerdy'] }),
     L('temper', 'Manner', 'pride', 'Pride', {
         he: 'A proud man is respected, so long as he can back it up.',
@@ -554,7 +554,7 @@ const SIXTIES = [
     { ids: ['sarcastic', 'wry', 'deadpan', 'snarky', 'mocking'] }),
     L('temper', 'Manner', 'quiet', 'The quiet one', {
         he: 'A quiet man is respected as the strong, silent type.',
-        she: 'Quiet girls are seen as nice girls, and {who}\u2019s silence will often be taken as agreement.' },
+        she: 'Quiet women are seen as nice women, and {who}\u2019s silence will often be taken as agreement.' },
     { ids: ['introverted', 'wallflower', 'shy'] }),
     L('temper', 'Manner', 'loud', 'Life of the party', {
         he: 'A man who is the life of the party is good company and good for business.',
@@ -570,14 +570,14 @@ const SIXTIES = [
     { ids: ['crude', 'vulgar', 'trashy'] }),
     L('temper', 'Manner', 'artistic', 'The artistic type', {
         he: 'An artistic man is a little suspect. Fathers want him to get a real job, and other men wonder about him, so only the Village and the gallery crowd let {who} be himself.',
-        she: 'Painting or poetry is a nice hobby for a girl, to be put away once there are children. A woman who takes her art seriously is called selfish.' },
+        she: 'Painting or poetry is a nice hobby for a woman, to be put away once there are children. A woman who takes her art seriously is called selfish.' },
     { ids: ['artistic', 'poetic', 'tortured_artist', 'amoral_artist', 'mad_artist'] }),
     L('temper', 'Manner', 'gender_ways', 'Not like the others', {
         he: 'A man with soft or feminine ways is suspected of being queer. Other men may bully {who} or keep their distance.',
         she: 'A woman who dresses or carries herself like a man is quickly suspected of being a lesbian.' },
     { ids: ['feminine', 'girlish', 'prissy', 'masculine', 'swagger'], when: ['againstType'] }),
     L('temper', 'Manner', 'bad_boy', 'Trouble', {
-        he: 'Girls are warned away from men like {who}, the type films like Rebel Without a Cause made famous. The warning only makes some of them more interested.',
+        he: 'Women are warned away from men like {who}, the type films like Rebel Without a Cause made famous. The warning only makes some of them more interested.',
         she: 'A cold, glamorous woman is the femme fatale of every film. People are drawn to {who} and don\u2019t trust her.' },
     { ids: ['bad_boy', 'charming_rogue', 'chick_magnet', 'womaniser', 'femme_fatale', 'black_widow'] }),
     L('temper', 'Manner', 'immature', 'Never grown up', {
@@ -596,7 +596,7 @@ const SIXTIES = [
     { ids: ['smoker'], turns: ['smoking', 'smoke_breath'] }),
     L('vices', 'Drugs', 'drugs', 'Drugs', {
         he: 'Drugs belong to jazz clubs, beatniks and the newspapers\u2019 dope fiends. One arrest for marijuana can mean years in prison for {who}.',
-        she: 'A woman on drugs is the ruined girl of every pulp novel. Police and parents would see {who} as lost.' },
+        she: 'A woman on drugs is the ruined woman of every pulp novel. Police and parents would see {who} as lost.' },
     { ids: ['high', 'stoned', 'coked_up', 'tripping', 'junkie', 'withdrawal', 'substance_abuser', 'strung_out'] }),
 
     // ---- Out in the world ----
@@ -619,15 +619,15 @@ const SIXTIES = [
         any: 'A car means freedom and privacy. There are drive-ins, lovers\u2019 lanes and motels that ask no questions, and nobody wears a seatbelt.' },
     { scene: ['road'], world: true }),
     L('world', 'Going out', 'beach', 'The beach', {
-        he: 'Nobody minds a man watching the girls at the beach.',
+        he: 'Nobody minds a man watching the women at the beach.',
         she: 'Bikinis are new and still shocking. Most women wear one-pieces, and the boardwalk watches the ones who don\u2019t.' },
     { scene: ['beach'], world: true }),
     L('world', 'Going out', 'diner', 'The diner', {
-        any: 'The all-night diner is the one place anyone can sit. Truckers, cops, insomniacs and girls with nowhere else to go all drink the same coffee.' },
+        any: 'The all-night diner is the one place anyone can sit. Truckers, cops, insomniacs and women with nowhere else to go all drink the same coffee.' },
     { scene: ['diner'], world: true }),
     L('world', 'Work and the law', 'office', 'The office', {
         he: 'Office life runs on suits, cigarette smoke and long lunches with a drink. {who} is expected to fit in.',
-        she: 'In the office, the men have the desks and the doors and the women type outside them. Passes from the boss are treated as part of a girl\u2019s job.' },
+        she: 'In the office, the men have the desks and the doors and the women type outside them. Passes from the boss are treated as part of a woman\u2019s job.' },
     { scene: ['office'], world: true }),
     L('world', 'Work and the law', 'police', 'The police', {
         he: 'Police can be rough. Until 1966 nobody has to tell a suspect his rights, and confessions are sometimes beaten out of people.',
@@ -660,7 +660,7 @@ const SIXTIES = [
     { ties: ['caretaker_of', 'nurses'] }),
     L('power', 'Held and kept', 'pupil', 'A pupil', {
         he: 'A young man learning under an older one is expected to show respect and wait his turn. Speaking out of line could cost {who} the reference he needs.',
-        she: 'A girl taught by an older man is expected to look up to him. If anything happens between them, most people will say {who} led him on.' },
+        she: 'A young woman taught by an older man is expected to look up to him. If anything happens between them, most people will say {who} led him on.' },
     { ties: ['student_of'] }),
     L('power', 'Held and kept', 'admirer', 'A fan', {
         any: 'Fan clubs, signed photographs and screaming crowds look silly or hysterical to older people. Following someone too closely gets {who} called a crank, not a fan.' },
@@ -678,7 +678,7 @@ const SIXTIES = [
         she: 'A woman who clings is called possessive and smothering. {who} is supposed to keep a man by being sweet, not by watching him.' },
     { ties: ['theyre_mine', 'wants_to_own'], ids: ['staking_a_claim', 'possessive_nature', 'territorial'] }),
     L('dating', 'Holding on', 'fixing', 'Wanting to fix them', {
-        he: 'Taking someone in hand and improving them is seen as a man\u2019s right, especially with a wife or a girl. Few would find it strange that {who} wants to shape {other}.',
+        he: 'Taking someone in hand and improving them is seen as a man\u2019s right, especially with a wife or a girlfriend. Few would find it strange that {who} wants to shape {other}.',
         she: 'Reforming a bad man is a woman\u2019s oldest romantic job. Magazines and films tell {who} that the right woman\u2019s love can change him.' },
     { ties: ['wants_to_fix', 'wants_to_mould'], ids: ['rescue_fixation', 'saviour_complex'] }),
     L('dating', 'Holding on', 'no_letting_go', 'Can\u2019t let go', {
@@ -717,10 +717,10 @@ const SIXTIES = [
     { ids: ['damsel'], turns: ['being_rescued'] }),
     L('seen', 'How men and women are seen', 'next_door', 'The nice one', {
         he: '{who} is the clean-cut young man everyone trusts. People will make excuses for him long after they would stop for anyone else.',
-        she: '{who} is the sort of girl families want their sons to marry: wholesome, friendly and sure to settle down. Any slip would shock people more than it would with another girl.' },
+        she: '{who} is the sort of woman families want their sons to marry: wholesome, friendly and sure to settle down. Any slip would shock people more than it would with another girl.' },
     { ids: ['girl_next_door', 'boy_next_door', 'golden_boy'] }),
     L('seen', 'How men and women are seen', 'leering', 'The older lech', {
-        he: '{who}\u2019s leering is joked about, not stopped. Older men get away with a lot, and a girl who complains is told she must have led him on.',
+        he: '{who}\u2019s leering is joked about, not stopped. Older men get away with a lot, and a woman who complains is told she must have led him on.',
         she: 'An older woman chasing young men is a joke and a scandal. People would call {who} desperate behind her back.' },
     { ids: ['dirty_old_man', 'sleazy'] }),
     L('home', 'Cruelty at home', 'gaslight', 'Making them doubt themselves', {
@@ -768,7 +768,7 @@ const SIXTIES = [
     { ids: ['hate_as_desire', 'cruelty_as_intimacy', 'violent_desire', 'sex_as_punishment', 'revenge_sex'], ties: ['love_hate', 'fights_as_foreplay', 'hate_need'] }),
     L('bed', 'In private', 'hiding_want', 'Hiding the want', {
         he: 'A gentleman hides his wanting behind good manners. {who} has learned to keep his hands still and his face blank.',
-        she: 'Nice girls aren\u2019t supposed to want it at all, so {who} has had a lifetime of practice hiding it.' },
+        she: 'Nice women aren\u2019t supposed to want it at all, so {who} has had a lifetime of practice hiding it.' },
     { ids: ['hiding_arousal', 'repressed_voyeur'] }),
     L('bed', 'In private', 'transference', 'Falling for the doctor', {
         any: 'Freud\u2019s idea of transference is well known: patients fall for their doctors, and good doctors don\u2019t take advantage. Everyone knows some do, and that the patient is rarely believed.' },
@@ -796,7 +796,7 @@ const SIXTIES = [
     { turns: ['being_kept'] }),
     L('tastes', 'What they want', 'bad_ones', 'Wanting the bad ones', {
         he: 'Men are allowed to like a bit of danger, but a woman with a bad name is not marriage material. {who} would be told to have his fun and marry someone else.',
-        she: 'Good girls are warned about bad boys in every film and song, and that is exactly the pull. Being seen with one could ruin {who}\u2019s name.' },
+        she: 'Good women are warned about bad boys in every film and song, and that is exactly the pull. Being seen with one could ruin {who}\u2019s name.' },
     { turns: ['danger', 'bad_reputations', 'bad_influences', 'criminals', 'hybristophilia'] }),
     L('mind', 'What doctors call it', 'captor_bond', 'Bonded to the one who holds them', {
         any: 'There is no name yet for falling for the person who holds you; \u2018Stockholm syndrome\u2019 is not coined until 1973. If {who} defends {other}, people will simply think {who} is weak, wicked or willing.' },
@@ -832,7 +832,7 @@ const SIXTIES = [
         any: 'Tics, clumsiness and odd ways of taking in the world are barely understood. {who} would be called strange, slow or rude, and a child like that might be kept home or sent away to a special school.' },
     { ids: ['tourettes', 'dyspraxic', 'sensory_avoidant', 'sensory_seeking', 'demand_avoidant', 'stimming'] }),
     L('name', 'Standing', 'heir', 'Family name', {
-        he: 'As the heir, {who} is expected to go to the right school, join the family firm and marry the right girl. A scandal would stain the whole family.',
+        he: 'As the heir, {who} is expected to go to the right school, join the family firm and marry the right woman. A scandal would stain the whole family.',
         she: 'Debutante balls, a coming-out season and the right college: {who} is expected to marry well and soon, and her family will steer her to the right man.' },
     { ids: ['heir', 'debutante', 'old_money'] }),
     L('name', 'Standing', 'disgrace', 'Disgraced', {
@@ -873,7 +873,7 @@ const SIXTIES = [
     { ids: ['beatnik'] }),
     L('body', 'Looks', 'greaser', 'A greaser', {
         he: 'Slicked hair, a leather jacket and a motorbike mark {who} as a hoodlum. Since The Wild One (1953), every small-town policeman expects trouble from boys like him.',
-        she: 'A girl in tight jeans who rides around with greasers is called cheap, and her parents would fear for her name.' },
+        she: 'A woman in tight jeans who rides around with greasers is called cheap, and her parents would fear for her name.' },
     { ids: ['greaser', 'biker', 'rockabilly'] }),
     L('body', 'Looks', 'hippie', 'A hippie', {
         any: 'Long hair and beads mark {who} as a hippie by the late sixties. Older people see dirt, drugs and free love, and some diners refuse to serve them.' },

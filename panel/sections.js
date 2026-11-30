@@ -22,7 +22,7 @@ import { courseNote, fmtTokens, inventoryView, row, tagLabel, turnRow } from './
 import { reactiveBlock } from './wants-tab.js';
 import { personalityView } from './personality-tab.js';
 import { activePersonalities } from '../engine/personality.js';
-import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, turnGroupKey } from '../engine/turns.js';
+import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, isAdult, turnGroupKey } from '../engine/turns.js';
 import { periodEra } from '../engine/period.js';
 import { faceSwitch, maskOn, maskView } from './mask.js';
 
@@ -159,6 +159,7 @@ function profileCard(state, ch) {
         ${ui.who === 'cast' ? '' : cardReadBlock(ui.who === 'user' ? 'user' : 'char')}
         <div class="mw-profile-grid">
             <label class="mw-pf"><span>Age</span><input type="number" data-profile="age" min="1" max="999" inputmode="numeric" enterkeyhint="done" placeholder="\u2014" value="${cleanAge(state.age)}"></label>
+            <label class="mw-toggle mw-pf-wide mw-pf-adult"><input type="checkbox" data-profile="adult" ${isAdult(state) ? 'checked' : ''} ${cleanAge(state.age) && cleanAge(state.age) < 18 ? 'disabled' : ''}><span><b>Adult</b> <small>the profile says so plainly, every reply</small></span></label>
             <label class="mw-pf"><span>Height</span><input type="text" data-profile="height" maxlength="14" enterkeyhint="done" placeholder="6'1 or 185 cm" value="${esc(state.height ?? '')}"></label>
             <label class="mw-pf mw-pf-wide"><span>Eyes <small>sent when eyes are in focus</small></span><input type="text" data-profile="eyes" maxlength="30" enterkeyhint="done" placeholder="grey-blue, dark brown" value="${esc(state.eyes ?? '')}"></label>
             <label class="mw-pf mw-pf-wide"><span>Into</span><input type="text" data-profile="interests" maxlength="120" enterkeyhint="done" placeholder="guitar, old films, chess" value="${esc(state.interests ?? '')}"></label>

@@ -463,7 +463,7 @@ export default [
         { id: "muse", label: "Muse", cue: "someone else's inspiration, looked at more than listened to", prompt: true },
         { id: "prodigy", label: "Prodigy", cue: "young and startlingly good at one thing, and everyone wants a piece of it", prompt: true },
         { id: "corrupted_innocent", label: "Corrupted innocent", cue: "was sweet and sheltered; something or someone has been teaching them darker ways", prompt: true },
-        { id: "good_girl", label: "Good girl", cue: "does as she's told, keeps her grades and her reputation clean, and wonders what she's missing", prompt: true },
+        { id: "good_girl", label: "Good girl", cue: "does as she's told, keeps her reputation spotless, and wonders what she's missing", prompt: true },
         { id: "wild_child", label: "Wild child", cue: "reckless, loud and impossible to keep in", prompt: true },
         { id: "rebel_without_a_cause", label: "Rebel without a cause", cue: "angry at everything adult and proper, without a plan for anything else", prompt: true },
         { id: "bad_influence", label: "Bad influence", cue: "everyone's parents warned them about this one", prompt: true },

@@ -26,7 +26,7 @@ export function faceSwitch(state) {
     const strip = shows.length ? `<p class="mw-mask-strip"><span><small>Shows</small>${esc(shows.map(m => low(m.label)).join(', '))}</span><span><small>Is</small>${real.length ? esc(real.map(m => low(m.label)).join(', ')) : '<i>no traits yet</i>'}</span></p>` : '';
     return `<div class="mw-face"><div class="mw-dyn-modes mw-two" role="group" aria-label="Who they are or what they show">
         <button type="button" data-face="is" aria-pressed="${face === 'is'}">Is<small>who they are</small></button>
-        <button type="button" data-face="shows" aria-pressed="${face === 'shows'}">\u25d1 Shows<small>the act</small></button></div>${strip}</div>`;
+        <button type="button" data-face="shows" aria-pressed="${face === 'shows'}">Shows<small>the act</small></button></div>${strip}</div>`;
 }
 
 // 2.0.62: laid out like the Is side, so it scrolls and responds the same: the act as chips in the hero card, then

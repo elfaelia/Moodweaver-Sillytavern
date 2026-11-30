@@ -97,7 +97,11 @@ export function familyText(st, scene = '') {
         return [...kin, ...own, ...names].some(said);
     }).map(m => `${m.role || 'family'}${m.name ? ` (${m.name})` : ''}${m.info ? `: ${m.info}` : ''}`).join('; ');
 }
-export const profileText = st => { const parts = [cleanAge(st?.age), cleanHeight(st?.height)].filter(Boolean).join(', '), into = cleanInterests(st?.interests);
+// Adult (2.1.2): the profile says so in plain words. On by itself once the age box says 18 or over (untick to leave it
+// out); with no age it's only said when ticked, so a side character of unknown age is never called one by default.
+export const isAdult = st => { const age = cleanAge(st?.age); return age ? age >= 18 && st?.adult !== false : st?.adult === true; };
+export const profileText = st => { const age = cleanAge(st?.age), adult = isAdult(st), into = cleanInterests(st?.interests);
+    const parts = [age ? `${age}${adult ? ', an adult' : ''}` : adult ? 'an adult' : '', cleanHeight(st?.height)].filter(Boolean).join(', ');
     return [parts, into ? `into ${into} (when the scene gives it room)` : ''].filter(Boolean).join('; '); };
 // How two people compare: "14 years older and about a head taller". Only gaps worth saying.
 export function compareProfiles(a, b) {

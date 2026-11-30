@@ -27,7 +27,6 @@ export function settingsView(state) {
     const combosOn = ['natureFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
     const feelingsOn = ['aftermath', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
     return `<section class="mw-settings">
-        <div class="mw-settings-head mw-set-hero"><i class="mw-set-sky" aria-hidden="true"></i><button type="button" class="mw-back" data-action="settings-close">\u2039 Back</button><div><b>Settings</b><small>Most of these are for every chat. Clearing and defaults are for ${esc(whose)}.</small></div></div>
         ${card('sent', '\u25f7', '#efd59c', 'Tokens and the note', 'What goes to Claude each reply, and where', `
             <div data-token-count class="mw-token-count"></div><p data-budget-warning class="mw-fine" hidden></p>
             ${choice('noteOrder', 'Where the notes sit', [['after', 'After your message'], ['rules', 'Around your message'], ['before', 'Before your message']], 'Claude pays most attention to whatever it reads last.')}

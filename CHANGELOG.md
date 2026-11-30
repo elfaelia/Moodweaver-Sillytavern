@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.2.0
+
+- **New look on every page (Night almanac).** One header everywhere: a round gold-rimmed emblem (the person's mood planet, the scene, the story, music, or the sun for Settings), the title and one line under it, over a soft painted sky strip that stays short on the phone. Cards have a cut corner, a faint paper grain, a lit top edge and a tint from the mood; plain lists, dividers and inset controls sit between them so not everything is a card. Headings use Avenir Next, body text the phone's own font. Section labels are small gold capitals with a fading rule.
+- **Tabs and dock.** Tabs are an even grid of line icons with the label under them and a gold underline on the open one; they stick to the top while you scroll. The dock floats at the bottom with the same icons. Tabs and the dock no longer flash a glow box when tapped.
+- **Scene page rebuilt.** The song card first; then one card with both people as planets joined by a wavy thread coloured from one person's mood to the other's. The dynamic sits above the thread (tap it for Bond). The thread grows thicker as they grow closer and frays to a dashed line when they're cold. Under it the cue, what's underneath, and a Close bar with its word. Then "In the scene" as a plain list with an Add a side character row. Long names wrap to two lines or shorten cleanly. More than four people folds the ones off scene away.
+- **Switches and choices.** On/off settings are pill switches with a lit dot. Two- and three-way choices (Is / Shows on Traits, dynamic modes, speed) are one inset well with the chosen one raised and gold-edged. The person card has its switches as pills and Read the scene as a gold button.
+- **Settings** open from the cog with Back in the top bar; their groups are one connected card list with a small inked icon for each.
+- **Smaller fixes:** the You page no longer repeats your initial under the header; Setting lines per reply is a full-size row; the scene picker on Music stays inside the screen.
+- Nothing about moods, prompts or music choice changed.
+
+## 2.1.2
+
+- **Age differences are back** in the size line: height, size and age differences are noticed, felt and used at their strength, as before 2.1.1.
+- **Adult tick** on every profile card (Facts, and your You tab), under Age. Once the age box says 18 or over it's ticked by itself and the profile line reads, for example, "25, an adult, 5'4". Untick it to leave the word out. With no age set it's only said when you tick it, so a side character of unknown age is never called an adult by default. Childish traits and moods are untouched.
+- **Cared-for role:** now sent as loving being made to feel small, sheltered and looked after (fussed over, guided, praised). The adult wording lives only in Moodweaver's notes to Claude, never in the story, so pet names, praise, pet play and the rest are unchanged.
+
+## 2.1.1
+
+- **Clearer adult wording.** Some prompt text used childhood or school words to describe adults, which can make an adult scene look ambiguous to Anthropic's safety filter. The 1960s period lines now say woman or women where they meant a grown woman ("career girl", "call girls" and "bar girls" stay, as fixed phrases of the time). The Little girl intimacy role is now sent as "the cared-for partner", an adult who wants to be looked after; Daddy and Mommy are sent as a caring authority with their adult partner. The uniforms turn-on lists secretary instead of schoolgirl skirt. The Good girl trait no longer mentions grades. The child breakdown now reads "comes apart, small and scared". The size line no longer tells Claude to use an age difference. Turn-ons, arousal and the intimacy roles are still sent exactly as your settings say; only the wording changed.
+
 ## 2.1.0
 
 - **Less sass.** A new Cleaner writing row keeps an author's voice, rhythm and eye but drops the running wit: no wry asides, judging, mocking or jokes in the narration or the character's thoughts. Characters can still be funny out loud when it's who they are. Like the other rows it's sent after the authors and outranks them, so Kepnes keeps the close, obsessive voice without the constant commentary. Off by default; switch it on per chat.

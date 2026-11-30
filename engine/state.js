@@ -179,7 +179,7 @@ export function extendCatalogue(state) {
     state.wants = cleanWants(state.wants); state.readScope = cleanScope(state.readScope);
     state.follow = clamp(state.follow ?? 90, 10, 100);
     state.loadout = cleanLoadout(state.loadout, state);
-    state.sceneBreathing ??= true;
+    state.sceneBreathing ??= true; if (typeof state.adult !== 'boolean') delete state.adult;
     state.personality = cleanPersonality(state.personality);
     state.enneagram = cleanEnneagram(state.enneagram);
     state.moods = canonical(state.moods ?? {}, 0);
@@ -282,7 +282,7 @@ export function freshState(base = {}) {
     base = migrateCatalogue({ ...base, moods: { ...base.moods }, pins: { ...base.pins }, history: [],
         relationships: (base.relationships ?? []).map(r => ({ ...r, moods: { ...r.moods } })) });
     return {
-        enabled: base.enabled ?? true, sceneBreathing: base.sceneBreathing ?? true, mode: base.mode === 'dynamic' ? 'dynamic' : 'manual',
+        enabled: base.enabled ?? true, sceneBreathing: base.sceneBreathing ?? true, adult: typeof base.adult === 'boolean' ? base.adult : undefined, mode: base.mode === 'dynamic' ? 'dynamic' : 'manual',
         moods: sparse(Object.fromEntries(MOODS.map(m => [m.id, Math.round(clamp(base.moods?.[m.id] ?? 0))]))),
         pins: sparse(Object.fromEntries(MOODS.map(m => [m.id, Boolean(base.pins?.[m.id])]))),
         targets: cleanTargets(base.targets),

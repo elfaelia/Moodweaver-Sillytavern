@@ -10,26 +10,41 @@ import { level } from '../engine/strength.js';
 import { sectionOf } from '../data/catalogue.js';
 import { tagLabel } from './rows.js';
 import { isFull } from '../engine/cast.js';
+import { icon } from './icons.js';
 
 // Sims plumbob: the top facets in the leading feeling's tone, the lower ones in the next feeling's.
 // tone: { lead, shade, strength } from engine/tone.js. Stronger feelings glow brighter and bob faster.
 export const PLUMBOB = tone => `<svg class="mw-plumbob" style="--mw-plumbob:${tone.lead};--mw-shade:${tone.shade};--mw-glow:${Math.round(6 + tone.strength / 8)}px;--mw-bob:${(5.5 - tone.strength / 40).toFixed(1)}s" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 1 2 15h9z" opacity=".95"/><path d="M12 1l10 14h-11z" opacity=".7"/><path class="mw-facet-low" d="M2 15h9l1 24z" opacity=".75"/><path class="mw-facet-low" d="M11 15h11L12 39z" opacity=".5"/></svg>`;
-export function personCard(ch, state, live) {
-    const person = ui.who === 'cast' ? selectedCast() : null;
-    const name = ui.who === 'story' ? 'The story' : subjectName();
-    const role = ui.who === 'char' ? 'Main character' : ui.who === 'user' ? 'Your character \u00b7 you write them' : ui.who === 'story' ? 'Genre, tropes and style for this chat' : `Side character \u00b7 ${person?.inScene ? 'in this scene' : 'off scene'}`;
+// 2.2: every page opens on one header: a round gold-rimmed emblem (the person's own planet on their page), the title
+// in the heading font, and one line under it. The utility buttons sit above it in the top bar (panel/render.js).
+const medalIcon = name => `<span class="mw-medal" aria-hidden="true">${icon(name)}</span>`;
+const medalOrb = (who, color) => `<span class="mw-medal is-orb is-${who}" style="--c:${color}" aria-hidden="true"><i></i></span>`;
+const headHtml = (page, medal, title, sub) => `<header class="mw-head" data-page="${page}">${medal}<div class="mw-head-text"><h1 class="mw-title">${title}</h1>${sub ? `<p class="mw-sub">${sub}</p>` : ''}</div></header>`;
+export function pageHead(ch, state, live) {
+    if (ui.settingsOpen) return headHtml('settings', '<span class="mw-medal is-sun" aria-hidden="true"></span>', 'Settings', `Most hold for every chat. Clearing and defaults are for ${esc(ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName())}.`);
+    if (ui.tab === 'tonight') {
+        const where = live?.found ? live.location : '', when = live?.found ? live.time : '';
+        const place = where.split(',')[0] || 'This scene', rest = where.includes(',') ? where.split(',').slice(1).join(',').trim() : '';
+        return headHtml('scene', medalIcon('scene'), esc(rest ? `${place}, ${rest}` : place), esc([when, live?.sky?.time ? { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' }[live.sky.time] ?? '' : ''].filter(Boolean).join(' \u00b7 ') || 'The scene'));
+    }
+    if (ui.who === 'story') return headHtml('story', medalIcon('story'), 'The story', 'Genre, authors, tone and rules for this chat');
+    if (dockOf(ui.tab) === 'music') return headHtml('music', medalIcon('music'), 'Music', 'Songs that follow the scene');
+    if (dockOf(ui.tab) === 'us') return headHtml('us', medalIcon('bond'), `${esc(shortName(ch.name))} <span>and</span> ${esc(shortName(playerName()))}`, 'How they are together');
+    const person = ui.who === 'cast' ? selectedCast() : null, name = subjectName();
     const top = activeMoods(state).find(m => sectionOf(m) === 'mood');
-    const boardState = ui.who === 'char' && live?.state.length ? live.state.slice(0, 3).map(t => t.text).join(', ') : '';
-    const feeling = ui.who === 'story' ? '' : top ? `<span class="mw-feeling" style="--mw-accent:${top.color}">Feeling <b>${esc(tagLabel(top).toLowerCase())}</b> \u00b7 ${level(state.moods[top.id]).toLowerCase()}</span>`
-        : boardState ? `<span class="mw-feeling">Board says <b>${esc(boardState)}</b></span>` : '<span class="mw-feeling">No moodlets yet</span>';
+    const role = ui.who === 'char' ? 'Main character' : ui.who === 'user' ? 'Your character' : person?.inScene ? 'Side character \u00b7 in this scene' : 'Side character \u00b7 off scene';
+    const boardState = ui.who === 'char' && live?.state.length ? live.state.slice(0, 2).map(t => t.text).join(', ') : '';
+    const feeling = top ? `<b style="--c:${top.color}">${esc(tagLabel(top).toLowerCase())}</b>, ${esc(level(state.moods[top.id]).toLowerCase())}` : boardState ? `<b>${esc(boardState)}</b> <em>from the story</em>` : '';
+    return headHtml(ui.who, medalOrb(ui.who, top?.color ?? '#9d93c9'), esc(name), `${role}${feeling ? ` \u00b7 ${feeling}` : ''}`);
+}
+// Under a person's header: their switches as one row of pills, and for a side character the cast tools.
+export function personCard(ch, state) {
+    const person = ui.who === 'cast' ? selectedCast() : null;
     const canRead = ui.who !== 'story' && readerProfile() && state.enabled;
-    // You and the main character already have their cards above: just the switches here.
-    return `<div class="mw-person-card${ui.who === 'story' ? ' is-story' : ''}" style="--mw-accent:${top?.color ?? '#a8cdb1'}">
-        ${ui.who === 'story' ? '<div class="mw-person-info"><small>Genre, authors, tone and rules for this chat</small></div>' : `<span class="mw-person-orb" aria-hidden="true">${esc(String(name ?? '').trim()[0]?.toUpperCase() ?? '')}</span><div class="mw-person-info"><b>${esc(name)}</b><small>${esc(role)}</small>${feeling}</div>`}
-        <div class="mw-person-toggles"><label class="mw-toggle"><input type="checkbox" data-field="enabled" ${state.enabled ? 'checked' : ''}> ${ui.who === 'char' ? 'On' : 'Send'}</label>
-        ${person ? `<label class="mw-toggle"><input type="checkbox" data-field="castInScene" ${person.inScene ? 'checked' : ''}> In scene</label><label class="mw-toggle" title="A full page gives them everything the main two have"><input type="checkbox" data-field="castFull" ${isFull(person) ? 'checked' : ''}> Full page</label>` : ''}
-        ${canRead ? `<button type="button" class="mw-quick-read" data-action="analyse" ${run.pending ? 'disabled' : ''} title="Read the scene now (settings in the Moods tab)">${run.pending ? '\u2026' : '\u2727 Read'}</button>` : ''}</div>
-    </div>
+    const pill = (field, checked, label, title = '') => `<label class="mw-switch-pill"${title ? ` title="${title}"` : ''}><input type="checkbox" data-field="${field}" ${checked ? 'checked' : ''}><span>${label}</span></label>`;
+    return `<div class="mw-person-switches" role="group" aria-label="Switches">${pill('enabled', state.enabled, ui.who === 'char' ? 'On' : 'Send', ui.who === 'char' ? 'Send this person\u2019s settings to Claude' : 'Send these settings to Claude')}
+        ${person ? `${pill('castInScene', person.inScene, 'In scene')}${pill('castFull', isFull(person), 'Full page', 'A full page gives them everything the main two have')}` : ''}
+        ${canRead ? `<button type="button" class="mw-quick-read" data-action="analyse" ${run.pending ? 'disabled' : ''} title="Read the scene now">${icon('read')}<span>${run.pending ? 'Reading\u2026' : 'Read the scene'}</span></button>` : ''}</div>
     ${person ? `<div class="mw-cast-read">${cardReadBlock('cast')}</div>` : ''}
     ${person ? `<details class="mw-cast-edit mw-manage"><summary>Manage ${esc(person.name)} and the cast</summary>
         <div class="mw-cast-add"><input type="text" data-field="castName" maxlength="80" aria-label="Supporting character name" value="${esc(person.name)}"><button data-action="cast-remove">Remove</button></div>
@@ -56,21 +71,21 @@ export function tabBar(counts) {
     const tabs = tabsFor(ui.who).filter(([k]) => dockOf(k) === dockOf(ui.tab));
     if (tabs.length < 2) return '';
     const cols = tabs.length > 4 ? Math.ceil(tabs.length / 2) : tabs.length;
-    return `<nav class="mw-tabbar mw-chapters" style="--mw-cols:${cols}" role="tablist" aria-label="Chapters">${tabs.map(([k, icon, label, color]) =>
-        `<button type="button" role="tab" data-tab="${k}" aria-selected="${ui.tab === k}" aria-pressed="${ui.tab === k}" style="--mw-tab:${color}"><span class="mw-tab-icon">${icon}</span><span class="mw-tab-label">${label}</span>${counts[k] ? `<i>${counts[k]}</i>` : ''}</button>`).join('')}</nav>`;
+    return `<nav class="mw-tabbar mw-chapters" style="--mw-cols:${cols}" role="tablist" aria-label="Chapters">${tabs.map(([k, , label, color]) =>
+        `<button type="button" role="tab" data-tab="${k}" aria-selected="${ui.tab === k}" aria-pressed="${ui.tab === k}" style="--mw-tab:${color}">${icon(k === 'needs' && ui.who === 'user' ? 'you' : k)}<span class="mw-tab-label">${label}</span>${counts[k] ? `<i>${counts[k]}</i>` : ''}</button>`).join('')}</nav>`;
 }
 // On Us: whose side of the relationship you're looking at.
 export function usSides(ch) {
     const cast = ui.who === 'cast' ? selectedCast() : null;
     const side = (who, name, extra = '') => `<button type="button" data-us-side="${who}"${extra} aria-pressed="${ui.who === who && (!cast || who !== 'cast' || cast.id === ui.selectedCastId)}">${esc(shortName(name))}</button>`;
-    return `<div class="mw-us-sides" role="group" aria-label="Whose side"><span>Seen from</span>${side('char', ch.name)}${side('user', playerName())}${cast ? side('cast', cast.name, ` data-cast-id="${esc(cast.id)}"`) : ''}</div>`;
+    return `<div class="mw-us-sides" role="group" aria-label="Whose side"><span class="mw-lab-inline">Seen from</span>${side('char', ch.name)}${side('user', playerName())}${cast ? side('cast', cast.name, ` data-cast-id="${esc(cast.id)}"`) : ''}</div>`;
 }
 export function dockBar(ch, badges = {}) {
     const here = dockHere(), first = n => esc(shortName(n ?? '').split(/\s+/)[0] || n || '');
-    const places = [['tonight', '\u2726', 'Scene', 0], ['char', '\u25d0', first(ch?.name) || 'Them', badges.char ?? 0], ['user', '\u25d1', first(playerName()), badges.user ?? 0], ['us', '\u27e1', 'Bond', 0], ['story', '\u2711', 'Story', 0], ...(musicShown() ? [['music', '\u266b', 'Music', 0]] : [])];
+    const places = [['tonight', 'scene', 'Scene', 0], ['char', 'planet', first(ch?.name) || 'Them', badges.char ?? 0], ['user', 'earth', first(playerName()), badges.user ?? 0], ['us', 'bond', 'Bond', 0], ['story', 'story', 'Story', 0], ...(musicShown() ? [['music', 'music', 'Music', 0]] : [])];
     const close = settings().dockClose !== false;
-    return `<nav class="mw-dock" aria-label="Places">${places.map(([key, icon, label, n]) =>
-        `<button type="button" data-dock="${key}" aria-pressed="${here === key}"><span class="mw-dock-icon" aria-hidden="true">${icon}${n ? `<i>${n}</i>` : ''}</span><span class="mw-dock-label">${label}</span></button>`).join('')}${close ? '<button type="button" class="mw-dock-close" data-action="close" aria-label="Close Moodweaver"><span class="mw-dock-icon" aria-hidden="true">\u2304</span><span class="mw-dock-label">Close</span></button>' : ''}</nav>`;
+    return `<nav class="mw-dock" aria-label="Places">${places.map(([key, ic, label, n]) =>
+        `<button type="button" data-dock="${key}" aria-pressed="${here === key}"><span class="mw-dock-icon" aria-hidden="true">${icon(ic)}${n ? `<i>${n}</i>` : ''}</span><span class="mw-dock-label">${label}</span></button>`).join('')}${close ? `<button type="button" class="mw-dock-close" data-action="close" aria-label="Close Moodweaver"><span class="mw-dock-icon" aria-hidden="true">${icon('close')}</span><span class="mw-dock-label">Close</span></button>` : ''}</nav>`;
 }
 // The tab one swipe away: dir 1 is the next, -1 the one before. Stays put at either end.
 export function tabStep(dir) {

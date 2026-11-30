@@ -108,7 +108,6 @@ export function youView(state, ch, live, people = []) {
     return `<section class="mw-you mw-board" style="--mw-aura:${tone.lead};--mw-aura-2:${tone.shade}">
         ${live ? skyCard(live, people, { send: boardSend() }) : ''}
         <div class="mw-you-hero">
-            <div class="mw-you-orb" aria-hidden="true"><span>${esc(me.charAt(0).toUpperCase())}</span></div>
             <div class="mw-you-id"><small class="mw-you-kicker">${esc(me)} right now</small><b>${lead ? esc(lead.label) : 'Even keel'}</b>
                 ${lead ? `<button type="button" class="mw-you-mood" data-tab="mood" style="--mw-accent:${tone.lead}">${esc(level(state.moods[lead.id]))} \u00b7 change</button>`
                 : '<button type="button" class="mw-you-mood is-empty" data-tab="mood">\uff0b Set a mood</button>'}</div>

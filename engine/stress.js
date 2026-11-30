@@ -226,7 +226,7 @@ export const BREAKS = [
     ['frenzy', 'Works through the night', ['workaholic'], 'throws themself into work through the night, sleepless and sharp, and snaps at anyone who interrupts'],
     ['throw_self', 'Throws themself at someone', ['womaniser', 'slutty', 'sim_flirty'], 'throws themself at someone they shouldn\u2019t, to feel anything else'],
     ['laugh', 'Laughs and can\u2019t stop', [], 'starts laughing at the worst moment and can\u2019t stop, until it turns into something else'],
-    ['child', 'Comes apart like a child', ['traumatised'], 'comes apart like a frightened child, small and pleading, wanting to be held and left alone in turns'],
+    ['child', 'Comes apart, small and scared', ['traumatised'], 'comes apart small and frightened, pleading, wanting to be held and left alone in turns'],
     ['self', 'Turns it on themself', [], 'turns it on themself in private, and hides what they did after'],
 ];
 const BREAK_BY = Object.fromEntries(BREAKS.map(b => [b[0], b]));

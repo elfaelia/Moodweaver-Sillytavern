@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.70
+
+- **No signposting or spec tags** (Story › Cleaner writing, new row). Nobody announces what's coming before saying it (here's the deal, the thing is, here's what happens next), and objects and clothes are never given like a shop tag: a noun, a comma, then its colour, make, material or spec. Details that matter go into a full, natural sentence; specs nobody would say aloud are left out. Described by shape, no example wording sent. While it's on, up to three slips from the character's last five replies are quoted back (engine/patterns.js TIC_RES), like the “not X, but Y” row.
+
 ## 2.0.69
 
 - **Secure in them fixed.** It no longer comes up for someone with Obsession or Possessiveness at 40 or more (or On display), even when the story names it, and its wording is now about being sure of the other person (no checking, testing or guarding, easy around others). Enjoying other people looking was taken out of it, and its story words (look, admire, stare) with it.

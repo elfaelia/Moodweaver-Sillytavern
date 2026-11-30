@@ -69,10 +69,20 @@ export const CONTRAST_RES = [
     /\bno\s+[a-z']+(?: [a-z']+){0,3}\s*[,.;\u2014\u2013-]+\s*(?:just|only)\s+[a-z']+/gi,
     /\bnever\s+[^.?!;\n]{1,40}[,;\u2014\u2013-]+\s*always\b/gi,
 ];
+// 2.0.70: signposting (announcing the deal, the thing, the plan before saying it) and spec-sheet fragments (an object
+// given as a noun and its labels, like a shop tag: a colour or kind, then a comma and a spec). Quoted back the same way.
+const INTERJECT = '(?!(?:Yes|No|Okay|Ok|Well|Oh|Fine|Sure|God|Christ|Please|Look|Listen|Hey|Right|Good|Sorry|Thanks|Sir|Ma\'am|Honey|Baby|Darling|Sweetheart|Wait|Now|So|And|But|Then|Still|Again|Here|There|She|He|They|I|We|You|It|His|Her|Their|My|Your|Our|Later|Soon|Once|Finally|Slowly|Outside|Inside|Upstairs|Downstairs|Somewhere|Tonight|Today|Tomorrow|Yesterday)\\b)(?![A-Za-z]{2,}(?:ing|ly|ed)\\b)';
+export const TIC_RES = [
+    /\b(?:here'?s|this is|that'?s|there'?s)\s+(?:the|my|our|your)\s+(?:deal|thing|plan|offer|truth|problem|catch|rule|part|situation|score|point|kicker|question)\b/gi,
+    /\bhere'?s\s+(?:what|how)\s+[^.?!\n]{0,30}?\b(?:happens|going to|gonna|works|it goes|we do|you do|i want)\b/gi,
+    /\bthe\s+(?:deal|thing|truth|catch|point|plan|kicker|problem)\s+is\b/gi,
+    new RegExp(`(?:^|[.!?"\u201c\\u2014]\\s*)${INTERJECT}[A-Z][a-z'-]+(?:[- ][a-z'-]+)?,\\s+(?!(?:the|a|an|his|her|their|my|your|its|our|this|that)\\b)(?:[A-Za-z0-9'-]+,?\\s+){0,2}[A-Za-z0-9'-]+(?:[.]|,\\s+(?:so|and|but|which)\\b)`, 'g'),
+    new RegExp(`(?:^|[.!?"\u201c\\u2014]\\s*)${INTERJECT}[A-Z][a-z'-]+(?:-[a-z]+)?,\\s+[A-Za-z]+,\\s+(?:they|it|she|he|both|each)\\b`, 'g'),
+];
 // Up to `max` short quotes of the shape from the character's last replies (narration and dialogue alike).
-export function findContrasts(texts, max = 3) {
+export function findContrasts(texts, max = 3, res = CONTRAST_RES) {
     const out = [];
-    for (const t of (texts ?? []).map(proseOf).slice(-5).reverse()) for (const re of CONTRAST_RES) for (const m of t.matchAll(re)) {
+    for (const t of (texts ?? []).map(proseOf).slice(-5).reverse()) for (const re of res) for (const m of t.matchAll(re)) {
         // The whole sentence it sits in (and the next, for the two-sentence shape), so the quote reads on its own.
         const at = m.index + m[0].match(/^[.!?"\u201c\s]*/)[0].length, end = m.index + m[0].length;
         const from = Math.max(0, ...['. ', '! ', '? ', '\n'].map(x => { const k = t.lastIndexOf(x, at - 1); return k < 0 ? 0 : k + x.length; }));

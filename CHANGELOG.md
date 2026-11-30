@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+
+- **Less sass.** A new Cleaner writing row keeps an author's voice, rhythm and eye but drops the running wit: no wry asides, judging, mocking or jokes in the narration or the character's thoughts. Characters can still be funny out loud when it's who they are. Like the other rows it's sent after the authors and outranks them, so Kepnes keeps the close, obsessive voice without the constant commentary. Off by default; switch it on per chat.
+- **A new look: a painted night sky.** Deeper indigo with blue and violet washes, a few soft swirls and small gold four-point sparkles. Cards are matte and inked, not glossy; picked pills and tabs are a flat tint with an edge instead of a bright gradient. Hairlines are faintly blue. Nothing big is bright: gold and cream are accents only.
+- **Scene.** The two of them are now painted planets, flat but shaded with a crisp night side: the character a banded giant with a storm, tipped off true; the player a small blue-green world with lands, curls of cloud and a moon going round it (behind the planet for half its trip). A mask is a thin tilted ring. A crescent moon sits in the corner. The dynamic moved off the pill onto its own card under the planets, coloured by the dynamic's kind, with an eclipse and an uneven corona, the dynamic's description and what's underneath.
+- **Dropdowns** all share one look: inked field, gold chevron, 40px tall.
+- **Bond dynamic card** takes its colour from the dynamic's kind for every dynamic (one rule instead of 25 hand-picked ones).
+- **Lighter on the phone.** Glows that pulsed by repainting shadows every frame (music planet, now-playing row, ambience, Mind corona) now fade with opacity instead; the blur filters on the Intimacy aurora and the music halo are gone. Planets, moons and sparkles only move with transforms and opacity.
+- **Cleaner stylesheet.** Rules that were written twice are merged (checked pixel by pixel), the dock is one set of rules, and the Spotify picker, crime form and other pickers share the one select style.
+- **Fix:** the info board no longer shows an activity that just says "none".
+
 ## 2.0.72
 
 - **Toned down 2.0.71.** Possessive is back to plainly possessive without saying anything about other people looking: keeps them close and to themself, a hand that stays, rivals frozen out. Pride again includes mentioning them to others now and then, just not bragging or showing off. Wanting others to look is still only the On display meter and Showing them off. With On display switched on, its level alone decides Showing them off (high possessiveness and heat no longer bring it up past a low On display).

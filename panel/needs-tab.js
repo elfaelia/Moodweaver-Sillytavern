@@ -56,9 +56,11 @@ function needCell(nd, pinsOn = true) {
         <input id="mw-need-${nd.id}" type="range" min="0" max="100" step="5" value="${nd.value}" data-need="${nd.id}" style="--mw-fill:${nd.value}%" aria-valuetext="${word}"${pinsOn ? '' : ' disabled'}>
         ${nd.source ? `<small title="${esc(nd.source)}">\u201c${esc(nd.source)}\u201d</small>` : ''}</details>`;
 }
+// A board field that says there's nothing: shown as nothing.
+const NONE = /^(none|no one|nobody|alone|n\/a|-)$/i;
 function presentChips(live, people) {
     const raw = String(live.present ?? '');
-    if (!raw || /^(none|no one|nobody|alone|n\/a|-)$/i.test(raw.trim())) return '<span class="mw-present-none">Nobody else</span>';
+    if (!raw || NONE.test(raw.trim())) return '<span class="mw-present-none">Nobody else</span>';
     const names = raw.split(/\s*(?:,|;|&|\band\b)\s*/i).map(s => s.trim()).filter(Boolean).slice(0, 8);
     return names.map(name => {
         const p = people.find(x => x.match(name));
@@ -87,7 +89,7 @@ export function skyCard(live, people, { send = true, editing = false, extra = ''
         <div class="mw-sky-where">
             ${live.location ? `<p class="mw-where">${icon('pin')}<span>${esc(live.location)}</span>${pinMark(pins, 'location')}</p>` : ''}
             <div class="mw-present-row">${icon('people')}<div class="mw-present-list">${presentChips(live, people)}</div></div>
-            ${live.activity ? `<p class="mw-activity">${esc(live.activity)}${pinMark(pins, 'activity')}</p>` : ''}
+            ${live.activity && !NONE.test(live.activity.trim()) ? `<p class="mw-activity">${esc(live.activity)}${pinMark(pins, 'activity')}</p>` : ''}
         </div>` : `
         <div class="mw-sky-empty"><b>No board yet</b><p>${send ? 'The next reply starts with your info board, and it lands here.' : 'Turn on \u201cSend the board prompt\u201d below, or keep INFO BOARD in your preset. Either way the next board lands here.'}</p></div>`;
     return `<div class="mw-sky" data-sky="${sky.time}" data-weather="${sky.weather}"><i class="mw-sky-fx" aria-hidden="true"></i>${scene}${extra}</div>`;

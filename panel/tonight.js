@@ -33,11 +33,11 @@ const word = (st, m) => `${esc(tagLabel(m).toLowerCase())}`;
 
 function star(who, name, st, { moons = [], extra = '', castId = '', small = false, away = false, said = [] } = {}) {
     const f = feelingsOf(st), heard = f.top ? null : said.map(t => matchMood(t)).find(Boolean), core = f.top ? tint(f.top) : heard ? tint(heard) : '#d9d2ea', ring = f.mask ? tint(f.mask) : '';
-    const size = small ? 26 : Math.round(34 + Math.min(100, f.value) / 100 * 22);
+    const size = small ? 28 : Math.round(52 + Math.min(100, f.value) / 100 * 24);
     const lines = small ? '' : `${f.feel.length ? `<small class="mw-tn-feel" style="--c:${core}">${f.feel.map(m => word(st, m)).join(' \u00b7 ')}${f.feel[0] ? ` <em>${esc(level(st.moods[f.feel[0].id]).toLowerCase())}</em>` : ''}</small>` : said.length ? `<small class="mw-tn-feel" style="--c:${core}">${said.slice(0, 2).map(esc).join(' \u00b7 ')} <em class="mw-tn-src">from the story</em></small>` : '<small class="mw-tn-feel is-quiet">nothing set yet</small>'}
         ${f.mask ? `<small class="mw-tn-mask" style="--c:${ring}">shows: ${word(st, f.mask)}</small>` : ''}${extra}`;
     return `<button type="button" class="mw-tn-star is-${who}${small ? ' is-small' : ''}${away ? ' is-away' : ''}" data-who="${who}"${castId ? ` data-cast-id="${esc(castId)}"` : ''} style="--core:${core};--ring:${ring || 'transparent'};--size:${size}px" aria-label="Open ${esc(name)}">
-        <span class="mw-tn-orb" aria-hidden="true">${ring ? '<span class="mw-tn-mask-ring"></span>' : ''}<span class="mw-tn-core"></span>${moons.length ? `<span class="mw-tn-moons">${moons.map((m, i) => `<i style="--c:${m.c};--a:${Math.round(i * 360 / moons.length)}deg" title="${esc(m.t)}"></i>`).join('')}</span>` : ''}</span>
+        <span class="mw-tn-orb" aria-hidden="true">${ring ? '<span class="mw-tn-mask-ring"></span>' : ''}<span class="mw-tn-core"></span>${who === 'user' ? '<span class="mw-tn-luna"><i></i></span>' : ''}${moons.length ? `<span class="mw-tn-moons">${moons.map((m, i) => `<i style="--c:${m.c};--a:${Math.round(i * 360 / moons.length)}deg" title="${esc(m.t)}"></i>`).join('')}</span>` : ''}</span>
         <b>${esc(shortName(name))}</b>${lines}</button>`;
 }
 
@@ -103,10 +103,11 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
             <svg class="mw-tn-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="mw-tn-grad" x1="0" x2="1"><stop offset="0" stop-color="${ca}"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>
                 <path class="mw-tn-glow" d="M25 40 Q50 14 75 54"/><path class="mw-tn-path${d ? '' : ' is-off'}" d="M25 40 Q50 14 75 54"/></svg>
             ${song}
-            <button type="button" class="mw-tn-bond" data-dock="us" aria-label="Open the two of them"><b>${esc(dyn || (d ? 'Their dynamic' : 'The two of them'))}</b>${under ? `<small>under it: ${esc(under.toLowerCase())}</small>` : d ? '' : '<small>tap to see their bond</small>'}</button>
             ${star('char', ch.name, charState, { moons, said: body })}
             ${star('user', playerName(), userState, { said: you })}
         </div>
+        <button type="button" class="mw-tn-dyn" data-dock="us" data-tone="${d?.dynamic?.tone ?? 'none'}" aria-label="Open the two of them"><span class="mw-tn-eclipse" aria-hidden="true"></span>
+            <small>${d ? 'Between them now' : 'The two of them'}</small><b>${esc(dyn || (d ? 'Their dynamic' : 'No dynamic yet'))}</b>${d?.dynamic?.cue ? `<span class="mw-tn-dyn-cue">${esc(d.dynamic.cue.charAt(0).toUpperCase() + d.dynamic.cue.slice(1))}</span>` : d ? '' : '<span class="mw-tn-dyn-cue">Tap to set up their bond.</span>'}${under ? `<em>Underneath: ${esc(under.toLowerCase())}</em>` : ''}</button>
         ${`<div class="mw-tn-cast" role="group" aria-label="Side characters">${castStars(cast)}
             <button type="button" class="mw-tn-add" data-action="cast-new" aria-pressed="${ui.castAction === 'adding'}"><span aria-hidden="true">\uff0b</span><small>Side character</small></button></div>
             ${ui.castAction === 'adding' ? '<div class="mw-cast-add mw-new-cast"><input type="text" data-cast-new maxlength="80" aria-label="New side character name" placeholder="Their name"><button data-action="cast-add">Add</button></div>' : ''}`}

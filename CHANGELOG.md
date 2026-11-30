@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.72
+
+- **Toned down 2.0.71.** Possessive is back to plainly possessive without saying anything about other people looking: keeps them close and to themself, a hand that stays, rivals frozen out. Pride again includes mentioning them to others now and then, just not bragging or showing off. Wanting others to look is still only the On display meter and Showing them off. With On display switched on, its level alone decides Showing them off (high possessiveness and heat no longer bring it up past a low On display).
+
+## 2.0.71
+
+- **No more showing her off by accident.** Proud, Possessive and Proud of you added up to “put her on display”: Proud said “wants it seen”, Proud of someone said “brags about them, touches them like a trophy”, Possessive said “hands on them in public, makes the claim plain”, and the Proud of you dynamic and Pride meter said “brags”. Rewritten: Possessive now keeps them close and away from other eyes and freezes rivals out; the pride wordings are about telling the person themself and keeping their small wins. Wanting others to look is only the On display meter (off unless you switch it on) and Showing them off.
+
 ## 2.0.70
 
 - **No signposting or spec tags** (Story › Cleaner writing, new row). Nobody announces what's coming before saying it (here's the deal, the thing is, here's what happens next), and objects and clothes are never given like a shop tag: a noun, a comma, then its colour, make, material or spec. Details that matter go into a full, natural sentence; specs nobody would say aloud are left out. Described by shape, no example wording sent. While it's on, up to three slips from the character's last five replies are quoted back (engine/patterns.js TIC_RES), like the “not X, but Y” row.

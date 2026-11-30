@@ -99,7 +99,7 @@ export const MORE_METERS = [
     ['pl', 'Playfulness', false, 0, 'playful', [[81, 'pure mischief together'], [61, 'playful'], [41, 'teasing'], [21, 'a little banter'], [1, 'the odd joke'], [0, 'serious']],
         (n, u) => `${n} is playful with ${u}: teasing, dares, daft voices and games, and the fun is half of what holds them together`, null, 'Teasing, games and banter between you.'],
     ['pi', 'Pride in them', false, 0, 'pride', [[81, 'bursting with pride'], [61, 'proud of them'], [41, 'impressed'], [21, 'notices their wins'], [1, 'quietly pleased with them'], [0, 'not impressed']],
-        (n, u) => `${n} is proud of ${u}, who ${u} is and what ${u} does, and it shows: praise, bragging, keeping ${u}'s small wins`, null, 'How proud they are of you and what you do.'],
+        (n, u) => `${n} is proud of ${u}, who ${u} is and what ${u} does, and it shows: praise, keeping ${u}'s small wins, a mention to others now and then`, null, 'How proud they are of you and what you do.'],
     ['fm', 'Ease', false, 0, 'ease', [[81, 'completely at home with them'], [61, 'at ease'], [41, 'comfortable'], [21, 'loosening up'], [1, 'warming up a little'], [0, 'on guard']],
         (n, u) => `${n} is at home with ${u}: no performance, comfortable silences, old habits and bare feet`, null, 'How comfortable and unguarded they are around you.'],
     ['ts', 'Testing', false, 0, 'testing', [[81, 'everything is a test'], [61, 'testing them'], [41, 'sets little traps'], [21, 'watching how they react'], [1, 'a raised eyebrow'], [0, 'takes them at their word']],

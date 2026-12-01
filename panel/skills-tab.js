@@ -33,7 +33,10 @@ function orbit(v) {
 }
 export function skillsView(state, ch) {
     const whose = esc(subjectName()), set = cleanSkills(state.skills), pins = cleanPins(state.skillPins), pace = cleanSkillPace(state.skillPace);
-    const going = panelLit(ch, state, ui.who), lit = new Map(going.map(x => [x.id, x.why]));
+    const going = panelLit(ch, state, ui.who), lit = new Map(going.map(x => [x.id, x.why])), hits = new Map(going.map(x => [x.id, x.hits ?? []]));
+    // 2.3.3: what lit it, in plain words, for the sheet.
+    const TOKEN = t => t === 'heat' ? 'a heated scene' : t === 'mind' ? 'a Mind setting' : t === 'seems' ? 'what the other person seems to feel' : t === 'power' ? 'a shift in power' : t.startsWith('feel:') ? `a ${t.slice(5)} feeling` : t.startsWith('dyn:') ? `a ${t.slice(4)} dynamic` : t.startsWith('cat:') ? `a ${t.slice(4)} fact` : t.startsWith('fact:') ? `the ${t.slice(5).replace(/_/g, ' ')} fact` : t;
+    const because = id => { const w = lit.get(id), h = hits.get(id) ?? []; return w === 'used' ? 'The last reply\u2019s hidden line says it was used.' : w === 'scene' ? `Words in the last messages: ${h.map(x => `\u201c${x}\u201d`).join(', ')}.` : w === 'context' ? `It fits what\u2019s going on: ${h.map(TOKEN).join(', ')}.` : ''; };
     // Skills in play this reply come first, then the rest by level (1.96.4).
     const first = list => [...list].sort((a, b) => Number(lit.has(b.id)) - Number(lit.has(a.id)) || (set[b.id] ?? 0) - (set[a.id] ?? 0));
     const why = { used: 'Used in the last reply', scene: 'The scene calls for it', context: 'Fits what\u2019s happening' };
@@ -48,6 +51,7 @@ export function skillsView(state, ch) {
         const fresh = ui.skillSheetFresh; ui.skillSheetFresh = false;
         return `<section class="mw-sk-sheet ${fresh ? 'is-new' : ''}" data-noswipe role="dialog" aria-label="${esc(s.label)} level" style="--mw-accent:${s.color ?? 'var(--mw-moon)'}">
         <div class="mw-sk-sheet-head"><h4>${lit.has(s.id) ? '\u2727 ' : ''}${esc(s.label)}</h4><span class="mw-sk-word ${tone(value)}">${word(value)}</span></div>
+        ${lit.has(s.id) ? `<p class="mw-fine mw-sk-why">Why it\u2019s lit: ${esc(because(s.id))}</p>` : ''}
         <p class="mw-sk-cue">${esc(s.cue)}${lit.has(s.id) ? ` \u00b7 <b>${why[lit.get(s.id)]}</b>` : ''}</p>
         <div class="mw-sk-dial"><button type="button" class="mw-sk-step" data-skill-to="${s.id}" data-v="${to(value - 1)}" ${value <= -10 ? 'disabled' : ''} aria-label="Lower ${esc(s.label)} to ${to(value - 1)}">\u2212</button>
             ${orbit(value)}

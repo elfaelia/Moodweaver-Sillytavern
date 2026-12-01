@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.5
+
+- Cleaner writing: new row "No waiting endings" (Story tab, under No punchline endings). The reply ends on someone's own last move or line, or right on the question put to the player's character, never on a beat of them waiting, watching or listening for the answer.
+- The world leads (and They push it) now say the same thing in their own line: the reply ends on the last thing someone does or says, so nobody spends its final lines waiting for the player's answer.
+
+## 2.3.4
+
+- More words that lit skills in ordinary scenes: Promiscuity from "bed", "easy", "reputation", "experienced", "loose" and "lover"; With their hands from "two fingers" and a thumb on her jaw; Seduction from "touch", "lips", "neck", "breath", "closer", "kiss" and "desire" (kissing has its own skill). Flirting words still light Seduction.
+- The skill sheet now says why a skill is lit: the hidden line said it was used, the exact words in the last messages that called it, or what's going on that it fits (a heated scene, a desire feeling, a captor dynamic and so on).
+
 ## 2.3.3
 
 - Stress follows the story. Each reply now also weighs what's true right then, worked out once when the reply arrives and kept with it (so it never shifts after the fact, and swipes and deletes take it with them): bad feelings held strongly (not only ones that rose this reply), needs running low, pressing circumstances (debt, blackmail, a manhunt, an investigation, an affair, being closeted and more), their work (by how stressful the job is, more when at work, much less when the scene says holiday, Christmas, a day off or the weekend), the dynamic they're in (toxic, captor, power, secret, obsessive, distant; only for people it would weigh on, so a controller isn't strained by control and a cold-blooded type by nothing), and their Mind meeting what the scene throws at them (social anxiety among strangers, a narcissist challenged or mocked, autism in a loud crowd, OCD and mess, PTSD and a bang, anxious attachment and someone leaving, claustrophobia, demand avoidance and orders, and more). A quiet reply lets out half as much as before (0.5, was 1), so everyday stress no longer sits at zero. Crime heat now weighs a little from the first level, unless hiding things comes easy to them. The Stress card says what's weighing on them right now.

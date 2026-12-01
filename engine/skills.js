@@ -102,6 +102,11 @@ export function callStrength(words, scene) {
     if (!scene) return 0;
     return termsFor(words).reduce((sum, t) => sum + (t.re.test(scene) ? t.w : 0), 0);
 }
+// 2.3.3: which of a skill's words the scene used, for the skill sheet's "Why it's lit".
+export function wordsHit(words, scene) {
+    if (!scene) return [];
+    return termsOf(words).filter(t => termRe(t).test(scene)).map(t => t.replace(/\*$/, '')).slice(0, 4);
+}
 const CALLED = 1;
 // 2.0.31: the hidden line names whose skill it was ("Ellie: manipulation, lying; Kenny: driving"). This picks one
 // person's: entries under their name, and (unless strict) unnamed ones, which count for everyone as before.
@@ -133,7 +138,7 @@ export function skillsOf(state) {
 const RANK = { used: 0, scene: 1, context: 2 };
 export function litSkills(state, scene = '', used = '', cap = 5, context = null) {
     const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && ((GROUP_OF[x.id] !== 'bed' && x.id !== 'seduction') || context.has('heat')) ? x.when.split(/\s+/).filter(t => t && context.has(t)).length : 0;
-    return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) ? 'used' : pull >= CALLED ? 'scene' : fits(x) ? 'context' : '', fit: fits(x) }; })
+    return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) ? 'used' : pull >= CALLED ? 'scene' : fits(x) ? 'context' : '', fit: fits(x), hits: pull >= CALLED ? wordsHit(x.words, s) : x.when.split(/\s+/).filter(t => t && context?.has(t)) }; })
         // Within the scene's calls, the strongest call first; then how far from untrained (a hopeless \u22128 is as
         // worth sending as an expert 8), so a skill they are bad at isn't always the one left out.
         .filter(x => x.why).sort((a, b) => RANK[a.why] - RANK[b.why] || (a.why === 'scene' ? b.pull - a.pull : 0) || (a.why === 'context' ? b.fit - a.fit : 0) || Math.abs(b.level) - Math.abs(a.level))

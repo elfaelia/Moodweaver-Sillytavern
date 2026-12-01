@@ -1,5 +1,6 @@
 // Reading the chat's replies: the needs board, hidden weave lines, bond meters, and keeping
 // everything in line when replies are swiped, edited or deleted.
+import { checkpoint, rewind } from '../engine/rewind.js';
 import { getCast, getKnowledge, getPair, getState, getStoryState, getUserState, members, pairId, persist, playerName, resolveRelationName, target } from './chat.js';
 import { lastDynamic, movePace, syncPrompt, syncPromptNow, writingNow } from './note.js';
 import { settings } from './settings.js';
@@ -466,13 +467,16 @@ export function bondAxes(ch, bond = null) {
     return { ...axes, r: axes.r + signsPull(chatSigns(ch, bond ?? bondData(ch)).char), lean, slept: sleptTogether({ ...shared, ...his, ...yours }), genders: b ? pronounsFor(ch, b) : {}, moment: clash ? { name: clash.name, line: clash.line, group: clash.group } : null, nature: natureNow(ch, st, me), shadow: shadowMeters(b, st, { ...shared, ...his }) };
 }
 // 2.0.23: how their natures fit, from his traits and yours (core traits count most). Up to three pairings.
-const traitsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && (sectionOf(BY_ID[id]) === 'trait' || BY_ID[id].category === 'sexual_nature') && !st?.about?.[id]));
+// 2.3.1: Mind settings pair up too (with traits and with each other), under their own cap.
+const traitsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && (sectionOf(BY_ID[id]) === 'trait' || sectionOf(BY_ID[id]) === 'psyche' || BY_ID[id].category === 'sexual_nature') && !st?.about?.[id]));
+const mindOnly = st => Object.fromEntries(Object.entries(traitsOf(st)).filter(([id]) => sectionOf(BY_ID[id]) === 'psyche'));
 function natureNow(ch, st, me) {
     if (!st || !me?.enabled) return [];
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
     // Settings \u203a Combos \u203a Starred only: just the starred traits pair up.
-    const only = settings().traitCombos === 'starred', pick = (x, core) => only ? Object.fromEntries(Object.entries(traitsOf(x)).filter(([id]) => (core ?? []).includes(id))) : traitsOf(x);
-    return natureOf(pick(st, st.core), pick(me, me.core), { n: new Set(st.core ?? []), u: new Set(me.core ?? []) }, { n: shortName(ch.name), u: shortName(playerName()) }, word);
+    const only = settings().traitCombos === 'starred', pick = (x, core) => only ? { ...mindOnly(x), ...Object.fromEntries(Object.entries(traitsOf(x)).filter(([id]) => (core ?? []).includes(id))) } : traitsOf(x);
+    const mind = new Set([...Object.keys(mindOnly(st)), ...Object.keys(mindOnly(me))]);
+    return natureOf(pick(st, st.core), pick(me, me.core), { n: new Set(st.core ?? []), u: new Set(me.core ?? []) }, { n: shortName(ch.name), u: shortName(playerName()) }, word, mind);
 }
 // 2.0.19: meters that are switched off still get a rough reading from his feelings and the ties set toward you,
 // so a dynamic you turned on that tests them can come up. Only meters something speaks to; the rest stay unread.
@@ -948,6 +952,9 @@ export function reconcile(type = '') {
     const meta = c.chatMetadata[KEY];
     const chat = effectiveChat(c.chat, type), notes = [];
     let changed = migrateChat(meta, chat);
+    // 2.3.1: messages deleted from the end put back everything they changed (engine/rewind.js).
+    const rewound = rewind(meta, c.chat, settings().rewindOn !== false);
+    if (rewound) { changed = true; notes.push('Messages deleted: moods, meters and the scene are back to how they were after the last message still there.'); }
     const b = cleanBoardMeta(meta.board), found = latestBoard(chat);
     // Corrections from older versions are tied to the newest board now. A correction that a later board
     // has carried on, and whose own board is gone, can't come back, so it's dropped.
@@ -1000,7 +1007,8 @@ export function reconcile(type = '') {
         }
         meta.applied[wkey] = list.slice(-40);
     }
-    if (undone) notes.push(`Took back what ${undone === 1 ? 'the replaced reply' : `${undone} replaced replies`} changed.`);
+    if (!writingNow() && checkpoint(meta, c.chat)) changed = true;
+    if (undone && !rewound) notes.push(`Took back what ${undone === 1 ? 'the replaced reply' : `${undone} replaced replies`} changed.`);
     if (moved.length) notes.push(`${bondData(ch).on ? 'Weave' : 'Board'}: ${[...new Set(moved)].slice(0, 5).join(', ')}.`);
     if (run.migrationNote) { notes.unshift(run.migrationNote); run.migrationNote = ''; }
     return { changed, notes };

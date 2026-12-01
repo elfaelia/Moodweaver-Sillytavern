@@ -110,13 +110,13 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         if (!forGeneration) run.weaveAsk = { avatar: ch.avatar, lines: [...weave, ...(weave.live ?? [])], n, u, feelings: Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 21 && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1]).slice(0, 14).map(([id, v]) => `${BY_ID[id].label.split('/')[0].trim().toLowerCase()} ${v}`) };
         // Every skill goes as a short names-and-levels line; the full description only when the scene calls for it.
         const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd);
-        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, skillScene0.scene, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length) }));
+        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, skillScene0.scene, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
         const dice = settings().diceOn !== false ? checkLines(skillFolk, (history.length * 7919 + (run.diceSalt ?? 0)) | 0, { player: shortName(playerName()), edge: story?.enabled ? stepOf(story, 'danger') : 1 }) : { by: {}, rolls: [] };
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
-        const skills = {}; for (const part of [skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false), insightLines(skillFolk, skillScene0.scene, history.length), settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length) : {}, dice.by]) for (const [who, lines] of Object.entries(part)) (skills[who] ??= []).push(...lines);
+        const skills = {}; for (const part of [skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false), insightLines(skillFolk, skillScene0.scene, history.length), settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1) : {}, dice.by]) for (const [who, lines] of Object.entries(part)) (skills[who] ??= []).push(...lines);
         const skillsSet = skillFolk.some(p => p.all?.length);
         // Pattern breaker: the character's last five replies, read here, no extra request.
         const tics = story?.enabled && (story.moods?.prose_no_signposts ?? 0) > 0 ? findContrasts(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes), 3, TIC_RES) : [];
@@ -324,7 +324,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     if (clash) links.push(pronounize(clash, n, u));
     // How their natures fit (2.0.23): only when the scene touches it or every sixth reply.
     const natures = settings().natureFit === false ? [] : bd?.nature ?? bondAxes(ch).nature ?? [];
-    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1); if (nl) links.push(pronounize(nl, n, u)); }
+    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1, Number(settings().mindCap ?? 1)); if (nl) links.push(pronounize(nl, n, u)); }
     // How their personality types get on (2.3.0): both need a type set; about one reply in three.
     if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: ctx().chat?.length ?? 0, text: (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), romance: bd?.r ?? 0 }); if (tl) links.push(pronounize(tl, n, u)); }
     return { lenses, links };
@@ -347,7 +347,7 @@ export function listedFeelings(st) {
 // Who can have skills in this reply: the character, your character and the cast in the scene.
 // Someone's Mind settings at mild or above, for a mind-reading skill to notice (strongest first).
 const mindOf = st => Object.entries(st?.moods ?? {}).filter(([id, v]) => v >= 21 && BY_ID[id] && sectionOf(BY_ID[id]) === 'psyche')
-    .map(([id, v]) => { const m = BY_ID[id]; return { label: m.label, words: m.words, v, side: m.light && m.dark ? (st.psyLean?.[id] === 'light' ? 'light' : 'dark') : '' }; }).sort((a, b) => b.v - a.v);
+    .map(([id, v]) => { const m = BY_ID[id]; return { id, label: m.label, words: m.words, v, side: m.light && m.dark ? (st.psyLean?.[id] === 'light' ? 'light' : 'dark') : '' }; }).sort((a, b) => b.v - a.v);
 function skillPeople(ch, state, mine) {
     return [{ name: shortName(ch?.name ?? ''), st: state }, { name: shortName(playerName()), st: mine },
         ...getCast(ch).filter(p => p.inScene && isFull(p)).map(p => ({ name: shortName(p.name), st: p.state }))].filter(p => p.st?.enabled);
@@ -368,18 +368,23 @@ export function panelLit(ch, state, who = '') {
 }
 // The same, for the Skills tab: from the saved states and the dynamic the last note worked out.
 export const panelSkillContext = (ch, history = liveChat()) => skillContext(ch, history, [getState(ch), getUserState(), getStoryState(ch), ...getCast(ch).filter(p => p.inScene).map(p => p.state)], { dynamic: { group: lastDynamic.get(ch?.avatar) ?? '' } });
+const HEAT_NOW = ['horny', 'heated', 'desperate_for_it'];
 function skillContext(ch, history, states, bd) {
     const out = new Set(), newest = [...(history ?? [])].reverse().find(m => m && !m.is_system && writes(ch)(m)), w = newest ? weaveOf(newest) : null;
     if (w?.seems?.length) out.add('seems');
     if (w?.hasPower) out.add('power');
     if (bd?.dynamic?.group) out.add(`dyn:${bd.dynamic.group}`);
+    if (bd?.dynamic?.group === 'heat') out.add('heat');
     for (const st of states) {
         if (!st?.enabled) continue;
         for (const [id, v] of Object.entries(st.moods ?? {})) {
             const m = BY_ID[id]; if (!m || !(v >= 21)) continue;
             const where = sectionOf(m);
+            // 2.3.1: bed skills come up from context only while things are actually heated, not from a lingering want.
+            if (HEAT_NOW.includes(id) && v >= 41) out.add('heat');
             if (where === 'psyche') out.add('mind');
-            else if (m.kind === 'mood' && where === 'mood') out.add(`feel:${m.category}`);
+            // 2.3.1: a feeling lights skills from context only once it's clear (second moon), not a passing trace.
+            else if (m.kind === 'mood' && where === 'mood') { if (v >= 41) out.add(`feel:${m.category}`); }
             else if (m.kind === 'state') { out.add(`cat:${m.category}`); out.add(`fact:${id}`); }
             else out.add(`fact:${id}`);
         }

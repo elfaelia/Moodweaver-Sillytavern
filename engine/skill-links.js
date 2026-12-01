@@ -107,26 +107,41 @@ function shared(a, b, x) {
     return '';
 }
 // A manipulator or reader who also knows the other's Mind can press on it (or soothe it, by nature).
-function mindLink(a, b, x) {
+// 2.3.1: which part of their Mind gets noticed: weighted, not always the sorest. Stronger settings come up more, and
+// anything that touches what the reader is into (their turn-ons, their traits) much more, so a man who loves an oral
+// fixation spots one at once. The reply number decides, so a swipe gets the same one.
+const tokens = s => new Set(String(s ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3));
+export function weightedMind(mind = [], reader = {}, seed = 0) {
+    if (!mind.length) return null;
+    const taste = tokens([...Object.keys(reader.prefs ?? {}).filter(k => reader.prefs[k]), ...Object.keys(reader.moods ?? {}).filter(k => reader.moods[k] >= 41)].join(' '));
+    const w = mind.map(m => { const t = tokens(`${m.label} ${m.words ?? ''} ${m.id ?? ''}`), hit = [...t].some(x => taste.has(x));
+        return Math.max(5, m.v) * (hit ? 4 : 1); });
+    let r = (Math.imul(seed + 13, 0x9E3779B9) >>> 0) % w.reduce((t, x) => t + x, 0);
+    for (let i = 0; i < mind.length; i++) { r -= w[i]; if (r < 0) return mind[i]; }
+    return mind[0];
+}
+function mindLink(a, b, x, seed = 0) {
     if (!MINDS.includes(x.id) || x.level < 5 || !b.mind?.length) return '';
     const kind = has(a.moods, ['kind_hearted', 'nurturing', 'gentle', 'empathetic', 'soft_hearted'], 41).length, cruel = has(a.moods, ['manipulator', 'callous', 'cold_blooded', 'pragmatic_cruelty', 'soft_spoken_sadist', 'gaslighter', 'brainwasher', 'svengali', 'isolator', 'patient_breaker'], 41).length;
-    const sore = b.mind.slice().sort((p, q) => q.v - p.v)[0];
+    const sore = weightedMind(b.mind, a, seed);
     const use = cruel ? 'and may press right on it' : kind ? 'and is more likely to ease it than use it' : 'and could use it either way';
     return `${a.name}'s ${LABEL[x.id]} (${skillWord(x.level)}) finds ${b.name}'s ${String(sore.label).toLowerCase()} ${use}`;
 }
 
 // people: [{ name, all, lit, moods, mind, masked }]. Returns { name: [line] }, one line per person at most.
-export function skillLinkLines(people = [], seed = 0) {
+export function skillLinkLines(people = [], seed = 0, cap = 1) {
     const by = {};
     people.forEach((a, i) => {
         const lines = [];
         for (const b of people) {
             if (b === a) continue;
             for (const x of (a.lit ?? []).filter(k => k.level > 0)) {
-                lines.push(...[mindLink(a, b, x), contest(a, b, x), fit(a, b, x), shared(a, b, x)].filter(Boolean));
+                lines.push(...[mindLink(a, b, x, seed + i), contest(a, b, x), fit(a, b, x), shared(a, b, x)].filter(Boolean));
             }
         }
-        if (lines.length) by[a.name] = [`${lines[(seed + i) % lines.length]}.`];
+        // 2.3.1: up to cap different lines (Settings \u203a Combos), taking turns from reply to reply.
+        const pick = [...new Set(lines)];
+        if (pick.length) by[a.name] = Array.from({ length: Math.min(cap, pick.length) }, (_, j) => `${pick[(seed + i + j) % pick.length]}.`);
     });
     return by;
 }

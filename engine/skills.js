@@ -4,6 +4,7 @@
 // last reply, the hidden line says someone used it last reply, or what's happening fits it (its `when` tokens:
 // feelings, Mind settings, the dynamic, facts). Its level decides how attempts go. Picked skills also grow slowly with use and slip after long disuse, at their own
 // pace; a pinned one stays where it is. Pure functions; app/ does the reading.
+import { weightedMind } from './skill-links.js';
 import { SKILL_COMBOS, SKILL_GROUPS, SKILL_MERGED } from '../data/catalogue/skills.js';
 import { FEEL_COLOURS, GROUP_KEYS, TRAIT_COLOURS, TRAIT_KINDS } from '../data/catalogue/skill-colours.js';
 import { BY_ID, sectionOf } from '../data/catalogue.js';
@@ -131,12 +132,14 @@ export function skillsOf(state) {
 // the highest level first within each.
 const RANK = { used: 0, scene: 1, context: 2 };
 export function litSkills(state, scene = '', used = '', cap = 5, context = null) {
-    const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && x.when.split(/\s+/).some(t => t && context.has(t));
-    return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) ? 'used' : pull >= CALLED ? 'scene' : fits(x) ? 'context' : '' }; })
+    const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && (GROUP_OF[x.id] !== 'bed' || context.has('heat')) ? x.when.split(/\s+/).filter(t => t && context.has(t)).length : 0;
+    return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) ? 'used' : pull >= CALLED ? 'scene' : fits(x) ? 'context' : '', fit: fits(x) }; })
         // Within the scene's calls, the strongest call first; then how far from untrained (a hopeless \u22128 is as
         // worth sending as an expert 8), so a skill they are bad at isn't always the one left out.
-        .filter(x => x.why).sort((a, b) => RANK[a.why] - RANK[b.why] || (a.why === 'scene' ? b.pull - a.pull : 0) || Math.abs(b.level) - Math.abs(a.level))
-        .filter((x, i, all) => x.why !== 'context' || all.slice(0, i).filter(y => y.why === 'context').length < 3).slice(0, cap);
+        .filter(x => x.why).sort((a, b) => RANK[a.why] - RANK[b.why] || (a.why === 'scene' ? b.pull - a.pull : 0) || (a.why === 'context' ? b.fit - a.fit : 0) || Math.abs(b.level) - Math.abs(a.level))
+        // 2.3.1: at most two from context alone (was three), the ones the moment fits most ways first, so a skill
+        // isn't shown as in play just because a dynamic or a feeling is around.
+        .filter((x, i, all) => x.why !== 'context' || all.slice(0, i).filter(y => y.why === 'context').length < 2).slice(0, cap);
 }
 // One message's worth of practice for one person: picked skills its words (or the hidden line) touch get a
 // use, the rest a reply of disuse. Changes state in place and returns what to put back on a swipe:
@@ -199,7 +202,8 @@ function colourOf(p, seed) {
         const g = GROUP_OF[x.id]; if (!g) continue;
         const f = feelings.find(([id]) => FEEL_COLOURS[g]?.[BY_ID[id].category]);
         if (f) out.push(`${x.prompt} while ${shortLabel(BY_ID[f[0]])}: ${FEEL_COLOURS[g][BY_ID[f[0]].category]}`);
-        const t = traits.find(([id]) => TRAIT_COLOURS[g]?.[TRAIT_KIND_OF[id]]);
+        // 2.3.1: among the traits that colour this skill, the strongest three take turns.
+        const ts = traits.filter(([id]) => TRAIT_COLOURS[g]?.[TRAIT_KIND_OF[id]]), t = ts[(seed >>> 0) % Math.min(3, ts.length || 1)];
         if (t) out.push(`${x.prompt}, being ${shortLabel(BY_ID[t[0]])}: ${TRAIT_COLOURS[g][TRAIT_KIND_OF[t[0]]]}`);
     }
     // A feeling outranks a trait (it's what's new this reply); among several, the reply number picks.
@@ -233,17 +237,42 @@ const READERS = ['psychology', 'psychiatry'];
 // Labels lower-cased mid-sentence, except names and initials (Stockholm, Oedipus, PTSD).
 const NAMED = /^(Stockholm|Lima|Oedipus|Electra|Peter|Napoleon|Messiah|Medea|Madonna|Nightingale|Cinderella|Cassandra|Capgras|Cotard|Tourette|God\b|[A-Z]{2,})/;
 const midLabel = l => NAMED.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1);
+// 2.3.1: what a Mind setting looks like from outside, so a reader picks it up from behaviour in the scene and not only
+// from the setting's own few words. Keyed by part of the id, so related settings share them.
+const MIND_SIGNS = [
+    [/oral/, 'chew* bit* bites nibbl* suck* lip lips pen thumb nail* gum straw lollipop sip* smok* cigarette mouth'],
+    [/autis|asperg/, 'stim* rock* fidget* hum* literal* eye contact overwhelm* texture* routine* flapp* script* blunt* loud* too bright'],
+    [/adhd|attention/, 'fidget* restless* interrupt* forgot* tangent* distract* bounc* tapp* jitter*'],
+    [/anx|panic|phobi|worr|nerv/, 'fidget* trembl* shak* pacing pace* breath* sweat* nail* worr* panic* jitter* flinch* nervous* restless* swallow*'],
+    [/ocd|obsess|anal_ret/, 'straighten* tidy* tidi* count* check* wash* align* again and again exact*'],
+    [/sensory/, 'texture* loud* bright* touch* fabric* scratch* noise* overwhelm*'],
+    [/attach|abandon|limerence|borderline/, 'cling* reassur* don\u2019t leave dont leave text* call* wait* jealous* need you'],
+    [/dissoc|deperson|ptsd|trauma|shell|hypervig/, 'flinch* startl* zone* stare* blank* far away jump* freeze* froze*'],
+    [/narciss|histrion|grandios/, 'mirror* attention* compliment* praise* admir* sulk* show* look at me'],
+];
+const signWords = id => MIND_SIGNS.filter(([re]) => re.test(id)).flatMap(([, w]) => w.split(' '));
+const signHas = (id, scene) => Boolean(scene) && signWords(id).some(w => new RegExp(`(^|[^a-z])${w.endsWith('*') ? `${w.slice(0, -1)}[a-z]*` : w}($|[^a-z])`, 'i').test(scene));
+// Strong worried or frightened feelings count as readable too (anxiety shows), when the scene shows the signs.
+const feltAsMind = o => Object.entries(o.moods ?? {}).filter(([id, v]) => v >= 41 && BY_ID[id]?.category === 'scared' && sectionOf(BY_ID[id]) === 'mood')
+    .map(([id, v]) => ({ id: `anx_${id}`, label: BY_ID[id].label.split('/')[0].trim().toLowerCase(), words: BY_ID[id].words ?? [], v }));
 export function insightLines(people = [], scene = '', seed = 0) {
     const by = {};
     people.forEach((p, i) => {
-        const reader = (p.lit ?? []).filter(x => READERS.includes(x.id) && x.level >= 6).sort((a, b) => b.level - a.level)[0];
-        if (!reader) return;
-        people.filter(o => o !== p && o.mind?.length).forEach((o, j) => {
-            const touched = o.mind.filter(m => sceneHas(m, scene)), now = (seed + i * 3 + j) % 3 === 0;
-            const seen = (touched.length ? touched : now ? o.mind : []).sort((a, b) => b.v - a.v).slice(0, reader.level >= 9 ? 2 : 1);
+        // 2.3.1: a picked reader skill counts whenever the other person shows something, lit or not, and from level 3
+        // (a hunch) rather than 6.
+        const best = list => (list ?? []).filter(x => READERS.includes(x.id) && x.level >= 3).sort((a, b) => b.level - a.level)[0];
+        const litReader = best(p.lit), anyReader = best(p.all);
+        if (!anyReader) return;
+        people.filter(o => o !== p && (o.mind?.length || feltAsMind(o).length)).forEach((o, j) => {
+            const pool0 = [...(o.mind ?? []), ...feltAsMind(o)];
+            const touched = pool0.filter(m => sceneHas(m, scene) || signHas(m.id, scene)), now = (seed + i * 3 + j) % 3 === 0;
+            const reader = touched.length ? anyReader : litReader; if (!reader) return;
+            // 2.3.1: weighted, so lighter settings and ones that touch what the reader is into come up too.
+            const pool = touched.length ? touched : now ? (o.mind ?? []) : [], first = pool.length ? weightedMind(pool, p, seed + i) : null;
+            const seen = first ? [first, ...(reader.level >= 9 ? pool.filter(m => m !== first).sort((a, b) => b.v - a.v).slice(0, 1) : [])] : [];
             if (!seen.length) return;
             const what = seen.map(m => `${midLabel(m.label)}${m.side ? ` (${m.side === 'light' ? 'healthy side' : 'unhealthy side'})` : ''}`).join(' and ');
-            (by[p.name] ??= []).push(`${pt(p.name)} reads what's under ${pt(o.name)}'s behaviour right now: ${pt(what)}${reader.level >= 9 ? ', and roughly where it comes from' : ''}. It needn't be said aloud, and what ${pt(p.name)} does with it follows ${pt(p.name)}'s own nature; understanding a wound isn't the same as wanting it healed.`);
+            (by[p.name] ??= []).push(`${pt(p.name)} ${reader.level >= 6 ? 'reads' : 'has a hunch about'} what's under ${pt(o.name)}'s behaviour right now: ${pt(what)}${reader.level >= 9 ? ', and roughly where it comes from' : ''}. It needn't be said aloud, and what ${pt(p.name)} does with it follows ${pt(p.name)}'s own nature; understanding a wound isn't the same as wanting it healed.`);
         });
     });
     return by;

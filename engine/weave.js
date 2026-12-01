@@ -206,7 +206,7 @@ export function weavePrompt({ n, u, bond = true, extra = true, moods = true, fee
     // split: the format is the same every reply and goes near the top to be cached; the step sizes (which follow
     // hunger and tiredness), the feelings that have run high and the current dynamic come late, in live.
     const steps = `${mp.ordinary} usually, up to ${mp.step} for big moments`;
-    const live = split ? [`Hidden line this reply: mood steps ${steps}.${dynamic ? ` The dynamic is ${dynamic.now}: name a new one only if it's no longer that${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}` : ', in two or three words'}.` : ''}`] : [];
+    const live = split ? [`Hidden line this reply: mood steps ${steps}.${dynamic ? ` The dynamic is ${dynamic.now}: name a new one only if it's no longer that${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ', in two or three words'}.` : ''}`] : [];
     const settled = settle?.length ? ` These have run high for many replies, so lower them unless this reply truly renews them: ${settle.join(', ')}.` : '';
     const lines = [
         `End every reply with a hidden line for Moodweaver, holding only what changed for ${n} this reply, or <!-- weave: none -->:`,
@@ -221,7 +221,7 @@ export function weavePrompt({ n, u, bond = true, extra = true, moods = true, fee
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
         ...(bond ? [`friendship, romance${extra ? ', trust' : ''}: -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.`,
             ...(extra ? [`control: who gained real power, as ${n} +3 or ${u} +3, up to ${size.range}; pull: who gained emotional hold, the same way.`] : []),
-            ...(dynamic ? [split ? 'dynamic: only if it has changed (see before the reply).' : `dynamic: only if it's no longer ${dynamic.now}, what it is now${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}` : ' in two or three words'}.`] : []),
+            ...(dynamic ? [split ? 'dynamic: only if it has changed (see before the reply).' : `dynamic: only if it's no longer ${dynamic.now}, what it is now${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ' in two or three words'}.`] : []),
             `thinks: a word or two for what ${n} thinks ${u} is.`,
             `sparked: ${n}'s turn-ons, turn-offs or bedroom traits this reply touched, (off) for a turn-off.`,
             ...(notice ? [`noticed: ${u}'s turn-ons or turn-offs ${n} picked up from how ${u} reacted.`] : [])] : []),

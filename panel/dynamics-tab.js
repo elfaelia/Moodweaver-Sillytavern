@@ -21,10 +21,14 @@ const words = s => String(s ?? '').toLowerCase().replace(/[\u2019']/g, '').split
 function options(kind, n, u, genders) {
     if (kind === 'main' || kind === 'under') return dynamicRows().filter(r => kind === 'under' || !SLOW_ONLY.has(r[0]))
         .map(r => [r[0], fill(r[0], n, u), cap(pronounize(r[2](n, u), n, u)), GROUP[r[3]]?.label ?? '', r[4] ?? '', r[3]]);
-    if (kind === 'nature') return NATURE_ROWS.flatMap(r => (r[4] ? ['n'] : ['n', 'u']).map(dir => {
-        const [a, b] = dir === 'u' ? [u, n] : [n, u], w = id => String(id).replace(/_/g, ' ');
-        return [`${r[0]}|${dir}`, r[0], cap(pronounize(r[3](a, b, w(r[1][0]), w(r[2][0])), n, u)), '', r[6], r[5]];
-    }));
+    // 2.3.0: only pairings these two actually have (any strength), named with their own traits. "Show all" lists the rest.
+    if (kind === 'nature') { const t = ui.dynNames?.traits, has = (who, ids) => ids.find(id => (t?.[who]?.[id] ?? 0) > 0);
+        return NATURE_ROWS.flatMap(r => (r[4] ? ['n'] : ['n', 'u']).map(dir => {
+            const [a, b] = dir === 'u' ? [u, n] : [n, u], [sa, sb] = dir === 'u' ? ['u', 'n'] : ['n', 'u'], w = id => String(id).replace(/_/g, ' ');
+            const x = has(sa, r[1]), y = has(sb, r[2]), fits = Boolean(t && x && y);
+            if (t && !fits && !ui.natureAll) return null;
+            return [`${r[0]}|${dir}`, r[0], cap(pronounize(r[3](a, b, w(x ?? r[1][0]), w(y ?? r[2][0])), n, u)), fits ? 'Fits them' : '', r[6], r[5]];
+        })).filter(Boolean); }
     return ROLES.flatMap(r => (r[3] ? ['n'] : ['n', 'u']).map(dir => [`${r[0]}|${dir}`, cap(roleText({ id: r[0], dir }, n, u, genders)), '', ROLE_GROUPS.find(g => g[0] === r[1])?.[1] ?? '', r[0].replace(/_/g, ' '), r[1]]));
 }
 // The results for a picker and a query, as big buttons. With nothing typed, dynamics show their groups to browse (tap one
@@ -41,12 +45,13 @@ export function pickResults(kind, query = '', group = '') {
         const each = q.map(w => name.some(x => x.startsWith(w)) ? 3 : [...rest].some(x => x.startsWith(w)) ? 1 : 0);
         return each.every(Boolean) ? [o, each.reduce((a, b) => a + b, 0)] : null;
     }).filter(Boolean).sort((a, b) => b[1] - a[1]).map(([o]) => o).slice(0, 40);
-    if (!hits.length) return `<p class="mw-fine mw-pick-hint">Nothing matches \u201c${esc(query)}\u201d. Try another word.</p>`;
+    const natureAll = kind === 'nature' ? `<button type="button" class="mw-pick-back" data-action="nature-all">${ui.natureAll ? 'Only pairings that fit them' : 'Show every pairing, even ones their traits don\u2019t have'}</button>` : '';
+    if (!hits.length) return kind === 'nature' && !q.length ? `<p class="mw-fine mw-pick-hint">None of their traits pair up yet. Add traits to both of them, or show every pairing.</p>${natureAll}` : `<p class="mw-fine mw-pick-hint">Nothing matches \u201c${esc(query)}\u201d. Try another word.</p>`;
     const line = t => browsing || t.length <= 150 ? t : `${t.slice(0, 147).replace(/\s+\S*$/, '')}\u2026`;
     const button = o => `<button type="button" class="mw-pick-row" data-dyn-set="${kind}" data-value="${esc(o[0])}"><b>${esc(o[1])}</b>${o[2] ? `<small>${esc(line(o[2]))}</small>` : ''}${kind === 'under' && SLOW_ONLY.has(o[0]) ? '<i>long history</i>' : ''}</button>`;
     if (browsing) { const g = GROUP[group] ?? { icon: '', label: '' };
         return `<button type="button" class="mw-pick-back" data-dyn-browse="${kind}" data-group="">\u2039 All groups</button><h5 class="mw-subhead">${g.icon} ${esc(g.label)} \u00b7 ${hits.length}</h5>${hits.map(button).join('')}<button type="button" class="mw-pick-back" data-dyn-browse="${kind}" data-group="">\u2039 All groups</button>`; }
-    if (kind !== 'role' || q.length) return hits.map(button).join('');
+    if (kind !== 'role' || q.length) return hits.map(button).join('') + natureAll;
     return ROLE_GROUPS.map(([id, label, icon]) => { const rows = hits.filter(o => o[5] === id); return rows.length ? `<h5 class="mw-subhead">${icon} ${esc(label)}</h5>${rows.map(button).join('')}` : ''; }).join('');
 }
 const PICK_TITLE = { main: 'Pick the dynamic right now', under: 'Pick the one underneath', nature: 'Pick how their natures fit', role: 'Add who they are to each other' };
@@ -56,11 +61,14 @@ function picker(kind) {
         <div class="mw-pick-results" data-dyn-results="${kind}">${pickResults(kind, '')}</div></div>`;
 }
 
+// 2.3.0: the dynamics that fit best right now, one tap to set (it then stays picked until Auto, Story or Moods).
+const fitsRow = (layer, list = [], now = '', k = 6) => { const rows = (list ?? []).filter(x => x.key !== now).slice(0, k);
+    return rows.length ? `<div class="mw-dyn-fits"><small>Fits now \u00b7 tap to set</small><div>${rows.map(x => `<button type="button" data-dyn-set="${layer}" data-value="${esc(x.key)}" data-tone="${x.tone}">${esc(x.name)}</button>`).join('')}</div></div>` : ''; };
 // The two-button switch on each layer: left to run, or picked by you.
 const autoPick = (layer, picked) => `<div class="mw-dyn-modes mw-two" role="group"><button type="button" data-dyn-layer="${layer}" data-to="auto" aria-pressed="${!picked}">Auto</button><button type="button" data-dyn-layer="${layer}" data-to="pick" aria-pressed="${picked}">\u270e I pick</button></div>`;
 
-export function dynamicsView({ bond, n, u, genders, chatLength, axes, list, canRead = false, pending = false, savedPool = null, drivers = null }) {
-    ui.dynNames = { n, u, genders };
+export function dynamicsView({ bond, traits = null, n, u, genders, chatLength, axes, list, canRead = false, pending = false, savedPool = null, drivers = null }) {
+    ui.dynNames = { n, u, genders, traits };
     if (!bond.on || !bond.extra) return `<section class="mw-dyn2"><p class="mw-explainer">Dynamics need the hidden weave line with Trust, Control, Pull and the named dynamic. Both are under Bonds \u203a Weave line settings.</p>
         <label class="mw-toggle"><input type="checkbox" data-bond-extra ${bond.extra ? 'checked' : ''}> Trust, Control, Pull and the named dynamic</label></section>`;
     const d = computeBond(bond, chatLength, n, u, axes, list), picking = ui.dynPicking ?? '';
@@ -85,7 +93,8 @@ export function dynamicsView({ bond, n, u, genders, chatLength, axes, list, canR
         ${driversLine(drivers, n, u)}
         <div class="mw-dyn-modes" role="group" aria-label="Who names the dynamic">${[['story', '\u2727 Story'], ['meters', '\u224b Moods'], ['pick', '\u270e I pick']].map(([k, label]) => `<button type="button" data-dyn-mode="${k}" aria-pressed="${mode === k}">${label}</button>`).join('')}</div>
         ${mode !== 'pick' && d.dynamic.name !== 'Strangers' ? `<button type="button" class="mw-chip-btn mw-dyn-never" data-action="dyn-never" data-dyn-name="${esc(d.dynamic.key ?? d.dynamic.name)}">\u2715 Never for ${esc(n)}</button>` : ''}
-        ${mode === 'pick' && picking !== 'main' ? `<button type="button" class="mw-chip-btn mw-dyn-change" data-dyn-open="main">\u2315 Change it</button>` : ''}
+        ${fitsRow('main', d.fits, d.dynamic.key)}
+        ${mode === 'pick' && picking !== 'main' ? `<button type="button" class="mw-chip-btn mw-dyn-change" data-dyn-open="main">\u2315 Search all</button>` : ''}
         ${picking === 'main' ? picker('main') : ''}
         <small class="mw-dyn-why">${esc(why)}</small></div>`;
     // Underneath and by nature, side by side.
@@ -94,7 +103,7 @@ export function dynamicsView({ bond, n, u, genders, chatLength, axes, list, canR
         ${item ? `<b>${esc(item.name)}</b><p>${esc(cap(pronounize(item.cue ?? item.line, n, u)))}</p>` : `<p class="mw-dyn-empty">${empty}</p>`}${extra}${autoPick(layer, picked)}</div>`;
     const pair = `<div class="mw-dyn-pair">
         ${bond.under === false ? `<div class="mw-dyn-side is-off"><small>Underneath</small><p class="mw-dyn-empty">Off.</p><button type="button" class="mw-chip-btn" data-action="dyn-under-on">Turn on</button></div>`
-            : side('under', 'Underneath \u00b7 slower', under, Boolean(bond.underFixed), 'Same as right now for the moment. It shows here once what\u2019s built up differs from the scene.')}
+            : side('under', 'Underneath \u00b7 slower', under, Boolean(bond.underFixed), 'Same as right now for the moment. It shows here once what\u2019s built up differs from the scene.', fitsRow('under', d.underFits, under?.key, 4))}
         ${side('nature', 'By nature \u00b7 their traits', nature, Boolean(bond.natureFixed), 'Their traits don\u2019t pair up yet. Set strong or core traits on both sides, or pick one.', d.nature?.length > 1 && !bond.natureFixed ? `<em>Also: ${d.nature.slice(1).map(x => esc(x.name)).join(', ')}</em>` : '')}
         </div>${['under', 'nature'].includes(picking) ? picker(picking) : ''}`;
     // Settings for the layers.

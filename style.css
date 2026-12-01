@@ -1489,3 +1489,10 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 /* 2.2: the scene-kind picker on Music stays inside the screen (its long option names stretched it past the edges) */
 .mw-panel .mw-music-hero>.mw-music-kind{align-self:stretch;min-width:0;max-width:100%;box-sizing:border-box;padding:0 var(--mw-pad)}
 .mw-panel .mw-music-kindpick{display:block;min-height:46px;max-width:100%;font-size:15px}
+/* 2.3.0: "Fits now": the best-fitting dynamics as big one-tap pills, so changing it never needs a search */
+.mw-panel .mw-dyn-fits{margin:12px 0 4px}
+.mw-panel .mw-dyn-fits>small{display:block;margin-bottom:6px;font:700 11px/1.2 var(--mw-head);letter-spacing:.1em;text-transform:uppercase;color:#d8cfa8}
+.mw-panel .mw-dyn-fits>div{display:flex;flex-wrap:wrap;gap:6px}
+.mw-panel .mw-dyn-fits button{min-height:44px;max-width:100%;padding:8px 14px;border-radius:999px;border:1px solid var(--mw-hair-2);background:#0b0a1d8c;color:var(--mw-text);font-size:14px;font-weight:600;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mw-panel .mw-dyn-fits button:active{border-color:var(--mw-gold);background:#e2c17f1f}
+.mw-panel .mw-dyn-side .mw-dyn-fits button{min-height:40px;font-size:13px;padding:6px 11px}

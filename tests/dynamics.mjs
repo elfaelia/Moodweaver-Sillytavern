@@ -2,7 +2,7 @@
 // Plays a long chat through the dynamic: scenes of tenderness, heat, fights, coldness and control, each a few
 // replies long, after the meters have filled. The main dynamic must follow the scenes, the one underneath must
 // change less often than the main one (it's hidden while it's the same as the main one, so those replies don't count), and an old story call must not hold the dynamic for good.
-import { cleanBond, computeBond, dynamicLean } from '../engine/bond.js';
+import { cleanBond, computeBond, dynamicLean, dynamicRows } from '../engine/bond.js';
 import { NEEDS_SEX } from '../data/catalogue/dynamics.js';
 import { sexHappened } from '../engine/scene-words.js';
 
@@ -61,6 +61,20 @@ for (const pace of ['slow', 'steady', 'quick']) {
     const yes = computeBond(bond, 13, 'Kenny', 'Ellie', { f: 0, r: 0, t: 0, p: 0, l: 0, lean, slept: true }, list);
     check(yes.dynamic.name === 'Comfort in bed', `the story's call stands once they have (main ${yes.dynamic.name})`);
     check(sexHappened('He thrust into her slowly. She came apart around him, his cock buried deep inside her.') && !sexHappened('She imagined him inside her. Someday he would fuck her.') && !sexHappened('A skirt, fishnets, one knee-high slipped to the ankle. Her lips were wet.'), 'sex in the chat is read only when it plainly happened');
+}
+{
+    // 2.3.0: no looping (a long scene shows more than one dynamic) and nothing sexual underneath.
+    const bond = cleanBond({ on: true, extra: true, pace: 'steady', more: { on: ON } }), list = [], main = [], unders = [];
+    const groupOf = new Map(dynamicRows().map(r => [r[0], r[3]]));
+    Array.from({ length: 70 }, (_, i) => i < 30 ? 'tender' : 'heat').forEach((ph, i) => {
+        list.push({ pos: i, key: `q${i}`, s: { ...PH[ph][0], thinks: [], sparks: [] } });
+        const lean = dynamicLean([Object.fromEntries(PH[ph][1].map(id => [id, 65]))], {}, '', '');
+        const b = computeBond(bond, i + 1, 'E', 'L', { f: 0, r: 0, t: 0, p: 0, l: 0, lean }, list);
+        main.push(b.dynamic.key); if (b.underRaw) unders.push(b.underRaw.key);
+    });
+    let run = 1, longest = 1; for (let i = 1; i < main.length; i++) { run = main[i] === main[i - 1] ? run + 1 : 1; longest = Math.max(longest, run); }
+    check(longest <= 12, `steady: no dynamic holds a long scene on its own (longest run ${longest})`);
+    check(!unders.some(k => groupOf.get(k) === 'heat'), `nothing sexual underneath (${[...new Set(unders)].join(', ')})`);
 }
 console.log(fails ? `${fails} failed` : 'All passed.');
 process.exitCode = fails ? 1 : 0;

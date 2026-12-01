@@ -82,7 +82,9 @@ export const PACE = {
     volatile: { label: 'Volatile', cap: 25, window: 3, lean: 2, hint: 'big swings every reply' },
 };
 // How far the last few replies can pull the main dynamic, and how many replies the one underneath looks back over.
-const SCENE_PULL = 60, SCENE_GAIN = 3, UNDER_WINDOW = { slow: 16, steady: 12, quick: 8, volatile: 6 }, STORY_HOLD = { slow: 16, steady: 10, quick: 6, volatile: 4 };
+// 2.3.0: the pick rotates among close fits this often (replies); sexual dynamics stay with the scene, never underneath.
+const ROTATE_EVERY = { slow: 8, steady: 5, quick: 3, volatile: 2 }, UNDER_SKIP = new Set(['heat']);
+const SCENE_PULL = 60, SCENE_GAIN = 3, UNDER_WINDOW = { slow: 16, steady: 12, quick: 8, volatile: 6 }, STORY_HOLD = { slow: 12, steady: 6, quick: 4, volatile: 3 };
 export const paceOf = bond => PACE[bond?.pace] ?? PACE.steady;
 export { DYNAMIC_GROUPS };
 // Every dynamic: [name, test, cue, group, keys, covers].
@@ -170,28 +172,44 @@ const ROW_WORDS = new Map();
 const rowWords = row => { let w = ROW_WORDS.get(row); if (!w) ROW_WORDS.set(row, w = new Set(String(row[4] ?? '').toLowerCase().split(/[^a-z']+/).filter(x => x.length > 3).map(keyStem))); return w; };
 // How far context can lift a row: a fully favoured kind can beat rows up to this share of the list ahead of it,
 // at Steady pace. Quicker paces let the moods of the moment steer more, slower ones less (lean.weight).
-const LEAN_WEIGHT = 0.45, TIE_WEIGHT = 0.3, PICK_WEIGHT = 2, WORD_WEIGHT = 0.05;
+const LEAN_WEIGHT = 0.55, TIE_WEIGHT = 0.3, PICK_WEIGHT = 2, WORD_WEIGHT = 0.1, ORDER_WEIGHT = 0.7, ROTATE_MARGIN = 0.3;
 // fixed: a dynamic the player chose; it replaces the automatic reading. pool: names the player picked for
 // this pair; those come first. lean: dynamicLean(). skip: a group to leave out (the secondary dynamic).
 // Every row whose test passes is scored: earlier (more specific) rows score higher, and lean lifts the kinds
 // that fit what's on the cards. "Strangers" always passes, so there's always an answer.
 // ban: names that can't come up (the ones you switched off, and for the scene's dynamic the long-history ones).
-function dynamicOf(d, n = 'one', u = 'the other', fixed = '', pool = [], lean = null, skip = '', ban = null) {
-    const rows = dynamicRows();
-    if (fixed) { const row = rows.find(([dn]) => dn === fixed); return row ? asDynamic(row, n, u) : freeDynamic(fixed, n, u); }
-    const picked = new Set(pool), len = rows.length;
-    let best = null, bestScore = -Infinity;
+// Every row that fits, best first: [{ row, score }]. Used for the pick and for the "fits now" shortlist.
+export function rankDynamics(d, pool = [], lean = null, skip = '', ban = null) {
+    const rows = dynamicRows(), picked = new Set(pool), len = rows.length, out = [];
     rows.forEach((row, i) => {
         const [name, test, , group, , covers] = row;
-        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || !test(d)) return;
+        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (lean?.noGroups?.has(group) && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || !test(d)) return;
         // Strangers is the fallback when nothing else fits: the scene never lifts it over a row that does.
         const ctx = name === 'Strangers' ? null : lean;
-        const score = (picked.has(name) ? PICK_WEIGHT : 0) + (1 - i / len) + (ctx?.groups?.[group] ?? 0) * LEAN_WEIGHT * (ctx?.weight ?? 1)
+        // 2.3.0: list order counts for less (ORDER_WEIGHT) and the scene's own words for more, so the scene steers.
+        const score = (picked.has(name) ? PICK_WEIGHT : 0) + (1 - i / len) * ORDER_WEIGHT + (ctx?.groups?.[group] ?? 0) * LEAN_WEIGHT * (ctx?.weight ?? 1)
             + ((covers ?? []).some(id => ctx?.ties?.has(id)) ? TIE_WEIGHT : 0)
-            + (ctx?.words?.size ? Math.min(3, [...rowWords(row)].filter(w => ctx.words.has(w)).length) * WORD_WEIGHT : 0);
-        if (score > bestScore) { best = row; bestScore = score; }
+            + (ctx?.words?.size ? Math.min(4, [...rowWords(row)].filter(w => ctx.words.has(w)).length) * WORD_WEIGHT : 0);
+        out.push({ row, score: name === 'Strangers' ? -1 : score });
     });
-    return asDynamic(best, n, u);
+    return out.sort((a, b) => b.score - a.score);
+}
+function dynamicOf(d, n = 'one', u = 'the other', fixed = '', pool = [], lean = null, skip = '', ban = null) {
+    if (fixed) { const row = dynamicRows().find(([dn]) => dn === fixed); return row ? asDynamic(row, n, u) : freeDynamic(fixed, n, u); }
+    const ranked = rankDynamics(d, pool, lean, skip, ban);
+    // 2.3.0: no looping. Every few replies (lean.turn) the pick moves to another dynamic that fits almost as well
+    // (within ROTATE_MARGIN of the best), so a long scene shows more than one side of them and a scene type that
+    // comes back doesn't bring back the same dynamic. The reply count decides, so a swipe gets the same one.
+    let best = ranked[0];
+    if (lean?.turn !== undefined && ranked.length > 1) {
+        const close = ranked.filter(x => x.score >= ranked[0].score - ROTATE_MARGIN && x.score > 0).slice(0, 4);
+        if (close.length > 1) best = close[(Math.imul(lean.turn + 7, 0x9E3779B9) >>> 0) % close.length];
+    }
+    return asDynamic(best.row, n, u);
+}
+// The best-fitting dynamics right now, for the one-tap shortlist and the story's choices.
+export function dynamicShortlist(d, n, u, pool = [], lean = null, ban = null, k = 6, skip = '') {
+    return rankDynamics(d, pool, lean, skip, ban).filter(x => x.row[0] !== 'Strangers').slice(0, k).map(x => asDynamic(x.row, n, u));
 }
 // The story's newest call on the dynamic (a hidden line's "dynamic:"), or the scene reader's if that's newer.
 // Read from the replies still in the chat, so a swipe takes its call with it.
@@ -332,7 +350,8 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     const shadow = Object.fromEntries(Object.entries(axes?.shadow ?? {}).filter(([k]) => !(k in more)));
     const axesNow = { ...shadow, ...eff, ...moreEff, ...(ds !== undefined ? { ds } : {}), sx: axes?.slept === true };
     // The main dynamic is the scene's: what's on the cards right now weighs about as much as how specific a row is.
-    const ctxLean = axes?.lean ? { ...axes.lean, weight: 2 * (0.6 + 0.4 * pace.lean) } : null, sceneBan = banOf(bond, true), meters = dynamicOf(axesNow, n, u, '', bond.pool, ctxLean, '', sceneBan);
+    const turn = Math.floor(all.length / ROTATE_EVERY[PACE[bond.pace] ? bond.pace : 'steady']);
+    const ctxLean = axes?.lean ? { ...axes.lean, weight: 2 * (0.6 + 0.4 * pace.lean), turn } : { turn }, sceneBan = banOf(bond, true), meters = dynamicOf(axesNow, n, u, '', bond.pool, ctxLean, '', sceneBan);
     // The secondary dynamic: read from where the meters have settled (no pull from the last few replies, and the
     // feelings of the moment count for little). It's read on its own, not as "whatever the main one isn't", so
     // it doesn't flip each time the main one does. It's what runs under the scene.
@@ -342,8 +361,8 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     axesNow.fall = fall;
     const settled = { ...shadow, ...base, ...more, ...(ds !== undefined ? { ds } : {}), fall, sx: axes?.slept === true };
     // How their natures fit (2.0.23) leans the slower dynamic underneath, not the scene's.
-    const ng = axes?.nature?.[0]?.group, underLean = ctxLean && { ...ctxLean, weight: 0.5, groups: ng ? { ...ctxLean.groups, [ng]: Math.min(1, (ctxLean.groups?.[ng] ?? 0) + 0.6) } : ctxLean.groups };
-    const underBan = banOf(bond, false);
+    const ng = axes?.nature?.[0]?.group, underLean = { ...(axes?.lean ?? {}), weight: 0.5, turn: undefined, noGroups: UNDER_SKIP, groups: ng ? { ...axes?.lean?.groups, [ng]: Math.min(1, (axes?.lean?.groups?.[ng] ?? 0) + 0.6) } : axes?.lean?.groups };
+    const underBan = banOf(bond, false); for (const x of NEEDS_SEX) underBan.add(x);
     let underRaw = bond.under && bond.extra ? (bond.underFixed ? dynamicOf(settled, n, u, bond.underFixed) : dynamicOf(settled, n, u, '', [], underLean, '', underBan)) : null;
     // Underneath colours the main dynamic; it doesn't contradict it. A distant one under a close one needs a real
     // drop or actual ill will (friendship below zero), or the next best fit is used.
@@ -356,7 +375,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // No flicker. A dynamic read from the meters takes over once it has won two replies running; until
     // then the last one holds and the card says what it's moving toward. Volatile switches straight away.
     let shown = meters;
-    if (!raw && !bond.fixed && !called && bond.pace !== 'volatile' && all.length >= 2) {
+    if (!raw && !bond.fixed && !called && !['volatile', 'quick'].includes(bond.pace) && all.length >= 2) {
         const before = computeBond(bond, chatLength, n, u, axes, all.slice(0, -1), true).byMeters;
         if (before.key !== meters.key) shown = { ...before, toward: meters.name };
     }
@@ -378,7 +397,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     const combos = raw ? [] : layerCombos({ roles: (bond.roles ?? []).map(x => x.id), groups: [dynamic.group, under?.group], natures, m: axesNow, n, u });
     return { ...v, more, thinks, sparks, recent, friend: levelOf(FRIEND_LEVELS, v.f), romance: levelOf(ROMANCE_LEVELS, v.r), trust: levelOf(TRUST_LEVELS, v.t),
         control: controlWord(v.p, n, u), pull: pullWord(v.l, n, u), power: controlWord(v.p, n, u), swing,
-        dynamic, auto: meters.name, byMeters: meters, moment: axes?.moment ?? null, nature: bond.natureFixed ? [fixedNature(bond.natureFixed, n, u, axes?.nature)] : axes?.nature ?? [], roles: rolesOf(bond, n, u, axes?.genders), combos, under, underRaw, source, call: called ? { ...call, name: called.name } : null, trend, scene: axesNow };
+        dynamic, auto: meters.name, byMeters: meters, fits: raw ? [] : dynamicShortlist(axesNow, n, u, bond.pool, { ...ctxLean, turn: undefined }, sceneBan, 6), underFits: raw || !bond.under ? [] : dynamicShortlist(settled, n, u, [], underLean, underBan, 6), moment: axes?.moment ?? null, nature: bond.natureFixed ? [fixedNature(bond.natureFixed, n, u, axes?.nature)] : axes?.nature ?? [], roles: rolesOf(bond, n, u, axes?.genders), combos, under, underRaw, source, call: called ? { ...call, name: called.name } : null, trend, scene: axesNow };
 }
 // Dragging a meter sets where it stands now; later replies move it from there. The anchor sits just
 // after the newest reply, so swiping that reply keeps your value and the new swipe moves it.

@@ -401,6 +401,7 @@ export async function onPanelClick(e) {
         if (find) find.value = ''; if (box) { box.innerHTML = pickResults(button.dataset.dynBrowse, '', button.dataset.group ?? ''); box.scrollTop = 0; } return; }
     if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }
     if (button.dataset.action === 'dyn-pick-close') { ui.dynPicking = ''; render(); return; }
+    if (button.dataset.action === 'nature-all') { ui.natureAll = !ui.natureAll; render(); return; }
     if (button.dataset.dynLayer) {
         const layer = button.dataset.dynLayer;
         if (button.dataset.to === 'pick') { ui.dynPicking = layer; render(); focusPicker(); return; }

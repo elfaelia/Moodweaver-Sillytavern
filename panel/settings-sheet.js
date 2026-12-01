@@ -24,7 +24,7 @@ const card = (key, icon, color, title, sub, body, open = false) => `<details cla
 export function settingsView(state) {
     const whose = ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName();
     const n = pinCounts(), words = n ? pinWords(n) : '';
-    const combosOn = ['natureFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
+    const combosOn = ['natureFit', 'typeFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
     const feelingsOn = ['aftermath', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
     return `<section class="mw-settings">
         ${card('sent', '\u25f7', '#efd59c', 'Tokens and the note', 'What goes to Claude each reply, and where', `
@@ -70,6 +70,7 @@ export function settingsView(state) {
         ${card('combos', '\u2726', '#f0c987', 'Combos', `${combosOn} of 5 on`, `
             <p class="mw-fine">Every kind of combo in one place: two things that together make something more than either alone. Each is one short line at most, so they stay light on tokens.</p>
             ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos: how their natures fit', 'Their traits against yours (a gentleman and a wild thing, a liar and a truth-teller). Shown on Bonds as By nature. Sent when the scene touches it, or every sixth reply.')}
+            ${sw('data-setting-bool="typeFit"', on('typeFit'), 'Type combos: how their personality types get on', 'When you and the character both have a Myers-Briggs or Enneagram type set (Mind), one line on how those types tend to get on, as lovers or as friends. Sent about one reply in three, or when the scene touches it.')}
             ${choice('traitCombos', 'Which traits make combos', [['all', 'All clear traits'], ['starred', 'Starred only']], 'All clear traits: any trait at the second moon or above can pair up, and a strong unstarred one can bend the dynamic when no starred one does. Starred only: just the starred ones.')}
             ${choice('natureCap', 'Trait combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'Picked at random from all their pairings, stronger ones more often. More than one only go when the scene touches them.')}
             ${choice('bendCap', 'Traits bending the dynamic, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'A trait (starred first) colouring the dynamic they\u2019re in. When more fit, they take turns.')}

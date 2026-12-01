@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.2
+
+- **"How he talks" now leads his dialogue.** The talking box and example lines outrank any author and earlier replies for that character's speech; the author still shapes the narration and everyone else. The example lines now also set length: Moodweaver measures them and tells Claude how many words his lines usually run, to go longer only when he truly has a lot to say, and to break it up with action and answers.
+- **Three new Cleaner writing rows:** Say less (a sentence or two at a time, stories and facts in pieces, no speeches or explaining), One telling detail (no strings of details or descriptions in threes) and Easy flirting (short lines, a look or a touch, confidence in how little they need to say).
+- **Every Cleaner writing rule rewritten for Opus 5.5.** It reads instructions literally and does best with a plain statement of what to do and one reason, so lists of banned words and stacked "no" lines were turned into positive instructions. What each row asks for is the same.
+
+## 2.2.1
+
+- **The Adult tick now speaks last.** When a profile counts as an adult (age 18 or over, or the Adult tick with no age), the very last line Claude reads before writing says so plainly: their ages, that every romantic or sexual moment is between adults, that their quirks, playful or soft sides and any age gap are those of grown adults, and that anyone under 18 who comes up is never part of anything romantic or sexual. It sits after the hidden-line reminder, so it's the closest thing to the reply. Age gaps are still noticed and used as before.
+
 ## 2.2.0
 
 - **New look on every page (Night almanac).** One header everywhere: a round gold-rimmed emblem (the person's mood planet, the scene, the story, music, or the sun for Settings), the title and one line under it, over a soft painted sky strip that stays short on the phone. Cards have a cut corner, a faint paper grain, a lit top edge and a tint from the mood; plain lists, dividers and inset controls sit between them so not everything is a card. Headings use Avenir Next, body text the phone's own font. Section labels are small gold capitals with a fading rule.

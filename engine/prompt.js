@@ -11,7 +11,7 @@ import { SKILL_RULE } from './skills.js';
 import { activePersonalities, activePersonality, personalityCue } from './personality.js';
 import { pronounize } from './pronouns.js';
 import { TWO_ROLE_SHARED, activeSharedTags, compareText, relationshipKey, relationshipSets, relationshipText } from './relationships.js';
-import { TURN_BY_ID, compareProfiles, familyText, favText, petNames, profileText, sayings } from './turns.js';
+import { TURN_BY_ID, cleanAge, compareProfiles, familyText, favText, isAdult, petNames, profileText, sayings } from './turns.js';
 import { DANGER_SCENE, invLine, invSent } from './inventory.js';
 
 function directedCue(id, value, state, people) {
@@ -702,8 +702,9 @@ function composePrompt(state, name, extras = {}) {
     if (darkOn.length) out.push('', `On the page wherever the scene allows: ${darkOn.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);
     // The lead author, close to the reply where it weighs most. Earlier replies in another voice pull hardest in a
     // long chat, so a change of lead says to drop them.
+    const talksSet = Boolean(String(state?.speech ?? '').trim() || String(state?.speechLines ?? '').trim());
     if (turn) { const nm = m => m.label.replace(/ \(.*\)$/, ''), role = m => storyState.authorRole?.[m.id] ? ` (${storyState.authorRole[m.id]})` : '';
-        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, dialogue and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
+        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
     // Last, closest to the reply: the prose rules as full sentences, firm ones apart from lighter ones.
@@ -711,7 +712,11 @@ function composePrompt(state, name, extras = {}) {
     // 2.0.44: how the character talks (profile box), close to the reply: example dialogue sits at the top of a long
     // chat and fades, so this keeps the voice in force. It's a voice to write from, never lines to repeat.
     const speech = String(state?.speech ?? '').trim(), lines = String(state?.speechLines ?? '').trim();
-    if (speech || lines) out.push('', `How ${n} talks, from the player: the voice to write ${n} from in every scene, bed included.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${lines ? ` Lines in this voice, for the sound only and never to reuse: ${lines.split(/\n+/).map(l => `\u201c${pt(l.trim().replace(/^["\u201c]+|["\u201d]+$/g, ''))}\u201d`).join(' ')}` : ''} Every line ${n} says is new wording in this voice.`);
+    // 2.3.0: the player's own description outranks any author for this person's dialogue, and the example lines set
+    // the length too (Opus 5.5 kept the vocabulary but wrote paragraph-long speeches), measured from the lines given.
+    const sample = lines.split(/\n+/).map(l => l.trim().replace(/^["\u201c]+|["\u201d]+$/g, '')).filter(Boolean);
+    const words = sample.length ? Math.round(sample.reduce((t, l) => t + l.split(/\s+/).length, 0) / sample.length) : 0;
+    if (speech || lines) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` Lines in this voice, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` ${n}'s lines run about ${words} words at a time, like these; go longer only when ${n} truly has a lot to say, and break it up with action and the other person's answers.` : ''} Every line ${n} says is new wording in this voice.`);
     const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
@@ -723,6 +728,11 @@ function composePrompt(state, name, extras = {}) {
     // and with the note split its full format is far up in the guide, so Opus 5.5 was ending on the story and leaving it out.
     const lineAt = out.length;
     if (weaveOn) out.push('', `After the story's last line and a blank line, every reply ends with the hidden line: <!-- weave: \u2026 --> in the shape ${split ? 'the guide' : 'above'} sets out, or <!-- weave: none -->. It goes in the reply itself, not only your thinking, or the player's tracker misses the reply.`);
+    // 2.2.1: the Adult tick, said last of all, after the hidden line, so it's the final thing before the reply. Replies
+    // were cutting off when someone's child came up near an intimate scene; this states plainly who the adults are
+    // and that anyone under 18 is never part of anything romantic or sexual.
+    const grown = [[n, state], [u, player?.state]].filter(([, st]) => st && isAdult(st)).map(([who, st]) => cleanAge(st.age) ? `${who} is ${cleanAge(st.age)}` : `${who} is an adult`);
+    if (grown.length) out.push('', `${grown.join(' and ')}: ${grown.length > 1 ? 'both adults' : 'an adult'}, and every romantic or sexual moment in this story is between adults. Their quirks, playful or soft sides and any age gap between them are those of grown adults. Anyone under 18 who comes up in the story is never part of anything romantic or sexual.`);
     // An American lead respells the whole note, so its own British spelling can't pull the reply that way.
     const dialect = [LOCALE_RULES[locales[0]], ...locales.slice(1).map(l => LOCALE_SPEAKERS[l])].join(' ');
     const finish = lines => { let text = lines.join('\n'); if (locales[0] === 'us') text = toAmerican(text); return text.replace(LOCALE_MARK, dialect); };

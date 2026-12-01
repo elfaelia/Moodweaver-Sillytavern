@@ -31,7 +31,7 @@ import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.
 import { TURN_BY_ID, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
-import { computeStress, crimeStrain, easyFor } from '../engine/stress.js';
+import { computeStress, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
@@ -99,10 +99,13 @@ export function stressNow(ch, chat = liveChat()) {
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
     const crimeAt = i => crimes.filter(c => c.pos === i && c.by !== 'you').reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy, crimeView(st, c)), 0);
     const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i).level : 0;
+    const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
-        entries.push({ pos: i, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
+        entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
             needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, heat: crimes.length ? heatAt(i) : 0 }); });
-    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false });
+    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false });
+    const last = (ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).at(-1);
+    return { ...out, weighing: last?.sw ?? [] };
 }
 // Secrets and leverage (1.79, engine/secrets.js): each secret's state, from the story's steps in the chat and
 // your taps. Steps are read back from the chat, so a swipe takes them with it.
@@ -919,6 +922,8 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     if (you?.enabled) rec.su = growSkills(you, stripWeave(asked.mes), usedBy(w?.used, shortName(playerName()), true));
     for (const [who, r] of [[shortName(writer.name), rec.sk], [playerName(), rec.su]]) for (const [id, [a, z]] of Object.entries(r?.levels ?? {})) notes.push(`${who}'s ${SKILL_BY_ID[id].label.toLowerCase()} ${z > a ? 'up' : 'down'} to ${z}`);
     if (Object.keys(rec.m).length || Object.keys(rec.r).length || rec.mem) st.revision = (st.revision || 0) + 1;
+    // 2.3.3: what weighs on them as things stand this reply, kept with the reply for stress (engine/stress.js).
+    if (settings().stress !== false) { const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${asked?.mes ?? ''}`, group: lastDynamic.get(writer.avatar) ?? '', needs: liveFor(writer)?.needs ?? [] }); if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); } }
     return { rec, notes: [...new Set(notes)] };
 }
 function undoReply(meta, writer, st, rec) {

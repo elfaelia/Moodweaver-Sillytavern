@@ -13,6 +13,8 @@ export const stressLevel = v => STRESS_LEVELS.find(([min]) => v >= min);
 // After a break, stress falls to this and no new break comes for BREAK_REST replies. 2.0.65: like The Sims 2, the
 // break itself lets it out: they come out the other side mostly emptied of it (was 45).
 const AFTER_BREAK = 12, BREAK_REST = 6;
+// 2.3.3: what a reply with nothing in it lets out (was 1, which kept everyday stress pinned at zero).
+const REST = 0.5;
 
 // Feelings that rise under strain, and ones that let it out. Per reply, at most +6 and \u22124 from feelings.
 const STRAIN_FAMILIES = new Set(['scared', 'sad', 'angry']);
@@ -65,7 +67,7 @@ export function crimeStrain(kind, weight, st, easy = easyFor(st), view = 'guilty
     const heavy = view === 'worth' ? 0.3 : CONSCIENCE.some(id => (st?.moods?.[id] ?? 0) >= 41) ? 1.5 : 1;
     return Math.round(base * [1, 0.4, 0.15, 0][Math.min(hits, 3)] * heavy);
 }
-export const heatStrain = (level, easy) => Math.max(0, (level >= 3 ? 2 : level >= 2 ? 1 : 0) - (easy.secrets ? 1 : 0));
+export const heatStrain = (level, easy) => Math.max(0, (level >= 3 ? 2 : level >= 2 ? 1 : level >= 1 ? 0.5 : 0) - (easy.secrets ? 1 : 0));
 
 // Ways of coping (2.0.3): up to six (2.0.6) picked per person on the Stress card, or the one their traits suggest.
 // When a reply shows them coping their own way, stress comes down (less each time in a row), and that act is
@@ -304,7 +306,7 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         // Going without what they've come to need: a small strain each reply, the strongest one only.
         const without = escalate ? Object.values(ways).filter(x => x.tol >= TOL.needs && t - x.last >= TOL.without).length : 0;
         const crime = e.coped && CRUEL_WAYS.has(used?.base) ? 0 : (Number(e.crime) || 0) + heatStrain(e.heat ?? 0, easy);
-        const up = (Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0), down = Math.min(4, ease) + Math.max(0, -line) + (e.release ? 8 : 0) + cope + 1;
+        const up = (Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0) + (Number(e.standing) || 0), down = Math.min(4, ease) + Math.max(0, -line) + (e.release ? 8 : 0) + cope + REST;
         // What coping did this reply, for Mind's quiet "helping" line (2.0.25).
         if (e.coped && used) helped.push({ id: used.id, label: used.label, kind, eased: Math.round(cope), streak, at: t });
         v = clamp(v + up * rate - down, 0, 100);
@@ -339,4 +341,61 @@ export function stressLines(s, n) {
     if (s.level < 1) return extra ? [extra] : [];
     const how = s.level >= 2 ? 'It shows more than they want: in their temper, hands and choices.' : 'It leaks into small things and doesn\u2019t need naming.';
     return [`Stress: ${pt(n)} is ${s.word}. ${pt(n)} copes the way ${pt(n)} does: ${s.coping}. One of these at a time, not several together. ${how}`, ...(extra ? [extra] : [])];
+}
+
+// 2.3.3: standing strain. Each reply also weighs what's true right then, not only what the hidden line moved: bad
+// feelings held strongly, needs running low, pressing circumstances (debt, a manhunt, blackmail), their work, the
+// dynamic they're in (only for people it would weigh on), and their Mind meeting what the scene throws at them (social
+// anxiety among strangers, a narcissist challenged). Worked out once when the reply arrives and kept with it, so it
+// doesn't change after the fact; swipes and deletes take it with them. Returns { v, why } with v from 0 to 6.
+const HELD_HARD = STRAIN_HARD;
+const PRESSING = ['in_debt', 'bankrupt', 'evicted', 'owes_dangerous_people', 'blackmailed', 'wanted', 'on_the_run', 'under_investigation', 'arrested', 'out_on_bail', 'suspected', 'found_out', 'reputation_at_stake', 'target_on_back', 'borrowed_time', 'terminally_ill', 'chronically_ill', 'disgraced', 'rumours', 'having_an_affair', 'closeted', 'separated_spouse', 'expecting', 'captive'];
+// Jobs by how much they weigh: [jobs, strain a reply while working, a little less when not at work].
+const JOBS = [[['surgeon', 'doctor', 'nurse', 'psychiatric_nurse', 'police_officer', 'government_agent', 'lawyer', 'investment_banker', 'journalist', 'drug_dealer', 'escort', 'stripper', 'informant'], 1.5],
+    [['teacher', 'chef', 'boss', 'psychiatrist', 'therapist', 'scientist', 'hacker', 'orderly', 'lab_technician', 'hospitality', 'waitress', 'secretary', 'housewife', 'student', 'club_promoter', 'salesman', 'pharmacist', 'mortician', 'factory_worker'], 1],
+    [['photographer', 'artist', 'musician', 'tattoo_artist', 'librarian', 'model', 'mechanic', 'assistant', 'priest'], 0.5]];
+const OFF_WORK = /\b(holiday|holidays|vacation|day off|days off|weekend|christmas|new year|time off|on leave|honeymoon|retired|sabbatical|night off)\b/i;
+// The dynamic's kind, and who it weighs on (anyone not on the easy list for it).
+const DYN_WEIGHT = { toxic: [1, ''], captor: [1, 'control'], secret: [0.5, 'secrets'], power: [0.5, 'control'], obsess: [0.5, ''], distance: [0.5, ''], society: [0.5, ''], clinic: [0.5, ''] };
+const TOUGH = ['cold_blooded', 'psychopathic', 'sociopathic', 'stoic', 'unflappable', 'emotionless'];
+// Mind settings that the scene can press on: [ids that match, what in the scene presses it, how hard].
+const MIND_PRESS = [
+    [/social_anx|avoidant_personality|agoraphob|selective_mutism|schizoid/, /\b(strangers?|crowd\w*|party|parties|bar|club|everyone|introduc\w*|meet(ing)? (his|her|their|my|your)|guests?|audience|stage|public|packed|busy)\b/i, 2],
+    [/narciss|god_complex|superiority|grandiose/, /\b(wrong|critici\w*|laugh\w* at|ignor\w*|challeng\w*|embarrass\w*|humiliat\w*|not good enough|mistake|correct\w*|reject\w*|mock\w*|outshone|better than you)\b/i, 2],
+    [/autis|sensory_avoid|stimmer/, /\b(loud|noise|noisy|crowd\w*|bright|flashing|change of plans?|unexpected\w*|packed|music blaring|touch\w*|strangers?)\b/i, 1.5],
+    [/ocd|obsessive|anal_ret|hypochond/, /\b(mess\w*|dirty|filth\w*|germs?|contamin\w*|out of place|spill\w*|stain\w*|sick|disease)\b/i, 1.5],
+    [/ptsd|shell_shock|battle_fatigue|hypervig|traumatis|complex_ptsd|freezes/, /\b(gunshots?|bang|scream\w*|blood|explosion|sirens?|grabbed|pinned|dark|shout\w*|slam\w*)\b/i, 2],
+    [/anxious_attach|abandon|borderline|fearful_avoid|limerence/, /\b(leav\w*|left|ignor\w*|no answer|didn'?t (reply|call|answer)|late|someone else|flirt\w*|goodbye|walk(ed|s)? away)\b/i, 2],
+    [/paranoi|persecut/, /\b(watch\w*|follow\w*|whisper\w*|star(e|ed|ing)|police|cops?|cameras?|strangers?)\b/i, 1.5],
+    [/general_anx|panic_attack|anxiety_neurosis|catastroph|phobic/, /\b(deadlines?|late|exams?|tests?|money|bills?|doctor|news|phone (call|rang)|letter)\b/i, 1.5],
+    [/claustrophob/, /\b(trapped|locked|small room|cramped|lift|elevator|closet|cupboard|cell|basement)\b/i, 2],
+    [/dependent_personality|passive_dependent|fawns/, /\b(alone|decide|on your own|by (him|her|them)self|leav\w*|disappoint\w*)\b/i, 1.5],
+    [/histrionic|hysteri/, /\b(ignor\w*|nobody (noticed|looked)|attention|someone else|bored)\b/i, 1.5],
+    [/impostor|inferiority|napoleon/, /\b(prais\w*|expert|prove|compar\w*|promot\w*|judg\w*|taller|bigger|richer)\b/i, 1],
+    [/depress|melanch|dysthym|complicated_grief|survivors_guilt/, /\b(christmas|holiday|family|anniversary|alone|funeral|grave|birthday)\b/i, 1],
+    [/demand_avoid/, /\b(must|have to|has to|told (him|her|them) to|ordered|demand\w*|now\b|right now|should)\b/i, 1.5],
+    [/adhd|minimal_brain/, /\b(wait\w*|queue|boring|paperwork|sit still|lecture|forms?)\b/i, 1],
+];
+export function standingStrain(st, { text = '', group = '', needs = [], easy = easyFor(st) } = {}) {
+    const m = st?.moods ?? {}, why = [];
+    if (!st || TOUGH.some(id => (m[id] ?? 0) >= 61)) return { v: 0, why };
+    let held = 0;
+    for (const [id, v] of Object.entries(m)) {
+        const x = BY_ID[id]; if (!x || x.kind !== 'mood' || easy.feelings.has(id) || st.about?.[id]) continue;
+        if (HELD_HARD.has(id) && v >= 41) held += v >= 61 ? 1.5 : 1; else if (STRAIN_FAMILIES.has(x.category) && v >= 41) held += v >= 61 ? 1 : 0.5;
+    }
+    if (held) why.push('bad feelings held');
+    const lowNeeds = Math.min(1, (needs ?? []).filter(n => n.value <= 30).length * 0.5); if (lowNeeds) why.push('needs running low');
+    const pressing = Math.min(1.5, PRESSING.filter(id => (m[id] ?? 0) > 0).length * 0.5); if (pressing) why.push('pressing circumstances');
+    let work = 0;
+    const job = JOBS.find(([ids]) => ids.some(id => (m[id] ?? 0) > 0));
+    if (job && !OFF_WORK.test(text)) { work = (m.at_work ?? 0) > 0 || /\b(work|shift|office|clinic|ward|class|patients?|clients?|deadline|boss)\b/i.test(text) ? job[1] : job[1] / 3; why.push('work'); }
+    const dw = DYN_WEIGHT[group], dyn = dw && !(dw[1] && easy.keys.has(dw[1])) ? dw[0] : 0; if (dyn) why.push('the dynamic');
+    let mind = 0;
+    for (const [re, press, amt] of MIND_PRESS) {
+        const id = Object.keys(m).find(k => re.test(k) && (m[k] ?? 0) >= 21 && BY_ID[k]); if (!id || !press.test(text)) continue;
+        mind += amt * Math.min(1, m[id] / 70); why.push(BY_ID[id].label.split('/')[0].trim().toLowerCase());
+    }
+    const v = Math.min(6, Math.min(3, held) + lowNeeds + pressing + work + dyn + Math.min(3, mind));
+    return { v: Math.round(v * 10) / 10, why };
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.3
+
+- Stress follows the story. Each reply now also weighs what's true right then, worked out once when the reply arrives and kept with it (so it never shifts after the fact, and swipes and deletes take it with them): bad feelings held strongly (not only ones that rose this reply), needs running low, pressing circumstances (debt, blackmail, a manhunt, an investigation, an affair, being closeted and more), their work (by how stressful the job is, more when at work, much less when the scene says holiday, Christmas, a day off or the weekend), the dynamic they're in (toxic, captor, power, secret, obsessive, distant; only for people it would weigh on, so a controller isn't strained by control and a cold-blooded type by nothing), and their Mind meeting what the scene throws at them (social anxiety among strangers, a narcissist challenged or mocked, autism in a loud crowd, OCD and mess, PTSD and a bang, anxious attachment and someone leaving, claustrophobia, demand avoidance and orders, and more). A quiet reply lets out half as much as before (0.5, was 1), so everyday stress no longer sits at zero. Crime heat now weighs a little from the first level, unless hiding things comes easy to them. The Stress card says what's weighing on them right now.
+- Skills: words that meant something else lit the wrong skills. Gun use no longer lights from "magazine" (cover), "shot" (of bourbon), "shoot" (a photo shoot), "aim", "trigger" or "barrel"; it needs plainly gun words. Also fixed: Interrogation from "who" and "talk", Torture from "burn", Domination from "mine" and "order", Neurology from "nerve", Survival from "snow" and "edible", Hunting from "shoot", Hypnosis from "drift", Stalking from "window", Mechanics from "car", Theology from "since" and "single", Reading people from "tell", Gambling from "between", Surveillance from "camera" and "watch", and a few more. All 165 test scenes still light the right skill.
+- Seduction joins the bed skills: from context it needs the scene to be heated, and wanting someone in a public place (a bar, a party, a restaurant, work and so on) no longer counts as heated unless the dynamic itself is a heat one. Words in the scene still light it as before.
+
+## 2.3.2
+
+- Combos now: a card lower down the Scene page listing every combo line that went to the story with the last reply, grouped by kind: who they are, dynamic layers, ties, traits bending the dynamic, moods meeting, natures and Mind, personality types, skill combos (a skill with their own trait or feeling, or two skills), skills meeting the other person, Mind reads, turn-on combos and period lines. Each skill line says whose it is. Open when something is going, folded when nothing is.
+
 ## 2.3.1
 
 - Deleting messages undoes them. After every message Moodweaver keeps a checkpoint of what changed. Delete messages from the end and moods, meters, the dynamic, facts, skills and the scene go back to how they were after the last message still there. Anything changed by hand since keeps the hand-set value. Swipes and regenerates work as before. Switch: Settings › Feelings and people › Deleting messages undoes them (on by default).

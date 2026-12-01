@@ -121,7 +121,21 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
         ${writerRow()}
         ${directBlock(shortName(ch.name), shortName(playerName()))}
         ${arcsCard(ch)}
+        ${combosCard(ch)}
         ${(body.length && a.top) || (you.length && b.top) ? `<div class="mw-tn-says">${body.length && a.top ? `<p><span>${esc(shortName(ch.name))}, from the story</span>${body.map(t => `<i>${esc(t)}</i>`).join('')}</p>` : ''}${you.length && b.top ? `<p><span>${esc(shortName(playerName()))}</span>${you.map(t => `<i>${esc(t)}</i>`).join('')}</p>` : ''}</div>` : ''}
         ${empty ? `<div class="mw-tn-start"><p>Nothing's set for this chat yet. Moodweaver can read the card and suggest where ${esc(shortName(ch.name))} starts.</p><button type="button" class="mw-primary" data-action="card-read" data-card-who="char">${icon('read')}<span>Read the card</span></button></div>` : ''}
     </section>`;
+}
+
+// 2.3.1: every combo line that went out with the last reply, grouped by kind, so they can be seen in one place.
+// Read from the note as it was last built (app/note.js run.combosNow); nothing is worked out again here.
+const COMBO_ORDER = ['Who they are', 'Dynamic layers', 'Ties and the dynamic', 'Trait bends the dynamic', 'Mood and the dynamic', 'Moods meeting', 'Natures and Mind', 'Personality types', 'Skill combo', 'Skill meets the other person', 'Mind read', 'Turn-on combo', 'Period line'];
+function combosCard(ch) {
+    const now = run.combosNow?.avatar === ch?.avatar ? run.combosNow.items ?? [] : [];
+    const groups = COMBO_ORDER.map(kind => [kind, now.filter(x => x.kind === kind)]).filter(([, l]) => l.length);
+    const tidy = t => { const x = String(t ?? '').trim().replace(/\.$/, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+    return `<details class="mw-tn-combos" data-anchor="tonight-combos"${now.length ? ' open' : ''}><summary>Combos now <small>${now.length ? `${now.length} going to the story` : 'none this reply'}</small></summary>
+        ${groups.length ? groups.map(([kind, l]) => `<div class="mw-tn-combo"><b>${esc(kind)}</b>${l.map(x => `<p>${x.who && !tidy(x.text).startsWith(x.who) ? `<span>${esc(x.who)}:</span> ` : ''}${esc(tidy(x.text))}</p>`).join('')}</div>`).join('')
+            : '<p class="mw-fine">Nothing pairs up on this reply. Combos come and go with the scene, and the caps in Settings \u203a Combos decide how many go at once.</p>'}
+    </details>`;
 }

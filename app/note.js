@@ -116,8 +116,10 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const dice = settings().diceOn !== false ? checkLines(skillFolk, (history.length * 7919 + (run.diceSalt ?? 0)) | 0, { player: shortName(playerName()), edge: story?.enabled ? stepOf(story, 'danger') : 1 }) : { by: {}, rolls: [] };
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
-        const skills = {}; for (const part of [skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false), insightLines(skillFolk, skillScene0.scene, history.length), settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1) : {}, dice.by]) for (const [who, lines] of Object.entries(part)) (skills[who] ??= []).push(...lines);
+        const insight = insightLines(skillFolk, skillScene0.scene, history.length), skillLinks = settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1) : {};
+        const skills = {}; for (const part of [skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false), insight, skillLinks, dice.by]) for (const [who, lines] of Object.entries(part)) (skills[who] ??= []).push(...lines);
         const skillsSet = skillFolk.some(p => p.all?.length);
+        const skillExtra = Object.fromEntries(Object.entries(skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false)).map(([who, l]) => [who, l.filter(x => !/^(Skills the scene calls on|Bad at):/.test(x))]));
         // Pattern breaker: the character's last five replies, read here, no extra request.
         const tics = story?.enabled && (story.moods?.prose_no_signposts ?? 0) > 0 ? findContrasts(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes), 3, TIC_RES) : [];
         const contrasts = story?.enabled && (story.moods?.prose_no_not_but ?? 0) > 0 ? findContrasts(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes)) : [];
@@ -128,6 +130,15 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const pairs = pairExtras(ch).map(p => pairDrop.size && p.names[0] === name && p.names[1] === player ? { ...p, moods: zero(p.moods, pairDrop) } : p);
         const storyNote = story && [...storyDrop].some(id => story.moods?.[id] > 0) ? { ...story, moods: zero(story.moods, storyDrop) } : story;
         const links = sceneLinks({ ch, state, mine, story, bond, bd, n, u });
+        // 2.3.1: every combo line going out this reply, by kind and whose, for the Scene page's "Combos now".
+        run.combosNow = { avatar: ch.avatar, items: [
+            ...(bd && settings().layerCombos !== false ? (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2).map(c => ({ kind: 'Dynamic layers', text: `${c.name}: ${c.line}` })) : []),
+            ...links.tagged,
+            ...Object.entries(skillExtra).flatMap(([who, l]) => l.map(text => ({ kind: 'Skill combo', who, text }))),
+            ...Object.entries(skillLinks).flatMap(([who, l]) => l.map(text => ({ kind: 'Skill meets the other person', who, text }))),
+            ...Object.entries(insight).flatMap(([who, l]) => l.map(text => ({ kind: 'Mind read', who, text: text.split('. It needn\u2019t')[0].split(". It needn't")[0] }))),
+            ...(react?.combos ?? []).map(c => ({ kind: 'Turn-on combo', text: `${c.name}: ${c.text}` })),
+            ...links.lenses.map(text => ({ kind: 'Period line', text }))] };
         // Aftermath of a strong feeling that just ended, and the player's feeling rubbing off (Settings \u203a What is sent).
         const newestW = [...history].reverse().find(m => m && !m.is_system && writes(ch)(m)), seemsIds = (newestW ? weaveOf(newestW)?.seems ?? [] : []).map(feelingId).filter(Boolean);
         const close = Boolean(bd && (bd.f >= 41 || bd.r >= 41));
@@ -304,30 +315,30 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     // Every period line that applies, with the ones sent marked, for the Setting tab's "Lines now".
     run.eraNow = { avatar: ch.avatar, lines: eraAll };
     const lenses = eraAll.filter(x => x.sent).map(x => x.text);
-    const links = [];
+    const links = [], tagged = [], add = (kind, text) => { links.push(text); tagged.push({ kind, text }); };
     if (bd) {
-        const role = roleLink({ ...pairMoods, ...relMoods }, bd.dynamic, n, u); if (role) links.push(pronounize(role, n, u));
-        const tie = tieLink({ ...pairMoods, ...relMoods }, { ...pairMoods, ...yourSide }, bd.dynamic, n, u); if (tie) links.push(pronounize(tie, n, u));
+        const role = roleLink({ ...pairMoods, ...relMoods }, bd.dynamic, n, u); if (role) add('Who they are', pronounize(role, n, u));
+        const tie = tieLink({ ...pairMoods, ...relMoods }, { ...pairMoods, ...yourSide }, bd.dynamic, n, u); if (tie) add('Ties and the dynamic', pronounize(tie, n, u));
         // Starred traits and beliefs bend the dynamic first; with Settings \u203a Combos \u203a "All clear traits", a strong
         // unstarred trait (61+) can when no starred one does. One line at most either way.
         const starred = [...(state.beliefs ?? []), ...(state.core ?? [])].filter(id => (state.moods?.[id] ?? 0) > 0);
         const unstarred = settings().traitCombos === 'starred' ? [] : Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 61 && !starred.includes(id) && !state.about?.[id] && BY_ID[id] && sectionOf(BY_ID[id]) === 'trait').sort((a, b) => b[1] - a[1]).map(([id]) => id);
         const turn = ctx().chat?.length ?? 0, cap = Number(settings().bendCap) || 1, bends = coreLinks(starred, bd.dynamic, top, n, u, turn, cap);
-        bends.push(...coreLinks(unstarred, bd.dynamic, top, n, u, turn, cap - bends.length).filter(x => !bends.includes(x))); for (const b of bends) links.push(pronounize(b, n, u));
+        bends.push(...coreLinks(unstarred, bd.dynamic, top, n, u, turn, cap - bends.length).filter(x => !bends.includes(x))); for (const b of bends) add('Trait bends the dynamic', pronounize(b, n, u));
         const topMood = MOODS.filter(m => analysed(m) && (state.moods?.[m.id] ?? 0) > 0 && !state.about?.[m.id]).sort((a, b) => state.moods[b.id] - state.moods[a.id])[0];
         const mood = topMood ? moodLink({ label: topMood.label, family: topMood.category, value: state.moods[topMood.id] }, bd.dynamic, n) : '';
-        if (mood && links.length < 3) links.push(pronounize(mood, n, u));
+        if (mood && links.length < 3) add('Mood and the dynamic', pronounize(mood, n, u));
     }
     // Where their moods don't match right now: one line at most, and only on some replies.
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
     const clash = mine?.enabled ? moodClash({ n: Object.fromEntries(Object.entries(state.moods ?? {}).filter(([id]) => !state.about?.[id])), u: mine.moods }, { n, u }, word, clashFor(settings().moodClash, getStoryState(ch)?.dial), ctx().chat?.length ?? 0) : '';
-    if (clash) links.push(pronounize(clash, n, u));
+    if (clash) add('Moods meeting', pronounize(clash, n, u));
     // How their natures fit (2.0.23): only when the scene touches it or every sixth reply.
     const natures = settings().natureFit === false ? [] : bd?.nature ?? bondAxes(ch).nature ?? [];
-    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1, Number(settings().mindCap ?? 1)); if (nl) links.push(pronounize(nl, n, u)); }
+    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1, Number(settings().mindCap ?? 1)); if (nl) add('Natures and Mind', pronounize(nl, n, u)); }
     // How their personality types get on (2.3.0): both need a type set; about one reply in three.
-    if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: ctx().chat?.length ?? 0, text: (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), romance: bd?.r ?? 0 }); if (tl) links.push(pronounize(tl, n, u)); }
-    return { lenses, links };
+    if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: ctx().chat?.length ?? 0, text: (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), romance: bd?.r ?? 0 }); if (tl) add('Personality types', pronounize(tl, n, u)); }
+    return { lenses, links, tagged };
 }
 // The feelings on a character's list, as the plain names the hidden line uses (first part of the label).
 // Feelings the hidden line keeps raising: named rising in 4 or more of the character's last 8 lines, never lowered,
@@ -369,6 +380,7 @@ export function panelLit(ch, state, who = '') {
 // The same, for the Skills tab: from the saved states and the dynamic the last note worked out.
 export const panelSkillContext = (ch, history = liveChat()) => skillContext(ch, history, [getState(ch), getUserState(), getStoryState(ch), ...getCast(ch).filter(p => p.inScene).map(p => p.state)], { dynamic: { group: lastDynamic.get(ch?.avatar) ?? '' } });
 const HEAT_NOW = ['horny', 'heated', 'desperate_for_it'];
+const PUBLIC_PLACES = ['public', 'party', 'bar_club', 'jazz_club', 'fancy_restaurant', 'late_night_diner', 'dance_hall', 'movie_theatre', 'country_club', 'shopping_mall', 'lecture_hall', 'high_school', 'at_work', 'corporate_office', 'hospital_ward', 'police_station', 'funeral', 'graveside', 'internet_cafe', 'laundromat', 'art_gallery', 'bookshop', 'drive_in', 'train', 'parking_lot'];
 function skillContext(ch, history, states, bd) {
     const out = new Set(), newest = [...(history ?? [])].reverse().find(m => m && !m.is_system && writes(ch)(m)), w = newest ? weaveOf(newest) : null;
     if (w?.seems?.length) out.add('seems');
@@ -381,7 +393,7 @@ function skillContext(ch, history, states, bd) {
             const m = BY_ID[id]; if (!m || !(v >= 21)) continue;
             const where = sectionOf(m);
             // 2.3.1: bed skills come up from context only while things are actually heated, not from a lingering want.
-            if (HEAT_NOW.includes(id) && v >= 41) out.add('heat');
+            if (HEAT_NOW.includes(id) && v >= 41) out.add('heat?');
             if (where === 'psyche') out.add('mind');
             // 2.3.1: a feeling lights skills from context only once it's clear (second moon), not a passing trace.
             else if (m.kind === 'mood' && where === 'mood') { if (v >= 41) out.add(`feel:${m.category}`); }
@@ -389,6 +401,9 @@ function skillContext(ch, history, states, bd) {
             else out.add(`fact:${id}`);
         }
     }
+    // 2.3.3: in a public place (a bar, a party, a restaurant) wanting someone isn't enough; only a heat dynamic is.
+    if (out.has('heat?') && !PUBLIC_PLACES.some(id => out.has(`fact:${id}`))) out.add('heat');
+    out.delete('heat?');
     return out;
 }
 // What calls for a skill: your latest message and the character's last reply (or more, by the Look back setting),

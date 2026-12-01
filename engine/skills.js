@@ -132,7 +132,7 @@ export function skillsOf(state) {
 // the highest level first within each.
 const RANK = { used: 0, scene: 1, context: 2 };
 export function litSkills(state, scene = '', used = '', cap = 5, context = null) {
-    const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && (GROUP_OF[x.id] !== 'bed' || context.has('heat')) ? x.when.split(/\s+/).filter(t => t && context.has(t)).length : 0;
+    const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && ((GROUP_OF[x.id] !== 'bed' && x.id !== 'seduction') || context.has('heat')) ? x.when.split(/\s+/).filter(t => t && context.has(t)).length : 0;
     return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) ? 'used' : pull >= CALLED ? 'scene' : fits(x) ? 'context' : '', fit: fits(x) }; })
         // Within the scene's calls, the strongest call first; then how far from untrained (a hopeless \u22128 is as
         // worth sending as an expert 8), so a skill they are bad at isn't always the one left out.

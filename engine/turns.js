@@ -108,9 +108,12 @@ export function familyText(st, scene = '') {
 // Adult (2.1.2): the profile says so in plain words. On by itself once the age box says 18 or over (untick to leave it
 // out); with no age it's only said when ticked, so a side character of unknown age is never called one by default.
 export const isAdult = st => { const age = cleanAge(st?.age); return age ? age >= 18 && st?.adult !== false : st?.adult === true; };
-export const profileText = st => { const age = cleanAge(st?.age), adult = isAdult(st), into = cleanInterests(st?.interests);
+// 2.5.0: religion, picked from a short list on the profile (Info). Sent in the profile line as their faith.
+export const RELIGIONS = ['Atheist', 'Agnostic', 'Spiritual', 'Christian', 'Catholic', 'Lapsed Catholic', 'Protestant', 'Born-again Christian', 'Jewish', 'Pagan', 'Satanist'];
+export const cleanReligion = v => RELIGIONS.includes(v) ? v : '';
+export const profileText = st => { const age = cleanAge(st?.age), adult = isAdult(st), into = cleanInterests(st?.interests), faith = cleanReligion(st?.religion);
     const parts = [age ? `${age}${adult ? ', an adult' : ''}` : adult ? 'an adult' : '', cleanHeight(st?.height)].filter(Boolean).join(', ');
-    return [parts, into ? `into ${into} (when the scene gives it room)` : ''].filter(Boolean).join('; '); };
+    return [parts, faith ? `faith: ${faith.replace(/^(Atheist|Agnostic|Spiritual|Lapsed|Born)/, c => c.toLowerCase())}` : '', into ? `into ${into} (when the scene gives it room)` : ''].filter(Boolean).join('; '); };
 // How two people compare: "14 years older and about a head taller". Only gaps worth saying.
 export function compareProfiles(a, b) {
     const ages = cleanAge(a?.age) && cleanAge(b?.age) ? cleanAge(a.age) - cleanAge(b.age) : 0, cm = heightCm(a?.height) && heightCm(b?.height) ? heightCm(a.height) - heightCm(b.height) : 0;

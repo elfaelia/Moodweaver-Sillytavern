@@ -3,7 +3,7 @@ import { skillLinkLines } from '../engine/skill-links.js';
 import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
-import { getCast, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
+import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
 import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, secretsNow, stressNow, userRelation, weaveOf, writes } from './replies.js';
 import { copeLabels, easyFor, stressLines } from '../engine/stress.js';
 import { opinionLines } from '../engine/opinions.js';
@@ -13,7 +13,7 @@ import { settings } from './settings.js';
 import { GUIDE_KEY, KEY, PROMPT_KEY, TAIL_KEY, clearNotes, ctx, run, tintLauncher } from './state.js';
 import { moodTone } from '../engine/tone.js';
 import { boardPromptLines, cleanBoardMeta, feelingId } from '../engine/board.js';
-import { SLOW_ONLY, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf } from '../engine/bond.js';
+import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
 import { budgetPrompt } from '../engine/prompt.js';
 import { shortName } from '../engine/util.js';
@@ -22,7 +22,7 @@ import { fill as fillDynamic } from '../engine/dynamics.js';
 import { DOM_TRAITS, DOM_TURNS, MEDICINE_PAIRS, MEDICINE_ROLES, POWER_PAIRS, POWER_ROLES, ROMANCE_PAIRS, SCENE, SUB_TRAITS, SUB_TURNS, UNDER_ROLES, periodLines } from '../engine/period.js';
 import { effectiveChat } from '../engine/ledger.js';
 import { coreLinks, moodClash, moodLink, roleLink, tieLink } from '../engine/links.js';
-import { natureLine } from '../engine/nature.js';
+import { natureLine, oppositesLine, oppositesOf } from '../engine/nature.js';
 import { cleanAge, heightCm } from '../engine/turns.js';
 import { cleanMore, computeMore, meterWeaveNames } from '../engine/meters.js';
 import { MOOD_PACE, RESTRAINT_BREAK, SHORT_FUSE, SNAP_COOL, restraintLine, restraintOdds, snapLine, snapOdds, snapRoll, snapped, temperPace } from '../engine/moodpace.js';
@@ -81,6 +81,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // both-ways or story lines it already says are left out of this note.
         const bondList0 = bond.on ? bondList(ch, history) : [], bd = bond.on && bond.extra ? computeBond(bond, history.length, n, u, bondAxes(ch), bondList0) : null;
         lastDynamic.set(ch.avatar, bd?.dynamic.group ?? '');
+        // 2.5.1: counts toward later chapters (AFTERMATH) opening up; once per reply, so a rebuild doesn't count twice.
+        if (bd) noteBeen(bond, [bd.dynamic?.name, bd.under?.name], history.length);
         // Wants from the meters (1.79), sent like hand-written ones while they last.
         const autoW = autoWantsNow(ch, history, bd); live.push(...autoW.live);
         // Picks are listed in the hidden line only up to 25 (about 3 tokens each). Past that the line names it in a
@@ -336,6 +338,12 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     // How their natures fit (2.0.23): only when the scene touches it or every sixth reply.
     const natures = settings().natureFit === false ? [] : bd?.nature ?? bondAxes(ch).nature ?? [];
     if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1, Number(settings().mindCap ?? 1)); if (nl) add('Natures and Mind', pronounize(nl, n, u)); }
+    // 2.5.0: Opposites attract, its own switch on Bond \u203a Dynamics (the old "Opposites attract" tie counts as on).
+    if (mine?.enabled && (bond?.opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0)) {
+        const own = Object.fromEntries(Object.entries(state.moods ?? {}).filter(([id]) => !state.about?.[id]));
+        const ol = oppositesLine(oppositesOf(own, mine.moods ?? {}), { n, u }, word, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), ctx().chat?.length ?? 0);
+        if (ol) add('Opposites attract', pronounize(ol, n, u));
+    }
     // How their personality types get on (2.3.0): both need a type set; about one reply in three.
     if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: ctx().chat?.length ?? 0, text: (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), romance: bd?.r ?? 0 }); if (tl) add('Personality types', pronounize(tl, n, u)); }
     return { lenses, links, tagged };

@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.5.1
+
+- Later chapters: what a dynamic can turn into once it has run its course, two or three endings each, kindest first. Grooming the talent gains a middle one (Kept close, never equal), Keeping them pure gains one (Lets them in at the edges), and there are new sets for Will they, won't they (Finally together, Kissed and never talked about it, Ruined the friendship), Jealous of their wins (Friends again, wiser, Friends who keep score, Friends turned enemies), Battle of wits, Captor, Stolen moments, Can't stop hating them and Rescuer and wreck. 22 new dynamics.
+- They don't clutter the lists: each sits folded under its parent (in the catalogue and the pickers; a search still finds them). They only come up on their own (Moods or Story) once the parent has been the dynamic for 4 replies in this chat. While a parent is live, its card shows "Where this can go" with the chapters as chips, one tap to set.
+- Direct the scene can now steer the dynamic too: a "Between them" chip, added as a call the story keeps moving (◆ holds it as your pick).
+- The catalogue search now reads each dynamic's description too.
+
+## 2.5.0
+
+- Fixed: "Touch them and die" while just hanging out at a jazz bar. Six threat dynamics (Touch them and die, Killing for them, After the violence, Danger as foreplay, Knife to the throat, Quietly settling scores) now come up only when the newest messages carry a threat: a grab, a fight, a weapon, someone following or cornering them. Story mode's call is held to the same rule.
+- Story year: Music › Settings has a Story year box. Left empty, it follows the year in the infoboard date. Songs from after that year don't play (venue searches, diegetic music and the catalogue); a 2014 story never plays a 2023 song.
+- Lorebook organiser: Scene › Lorebook lists the entries firing now. Tag each one Person (offered for the cast), Place (its description feeds venue music, and it leaves the cast) or Other. A guess is shown until you tap. Places remembered can be forgotten with a tap.
+- Opposites attract is its own switch on Bond › Dynamics, read from trait and feeling contrasts (confident and shy, good and evil, wallflower and party animal and more). On, the strongest contrast is sent as a pull between them about one reply in four, or when the scene touches it. The old "Opposites attract" tie is gone; if it was on, the switch is on.
+- Religion on each profile (dropdown): Atheist, Agnostic, Spiritual, Christian, Catholic, Lapsed Catholic, Protestant, Born-again Christian, Jewish, Pagan, Satanist. Sent in the profile line. Read the card fills it when the card says.
+- Dynamics sorting: Groups, Newest, A–Z, in the catalogue and in the pickers.
+- 1950s–60s dynamics sit under their own Period heading (they still work the same).
+- Old-time ones replaced: the Jester trait is now Class clown, Royal favourite is The favourite, Kingmaker is Made them who they are, Devoted servant is Devoted right hand. Saved picks carry over.
+- 33 new dynamics: 15 everyday ones (Inside jokes, Checking in, Making up properly, Equals, Passive-aggressive, Uneven effort, Jokes at their expense, Moving too fast and more), aftermath pairs (Grown past the lessons / The lessons are over; No more hiding it / Stained anyway), 10 dark academia (Secret society, Library after hours, Debate as foreplay, What happened that night, Just a thought experiment and more), and 4 moved from Story tropes.
+- Moved from Story's romance tropes to dynamics (they're about the two of them): Watched and safe, Sneaking into bed, Tends what they broke, Devoted accomplice, Begrudging love, Flirty friends, Chasing the monster, Bully romance, He falls first, They fall first.
+
+## 2.4.3
+
+- Fixed: The xx and Adela at a jazz bar. A waitress, a martini or a coffee in the newest message read as a restaurant, a cocktail bar or a café (places that play indie and pop), so the jazz bar was forgotten. Now a café, shop, restaurant or gym named in passing keeps them in the music venue an earlier message put them in, waiters don't make a restaurant, and drinks alone don't make a cocktail bar.
+- Jazz bars hold back pop, dance, indie, dream pop and electronic songs, and take crooners and standards (adult standards, easy listening, traditional pop).
+- Searching for a place's music, every kind of place: it now leads with well-known artists of that kind of place who had started recording by the story's era (Chet Baker, Billie Holiday and Nina Simone at a jazz bar; Siouxsie, Bauhaus and The Cure at a goth club; and so on for all 62 places; their own phone plays their own playlist), four at a time and shuffled, so each visit sounds different. Genre searches still add variety, but a song from one is kept only when Spotify files its artist under genres that suit the place. Karaoke, tribute, "in the style of", sped-up and study-or-sleep filler versions never play.
+
+## 2.4.2
+
+- 18 soft dark romance dynamics: loving darkness, obsession and need that are also plainly love. Always waiting up, Quietly settling scores, Praise and pull, Precious thing, Knows before you ask, Asking to be kept (you), Monster at the bedside, Reaching in their sleep, Swallowing the jealousy, Earning it back, Small claims, Damned and glad, Homesick for you, Following you into the dark, Never with you, Needing to be needed, Belonging to each other, Adoring your shyness. None doubles one already there.
+- Each new one reads its meter when that meter is on and the main meters (friendship, romance, trust, control, pull) when it's off, so the automatic pick can reach all of them with any meters switched off.
+- Fixed: 7 of the dynamics added in 2.3.9 could never come up on their own (Keeping them guessing, Cheating and coming home, Rewriting the fight, Rehearsed conversations, Bought and paid for, Said too much, Testing what sticks): they asked for a meter below zero that only goes from 0 up, or for a meter that was switched off. All 734 dynamics are now checked by a test (tests/dynamic-reach.mjs) that every one can be reached with its optional meters off.
+
+## 2.4.1
+
+- A turn-on the other person shows right now (younger, taller, in uniform) is plainly lit on the Turn-ons tab: a filled ♥, a tinted chip and a stronger glow. Before, it only had a faint outline, easy to miss next to the ✧ of turn-ons the last reply set off. "In play from" underneath still says why (younger (24)).
+- Gender on Auto read your persona's sentences about him too, so a persona that talks about him a lot could read as a man. It now reads only the sentences that don't name him.
+- When a "men" or "women" turn-on can't light because of how the other person reads, the Turn-ons tab says so and points to Gender on their profile.
+
 ## 2.4.0
 
 - Secrets have one box each, with ＋ Add a secret for another (up to six) and ✕ to remove one. Under each: Does (the other one) know? (No, Suspects, Knows, Everyone), and a fold for Who else knows, where you tap cast members or type any name. Changing a secret's wording keeps where it stands and who knows.

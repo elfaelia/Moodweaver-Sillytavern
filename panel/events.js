@@ -8,11 +8,11 @@ import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, e
 import { settings } from '../app/settings.js';
 import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
-import { loreFor } from '../app/lore.js';
+import { loreFor, setLoreKind } from '../app/lore.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, setDesire, setMeter } from '../engine/bond.js';
-import { pickResults } from './dynamics-tab.js';
+import { groupOf, pickResults } from './dynamics-tab.js';
 import { filterMask } from './mask.js';
 import { addCastMember, castName, newCastId } from '../engine/cast.js';
 import { BY_ID, MOODS, RECIPES, STORY_RECIPES, sectionOf } from '../data/catalogue.js';
@@ -43,7 +43,7 @@ import { cleanEnneagram, cleanPersonality } from '../engine/personality.js';
 import { cleanCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, cleanCompare, cloneRelationships, relationshipKey } from '../engine/relationships.js';
 import { cleanPins, cleanSkillPace, cleanSkills } from '../engine/skills.js';
-import { TURN_BY_ID, cleanAge, cleanFavs, cleanHeight, cleanInterests, cleanWords, familyMembers, familyString } from '../engine/turns.js';
+import { TURN_BY_ID, cleanAge, cleanFavs, cleanHeight, cleanInterests, cleanReligion, cleanWords, familyMembers, familyString } from '../engine/turns.js';
 
 // A feeling ended by hand (lit before, 0 now) is remembered with the chat length, so the info board can't bring it
 // back and the next replies are told it's gone. Setting it again by hand forgets that.
@@ -77,6 +77,7 @@ export function onPanelInput(e) {
     if (e.target.dataset.dynFind) { const box = ui.panel.querySelector(`[data-dyn-results="${e.target.dataset.dynFind}"]`); if (box) box.innerHTML = pickResults(e.target.dataset.dynFind, e.target.value); return; }
     if (e.target.hasAttribute('data-dyn-search')) {
         const q = e.target.value.trim().toLowerCase();
+        ui.panel.querySelectorAll('.mw-dyn-flat [data-dyn-row]').forEach(r => { r.hidden = Boolean(q) && !r.dataset.dynRow.includes(q); });
         ui.panel.querySelectorAll('.mw-dyn-group').forEach(g => {
             let hits = 0;
             g.querySelectorAll('[data-dyn-row]').forEach(r => { const show = !q || r.dataset.dynRow.includes(q); r.hidden = !show; if (show) hits++; });
@@ -171,7 +172,7 @@ export async function onPanelChange(e) {
     if (input.dataset.famField) { const [i, part] = input.dataset.famField.split(':'), v = input.value;
         await changeState(s => { const list = familyMembers(s); if (!list[i]) return; list[i][part] = v; s.family = familyString(list); }); return; }
     if (input.dataset.words) { const k = input.dataset.words, v = input.value; await changeState(s => { s[k] = cleanWords(v, k === 'speech' ? 1200 : k === 'speechLines' ? 800 : 400); }); return; }
-    if (input.dataset.profile) { const k = input.dataset.profile, v = input.value; await changeState(s => { s[k] = k === 'adult' ? input.checked : k === 'age' ? cleanAge(v) : k === 'height' ? cleanHeight(v) : k === 'eyes' ? String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) : cleanInterests(v); }); return; }
+    if (input.dataset.profile) { const k = input.dataset.profile, v = input.value; await changeState(s => { s[k] = k === 'adult' ? input.checked : k === 'age' ? cleanAge(v) : k === 'height' ? cleanHeight(v) : k === 'religion' ? cleanReligion(v) : k === 'eyes' ? String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) : cleanInterests(v); }); return; }
     if (input.hasAttribute('data-skill-pace')) { await changeState(s => { s.skillPace = cleanSkillPace(input.value); }); return; }
     if (input.hasAttribute('data-skill-lookback')) { const c = ctx(); settings(); c.extensionSettings[KEY].skillLookback = Number(input.value) || 1; c.saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.launch === 'show') { setLaunch({ show: input.checked }); return; }
@@ -196,6 +197,8 @@ export async function onPanelChange(e) {
     if (input.hasAttribute('data-bond-extra')) { await editBond(b => { b.extra = input.checked; }); return; }
     if (input.hasAttribute('data-bond-dynamic')) { await editBond(b => { b.fixed = input.value; }); return; }
     if (input.hasAttribute('data-dyn-nudge')) { await editBond(b => { b.nudge = input.checked; }); return; }
+    if (input.hasAttribute('data-dyn-opposites')) { const ch = target(), pair = ch ? getPair(`char:${ch.avatar}`, 'user') : null; if (pair?.moods) delete pair.moods.opposites_attract;
+        await editBond(b => { b.opposites = input.checked; }); return; }
     if (input.hasAttribute('data-dyn-under')) { await editBond(b => { b.under = input.checked; }); return; }
     if (input.hasAttribute('data-bond-ties')) { await editBond(b => { b.ties = input.value; }); return; }
     if (input.dataset.dynAllow) { const name = input.dataset.dynAllow; await editBond(b => { b.blocked = input.checked ? (b.blocked ?? []).filter(x => x !== name) : [...new Set([...(b.blocked ?? []), name])]; }); return; }
@@ -409,6 +412,8 @@ export async function onPanelClick(e) {
     if (button.dataset.maskToggle) { const id = button.dataset.maskToggle;
         await changeState(s => { const m = cleanMask(s.mask); m.ids = m.ids.includes(id) ? m.ids.filter(x => x !== id) : m.ids.length < MASK_MAX ? [...m.ids, id] : m.ids; s.mask = m; }); return; }
     if (button.dataset.maskHold) { const v = Number(button.dataset.maskHold); await changeState(s => { s.mask = { ...cleanMask(s.mask), hold: v }; }); return; }
+    if (button.dataset.dynSort) { ui.dynSort = button.dataset.dynSort; const box = button.closest('[data-dyn-results]');
+        if (box) { box.innerHTML = pickResults(box.dataset.dynResults, '', ''); return; } render(); return; }
     if (button.dataset.dynBrowse) { const box = ui.panel.querySelector(`[data-dyn-results="${button.dataset.dynBrowse}"]`), find = ui.panel.querySelector('[data-dyn-find]');
         if (find) find.value = ''; if (box) { box.innerHTML = pickResults(button.dataset.dynBrowse, '', button.dataset.group ?? ''); box.scrollTop = 0; } return; }
     if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }
@@ -433,7 +438,7 @@ export async function onPanelClick(e) {
     if (button.dataset.roleDrop) { const [id, dir] = button.dataset.roleDrop.split('|'); await editBond(b => { b.roles = (b.roles ?? []).filter(x => !(x.id === id && x.dir === dir)); }); return;
     }
     if (button.dataset.dynGroupAll) {
-        const names = dynamicRows().filter(r => r[3] === button.dataset.dynGroupAll).map(r => r[0]);
+        const names = dynamicRows().filter(r => groupOf(r) === button.dataset.dynGroupAll).map(r => r[0]);
         await editBond(b => { const blocked = new Set(b.blocked ?? []), anyOn = names.some(x => !blocked.has(x)); for (const x of names) if (x !== 'Strangers') { if (anyOn) blocked.add(x); else blocked.delete(x); } b.blocked = [...blocked]; }); return;
     }
     // Turn off the extra copies of a doubled-up idea (or all of them). Meters, the dynamic and
@@ -552,6 +557,10 @@ export async function onPanelClick(e) {
         await editBond(b => { b.own.push(text); b.muted = b.muted.filter(t => t !== text.toLowerCase()); }); return;
     }
     if (button.dataset.needUnpin) { const id = button.dataset.needUnpin; await editBoard(b => { delete b.needs[id]; }); return; }
+    // 2.5.0: say what a lorebook entry is. A Place that was taken for a person leaves the cast.
+    if (button.dataset.loreKind) { const name = button.dataset.loreName, kind = button.dataset.loreKind; setLoreKind(name, kind);
+        if (kind !== 'person') { const cast = getCast(), i = cast.findIndex(p => String(p.name).toLowerCase() === name.toLowerCase()); if (i >= 0) { cast.splice(i, 1); await persist(); await syncPrompt(); } }
+        render(); return; }
     if (button.dataset.boardAddcast) {
         try {
             const person = addCastMember(getCast(), button.dataset.boardAddcast, newCastId(), [playerName(), ...members().map(ch => ch.name)]);

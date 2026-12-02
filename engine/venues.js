@@ -3,15 +3,16 @@
 // Spotify genres fit, then from Spotify search (by genre and the story's era, or the band named at a gig).
 import { plainStory } from './scene-words.js';
 import { KIND_BY_ID, VENUE_KINDS } from '../data/catalogue/venue-kinds.js';
+import { VENUE_ARTISTS } from '../data/catalogue/venue-artists.js';
 export { KIND_BY_ID };
 
 // id: { label for Claude, place facts, words, genres that fit (matched inside Spotify's genre names), search genres }
 export const VENUES = [
     { id: 'jazz', label: 'the band in the jazz club', places: ['jazz_club'], words: /\b(?:jazz (?:club|bar|band|trio|quartet|singer|joint)|speakeasy|piano bar|supper club|lounge singer|torch singer)\b/i,
-        genres: ['jazz', 'swing', 'blues', 'bebop', 'big band', 'lounge', 'bossa nova', 'torch', 'crooner'], search: ['jazz', 'vocal jazz', 'swing', 'blues', 'cool jazz', 'bossa nova'], clash: ['rock', 'punk', 'metal', 'noise', 'grunge', 'hip hop', 'rap', 'trap', 'edm', 'techno', 'house', 'emo', 'industrial', 'hardcore', 'dubstep'] },
+        genres: ['jazz', 'swing', 'blues', 'bebop', 'big band', 'lounge', 'bossa nova', 'torch', 'crooner', 'adult standards', 'standards', 'easy listening', 'traditional pop', 'vocal'], search: ['jazz', 'vocal jazz', 'swing', 'blues', 'cool jazz', 'bossa nova'], clash: ['pop', 'dance', 'k-pop', 'indie', 'dream pop', 'synth', 'electro', 'electronic', 'minimal', 'alternative', 'rock', 'punk', 'metal', 'noise', 'grunge', 'hip hop', 'rap', 'trap', 'edm', 'techno', 'house', 'emo', 'industrial', 'hardcore', 'dubstep'] },
     { id: 'club', label: 'the DJ in the club', places: [], words: /\b(?:night ?club|the club\b|dance ?floor|rave|the dj\b|dj booth|strobe lights?|bass (?:thumps|pounds|drops))\b/i,
         genres: ['dance', 'house', 'techno', 'electro', 'edm', 'disco', 'trance', 'club', 'electronic', 'synthpop', 'eurodance'], search: ['dance', 'house', 'electronic', 'disco', 'techno', 'dance pop'], clash: ['folk', 'country', 'classical', 'doo-wop', 'noise', 'singer-songwriter', 'bluegrass', 'opera'] },
-    { id: 'cocktail', label: 'the bar\u2019s playlist', places: [], words: /\b(?:cocktail (?:bar|lounge)|rooftop bar|wine bar|hotel bar|martinis?|cosmopolitans?|mojitos?|happy hour)\b/i,
+    { id: 'cocktail', label: 'the bar\u2019s playlist', places: [], words: /\b(?:cocktail (?:bar|lounge)|rooftop bar|wine bar|hotel bar)\b/i,
         genres: ['pop', 'dance pop', 'indie pop', 'synthpop', 'disco', 'r&b', 'neo soul', 'funk'], search: ['pop', 'dance pop', 'indie pop', 'disco', 'r&b'], clash: ['metal', 'noise', 'hardcore', 'grindcore', 'industrial', 'screamo'] },
     { id: 'dance', label: 'the band at the dance', places: ['dance_hall'], words: /\b(?:dance hall|ballroom|sock hop|prom\b|school dance|homecoming dance|the dance\b|slow dance|wedding reception)\b/i,
         genres: ['rock-and-roll', 'rockabilly', 'doo-wop', 'swing', 'big band', 'soul', 'motown', 'pop', 'rhythm and blues'], search: ['rock-and-roll', 'doo-wop', 'soul', 'motown', 'swing', 'pop'], clash: ['metal', 'punk', 'noise', 'hip hop', 'trap', 'edm', 'techno', 'grunge', 'industrial', 'emo'] },
@@ -49,6 +50,7 @@ export function kindIn(texts = [], of = '') {
     for (const t of texts.slice(0, 4)) { const k = VENUE_KINDS.find(x => (of ? x.of === of : !DEVICE.includes(x.of)) && x.words.test(t)); if (k) return k.id; }
     return '';
 }
+const BACKGROUND = new Set(['cafe', 'shop', 'restaurant', 'gym']);
 export function venueNow(places = new Set(), texts = []) {
     for (const v of VENUES) if (v.places.some(p => places.has(p))) return { id: v.id, kind: kindIn(texts, v.id), artist: v.id === 'gig' ? texts.slice(0, 4).map(artistIn).find(Boolean) ?? '' : '' };
     const recent = texts.slice(0, 4);
@@ -64,6 +66,13 @@ export function venueNow(places = new Set(), texts = []) {
                 if (v2) return { id: v2.id, kind: k2?.id ?? '', artist: '' };
             }
         }
+        // 2.4.3: a caf\u00e9, shop, restaurant or gym named in passing (a coffee at the bar) doesn't move them out of a
+        // music venue an earlier message put them in: the jazz bar stays the jazz bar.
+        if (k && BACKGROUND.has(k.id)) for (const u of texts.slice(i + 1)) {
+            if (LEFT.test(u)) break;
+            const k2 = VENUE_KINDS.find(x => !DEVICE.includes(x.of) && !BACKGROUND.has(x.id) && x.words.test(u)), v2 = k2 ? VENUE_BY_ID[k2.of] : VENUES.find(x => x.words.test(u));
+            if (v2) return { id: v2.id, kind: k2?.id ?? '', artist: '' };
+        }
         const kind = k?.id || kindIn(texts, v.id);
         const artist = artistIn(t) || (v.id === 'gig' ? texts.slice(0, 4).map(artistIn).find(Boolean) ?? '' : '');
         return { id: artist ? 'gig' : v.id, kind: artist ? '' : kind, artist };
@@ -77,10 +86,25 @@ export const clashesVenue = (genres = [], venue) => { const v = VENUE_BY_ID[venu
 // Your songs whose Spotify genres fit the venue.
 export const fitsVenue = (genres = [], venue) => (genres ?? []).some(g => VENUE_BY_ID[venue]?.genres.some(x => String(g).toLowerCase().includes(x)));
 // Spotify search lines: the artist, or the venue's genres within the story's era.
+// 2.4.3: led by well-known artists of that kind of place who had started by the story's era (data/catalogue/
+// venue-artists.js), four of them, then two genre searches whose results are checked against the place.
+// Returns [{ q, seed }]: seed is true for an artist search, whose songs count as fitting without a check.
 export function searchesFor(venue, artist = '', eraEnd = 0, kind = '') {
-    if (artist) return [`artist:"${artist}"`, artist];
+    if (artist) return [{ q: `artist:"${artist}"`, seed: true }, { q: artist, seed: true }];
     const years = eraEnd ? ` year:${Math.max(1900, eraEnd - 25)}-${eraEnd}` : '';
-    return (KIND_BY_ID[kind]?.search ?? VENUE_BY_ID[venue]?.search ?? []).map(g => `genre:"${g}"${years}`);
+    const seeds = (VENUE_ARTISTS[kind] ?? VENUE_ARTISTS[venue] ?? []).map(x => x.split(':')).filter(([, y]) => !eraEnd || Number(y) <= eraEnd);
+    // start: the year they began, so a long-gone artist's songs count in the era even on a later reissue.
+    const picks = seeds.map(a => [Math.random(), a]).sort((p, q) => p[0] - q[0]).slice(0, 4).map(([, [a, y]]) => ({ q: `artist:"${a}"`, seed: true, artist: a, start: Number(y) }));
+    const genres = (KIND_BY_ID[kind]?.search ?? VENUE_BY_ID[venue]?.search ?? []).slice(0, picks.length >= 3 ? 2 : 5).map(g => ({ q: `genre:"${g}"${years}`, seed: false }));
+    return [...picks, ...genres];
+}
+// Search results that are never what a place would play: karaoke and tribute versions, study-and-sleep filler.
+export const JUNK_TRACK = /\b(?:karaoke|in the style of|tribute|made famous|originally performed|backing track|instrumental version|lullaby|lullabies|8-bit|nightcore|sped up|slowed|for (?:studying|study|sleep|sleeping|relaxing|relaxation|work|dogs|babies)|white noise|music box)\b/i;
+// Whether a searched song's artist genres suit the place: they fit the kind (or the venue) and don't clash with it.
+export function genresSuit(genres = [], venue, kind = null) {
+    if (!genres?.length) return false;
+    return kind ? kind.fit.some(f => genres.some(g => g.includes(f))) && !genres.some(g => (kind.clash ?? []).some(c => g.includes(c)) && !kind.fit.some(f => g.includes(f)))
+        : fitsVenue(genres, venue) && !clashesVenue(genres, venue);
 }
 // The same artist, loosely: "the Descendents" and "Descendents", any of a track's artists.
 const bare = x => String(x ?? '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();

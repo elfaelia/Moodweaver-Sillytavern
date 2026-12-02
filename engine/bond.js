@@ -8,7 +8,7 @@ import { TURN_BY_ID } from './turns.js';
 import { RELATIONSHIP_BY_ID } from './relationships.js';
 import { cleanMore, computeMore, moreLines, MORE_METERS } from './meters.js';
 import { pronounize } from './pronouns.js';
-import { DYNAMICS, DYNAMIC_GROUPS, NEEDS_SEX, DYN_MERGED, ROLE_FROM, SLOW_ONLY } from '../data/catalogue/dynamics.js';
+import { AFTER_AFTER, AFTER_FREE, AFTER_OF, DYNAMICS, DYNAMIC_GROUPS, NEEDS_SEX, NEEDS_THREAT, THREAT_WORDS, DYN_MERGED, ROLE_FROM, SLOW_ONLY } from '../data/catalogue/dynamics.js';
 import { ROLE_BY_ID } from '../data/catalogue/roles.js';
 import { NATURE_ROWS } from './nature.js';
 import { layerCombos } from './combos.js';
@@ -167,6 +167,9 @@ export function dynamicLean(moods = [], ties = {}, clash = '', text = '') {
     return { groups: Object.fromEntries(Object.entries(score).map(([g, v]) => [g, v / top])), ties: tieSet, words };
 }
 const keyStem = w => w.replace(/(ing|ed|es|s)$/, '');
+// 2.5.0: a threat dynamic with no threat in the latest replies (words read: only when there are replies to read).
+const THREAT_STEMS = new Set(THREAT_WORDS.map(keyStem));
+const noThreat = (name, words) => NEEDS_THREAT.has(name) && Boolean(words?.size) && ![...words].some(w => THREAT_STEMS.has(w));
 // Each row's keywords, stemmed, read once.
 const ROW_WORDS = new Map();
 const rowWords = row => { let w = ROW_WORDS.get(row); if (!w) ROW_WORDS.set(row, w = new Set(String(row[4] ?? '').toLowerCase().split(/[^a-z']+/).filter(x => x.length > 3).map(keyStem))); return w; };
@@ -183,7 +186,7 @@ export function rankDynamics(d, pool = [], lean = null, skip = '', ban = null) {
     const rows = dynamicRows(), picked = new Set(pool), len = rows.length, out = [];
     rows.forEach((row, i) => {
         const [name, test, , group, , covers] = row;
-        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (lean?.noGroups?.has(group) && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || !test(d)) return;
+        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (lean?.noGroups?.has(group) && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || noThreat(name, lean?.words) || !test(d)) return;
         // Strangers is the fallback when nothing else fits: the scene never lifts it over a row that does.
         const ctx = name === 'Strangers' ? null : lean;
         // 2.3.0: list order counts for less (ORDER_WEIGHT) and the scene's own words for more, so the scene steers.
@@ -228,8 +231,8 @@ function storyCall(bond, all = []) {
 // 2.0.69: hard no's that hold even when the story names the dynamic: it can't call someone obsessed or possessive
 // "secure in them".
 const VETO = { 'Secure in them': d => d.ob >= 40 || d.po >= 40 || d.dp >= 40 };
-function resolveCall(text, n, u, pool = [], slept = true, ban = null, d = null) {
-    const hit = d ? matchDynamic(text, dynamicRows(), n, u) : null; if (hit && VETO[hit[0]]?.(d)) return null;
+function resolveCall(text, n, u, pool = [], slept = true, ban = null, d = null, words = null) {
+    const hit = d ? matchDynamic(text, dynamicRows(), n, u) : null; if (hit && (VETO[hit[0]]?.(d) || noThreat(hit[0], words))) return null;
     const rows = dynamicRows().filter(r => (slept || !NEEDS_SEX.has(r[0])) && !ban?.has(r[0]) && !(d && VETO[r[0]]?.(d))), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
     const row = matchDynamic(text, picked, n, u);
     if (row) return asDynamic(row, n, u);
@@ -242,6 +245,15 @@ export function cleanRoles(list = []) {
     return list.filter(x => x && ROLE_BY_ID[x.id]).map(x => ({ id: x.id, dir: ROLE_BY_ID[x.id][3] || x.dir !== 'u' ? 'n' : 'u' }))
         .filter(x => !seen.has(x.id + x.dir) && seen.add(x.id + x.dir)).slice(0, 3);
 }
+// 2.5.1: how many replies each dynamic has been live (now or underneath), and at which reply it last was:
+// { name: [count, lastReply] }. Later chapters (AFTERMATH) open once their parent has run AFTER_AFTER replies.
+const cleanBeen = v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => DYNAMICS.some(r => r[0] === k) && Array.isArray(x)).slice(-80)
+    .map(([k, [c, at]]) => [k, [Math.max(0, Math.round(Number(c) || 0)), Math.round(Number(at) || 0)]]));
+export function noteBeen(bond, names, at) {
+    bond.been ??= {};
+    for (const name of new Set(names.filter(Boolean))) { const [c, last] = bond.been[name] ?? [0, -1]; if (last !== at) bond.been[name] = [c + 1, at]; }
+}
+export const chapterOpen = (bond, name) => !AFTER_OF[name] || AFTER_FREE.has(name) || (bond?.been?.[AFTER_OF[name]]?.[0] ?? 0) >= AFTER_AFTER;
 export function cleanBond(raw = {}, on = true) {
     const b = raw && typeof raw === 'object' ? raw : {};
     const n = v => clamp(Math.round(Number(v) || 0), -100, 100);
@@ -267,7 +279,7 @@ export function cleanBond(raw = {}, on = true) {
         // this pair, how fast things move, and the scene reader's last call.
         // Meters is the default now that feelings feed the meters; Story costs a line of instructions a reply.
         // One pace for everything this character feels here: meters, feelings (MOOD_PACE) and desire.
-        under: b.under !== false, mode: b.mode === 'story' ? 'story' : 'meters', pace: PACE[b.pace] ? b.pace : 'steady', nudge: b.nudge !== false, ties: TIES[b.ties] ? b.ties : 'balanced', offered: Array.isArray(b.offered) ? b.offered.filter(x => typeof x === 'string').slice(-40) : [],
+        under: b.under !== false, opposites: b.opposites === true, been: cleanBeen(b.been), mode: b.mode === 'story' ? 'story' : 'meters', pace: PACE[b.pace] ? b.pace : 'steady', nudge: b.nudge !== false, ties: TIES[b.ties] ? b.ties : 'balanced', offered: Array.isArray(b.offered) ? b.offered.filter(x => typeof x === 'string').slice(-40) : [],
         // Pronouns for the lines Claude reads (auto guesses from the card and persona).
         pn: ['he', 'she', 'they'].includes(b.pn) ? b.pn : 'auto', pu: ['he', 'she', 'they'].includes(b.pu) ? b.pu : 'auto',
         // 2.0.51: picks became an on/off catalogue. An older chat's picks turn everything it didn't pick off, once.
@@ -371,7 +383,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // story names a new one, so one old call can't hold the dynamic for the rest of the chat.
     const call0 = bond.mode === 'story' && !bond.fixed ? storyCall(bond, all) : null, call = call0 && call0.ago < (STORY_HOLD[bond.pace] ?? STORY_HOLD.steady) ? call0 : null;
     // A story call for a dynamic that assumes they've slept together, before they have, doesn't count (1.96).
-    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan, axesNow) : null;
+    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan, axesNow, ctxLean.words) : null;
     // No flicker. A dynamic read from the meters takes over once it has won two replies running; until
     // then the last one holds and the card says what it's moving toward. Volatile switches straight away.
     let shown = meters;
@@ -402,7 +414,8 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
 // Dragging a meter sets where it stands now; later replies move it from there. The anchor sits just
 // after the newest reply, so swiping that reply keeps your value and the new swipe moves it.
 // What can't come up: the dynamics you switched off, and for the scene's own dynamic the long-history ones too.
-const banOf = (bond, scene) => { const ban = new Set(bond.blocked ?? []); if (scene) for (const x of SLOW_ONLY) ban.add(x); return ban; };
+const banOf = (bond, scene) => { const ban = new Set(bond.blocked ?? []); if (scene) for (const x of SLOW_ONLY) ban.add(x);
+    for (const name of Object.keys(AFTER_OF)) if (!chapterOpen(bond, name)) ban.add(name); return ban; };
 // A nature you picked yourself: their own pairing's words when the traits are there, or the row's first words.
 function fixedNature(pick, n, u, found = []) {
     const own = found?.find(x => x.name === pick.name); if (own) return own;

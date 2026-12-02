@@ -1,6 +1,6 @@
 // The \u266b Music tab: sign in to Spotify, what's playing and why, your playlists, the song sheet and song tags.
 // Everything is a tap: chips and big buttons, no sliders or dragging.
-import { tasteOf, dgPlaylistOf, setDgPlaylist, setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
+import { tasteOf, dgPlaylistOf, setDgPlaylist, setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, storyYear, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
 import { BED_LABELS, needsTap } from '../app/ambience.js';
 import { canEdit, canReturn, prepareSignIn, redirectFor, signedIn } from '../app/spotify.js';
 import { ctx, ui } from '../app/state.js';
@@ -246,6 +246,9 @@ function settingsCard(m) {
     const body = `<p class="mw-music-label">Change songs</p><div class="mw-mchips">${CHANGE_CHOICES.map(([v, l]) => choice('change', v, m.change, l)).join('')}</div>
         <p class="mw-music-label">Shortest time before cutting a song</p><div class="mw-mchips">${HOLD_CHOICES.map(([v, l]) => choice('hold', v, m.hold, l)).join('')}</div>
         <p class="mw-music-label">Theme songs play</p><div class="mw-mchips">${THEME_CHOICES.map(([v, l]) => choice('themes', v, m.themes, l)).join('')}</div>
+        <p class="mw-music-label">Story year <small>${(() => { const sy = storyYear(m), e = eraEnd(); return sy?.from === 'board' ? `following the info board: ${sy.year}` : sy ? `set: ${sy.year}` : e ? `from the era: up to ${e}` : 'none set, so any year plays'; })()}</small></p>
+        <input type="number" class="mw-music-year" data-music-field="storyYear" min="1800" max="2100" inputmode="numeric" enterkeyhint="done" placeholder="Follows the info board" value="${esc(m.storyYear ?? '')}" aria-label="Story year">
+        <p class="mw-fine">No song released after the story's year plays, searched or your own. Leave it empty to follow the year in the info board's date as the story moves on; with no board year, the era (Story \u203a Era) sets the decade.</p>
         <p class="mw-music-label">Extras</p><div class="mw-mchips">${chip('data-music="flag" data-k="feel"', m.feel, 'Let the story feel the music')}${chip('data-music="flag" data-k="tell"', m.tell, 'Tell the story the song')}${chip('data-music="flag" data-k="cues"', m.cues, 'Lyric cues')}</div>
         <p class="mw-fine">\u201cLet the story feel the music\u201d adds a few words on the music's feel, never its name (about 15 tokens). \u201cTell the story the song\u201d gives Claude the song and artist, whatever the era, to score the scene by: never quoted, named or heard by anyone (about 70 tokens). Both are off by default: otherwise the music costs no tokens. \u201cLyric cues\u201d (on by default, no tokens): when the story says one of a song's cue phrases, that song almost always plays next if it fits the scene, then rests for 10 minutes.</p>
         ${m.tell ? `<p class="mw-music-label">Tell it for</p><div class="mw-mchips">${[[1, 'First reply of a song'], [2, '2 replies'], [3, '3 replies'], [0, 'While it plays']].map(([v, l]) => choice('tellFor', v, Number(m.tellFor), l)).join('')}</div><p class="mw-fine">Short is safest: the song sets the mood as it starts, then the story moves on freely.</p>` : ''}
@@ -382,6 +385,7 @@ export async function musicChange(e, redraw) {
     else if (f === 'peak') { setTag(el.dataset.uri, 'pk', el.value); redraw(); }
     else if (f === 'year') { setTag(el.dataset.uri, 'yr', el.value); redraw(); }
     else if (f === 'kind') { forceMode(el.value || ''); redraw(); }
+    else if (f === 'storyYear') { const y = Math.round(Number(el.value)); m.storyYear = y >= 1800 && y <= 2100 ? y : ''; ctx().saveSettingsDebounced(); redraw(); }
     else if (f === 'search') { ui.musicSearch = el.value; redraw(); }
     else if (f === 'plsearch') { ui.musicPlSearch = el.value; redraw(); }
     return true;

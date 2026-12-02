@@ -164,7 +164,18 @@ export async function searchTracks(store, q, pages = 3) {
         const page = await call(store, 'GET', '/search', { query: { q, type: 'track', limit: 10, offset: start + i * 10 } }).catch(err => { if (err.code === 'slow') throw err; return null; });
         const items = page?.tracks?.items ?? []; out.push(...items); if (items.length < 10) break;
     }
-    return out.filter(t => t?.uri?.startsWith('spotify:track:') && !t.is_local).map(t => ({ uri: t.uri, n: t.name ?? '', a: (t.artists ?? []).map(a => a.name).join(', '), ms: t.duration_ms ?? 0, yr: Number(String(t.album?.release_date ?? '').slice(0, 4)) || 0, pop: t.popularity ?? 0 }));
+    return out.filter(t => t?.uri?.startsWith('spotify:track:') && !t.is_local).map(t => ({ uri: t.uri, n: t.name ?? '', a: (t.artists ?? []).map(a => a.name).join(', '), ms: t.duration_ms ?? 0, yr: Number(String(t.album?.release_date ?? '').slice(0, 4)) || 0, pop: t.popularity ?? 0, ai: (t.artists ?? []).map(a => a.id).filter(Boolean) }));
+}
+// 2.4.3: each artist's Spotify genres, 50 at a time, remembered for the session. null when Spotify won't say.
+const GENRES = new Map();
+export async function artistGenres(store, ids = []) {
+    const want = [...new Set(ids)].filter(id => id && !GENRES.has(id));
+    for (let i = 0; i < want.length; i += 50) {
+        const page = await call(store, 'GET', '/artists', { query: { ids: want.slice(i, i + 50).join(',') } }).catch(err => { if (err.code === 'slow') throw err; return null; });
+        if (!page?.artists) return null;
+        for (const a of page.artists) if (a?.id) GENRES.set(a.id, (a.genres ?? []).map(g => String(g).toLowerCase()));
+    }
+    return GENRES;
 }
 
 // ---- Playback ----

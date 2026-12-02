@@ -259,13 +259,17 @@ async function boardChanged() {
 // Bond meters, kept per character per chat.
 // Who's he and who's she, for the Bonds lines. Auto reads the card and the persona description;
 // a persona nobody described counts as she.
+const personaAbout = (text, ch) => { const names = [ch?.name, shortName(ch?.name ?? '')].filter(x => x && x.length > 1).map(x => x.toLowerCase());
+    return String(text ?? '').split(/(?<=[.!?\n])\s+/).filter(x => !/\{\{char\}\}/i.test(x) && !names.some(nm => x.toLowerCase().includes(nm))).join(' '); };
 export function pronounsFor(ch, bond) {
     const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {};
     // Sentences about your persona would count her pronouns as his, so only the ones that aren't are read.
     const about = String(`${ch.description ?? ''} ${ch.personality ?? ''} ${ch.scenario ?? ''} ${ch.first_mes ?? ''} ${ch.mes_example ?? ''}`).replace(/\{\{char\}\}/gi, ch.name ?? '').split(/(?<=[.!?\n])\s+/)
         .filter(x => !/\{\{user\}\}/i.test(x) && !(playerName() && x.toLowerCase().includes(playerName().toLowerCase()))).join(' ');
     return { n: bond.pn !== 'auto' ? bond.pn : guessPronoun(about) || 'they',
-        u: bond.pu !== 'auto' ? bond.pu : guessPronoun(pu.persona_description ?? '') || 'she' };
+        // 2.4.1: your persona often talks about him too ("he's her husband"), which read as you being a man. Only the
+        // sentences that don't name him count, the same way his card is read.
+        u: bond.pu !== 'auto' ? bond.pu : guessPronoun(personaAbout(pu.persona_description, ch)) || 'she' };
 }
 function usePronouns(ch, bond) {
     const p = pronounsFor(ch, bond);

@@ -360,7 +360,6 @@ export const SHARED_GROUPS = [
         { id: "friends_to_lovers", label: "Friends to lovers", cue: "friends slowly becoming something more", prompt: "friends to lovers: friends slowly becoming something more" },
         { id: "enemies_to_lovers", label: "Enemies to lovers", cue: "hostility slowly turning into attraction", prompt: "enemies to lovers: hostility slowly turning into attraction" },
         { id: "rivals_to_lovers", label: "Rivals to lovers", cue: "competition slowly turning into attraction", prompt: "rivals to lovers: competition slowly turning into attraction" },
-        { id: "opposites_attract", label: "Opposites attract", cue: "two very different people drawn together", prompt: "opposites attract: very different people drawn together" },
         { id: "grumpy_sunshine", label: "Grumpy/sunshine", cue: "a grump paired with a ray of sunshine", prompt: "grumpy/sunshine: one is a grump, the other relentlessly warm" },
         { id: "forbidden_love", label: "Forbidden love", cue: "love that breaks rules or would cost them everything", prompt: "forbidden love: love that breaks rules or would cost them everything" },
         { id: "star_crossed", label: "Star-crossed lovers", cue: "meant for each other and doomed by circumstance", prompt: "star-crossed lovers: meant for each other and doomed by circumstance" },

@@ -16,7 +16,7 @@ import { sectionOf } from '../data/catalogue.js';
 import { tagLabel } from './rows.js';
 import { directBlock } from '../app/direct.js';
 import { arcsCard } from './arcs-card.js';
-import { lorePeople } from '../app/lore.js';
+import { loreActive, lorePeople, lorePlaces } from '../app/lore.js';
 import { writerState } from '../app/writer.js';
 import { icon } from './icons.js';
 
@@ -62,11 +62,20 @@ function passingRow(ch, live) {
         return `<button type="button" class="mw-tn-pass${often ? ' is-often' : ''}" data-board-addcast="${esc(n)}" title="${often ? `${esc(n)} keeps turning up. Tap to add them to the cast` : `Add ${esc(n)} to the cast`}">${often ? '\u2726 ' : ''}${esc(n)}${often ? ' <small>keeps turning up \u00b7 add</small>' : ' <small>\uff0b</small>'}</button>`; }).join('')}</div>`;
 }
 
-// Lorebook people whose entries fired for the last reply, offered as side characters (app/lore.js).
+// Lorebook (2.5.0): every entry that fired lately, folded away. Say what each is: a Person (offered for the cast), a
+// Place (the music reads its description when the story names it) or Other. People from it are still offered below.
+const LORE_KINDS = [['person', 'Person'], ['place', 'Place'], ['other', 'Other']];
 function loreRow(ch, live) {
     const here = splitPresent(live?.present).map(n => n.toLowerCase()), lore = lorePeople(ch).filter(n => !here.includes(n.toLowerCase()));
-    if (!lore.length) return '';
-    return `<div class="mw-tn-passing is-lore"><span>From the lorebook</span>${lore.map(n => `<button type="button" class="mw-tn-pass" data-board-addcast="${esc(n)}" title="Add ${esc(n)} to the cast">\uff0b ${esc(n)}</button>`).join('')}</div>`;
+    const active = loreActive(), places = lorePlaces();
+    const offer = lore.length ? `<div class="mw-tn-passing is-lore"><span>From the lorebook</span>${lore.map(n => `<button type="button" class="mw-tn-pass" data-board-addcast="${esc(n)}" title="Add ${esc(n)} to the cast">\uff0b ${esc(n)}</button>`).join('')}</div>` : '';
+    if (!active.length && !places.length) return offer;
+    const row = e => `<div class="mw-lore-row"><b>${esc(e.name)}</b>${e.set ? '' : ' <small>guess</small>'}<div class="mw-secret-chips" role="group" aria-label="What ${esc(e.name)} is">${LORE_KINDS.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-lore-kind="${esc(k)}" data-lore-name="${esc(e.name)}" aria-pressed="${e.kind === k}">${label}</button>`).join('')}</div></div>`;
+    const known = places.filter(p => !active.some(e => e.name.toLowerCase() === p.name.toLowerCase()));
+    return `${offer}<details class="mw-tn-lore" data-anchor="tonight-lore"><summary>Lorebook <small>${active.length} active${places.length ? ` \u00b7 ${places.length} place${places.length > 1 ? 's' : ''}` : ''}</small></summary>
+        <p class="mw-fine">Say what each entry is. A person can join the cast and Read the card reads their entry. A place is remembered, and when the story names it, its description tells the music what kind of place it is. No extra tokens: SillyTavern already sends the entries.</p>
+        ${active.map(row).join('')}${known.length ? `<div class="mw-lore-places"><span>Places remembered</span>${known.map(p => `<button type="button" class="mw-chip-btn" data-lore-kind="other" data-lore-name="${esc(p.name)}" title="Forget ${esc(p.name)} as a place">${esc(p.name)} \u2715</button>`).join('')}</div>` : ''}
+    </details>`;
 }
 // The cast on Tonight: everyone in the scene; the ones off scene fold into one chip once there are more than a few,
 // so a big cast never crowds the page.

@@ -277,7 +277,7 @@ export const VENUE_KINDS = [
         clash: [...HEAVY, 'noise', 'industrial', 'drone', 'grindcore', 'goth', 'darkwave'],
         search: ['pop', 'indie pop', 'soft rock', 'disco', 'soul'] },
     { id: 'restaurant', of: 'cocktail', heard: 'Restaurant', label: 'the music in the restaurant',
-        words: /\b(?:restaurant|bistro|trattoria|steakhouse|sushi bar|brasserie|the waiter|the waitress|maitre d|ma\u00eetre d)\b/i,
+        words: /\b(?:restaurant|bistro|trattoria|steakhouse|sushi bar|brasserie)\b/i,
         fit: ['jazz', 'soul', 'bossa nova', 'lounge', 'indie', 'acoustic', 'classical', 'vocal jazz', 'chanson', 'italian', 'easy listening', 'neo soul'],
         clash: [...HEAVY, ...EDM, ...RAP, 'punk', 'noise', 'industrial', 'goth', 'emo'],
         search: ['vocal jazz', 'bossa nova', 'soul', 'acoustic', 'lounge'] },

@@ -83,8 +83,8 @@ export default [
         { id: "fatherly", label: "Fatherly", cue: "patient and dad-like", onPage: "patient corrections, a hand on the shoulder, quiet praise" },
         { id: "big_sibling_energy", label: "Big-sibling energy", cue: "protective, teasing and fiercely loyal, like an older sibling", prompt: true, onPage: "teasing, protective, bossy about their safety" },
         { id: "handler_role", label: "Handler", cue: "manages and directs someone like an asset or a weapon", prompt: true },
-        { id: "jester_role", label: "Jester", cue: "uses performance and licensed cheek to entertain, needle authority and earn favour", prompt: "uses performance and licensed cheek to entertain, needle authority and earn favour" },
-        { id: "royal_favourite_role", label: "Royal favourite", cue: "plays the indulged favourite, trading charm and private influence for special treatment", prompt: "plays the indulged favourite, trading charm and private influence for special treatment" },
+        { id: "jester_role", label: "Class clown", cue: "plays the joker to win people over, needles whoever is in charge and gets away with it because it\u2019s funny", prompt: "plays the joker to win people over, needles whoever is in charge and gets away with it because it\u2019s funny" },
+        { id: "royal_favourite_role", label: "The favourite", cue: "plays the indulged favourite of whoever holds the power (a boss, a parent, a teacher), trading charm and private influence for special treatment", prompt: "plays the indulged favourite of whoever holds the power, trading charm and private influence for special treatment" },
     ] },
     { id: "openness", name: "Curiosity & ideas", icon: "\u2727", color: "#c9b8e8", kind: "mood", order: 18.1, rows: [
         { id: "open_minded", label: "Open-minded", cue: "gives unfamiliar ideas a hearing and can change their mind", prompt: "gives unfamiliar ideas a hearing and can change their mind" },

@@ -302,3 +302,31 @@ export function natureLine(pairs, text = '', seed = 0, cap = 1, mindCap = 1) {
     const lines = chosen.map(p => p.line);
     return lines.length ? `${lines.join('; ')}. ${lines.length > 1 ? 'Standing parts' : 'A standing part'} of how they are together, there to draw on when it fits` : '';
 }
+
+// 2.5.0: Opposites attract, its own switch (Bond \u203a Dynamics, under By nature). Pairs of traits or feelings that are
+// each other's opposite; with the switch on, the strongest one these two have is sent as a pull between them, about
+// one reply in four or when the scene touches it. Both sides at the first moon (21+).
+export const OPPOSITES = [['confident', 'shy'], ['cocky', 'shy'], ['assertive', 'shy'], ['confident', 'insecure'], ['swagger', 'self_conscious'],
+    ['introverted', 'extroverted'], ['wallflower', 'life_of_party'], ['sunshine', 'cynical'], ['sunshine', 'brooding_hero'], ['sunshine', 'ice_queen'],
+    ['innocent', 'corrupted'], ['good_girl', 'bad_boy'], ['boy_next_door', 'bad_boy'], ['girl_next_door', 'bad_boy'], ['sheltered', 'feral'],
+    ['uptight', 'hedonistic'], ['disciplined', 'impulsive'], ['methodical', 'reckless'], ['logical', 'intuitive'], ['idealistic', 'cynical'],
+    ['hopeless_romantic', 'cynical'], ['soft_hearted', 'cold_blooded'], ['puritanical', 'slutty'], ['traditional', 'rebellious'], ['devout', 'nihilistic'],
+    ['bookish', 'party_animal'], ['classy', 'trashy'], ['polite', 'crude'], ['gentlemanly', 'crude'], ['mature', 'immature'], ['sensitive', 'insensitive'],
+    ['even_tempered', 'volatile'], ['reserved', 'talkative'], ['humble', 'arrogant'], ['gentle', 'cruel'],
+    ...GOOD.flatMap(g => EVIL.map(e => [g, e])), ...PURE.slice(0, 4).flatMap(p => CORRUPTOR.slice(0, 5).map(c => [p, c]))];
+// his, yours: id -> strength (traits and feelings). Returns { a, b, x, y, score } for the strongest, or null.
+export function oppositesOf(his = {}, yours = {}) {
+    let best = null;
+    for (const [p, q] of OPPOSITES) for (const [mine, theirs, a, b] of [[his, yours, 'n', 'u'], [yours, his, 'u', 'n']]) {
+        const vx = mine?.[p] ?? 0, vy = theirs?.[q] ?? 0, score = Math.min(vx, vy);
+        if (vx >= 21 && vy >= 21 && (!best || score > best.score)) best = { a, b, x: p, y: q, score };
+    }
+    return best;
+}
+const OPP_EVERY = 4;
+export function oppositesLine(pair, names, word, text = '', seed = 0) {
+    if (!pair) return '';
+    const x = word(pair.x), y = word(pair.y), t = ` ${String(text).toLowerCase()} `;
+    if (seed % OPP_EVERY !== 0 && ![x, y].some(w => w.length >= 4 && t.includes(w.slice(0, Math.max(4, w.length - 2))))) return '';
+    return `Opposites attract: ${names[pair.a]} is ${x} and ${names[pair.b]} is ${y}, and the difference is part of the pull between them, each drawn to what the other has`;
+}

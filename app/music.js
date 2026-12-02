@@ -13,7 +13,8 @@ import { readCsv, readXlsx } from '../engine/xlsx.js';
 import { shortName } from '../engine/util.js';
 import { stripBoard } from '../engine/board.js';
 import { BEATS, SCENE_WORDS, beatsIn, plainStory, radioIn, radioKind, songMention } from '../engine/scene-words.js';
-import { KIND_BY_ID, artistMatch, clashesVenue, fitsVenue, kindIn, searchesFor, venueLabel, venueNow } from '../engine/venues.js';
+import { withPlaces } from './lore.js';
+import { JUNK_TRACK, KIND_BY_ID, artistMatch, clashesVenue, fitsVenue, genresSuit, kindIn, searchesFor, venueLabel, venueNow } from '../engine/venues.js';
 import { clashesKind, fitsKind } from '../data/catalogue/venue-kinds.js';
 import { fitsMode } from '../engine/music.js';
 import * as amb from './ambience.js';
@@ -285,7 +286,7 @@ export const radioOn = (m = music()) => Boolean(mus.radio && mus.radio.chat === 
 // The venue the scene is in, when venue music is on and the scene isn't sex (the film score takes that back).
 function venueHere(snap, m = music()) {
     if (!extraOn('radio', m) || m.venues === false || snap?.heat === 'sex') return null;
-    return venueNow(snap?.places ?? new Set(), recentStory(6));
+    return venueNow(snap?.places ?? new Set(), withPlaces(recentStory(6)));
 }
 // A line-up for the venue: your fitting songs, then real tracks from Spotify search (cached for the session per venue,
 // era and artist), never the last 20 played. A named artist leads with their own songs.
@@ -312,7 +313,8 @@ async function venueLineup(m, v, exclude = [], snap = null) {
     // the story's era sits out when 3 or more others fit (songs without a Year always count), so one playlist can serve
     // stories in different eras.
     const dgAll = dgSongs(m).filter(s => !exclude.includes(s.uri)), dgEra = dgAll.filter(s => inEra(s.tags?.yr));
-    const dg = dgEra.length >= 3 ? dgEra : dgAll, dgFresh = dg.filter(s => !recent.has(s.uri));
+    // 2.5.0: a song dated after the story's year never plays; songs with no Year still can.
+    const dg = dgEra.length ? dgEra : dgAll.filter(s => !s.tags?.yr), dgFresh = dg.filter(s => !recent.has(s.uri));
     // 2.3.8: the kind of place (a goth club, an oldies station). A radio or jukebox's is read once, when it comes on.
     const kind = v.artist ? null : KIND_BY_ID[v.kind || (['radio', 'jukebox'].includes(v.id) && mus.radio ? (mus.radio.sub ??= kindIn(recentStory(6), v.id)) : '')] ?? null;
     let pool = dg.length ? (dgFresh.length >= 3 ? dgFresh : dg) : usableSongs(m).filter(s => !recent.has(s.uri) && inEra(s.tags?.yr));
@@ -333,12 +335,23 @@ async function venueLineup(m, v, exclude = [], snap = null) {
     const key = `${v.id}|${kind?.id ?? ''}|${v.artist}|${end}`; mus.venueCache ??= new Map(); mus.extra ??= new Map();
     let found = mus.venueCache.get(key);
     if (!found || found.filter(t => !recent.has(t.uri)).length < 6) {
-        found = [];
-        for (const q of searchesFor(v.id, v.artist, end, kind?.id)) {
-            try { found.push(...(await sp.searchTracks(m, q, v.artist ? 3 : 2))); } catch (err) { if (err.code === 'slow') break; }
-            if (found.length >= 60) break;
+        // 2.4.3: artist searches (the place's well-known artists) count as fitting; genre searches are kept only when
+        // the song's artist is filed under genres that suit the place, so a pop singer never turns up at a jazz bar.
+        // A seed artist's song counts in the era even on a later reissue; karaoke and filler versions never count.
+        found = []; const loose = [];
+        for (const s of searchesFor(v.id, v.artist, end, kind?.id)) {
+            try {
+                const got = (await sp.searchTracks(m, s.q, v.artist ? 3 : s.seed ? 1 : 2)).filter(t => !JUNK_TRACK.test(`${t.n} ${t.a}`));
+                if (s.seed) found.push(...got.filter(t => artistMatch(t.a, s.artist ?? v.artist) && (inEra(t.yr) || (s.start && end && s.start <= end - 20))));
+                else loose.push(...got.filter(t => inEra(t.yr)));
+            } catch (err) { if (err.code === 'slow') break; }
+            if (found.length + loose.length >= 80) break;
         }
-        found = [...new Map(found.filter(t => inEra(t.yr) && (!v.artist || artistMatch(t.a, v.artist))).map(t => [t.uri, t])).values()];
+        if (loose.length && !v.artist) {
+            const g = await sp.artistGenres(m, loose.flatMap(t => t.ai ?? [])).catch(() => null);
+            if (g) found.push(...loose.filter(t => (t.ai ?? []).some(id => genresSuit(g.get(id), v.id, kind))));
+        }
+        found = [...new Map(found.map(t => [t.uri, t])).values()];
         mus.venueCache.set(key, found);
     }
     for (const t of found) mus.extra.set(t.uri, t);
@@ -405,7 +418,15 @@ async function venuePlay(m, snap, exclude = []) {
     return true;
 }
 // The last year of the story's era (era_1960s\u2026 \u2192 1969), from either of you; 0 when no era is set.
+// 2.5.0: the story's year comes first: the year you type on Music \u203a Settings, else the year in the info board's
+// date (it follows the board as the story moves on), else the era rows' decade. No Spotify song after it plays.
+export function storyYear(m = music()) {
+    const own = Number(m.storyYear); if (own >= 1800 && own <= 2100) return { year: own, from: 'you' };
+    const date = String(liveFor()?.date ?? ''), y = date.match(/\b(1[89]\d\d|20\d\d)\b/);
+    return y ? { year: Number(y[1]), from: 'board' } : null;
+}
 export function eraEnd() {
+    const sy = storyYear(); if (sy) return sy.year;
     const ch = target(), years = [];
     for (const moods of [getState(ch)?.moods ?? {}, getUserState()?.moods ?? {}]) for (const [id, v] of Object.entries(moods)) { const y = id.match(/^era_(\d{3})0s/); if (y && v > 0) years.push(Number(y[1]) * 10 + 9); }
     return years.length ? Math.max(...years) : 0;

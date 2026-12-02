@@ -24,7 +24,7 @@ import { courseNote, fmtTokens, inventoryView, row, tagLabel, turnRow } from './
 import { reactiveBlock } from './wants-tab.js';
 import { personalityView } from './personality-tab.js';
 import { activePersonalities } from '../engine/personality.js';
-import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, isAdult, turnGroupKey } from '../engine/turns.js';
+import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, isAdult, RELIGIONS, turnGroupKey } from '../engine/turns.js';
 import { periodEra } from '../engine/period.js';
 import { faceSwitch, maskOn, maskView } from './mask.js';
 
@@ -157,7 +157,11 @@ function signsBlock(ch) {
     const prefs = (ui.who === 'char' ? getState(ch) : getUserState())?.prefs ?? {};
     const ageTurn = Object.keys(prefs).some(id => prefs[id] > 0 && /^(older|younger)_/.test(id));
     const missing = ageTurn ? [['char', ch.name], ['user', playerName()]].filter(([k]) => !signs.ages?.[k]).map(([, nm]) => shortName(nm)) : [];
-    const ageNote = missing.length ? `<small class="mw-hint">Older/younger turn-ons light once ${esc(missing.join(' and '))} ${missing.length > 1 ? 'have' : 'has'} an age (the Age box on the profile, or an age written in the card).</small>` : '';
+    // 2.4.1: "younger women" needs the other one read as a woman; say so when Gender reads them otherwise.
+    const g = pronounsFor(ch, bondData(ch)), otherG = ui.who === 'char' ? g.u : g.n, otherName = shortName(other);
+    const wrongG = Object.keys(prefs).filter(id => prefs[id] > 0 && /_(men|women)$/.test(id) && TURN_BY_ID[id] && (id.endsWith('_women') ? otherG !== 'she' : otherG !== 'he'));
+    const gNote = wrongG.length ? `<small class="mw-hint">${esc(wrongG.map(id => TURN_BY_ID[id].label).slice(0, 2).join(' and '))} can\u2019t light: ${esc(otherName)} reads as ${esc(GENDER_WORD[otherG] ?? otherG)}. Set Gender on ${esc(otherName)}\u2019s profile if that\u2019s wrong.</small>` : '';
+    const ageNote = gNote + (missing.length ? `<small class="mw-hint">Older/younger turn-ons light once ${esc(missing.join(' and '))} ${missing.length > 1 ? 'have' : 'has'} an age (the Age box on the profile, or an age written in the card).</small>` : '');
     if (!map.size) return ageNote ? `<div class="mw-sparks mw-signs">${ageNote}</div>` : '';
     // Each chip says why, since a phone has no hover: "\u2661 Brattiness bratty", "\u2713 Prudishness opposite: slutty".
     const chip = ([id, x]) => `<span class="mw-spark mw-sign ${x.is.length && x.v < 0 ? 'is-off' : ''}">${x.is.length ? x.v > 0 ? '\u2661' : '\u2715' : '\u2713'} ${esc(TURN_BY_ID[id].label)} <b>${esc(x.is.length ? x.is.join(', ') : `opposite: ${x.not.join(', ')}`)}</b></span>`;
@@ -179,6 +183,7 @@ function profileCard(state, ch) {
             <label class="mw-toggle mw-pf-wide mw-pf-adult"><input type="checkbox" data-profile="adult" ${isAdult(state) ? 'checked' : ''} ${cleanAge(state.age) && cleanAge(state.age) < 18 ? 'disabled' : ''}><span><b>Adult</b> <small>the profile says so plainly, every reply</small></span></label>
             <label class="mw-pf"><span>Height</span><input type="text" data-profile="height" maxlength="14" enterkeyhint="done" placeholder="6'1 or 185 cm" value="${esc(state.height ?? '')}"></label>
             <label class="mw-pf mw-pf-wide"><span>Eyes <small>sent when eyes are in focus</small></span><input type="text" data-profile="eyes" maxlength="30" enterkeyhint="done" placeholder="grey-blue, dark brown" value="${esc(state.eyes ?? '')}"></label>
+            <label class="mw-pf mw-pf-wide"><span>Religion <small>sent with their profile</small></span><select data-profile="religion" aria-label="Religion"><option value="">Not set</option>${RELIGIONS.map(r => `<option ${state.religion === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
             <label class="mw-pf mw-pf-wide"><span>Into</span><input type="text" data-profile="interests" maxlength="120" enterkeyhint="done" placeholder="guitar, old films, chess" value="${esc(state.interests ?? '')}"></label>
         </div>
         ${genderRow(ch)}
@@ -350,7 +355,7 @@ export function sectionContent(state, kind, ch, active) {
     ui.litSeen ??= new Set();
     const calm = key => { const k = `${ui.who}:${key}`; if (ui.litSeen.has(k)) return ' is-calm'; ui.litSeen.add(k); return ''; };
     const chipOf = m => xWrap(m.id, m.label, `<button data-jump="${m.id}" class="mw-chip ${litTraits.has(m.id) ? `is-lit${calm(m.id)}` : ''}" style="--mw-accent:${m.color}" title="${litTraits.has(m.id) ? 'Set off in the last reply. ' : ''}Adjust ${esc(m.label)}"><span>${litTraits.has(m.id) ? '\u2727 ' : ''}${state.pins[m.id] ? '\u25c6 ' : ''}${esc(tagLabel(m))}</span><b>${state.moods[m.id]}</b><i style="width:${state.moods[m.id]}%"></i></button>`);
-    const chips = turnsSet.map(([id, v]) => xWrap(`turn:${id}`, TURN_BY_ID[id].label, `<button data-jump="turn:${id}" class="mw-chip mw-chip-turn ${v < 0 ? 'is-off' : ''} ${lit.has(id) ? `is-lit${calm(`turn:${id}`)}` : ''} ${shows.has(id) && !lit.has(id) ? 'is-shown' : ''}" style="--mw-accent:${TURN_BY_ID[id].color}" title="${lit.has(id) ? 'Set off in the last reply. ' : shows.has(id) ? `${esc(shows.get(id))}. ` : ''}Adjust ${esc(TURN_BY_ID[id].label)}"><span>${lit.has(id) ? '\u2727' : v > 0 ? '\u2661' : '\u2715'} ${esc(TURN_BY_ID[id].label)}</span><b>${Math.abs(v)}</b><i style="width:${Math.abs(v)}%"></i></button>`)).join('')
+    const chips = turnsSet.map(([id, v]) => xWrap(`turn:${id}`, TURN_BY_ID[id].label, `<button data-jump="turn:${id}" class="mw-chip mw-chip-turn ${v < 0 ? 'is-off' : ''} ${lit.has(id) ? `is-lit${calm(`turn:${id}`)}` : ''} ${shows.has(id) && !lit.has(id) ? 'is-shown' : ''}" style="--mw-accent:${TURN_BY_ID[id].color}" title="${lit.has(id) ? 'Set off in the last reply. ' : shows.has(id) ? `${esc(shows.get(id))}. ` : ''}Adjust ${esc(TURN_BY_ID[id].label)}"><span>${lit.has(id) ? '\u2727' : shows.has(id) ? '\u2665' : v > 0 ? '\u2661' : '\u2715'} ${esc(TURN_BY_ID[id].label)}</span><b>${Math.abs(v)}</b><i style="width:${Math.abs(v)}%"></i></button>`)).join('')
         + shown.map(m => chipOf(m)).join('');
     const explainer = ui.who === 'user' && kind === 'turn' ? `${esc(ch.name)} only learns these from how you react.`
         : kind === 'turn' ? 'Lit \u2727 means the last reply touched it.'

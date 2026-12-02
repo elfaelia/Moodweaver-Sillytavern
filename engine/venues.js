@@ -2,6 +2,8 @@
 // a gig) switch the music from film score to what the characters can hear. Songs come from your playlists when their
 // Spotify genres fit, then from Spotify search (by genre and the story's era, or the band named at a gig).
 import { plainStory } from './scene-words.js';
+import { KIND_BY_ID, VENUE_KINDS } from '../data/catalogue/venue-kinds.js';
+export { KIND_BY_ID };
 
 // id: { label for Claude, place facts, words, genres that fit (matched inside Spotify's genre names), search genres }
 export const VENUES = [
@@ -23,7 +25,7 @@ export const VENUES = [
     { id: 'jukebox', label: 'the jukebox', places: [], words: /(?!)/, genres: ['rock', 'classic rock', 'country', 'soul', 'blues', 'pop', 'punk', 'grunge', 'motown'], search: ['classic rock', 'rock', 'soul', 'country', 'pop'] },
 ];
 export const VENUE_BY_ID = Object.fromEntries(VENUES.map(v => [v.id, v]));
-const LEFT = /\b(?:(?:leave|left|leaving|walk(?:s|ed)? out of|step(?:s|ped)? out of|outside) the (?:club|bar|party|venue|concert|gig|show|dance)|the (?:music|band|show|set|concert) (?:stops|stopped|ends|ended|is over)|last song)\b/i;
+const LEFT = /\b(?:(?:leave|left|leaving|walk(?:s|ed)? out of|step(?:s|ped)? out of|outside) the (?:club|bar|party|venue|concert|gig|show|dance|pub|tavern|lounge|diner|coffee ?house|festival|rave|disco|opera|hall|church)|the (?:music|band|show|set|concert) (?:stops|stopped|ends|ended|is over)|last song)\b/i;
 
 // The band or artist named at a gig: "a Descendents show", "seeing the Descendents", "the Misfits concert".
 const NAMED = [
@@ -40,23 +42,33 @@ export function artistIn(text) {
 
 // Which venue the scene is in: a place fact first, else the newest of the last few messages to name one. A message that
 // has them leaving (or the music stopping) ends it. texts: newest first. Returns { id, artist } or null.
+// 2.3.8: and what kind of place it is (a goth club, a dive bar, an orchestra), from data/catalogue/venue-kinds.js.
+const DEVICE = ['radio', 'jukebox'];
+// The kind the newest of these texts names: of a venue (of), or of any place (not a radio or jukebox's station).
+export function kindIn(texts = [], of = '') {
+    for (const t of texts.slice(0, 4)) { const k = VENUE_KINDS.find(x => (of ? x.of === of : !DEVICE.includes(x.of)) && x.words.test(t)); if (k) return k.id; }
+    return '';
+}
 export function venueNow(places = new Set(), texts = []) {
-    for (const v of VENUES) if (v.places.some(p => places.has(p))) return { id: v.id, artist: v.id === 'gig' ? texts.slice(0, 4).map(artistIn).find(Boolean) ?? '' : '' };
+    for (const v of VENUES) if (v.places.some(p => places.has(p))) return { id: v.id, kind: kindIn(texts, v.id), artist: v.id === 'gig' ? texts.slice(0, 4).map(artistIn).find(Boolean) ?? '' : '' };
     for (const t of texts.slice(0, 4)) {
         if (LEFT.test(t)) return null;
-        const v = VENUES.find(x => x.words.test(t)); if (!v) continue;
+        const k = VENUE_KINDS.find(x => !DEVICE.includes(x.of) && x.words.test(t)), v = k ? VENUE_BY_ID[k.of] : VENUES.find(x => x.words.test(t)); if (!v) continue;
+        const kind = k?.id || kindIn(texts, v.id);
         const artist = artistIn(t) || (v.id === 'gig' ? texts.slice(0, 4).map(artistIn).find(Boolean) ?? '' : '');
-        return { id: artist ? 'gig' : v.id, artist };
+        return { id: artist ? 'gig' : v.id, kind: artist ? '' : kind, artist };
     }
     return null;
 }
+// What Claude is told is playing there.
+export const venueLabel = v => (v.artist ? `${v.artist}, live on stage,` : KIND_BY_ID[v.kind]?.label ?? VENUE_BY_ID[v.id]?.label ?? 'the music in the room');
 // Your songs whose Spotify genres fit the venue.
 export const fitsVenue = (genres = [], venue) => (genres ?? []).some(g => VENUE_BY_ID[venue]?.genres.some(x => String(g).toLowerCase().includes(x)));
 // Spotify search lines: the artist, or the venue's genres within the story's era.
-export function searchesFor(venue, artist = '', eraEnd = 0) {
+export function searchesFor(venue, artist = '', eraEnd = 0, kind = '') {
     if (artist) return [`artist:"${artist}"`, artist];
     const years = eraEnd ? ` year:${Math.max(1900, eraEnd - 25)}-${eraEnd}` : '';
-    return (VENUE_BY_ID[venue]?.search ?? []).map(g => `genre:"${g}"${years}`);
+    return (KIND_BY_ID[kind]?.search ?? VENUE_BY_ID[venue]?.search ?? []).map(g => `genre:"${g}"${years}`);
 }
 // The same artist, loosely: "the Descendents" and "Descendents", any of a track's artists.
 const bare = x => String(x ?? '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();

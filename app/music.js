@@ -13,7 +13,8 @@ import { readCsv, readXlsx } from '../engine/xlsx.js';
 import { shortName } from '../engine/util.js';
 import { stripBoard } from '../engine/board.js';
 import { BEATS, SCENE_WORDS, beatsIn, plainStory, radioIn, radioKind, songMention } from '../engine/scene-words.js';
-import { VENUE_BY_ID, artistMatch, fitsVenue, searchesFor, venueNow } from '../engine/venues.js';
+import { KIND_BY_ID, artistMatch, fitsVenue, kindIn, searchesFor, venueLabel, venueNow } from '../engine/venues.js';
+import { clashesKind, fitsKind } from '../data/catalogue/venue-kinds.js';
 import { fitsMode } from '../engine/music.js';
 import * as amb from './ambience.js';
 import * as sp from './spotify.js';
@@ -78,7 +79,7 @@ export function toggleStoryOnly() {
     if (m.storyOnly && m.on && !radioOn(m)) { const v = venueHere(mus.latest ?? sceneNow(), m); if (v) void start(); else void hush(m); }
     else if (!m.storyOnly && mus.hushed) { mus.hushed = false; if (m.on) void start(); }
 }
-function enterVenue(venue) { mus.radio = { chat: ctx().chatId, kind: venue.artist ? `${venue.artist}, live on stage,` : VENUE_BY_ID[venue.id].label, left: Infinity, venue: venue.id, artist: venue.artist, key: `${venue.id}|${venue.artist}` }; }
+function enterVenue(venue) { mus.radio = { chat: ctx().chatId, kind: venueLabel(venue), left: Infinity, venue: venue.id, sub: venue.kind ?? '', artist: venue.artist, key: `${venue.id}|${venue.kind ?? ''}|${venue.artist}` }; }
 export function setMix(v) { const m = music(); m.mix = MIX[v] ? v : 'mine'; save(); mus.venueCache = new Map(); changed(); }
 export function toggleVenues() { const m = music(); m.venues = !m.venues; if (!m.venues && mus.radio?.venue) mus.radio = null; save(); changed(); }
 export function toggleAmbKind(kind) { const m = music(), k = kind === 'sex' ? 'ambSex' : 'ambPlaces'; m[k] = m[k] === false; save(); updateAmbience(); changed(); }
@@ -147,15 +148,50 @@ export function sceneNow(deep = false) {
 
 // ---- The songs that count ----
 // Songs from the playlists you ticked (and songs you tagged from a sheet), each with its playlists' tags under its own.
-export function usableSongs(m = music()) {
+// 2.3.6: an in-story playlist (linked to a character) never scores scenes; only = one playlist's songs, lit or not.
+export function usableSongs(m = music(), only = '') {
     // A playlist counts as lit when it, or one with the same name (a sheet import and the Spotify playlist), is ticked.
-    const litNames = new Set(Object.values(m.playlists).filter(p => p.on).map(p => norm(p.name)));
-    const on = new Set(Object.entries(m.playlists).filter(([, p]) => p.on || litNames.has(norm(p.name))).map(([id]) => id));
+    const story = new Set([...dgIds(m)].map(id => norm(m.playlists[id]?.name ?? '')));
+    const litNames = only ? new Set([norm(m.playlists[only]?.name ?? '')]) : new Set(Object.values(m.playlists).filter(p => p.on && !story.has(norm(p.name))).map(p => norm(p.name)));
+    const on = new Set(Object.entries(m.playlists).filter(([id, p]) => only ? id === only || litNames.has(norm(p.name)) : (p.on || litNames.has(norm(p.name))) && !story.has(norm(p.name))).map(([id]) => id));
     // A tagged song whose playlists are all gone (deleted, renamed away, or never loaded) still counts, like a sheet song,
     // as long as the playlist it came from (by name) is lit.
     return Object.entries(m.songs).filter(([uri, s]) => (s.pl ?? []).some(id => on.has(id)) || (hasTags(m.tags[uri]) && !(s.pl ?? []).some(id => m.playlists[id]) && (!s.pln || [].concat(s.pln).some(n => litNames.has(norm(n))))))
         .map(([uri, s]) => ({ uri, song: s, g: s.g ?? [], learn: m.learn[uri], tags: mergeTags(cleanTags(m.tags[uri] ?? {}), ...(s.pl ?? []).filter(id => on.has(id)).map(id => m.ptags[id] && cleanTags(m.ptags[id]))) }));
 }
+// ---- In-story playlist (2.3.6) ----
+// A playlist linked to a character (Extras \u203a In-story radio) holds what can be heard in their world: radios, jukeboxes,
+// record players and venues play from it (mixed with Spotify search as the Mix says), and it never plays as mood music.
+const dgIds = m => new Set(Object.values(m.chars ?? {}).map(c => c.dg).filter(id => id && m.playlists[id]));
+export const dgPlaylistOf = (m = music(), key = charKey()) => (m.playlists[m.chars[key]?.dg] ? m.chars[key].dg : '');
+const dgSongs = (m, key = charKey()) => { const id = dgPlaylistOf(m, key); return id ? usableSongs(m, id) : []; };
+export function setDgPlaylist(id) {
+    const m = music(), key = charKey(); if (!key) return;
+    const c = m.chars[key] ??= { name: thisCharName() }, was = c.dg;
+    c.dg = was === id ? '' : id;
+    // Its songs load like any lit playlist's; the old one goes dark so it doesn't turn into mood music.
+    if (was && was !== c.dg && m.playlists[was] && !dgIds(m).has(was)) m.playlists[was].on = false;
+    if (c.dg && m.playlists[c.dg]) m.playlists[c.dg].on = true;
+    save(); changed(); if (c.dg && m.playlists[c.dg]?.owned && !c.dg.startsWith('csv:') && sp.signedIn(m)) void loadSongs();
+}
+// ---- Music taste (2.3.7) ----
+// Genres and favourite artists for the character and for you, kept per person. Taste only counts when that person picks
+// the music in the story (their radio, record player, car stereo, speaker, headphones or a jukebox), never at a venue,
+// a gig, karaoke or a DJ. Even then it only moves songs up: your own tagged songs need to suit the scene, and searched songs are
+// their better known tracks from the story's era, so a niche or bleak favourite doesn't crash a party.
+export const tasteKey = who => norm(followName(who));
+export function setTaste(who, field, value) {
+    const m = music(), k = tasteKey(who); if (!k) return; m.taste ??= {};
+    const t = m.taste[k] ??= {}; t[field] = String(value ?? '').split(/[,\n]/).map(x => x.trim()).filter(Boolean).slice(0, 12);
+    mus.venueCache = new Map(); save(); changed();
+}
+export const tasteOf = (who, m = music()) => m.taste?.[tasteKey(who)] ?? {};
+function chooserTaste(m, v) {
+    const by = mus.radio?.by; if (!by || v.artist || !['radio', 'jukebox'].includes(v.id) || /karaoke|busker|street musician|DJ/.test(mus.radio?.kind ?? '')) return null;
+    const ts = (by === 'both' ? ['char', 'user'] : [by]).map(w => tasteOf(w, m)), g = [...new Set(ts.flatMap(t => t.g ?? []))], a = [...new Set(ts.flatMap(t => t.a ?? []))];
+    return g.length || a.length ? { g: g.map(x => x.toLowerCase()), a } : null;
+}
+const likes = (taste, genres, artists) => Boolean(taste) && ((genres ?? []).some(x => taste.g.some(g => String(x).toLowerCase().includes(g))) || taste.a.some(n => artistMatch(artists, n)));
 // ---- Lyric cues ----
 // When the story says a song's cue ("salivating like a dog"), that song gets a nudge for this reply and the next two,
 // only if it fits the scene. Once it has played for a cue, its cues rest for 10 minutes so it doesn't keep coming back.
@@ -256,16 +292,31 @@ async function venueLineup(m, v, exclude = [], snap = null) {
     const inEra = yr => !end || !yr || yr <= end;
     // 1.89: songs you marked Heard in for this kind of place lead, then songs whose genres fit it. 1.95: songs that suit
     // the scene come first (no song is ever banned: only the era and the fit decide).
-    const pool = usableSongs(m).filter(s => !recent.has(s.uri) && inEra(s.tags?.yr));
-    const heardIn = v.id === 'radio' ? ['radio', 'car'] : v.id === 'jukebox' ? ['radio', 'cocktail'] : [v.id];
-    const heardHere = v.artist ? [] : pool.filter(s => s.tags?.dg?.some(d => heardIn.includes(d))).map(s => s.uri);
-    let own = [...heardHere, ...pool.filter(s => !heardHere.includes(s.uri) && (v.artist ? artistMatch(s.a ?? m.songs[s.uri]?.a, v.artist) : fitsVenue(s.g, v.id))).map(s => s.uri)];
+    // 2.3.6: with an in-story playlist, only its songs; a short one repeats rather than run dry. A song with a Year after
+    // the story's era sits out when 3 or more others fit (songs without a Year always count), so one playlist can serve
+    // stories in different eras.
+    const dgAll = dgSongs(m).filter(s => !exclude.includes(s.uri)), dgEra = dgAll.filter(s => inEra(s.tags?.yr));
+    const dg = dgEra.length >= 3 ? dgEra : dgAll, dgFresh = dg.filter(s => !recent.has(s.uri));
+    // 2.3.8: the kind of place (a goth club, an oldies station). A radio or jukebox's is read once, when it comes on.
+    const kind = v.artist ? null : KIND_BY_ID[v.kind || (['radio', 'jukebox'].includes(v.id) && mus.radio ? (mus.radio.sub ??= kindIn(recentStory(6), v.id)) : '')] ?? null;
+    let pool = dg.length ? (dgFresh.length >= 3 ? dgFresh : dg) : usableSongs(m).filter(s => !recent.has(s.uri) && inEra(s.tags?.yr));
+    // At a kind, a song plays only when you tagged it Heard in there, or its Sound is known and doesn't clash (no pop at
+    // a goth club). Songs with no Sound can't be checked, so they sit it out.
+    if (kind) pool = pool.filter(s => s.tags?.dg?.includes(kind.id) || ((s.g ?? []).length && !clashesKind(s.g, kind)));
+    const heardIn = [...(kind ? [kind.id] : []), ...(v.id === 'radio' ? ['radio', 'car'] : v.id === 'jukebox' ? ['radio', 'cocktail'] : [v.id])];
+    const heardHere = v.artist ? [] : pool.filter(s => s.tags?.dg?.some(d => heardIn.includes(d))).sort((a, b) => Number(Boolean(b.tags.dg.includes(kind?.id))) - Number(Boolean(a.tags.dg.includes(kind?.id)))).map(s => s.uri);
+    let own = [...heardHere, ...pool.filter(s => !heardHere.includes(s.uri) && kind && fitsKind(s.g, kind)).map(s => s.uri)];
+    own = [...own, ...pool.filter(s => !own.includes(s.uri) && (v.artist ? artistMatch(s.a ?? m.songs[s.uri]?.a, v.artist) : fitsVenue(s.g, v.id))).map(s => s.uri)];
+    if (dg.length && !v.artist && !kind) own = [...own, ...pool.map(s => s.uri).filter(u => !own.includes(u))];
     if (snap?.mode && !v.artist) { const tagsOf = new Map(pool.map(s => [s.uri, s.tags])), fit = own.filter(u => fitsMode(tagsOf.get(u) ?? emptyTags(), snap.mode, snap)); if (fit.length >= 4) own = [...fit, ...own.filter(u => !fit.includes(u))]; }
-    const key = `${v.id}|${v.artist}|${end}`; mus.venueCache ??= new Map(); mus.extra ??= new Map();
+    // 2.3.7: their taste, when they picked the music. Liked songs of yours that suit the scene go first.
+    const taste = chooserTaste(m, v), searchTaste = taste && !kind;
+    if (taste) { const tagsOf = new Map(pool.map(s => [s.uri, s])), liked = own.filter(u => { const s = tagsOf.get(u); return likes(taste, s?.g, s?.a ?? m.songs[u]?.a) && (!snap?.mode || !hasTags(m.tags[u]) || fitsMode(s?.tags ?? emptyTags(), snap.mode, snap)); }); own = [...liked, ...own.filter(u => !liked.includes(u))]; }
+    const key = `${v.id}|${kind?.id ?? ''}|${v.artist}|${end}`; mus.venueCache ??= new Map(); mus.extra ??= new Map();
     let found = mus.venueCache.get(key);
     if (!found || found.filter(t => !recent.has(t.uri)).length < 6) {
         found = [];
-        for (const q of searchesFor(v.id, v.artist, end)) {
+        for (const q of searchesFor(v.id, v.artist, end, kind?.id)) {
             try { found.push(...(await sp.searchTracks(m, q, v.artist ? 3 : 2))); } catch (err) { if (err.code === 'slow') break; }
             if (found.length >= 60) break;
         }
@@ -273,7 +324,20 @@ async function venueLineup(m, v, exclude = [], snap = null) {
         mus.venueCache.set(key, found);
     }
     for (const t of found) mus.extra.set(t.uri, t);
-    const searched = shuffle(found.filter(t => !recent.has(t.uri)).map(t => t.uri));
+    let searched = shuffle(found.filter(t => !recent.has(t.uri)).map(t => t.uri));
+    // At a kind of place (a rock station, a diner jukebox) their taste only moves your own fitting songs up.
+    if (searchTaste) {
+        // Two of their favourite artists and one genre, their better known songs only (popularity 35+), in the era.
+        const tk = `taste|${taste.a.join(',')}|${taste.g.join(',')}|${end}`; let mine = mus.venueCache.get(tk);
+        if (!mine) {
+            mine = []; const qs = [...shuffle(taste.a).slice(0, 2).map(a => [`artist:"${a}"`, a]), ...shuffle(taste.g).slice(0, 1).map(g => [`genre:"${g}"${end ? ` year:${Math.max(1900, end - 25)}-${end}` : ''}`, ''])];
+            for (const [q, a] of qs) { try { mine.push(...(await sp.searchTracks(m, q, 1)).filter(t => (!a || artistMatch(t.a, a)) && (t.pop ?? 0) >= 35 && inEra(t.yr)).sort((p, q2) => (q2.pop ?? 0) - (p.pop ?? 0)).slice(0, 5)); } catch (err) { if (err.code === 'slow') break; } }
+            mine = [...new Map(mine.map(t => [t.uri, t])).values()]; mus.venueCache.set(tk, mine);
+        }
+        for (const t of mine) mus.extra.set(t.uri, t);
+        const theirs = shuffle(mine.filter(t => !recent.has(t.uri)).map(t => t.uri));
+        searched = [...theirs, ...searched.filter(u => !theirs.includes(u))];
+    }
     // Heard in songs keep their order of fit; the rest are shuffled so each visit sounds different.
     const fitFirst = snap?.mode && !v.artist ? own : [...shuffle(heardHere), ...shuffle(own.slice(heardHere.length))];
     const mix = v.artist ? 'half' : (heardHere.length >= 8 && (m.mix ?? 'mine') === 'mine' ? 'mine' : m.mix ?? 'mine');
@@ -283,7 +347,7 @@ async function venueLineup(m, v, exclude = [], snap = null) {
 // Spotify search, then (when a device is playing) more like it. Returns true when it played.
 async function namedPlay(m, snap, said) {
     const want = norm(said.title), byArtist = s => !said.artist || artistMatch(s.a ?? '', said.artist);
-    const mine = usableSongs(m).map(s => ({ uri: s.uri, n: s.n ?? m.songs[s.uri]?.n ?? '', a: s.a ?? m.songs[s.uri]?.a ?? '' }));
+    const mine = [...dgSongs(m), ...usableSongs(m)].map(s => ({ uri: s.uri, n: s.n ?? m.songs[s.uri]?.n ?? '', a: s.a ?? m.songs[s.uri]?.a ?? '' }));
     // "sings Dancing Queen" can name a song, not a singer: a song of yours with that exact name counts first.
     const asSong = !said.title && said.artist ? norm(said.artist) : '';
     let hit = said.title ? mine.find(s => norm(s.n).startsWith(want) && byArtist(s)) : (asSong ? mine.find(s => norm(s.n) === asSong) ?? null : null), found = [];
@@ -316,10 +380,10 @@ async function radioPlay(m, snap, why) {
     return true;
 }
 async function venuePlay(m, snap, exclude = []) {
-    const v = mus.radio, uris = await venueLineup(m, { id: v.venue, artist: v.artist }, exclude, snap);
+    const v = mus.radio, uris = await venueLineup(m, { id: v.venue, artist: v.artist, kind: v.sub }, exclude, snap);
     if (!uris.length) { mus.radio.empty = true; return false; }
     mus.radio.empty = false;
-    try { await playList(m, uris, [v.artist ? `${v.artist} at the gig` : VENUE_BY_ID[v.venue]?.label ?? 'music in the room'], snap, Boolean(mus.now)); m.on = true; save(); } catch (err) { say(err.message, true); }
+    try { await playList(m, uris, [v.artist ? `${v.artist} at the gig` : venueLabel({ id: v.venue, kind: v.sub })], snap, Boolean(mus.now)); m.on = true; save(); } catch (err) { say(err.message, true); }
     return true;
 }
 // The last year of the story's era (era_1960s\u2026 \u2192 1969), from either of you; 0 when no era is set.
@@ -544,15 +608,19 @@ export async function afterReply() {
         const said = songMention(turn, characterNames()), key = said ? `${mark}|${said.phrase}` : '';
         if (said && key !== mus.namedKey) { mus.namedKey = key; if (await namedPlay(m, snap, said)) return; }
     }
-    const venue = venueHere(snap, m), vKey = venue ? `${venue.id}|${venue.artist}` : '', wasVenue = mus.radio?.venue && radioOn(m) ? mus.radio.key : '';
+    const venue = venueHere(snap, m), vKey = venue ? `${venue.id}|${venue.kind ?? ''}|${venue.artist}` : '', wasVenue = mus.radio?.venue && radioOn(m) ? mus.radio.key : '';
     if (vKey !== wasVenue) {
-        if (venue) { mus.hushed = false; mus.radio = { chat: ctx().chatId, kind: venue.artist ? `${venue.artist}, live on stage,` : VENUE_BY_ID[venue.id].label, left: Infinity, venue: venue.id, artist: venue.artist, key: vKey }; if (await venuePlay(m, snap)) return; mus.radio = null; }
+        if (venue) { mus.hushed = false; mus.radio = { chat: ctx().chatId, kind: venueLabel(venue), left: Infinity, venue: venue.id, sub: venue.kind ?? '', artist: venue.artist, key: vKey }; if (await venuePlay(m, snap)) return; mus.radio = null; }
         else if (wasVenue) { mus.radio = null; if (storyOnly(m)) return hush(m); const list = ranked(snap, m), first = list.length ? pick(list) : null; if (first) { try { await playList(m, lineup(list, first), ['left the venue'], snap, true); } catch (err) { say(err.message, true); } return; } }
     } else if (venue) { changed(); return; }
     // In-story radio: switched on, kept on (for a while, or while the story keeps mentioning it), or switched off.
     if (extraOn('radio', m)) {
         const said = radioIn(turn), was = radioOn(m);
-        if (said === 'on') mus.radio = { chat: ctx().chatId, kind: was ? mus.radio.kind : radioKind(turn), left: storyOnly(m) ? STORY_RADIO_REPLIES : RADIO_REPLIES, artist: was ? mus.radio.artist ?? '' : '' };
+        // Who put it on: the one whose message turns it on (the reply is the character's, your message yours).
+        const byChar = radioIn(last?.is_user ? '' : last?.mes ?? '') === 'on', byUser = radioIn(chat.at(-2)?.is_user ? chat.at(-2).mes : last?.is_user ? last.mes : '') === 'on';
+        // 2.3.8: the station (or for a jukebox, the place it's in) from the words around it: an oldies station, a diner.
+        const dev = was ? '' : radioKind(turn), rid = /jukebox/.test(dev) ? 'jukebox' : 'radio', sub = was ? mus.radio.sub : kindIn([turn, ...recentStory(6)], rid), station = KIND_BY_ID[sub];
+        if (said === 'on') mus.radio = { chat: ctx().chatId, kind: was ? mus.radio.kind : station ? (rid === 'radio' ? `${dev} tuned to ${station.label}` : station.label) : dev, sub, left: storyOnly(m) ? STORY_RADIO_REPLIES : RADIO_REPLIES, artist: was ? mus.radio.artist ?? '' : '', by: was && mus.radio.by ? mus.radio.by : byChar && byUser ? 'both' : byUser ? 'user' : 'char' };
         else if (said === 'off') mus.radio = null;
         else if (was && --mus.radio.left <= 0) mus.radio = null;
         if (radioOn(m) !== was) {
@@ -895,7 +963,7 @@ export async function importSheet(file) {
             const built = B?.songs?.[uri]?.t; if (!built || JSON.stringify(cleanTags(t)) !== JSON.stringify(cleanTags(built))) youEdited(m, uri);
         }
         for (const [id, t] of Object.entries(got.ptags)) { if (hasTags(t)) m.ptags[id] = t; else delete m.ptags[id]; }
-        for (const [k, c] of Object.entries(got.chars)) m.chars[k] = { ...c, ...(m.chars[k]?.x ? { x: m.chars[k].x } : {}) }; // keeps the Extras ticks
+        for (const [k, c] of Object.entries(got.chars)) m.chars[k] = { ...c, ...(m.chars[k]?.x ? { x: m.chars[k].x } : {}), ...(m.chars[k]?.dg ? { dg: m.chars[k].dg } : {}) }; // keeps the Extras ticks and in-story playlist
         save();
         mus.lastImport = { at: Date.now(), file: file.name, songs: Object.keys(got.tags).length, added: Object.keys(got.newSongs).length, playlists: Object.keys(got.ptags).length, chars: Object.keys(got.chars).length, unknown: [...got.unknown].slice(0, 12), unmatched: got.unmatched.slice(0, 8) };
         say(`Imported ${file.name}.`);

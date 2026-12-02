@@ -1,6 +1,6 @@
 // The \u266b Music tab: sign in to Spotify, what's playing and why, your playlists, the song sheet and song tags.
 // Everything is a tap: chips and big buttons, no sliders or dragging.
-import { setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
+import { setTaste, tasteOf, dgPlaylistOf, setDgPlaylist, setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
 import { BED_LABELS, needsTap } from '../app/ambience.js';
 import { canEdit, canReturn, prepareSignIn, redirectFor, signedIn } from '../app/spotify.js';
 import { ctx, ui } from '../app/state.js';
@@ -148,10 +148,11 @@ function followCard(m, t) {
 }
 // You may have hundreds of playlists: the ticked ones are lit stars on top, the rest are found by searching (or a
 // tap on "Show all"), in one quiet list.
+const dgOwners = (m, id) => { const who = Object.values(m.chars ?? {}).filter(c => c.dg === id).map(c => c.name); return who.length ? ` <small>(in-story for ${esc(who.join(', '))})</small>` : ''; };
 function playlistCard(m) {
     const all = Object.entries(m.playlists).sort((a, b) => a[1].name.localeCompare(b[1].name)), ticked = all.filter(([, p]) => p.on);
     const q = norm(ui.musicPlSearch ?? ''), others = all.filter(([, p]) => !p.on), found = q ? all.filter(([, p]) => norm(p.name).includes(q)) : ui.musicPlAll ? others : [];
-    const row = ([id, p]) => `<button type="button" class="mw-music-row" data-music="playlist" data-id="${esc(id)}" aria-pressed="${Boolean(p.on)}"${p.owned ? '' : ' disabled title="Spotify only lets apps read playlists you made. Copy it into a new playlist of your own to use it."'}><span class="mw-music-tick" aria-hidden="true">${p.on ? '\u2726' : '\u2727'}</span><span class="mw-music-name">${esc(p.name)}${p.gone ? ' <small>(not found on Spotify)</small>' : ''}</span><small>${p.count ? p.count : ''}</small></button>`;
+    const row = ([id, p]) => `<button type="button" class="mw-music-row" data-music="playlist" data-id="${esc(id)}" aria-pressed="${Boolean(p.on)}"${p.owned ? '' : ' disabled title="Spotify only lets apps read playlists you made. Copy it into a new playlist of your own to use it."'}><span class="mw-music-tick" aria-hidden="true">${p.on ? '\u2726' : '\u2727'}</span><span class="mw-music-name">${esc(p.name)}${p.gone ? ' <small>(not found on Spotify)</small>' : ''}${dgOwners(m, id)}</span><small>${p.count ? p.count : ''}</small></button>`;
     const body = `${ticked.length ? `<p class="mw-music-label">Playing from</p><div class="mw-music-rows">${ticked.map(row).join('')}</div>` : all.length ? '<p class="mw-music-note">Nothing lit yet: find a playlist and tap it.</p>' : ''}
         ${all.length ? `<input type="search" class="mw-music-search" data-music-field="plsearch" value="${esc(ui.musicPlSearch ?? '')}" placeholder="\u2727  Find a playlist by name or emoji" aria-label="Find a playlist">
         ${q ? `<div class="mw-music-rows">${found.slice(0, 40).map(row).join('') || '<p class="mw-music-note">No playlist with that in its name.</p>'}</div>${found.length > 40 ? `<p class="mw-music-note">${found.length - 40} more: type a little more.</p>` : ''}`
@@ -193,7 +194,7 @@ function tagEditor(m, uri) {
         ${group('dynamic', 'Dynamic', t.d.map(id => labelOf('d', id)), DYN_GROUPS.map(x => tag('d', x.id, x.label, t.d.includes(x.id))).join(''))}
         ${group('heat', 'Energy and heat', [t.e ? `energy ${t.e}` : '', t.h ? labelOf('h', t.h) : ''].filter(Boolean), ENERGY.map(x => tag('e', x.id, x.label, t.e === x.id)).join('') + HEAT.map(x => tag('h', x.id, x.label, t.h === x.id)).join(''))}
         ${group('place', 'Place', t.p.map(id => labelOf('p', id)), PLACES.map(x => tag('p', x.id, x.label, t.p.includes(x.id))).join(''))}
-        ${group('heard', 'Heard in the room', (t.dg ?? []).map(id => HEARD_IN.find(x => x.id === id)?.label ?? id), `<p class="mw-fine">Where the characters could hear this song playing (a punk show, a club, a house party, a car stereo). There it plays first, as if from the room.</p>${HEARD_IN.map(x => tag('dg', x.id, x.label, (t.dg ?? []).includes(x.id))).join('')}`)}
+        ${group('heard', 'Heard in the room', (t.dg ?? []).map(id => HEARD_IN.find(x => x.id === id)?.label ?? id), `<p class="mw-fine">Where the characters could hear this song playing (a punk show, a club, a house party, a car stereo). There it plays first, as if from the room. At a kind of place (a goth club, an oldies station) only songs tagged for it or whose Sound fits play; a Sound that clashes (pop at a goth club) never plays there.</p>${HEARD_IN.filter(x => !x.of).map(x => tag('dg', x.id, x.label, (t.dg ?? []).includes(x.id))).join('')}${HEARD_GROUPS.map(([of, name]) => `<p class="mw-music-label">${name}</p>${HEARD_IN.filter(x => x.of === of).map(x => tag('dg', x.id, x.label, (t.dg ?? []).includes(x.id))).join('')}`).join('')}`)}
         ${group('never', 'Never during', t.nv.map(v => neverAll.find(([k]) => k === v)?.[1] ?? v), neverAll.map(([v, l]) => tag('nv', v, l, t.nv.includes(v))).join(''))}
         ${group('moods', 'Exact moods', t.m.map(id => labelOf('m', id)), `<label class="mw-music-note">Names separated by commas, as in the sheet<input type="text" data-music-field="moods" data-uri="${esc(uri)}" value="${esc(t.m.map(id => labelOf('m', id)).join(', '))}"></label>`)}
         ${group('cues', 'Cues', [...t.cue, ...t.cw], `<label class="mw-music-note">Phrases: each one alone nods to this song when the story says it (like a dog). Separate with commas.<input type="text" data-music-field="cues" data-uri="${esc(uri)}" value="${esc(t.cue.join(', '))}" autocapitalize="off" spellcheck="false"></label><label class="mw-music-note">Theme words: any two of these close together count (dog*, leash*, collar*, salivat*). A * means any ending.<input type="text" data-music-field="cuewords" data-uri="${esc(uri)}" value="${esc(t.cw.join(', '))}" autocapitalize="off" spellcheck="false"></label><p class="mw-fine">When the story cues this song and it fits the scene, it almost always plays next (always on \u21bb Re-roll), then rests for 10 minutes.</p>`)}
@@ -264,10 +265,31 @@ function extraRow(m, x) {
         const level = x.id === 'amb' && mode !== 'off' ? `<p class="mw-music-label">How loud</p><div class="mw-mchips">${[[1, 'Soft'], [2, 'Medium'], [3, 'Loud']].map(([v, l]) => chip(`data-music="amblevel" data-v="${v}"`, Number(m.ambLevel) === v, l)).join('')}</div>
             <p class="mw-music-label">What plays</p><div class="mw-mchips">${chip('data-music="ambkind" data-v="places"', m.ambPlaces !== false, `${m.ambPlaces !== false ? '\u2713' : '+'} Everyday sounds`)}${chip('data-music="ambkind" data-v="sex"', m.ambSex !== false, `${m.ambSex !== false ? '\u2713' : '+'} Erotic sounds`)}</div>
             <p class="mw-fine">Everyday: places, weather, a heartbeat in danger, doors, gunshots. Erotic: the bed and furniture, bodies, breath, fingers, spanking, the whip and her voice. Tap one to switch it off.</p>` : '';
-        const venues = x.id === 'radio' && mode !== 'off' ? `<div class="mw-mchips">${chip('data-music="venues"', m.venues !== false, `${m.venues !== false ? '\u2713' : '+'} Venues play their own music`)}${chip('data-music="storyonly"', Boolean(m.storyOnly), `${m.storyOnly ? '\u2713' : '+'} In-story music only`)}</div><p class="mw-music-label">Mix for the radio, jukebox and venues</p><div class="mw-mchips">${[['mine', 'Mostly my songs'], ['half', 'Half and half'], ['search', 'Mostly Spotify search']].map(([v, l]) => chip(`data-music="mix" data-v="${v}"`, (m.mix ?? 'mine') === v, l)).join('')}</div><p class="mw-fine">Your songs that fit come first and Spotify search mixes in to keep it fresh. A song the story names always plays first.</p><p class="mw-fine">In-story music only: songs play only when the characters can hear them (a radio, jukebox, record player, or a bar, club or gig\u2019s own music). The rest of the time Spotify is paused instead of scoring the scene. Ambience carries on.</p>` : '';
+        const venues = x.id === 'radio' && mode !== 'off' ? `<div class="mw-mchips">${chip('data-music="venues"', m.venues !== false, `${m.venues !== false ? '\u2713' : '+'} Venues play their own music`)}${chip('data-music="storyonly"', Boolean(m.storyOnly), `${m.storyOnly ? '\u2713' : '+'} In-story music only`)}</div><p class="mw-music-label">Mix for the radio, jukebox and venues</p><div class="mw-mchips">${[['mine', 'Mostly my songs'], ['half', 'Half and half'], ['search', 'Mostly Spotify search']].map(([v, l]) => chip(`data-music="mix" data-v="${v}"`, (m.mix ?? 'mine') === v, l)).join('')}</div><p class="mw-fine">Your songs that fit come first and Spotify search mixes in to keep it fresh. A song the story names always plays first.</p>${dgCard(m, me)}<p class="mw-fine">In-story music only: songs play only when the characters can hear them (a radio, jukebox, record player, or a bar, club or gig\u2019s own music). The rest of the time Spotify is paused instead of scoring the scene. Ambience carries on.</p>` : '';
         return `<div class="mw-music-extra${x.under ? ' is-under' : ''}"><p class="mw-music-label">${esc(x.label)}${extraOn(x.id, m) ? ' <span class="mw-music-lit">\u00b7 on here</span>' : ''}</p><p class="mw-fine">${esc(x.note)}</p>
             <div class="mw-mchips">${MODE_LABELS.map(([v, l]) => chip(`data-music="extra" data-k="${x.id}" data-v="${v}"`, mode === v, l)).join('')}</div>${some}${level}${venues}</div>`;
     }
+// 2.3.6: the character's in-story playlist, picked from the lit playlists (one tap links, a second tap unlinks).
+function dgCard(m, me) {
+    if (!me) return '';
+    const cur = dgPlaylistOf(m), lit = Object.entries(m.playlists).filter(([id, p]) => p.on || id === cur).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    return `<p class="mw-music-label">${esc(me)}\u2019s in-story playlist</p>${lit.length ? `<div class="mw-mchips">${lit.map(([id, p]) => chip(`data-music="dgpl" data-id="${esc(id)}"`, id === cur, `${id === cur ? '\u2713' : '+'} ${p.name}`)).join('')}</div>` : '<p class="mw-music-note">Light a playlist under Playlists first, then tap it here.</p>'}
+        <p class="mw-fine">${cur ? `The radio, jukebox, record players and venues in ${esc(me)}\u2019s story play from ${esc(m.playlists[cur].name)}, mixed with Spotify search as the Mix above says, and it never plays as mood music. When the story music ends, the usual music comes back (or, with In-story music only, it stays quiet until the next song in the story). Tap it again to unlink it.` : `Tap a lit playlist to make it what ${esc(me)}\u2019s world plays: only its songs for radios, jukeboxes and venues, never as mood music.`}</p>`;
+}
+// 2.3.7 Music taste: genres and favourite artists for the character and for you, in two boxes each.
+// 2.3.8: the kinds of place, grouped under what they belong to.
+const HEARD_GROUPS = [['club', 'Kinds of club'], ['cocktail', 'Kinds of bar'], ['jazz', 'Jazz, blues and folk'], ['party', 'Kinds of party'], ['gig', 'Kinds of show'], ['radio', 'Radio stations'], ['jukebox', 'Jukebox']];
+function tasteCard(m) {
+    const one = who => { const name = followName(who), t = tasteOf(who, m);
+        return `<p class="mw-music-label">${esc(name)}</p>
+        <label class="mw-music-note">Genres ${who === 'user' ? 'you like' : 'they like'}<input type="text" data-music-field="taste" data-who="${who}" data-k="g" value="${esc((t.g ?? []).join(', '))}" placeholder="soul, doo-wop, surf rock" autocapitalize="off"></label>
+        <label class="mw-music-note">Favourite artists<input type="text" data-music-field="taste" data-who="${who}" data-k="a" value="${esc((t.a ?? []).join(', '))}" placeholder="Separate with commas" autocapitalize="words"></label>`; };
+    const n = ['char', 'user'].filter(w => { const t = tasteOf(w, m); return (t.g ?? []).length || (t.a ?? []).length; }).length;
+    const body = `${one('char')}${one('user')}
+        <p class="mw-fine">Taste only counts when that person puts the music on in the story: their radio, record player, car stereo, speaker, headphones or a jukebox. If both of you do, both tastes count. It never touches mood music, venues, gigs, karaoke or a DJ.</p>
+        <p class="mw-fine">It moves songs up, it never takes over. Your songs they like go first (a song you tagged only when it suits the scene). From Spotify it adds their favourite artists\u2019 better known songs, from the story\u2019s era, mixed in as your Mix setting says. A song the story names still plays first.</p>`;
+    return drawer('taste', '\u266b', 'Music taste', n ? `${n} of 2 filled in` : 'What they and you like to listen to', body, ui.musicOpen?.taste);
+}
 function extrasCard(m) {
     const row = x => extraRow(m, x);
     const lit = EXTRAS.filter(x => x.id !== 'amb' && extraOn(x.id, m)).map(x => x.label.toLowerCase());
@@ -289,7 +311,7 @@ export function musicView() {
     const m = music();
     if (!signedIn(m)) return `<div class="mw-music">${setupCard(m)}${ambienceLine(m)}<div class="mw-music-drawers">${sheetCard(m)}</div></div>`;
     const t = tones(), lead = m.follow === 'user' ? t.user : t.char;
-    return `<div class="mw-music">${nowCard(m, lead)}${ambienceLine(m)}${followCard(m, t)}<div class="mw-music-drawers">${playlistCard(m)}${songsCard(m)}${countsCard(m)}${sheetCard(m)}${extrasCard(m)}${settingsCard(m)}</div></div>`;
+    return `<div class="mw-music">${nowCard(m, lead)}${ambienceLine(m)}${followCard(m, t)}<div class="mw-music-drawers">${playlistCard(m)}${songsCard(m)}${countsCard(m)}${sheetCard(m)}${tasteCard(m)}${extrasCard(m)}${settingsCard(m)}</div></div>`;
 }
 
 // ---- Taps ----
@@ -333,6 +355,7 @@ export async function musicClick(e, redraw) {
     else if (a === 'venues') toggleVenues();
     else if (a === 'storyonly') toggleStoryOnly();
     else if (a === 'mix') setMix(el.dataset.v);
+    else if (a === 'dgpl') setDgPlaylist(el.dataset.id);
     else if (a === 'sound') redraw();
     else if (a === 'playit') { await playChosen(el.dataset.uri); redraw(); }
     else if (a === 'seekbar') { const r = el.querySelector('.mw-music-track').getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); await seekTo(f * (mus.now?.ms ?? 0)); redraw(); }
@@ -361,6 +384,7 @@ export async function musicChange(e, redraw) {
     else if (f === 'peak') { setTag(el.dataset.uri, 'pk', el.value); redraw(); }
     else if (f === 'year') { setTag(el.dataset.uri, 'yr', el.value); redraw(); }
     else if (f === 'kind') { forceMode(el.value || ''); redraw(); }
+    else if (f === 'taste') setTaste(el.dataset.who, el.dataset.k, el.value);
     else if (f === 'search') { ui.musicSearch = el.value; redraw(); }
     else if (f === 'plsearch') { ui.musicPlSearch = el.value; redraw(); }
     return true;

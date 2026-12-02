@@ -1,3 +1,4 @@
+import { VENUE_KINDS } from './venue-kinds.js';
 // Music: the words the song sheet and the Music tab use, and how a scene's Moment is worked out.
 // Nothing here is sent to Claude. engine/music.js reads these to score songs; app/music.js plays them.
 //
@@ -90,6 +91,8 @@ export const ROMANCE_MOODS = ['romantic', 'lovesick', 'devoted', 'devotion_quiet
 export const HEARD_IN = [
     { id: 'gig', label: 'Gig / punk show' }, { id: 'club', label: 'Club / rave' }, { id: 'party', label: 'House party' }, { id: 'cocktail', label: 'Bar' },
     { id: 'jazz', label: 'Jazz club' }, { id: 'dance', label: 'Dance / ballroom' }, { id: 'car', label: 'Car stereo' }, { id: 'radio', label: 'Radio / record player' },
+    // 2.3.8: the kinds of each (a goth club, an oldies station), in data/catalogue/venue-kinds.js.
+    ...VENUE_KINDS.map(k => ({ id: k.id, label: k.heard, of: k.of })),
 ];
 // What the story's own words can switch on (engine/scene-words.js): word list \u2192 Moment.
 export const WORD_MOMENTS = { violence: 'violence', hunted: 'hunted', grief: 'grief', sleep: 'sleep', party: 'party', driving: 'driving', sweet: 'sweet_moment', confess: 'love_confession', flirt: 'flirting',

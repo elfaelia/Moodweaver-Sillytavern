@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.8
+
+- Kinds of place: 46 kinds in data/catalogue/venue-kinds.js. Clubs (goth club or hangout, techno, rave, disco, go-go and mod clubs, psychedelic happening, gay bar and drag shows, hip hop, Latin, indie night, emo night, strip club and burlesque), bars (dive bar, pub, hotel lounge, tiki bar, karaoke, coffeehouse and folk club, blues bar), parties (frat party, beach party, dinner party, goth party), shows (metal, punk, orchestra and opera, arena rock, pop concert, bar band, festival, church choir), radio stations (oldies, top 40, rock, college, country, jazz, classical, soul, hip hop, dance, easy listening, pirate radio, Spanish), and a diner jukebox. The story's words pick the kind; Claude is told what's playing (a radio tuned to the oldies station). At a kind, songs you tagged Heard in for it come first, then songs whose Sound fits; a song whose Sound clashes never plays there (no pop at a goth club), and a song with no Sound plays there only if tagged for it. Spotify search looks for the kind's own genres in the story's era. Favourite-artist searches step aside at a kind; liked songs of yours that fit still go first.
+- Heard in (sheet column and tag editor) has every kind, grouped.
+- Fixed: "switches the radio on" and "turns the radio to the oldies station" read as switching it off. Tuning a radio or dial to a station now turns it on.
+
+## 2.3.7
+
+- Music taste: a new Music taste drawer on the Music tab, with genres and favourite artists for the character and for you. Taste only counts when that person puts the music on in the story (their radio, record player, car stereo, speaker, headphones or a jukebox; both tastes when you both do), never for mood music, venues, gigs, karaoke or a DJ. It only moves songs up: your songs they like go first (a tagged song only when it suits the scene), and from Spotify it adds two favourite artists' better known songs (popularity 35+) and one liked genre, all from the story's era, mixed by your Mix setting. Works with the in-story playlist.
+
+## 2.3.6
+
+- In-story playlist: under Music › Extras › In-story radio, tap a lit playlist to make it the character's in-story playlist. Radios, jukeboxes, record players and venues in their story play only from it (a song whose Year is after the story's era sits out while 3 or more others fit; songs with no Year always count), mixed with Spotify search by the Mix setting (Half and half works). It never plays as mood music. When the story music ends the usual music comes back; with In-story music only on, it stays quiet until the next song in the story. A song the story names is still found first, from this playlist, your other songs or Spotify search. No song sheet needed: tags only help it pick. The sheet's Heard in column puts a song first in that kind of place, and Year keeps it to the right era. The Playlists list marks it "in-story for" the character.
+
 ## 2.3.5
 
 - Cleaner writing: new row "No waiting endings" (Story tab, under No punchline endings). The reply ends on someone's own last move or line, or right on the question put to the player's character, never on a beat of them waiting, watching or listening for the answer.

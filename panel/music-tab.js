@@ -1,6 +1,6 @@
 // The \u266b Music tab: sign in to Spotify, what's playing and why, your playlists, the song sheet and song tags.
 // Everything is a tap: chips and big buttons, no sliders or dragging.
-import { setTaste, tasteOf, dgPlaylistOf, setDgPlaylist, setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
+import { tasteOf, dgPlaylistOf, setDgPlaylist, setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
 import { BED_LABELS, needsTap } from '../app/ambience.js';
 import { canEdit, canReturn, prepareSignIn, redirectFor, signedIn } from '../app/spotify.js';
 import { ctx, ui } from '../app/state.js';
@@ -276,19 +276,17 @@ function dgCard(m, me) {
     return `<p class="mw-music-label">${esc(me)}\u2019s in-story playlist</p>${lit.length ? `<div class="mw-mchips">${lit.map(([id, p]) => chip(`data-music="dgpl" data-id="${esc(id)}"`, id === cur, `${id === cur ? '\u2713' : '+'} ${p.name}`)).join('')}</div>` : '<p class="mw-music-note">Light a playlist under Playlists first, then tap it here.</p>'}
         <p class="mw-fine">${cur ? `The radio, jukebox, record players and venues in ${esc(me)}\u2019s story play from ${esc(m.playlists[cur].name)}, mixed with Spotify search as the Mix above says, and it never plays as mood music. When the story music ends, the usual music comes back (or, with In-story music only, it stays quiet until the next song in the story). Tap it again to unlink it.` : `Tap a lit playlist to make it what ${esc(me)}\u2019s world plays: only its songs for radios, jukeboxes and venues, never as mood music.`}</p>`;
 }
-// 2.3.7 Music taste: genres and favourite artists for the character and for you, in two boxes each.
 // 2.3.8: the kinds of place, grouped under what they belong to.
 const HEARD_GROUPS = [['club', 'Kinds of club'], ['cocktail', 'Kinds of bar'], ['jazz', 'Jazz, blues and folk'], ['party', 'Kinds of party'], ['gig', 'Kinds of show'], ['radio', 'Radio stations'], ['jukebox', 'Jukebox']];
+// Music taste: read from each profile's Favourites (music, artists), edited on Info \u203a Profile.
 function tasteCard(m) {
-    const one = who => { const name = followName(who), t = tasteOf(who, m);
-        return `<p class="mw-music-label">${esc(name)}</p>
-        <label class="mw-music-note">Genres ${who === 'user' ? 'you like' : 'they like'}<input type="text" data-music-field="taste" data-who="${who}" data-k="g" value="${esc((t.g ?? []).join(', '))}" placeholder="soul, doo-wop, surf rock" autocapitalize="off"></label>
-        <label class="mw-music-note">Favourite artists<input type="text" data-music-field="taste" data-who="${who}" data-k="a" value="${esc((t.a ?? []).join(', '))}" placeholder="Separate with commas" autocapitalize="words"></label>`; };
-    const n = ['char', 'user'].filter(w => { const t = tasteOf(w, m); return (t.g ?? []).length || (t.a ?? []).length; }).length;
+    const one = who => { const t = tasteOf(who, m), name = followName(who);
+        return `<p class="mw-music-label">${esc(name)}</p><p class="mw-music-note">${t.g.length || t.a.length ? esc([t.g.join(', '), t.a.join(', ')].filter(Boolean).join(' \u00b7 ')) : 'Nothing yet'}</p>`; };
+    const n = ['char', 'user'].filter(w => { const t = tasteOf(w, m); return t.g.length || t.a.length; }).length;
     const body = `${one('char')}${one('user')}
-        <p class="mw-fine">Taste only counts when that person puts the music on in the story: their radio, record player, car stereo, speaker, headphones or a jukebox. If both of you do, both tastes count. It never touches mood music, venues, gigs, karaoke or a DJ.</p>
-        <p class="mw-fine">It moves songs up, it never takes over. Your songs they like go first (a song you tagged only when it suits the scene). From Spotify it adds their favourite artists\u2019 better known songs, from the story\u2019s era, mixed in as your Mix setting says. A song the story names still plays first.</p>`;
-    return drawer('taste', '\u266b', 'Music taste', n ? `${n} of 2 filled in` : 'What they and you like to listen to', body, ui.musicOpen?.taste);
+        <p class="mw-fine">Set these on each person\u2019s Info \u203a Profile \u203a Favourites (Music and Artists). Claude hears them when music comes up in the story.</p>
+        <p class="mw-fine">The music uses them two ways. When that person puts the music on in the story (their radio, record player, car stereo, speaker, headphones or a jukebox), their taste leads: your songs they like first, plus their favourite artists\u2019 better known songs from Spotify, in the story\u2019s era. In the mood music, songs they like get a small lift among the songs that already fit the scene. They still hear plenty of other music, and venues, gigs and DJs play what the place plays.</p>`;
+    return drawer('taste', '\u266b', 'Music taste', n ? `${n} of 2 filled in` : 'Set on each profile\u2019s Favourites', body, ui.musicOpen?.taste);
 }
 function extrasCard(m) {
     const row = x => extraRow(m, x);
@@ -384,7 +382,6 @@ export async function musicChange(e, redraw) {
     else if (f === 'peak') { setTag(el.dataset.uri, 'pk', el.value); redraw(); }
     else if (f === 'year') { setTag(el.dataset.uri, 'yr', el.value); redraw(); }
     else if (f === 'kind') { forceMode(el.value || ''); redraw(); }
-    else if (f === 'taste') setTaste(el.dataset.who, el.dataset.k, el.value);
     else if (f === 'search') { ui.musicSearch = el.value; redraw(); }
     else if (f === 'plsearch') { ui.musicPlSearch = el.value; redraw(); }
     return true;

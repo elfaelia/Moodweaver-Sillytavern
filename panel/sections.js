@@ -16,6 +16,8 @@ import { DIALS, stepOf } from '../engine/dials.js';
 import { BY_ID, CATEGORIES, MERGED_SEARCH_NAMES, MOODS, RECIPES, STORY_RECIPES, isAuthor, sectionOf } from '../data/catalogue.js';
 import { KNOWLEDGE_MODES, activeMoods, cleanScope, knowledgeEntry } from '../engine/state.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
+import { secretList } from '../engine/secrets.js';
+import { typePairsAll } from '../engine/typepairs.js';
 import { level } from '../engine/strength.js';
 import { MOOD_PACE } from '../engine/moodpace.js';
 import { courseNote, fmtTokens, inventoryView, row, tagLabel, turnRow } from './rows.js';
@@ -134,17 +136,32 @@ const sectionCount = (s, kind) => kind === 'turn' ? Object.values(s.prefs ?? {})
 function typesBlock(state, ch) {
     const types = activePersonalities(state);
     return `<details class="mw-types" data-types><summary><span class="mw-category-icon">\u25c8</span><span>Personality type</span><small>${types.length ? types.map(p => p.system === 'enneagram' ? `${p.type}${p.wing ? `w${p.wing}` : ''}` : p.type).join(' \u00b7 ') : 'none'}</small></summary>
-        ${personalityView({ state, isPlayer: ui.who === 'user', focus: ch.name, knowledge: getKnowledge(ch) })}</details>`;
+        ${personalityView({ state, isPlayer: ui.who === 'user', focus: ch.name, knowledge: getKnowledge(ch) })}${typePairsBlock(ch)}</details>`;
+}
+// 2.4.0: how their two types get on, always visible here once both have a type (the line itself goes to the story
+// about one reply in three, or when the scene touches it).
+function typePairsBlock(ch) {
+    const mine = getState(ch), yours = getUserState(); if (!mine?.enabled || !yours?.enabled) return '';
+    const n = shortName(ch.name), u = shortName(playerName()), pairs = typePairsAll(mine, yours, { n, u });
+    if (!pairs.length) return `<p class="mw-fine">Once ${esc(n)} and ${esc(u)} both have a Myers-Briggs or Enneagram type, how the two types get on shows here.</p>`;
+    const on = settings().typeFit !== false;
+    return `<div class="mw-type-pairs"><span class="mw-profile-sub">${esc(n)} and ${esc(u)} together <small>${on ? 'sent about one reply in three, or when the scene touches it' : 'off in Settings \u203a Type combos'}</small></span>
+        ${pairs.map(p => `<p><b>${esc(p.tag)}</b> ${esc(p.text.charAt(0).toUpperCase() + p.text.slice(1))}.</p>`).join('')}</div>`;
 }
 // Turn-ons and turn-offs that are in play because of who the other one is (engine/turns.js), shown
 // under the chips: \u2661 the other shows a turn-on, \u2715 a turn-off, \u2713 the opposite of a turn-off.
 function signsBlock(ch) {
     if (!['char', 'user'].includes(ui.who)) return '';
-    const map = chatSigns(ch)[ui.who], other = ui.who === 'char' ? playerName() : ch.name;
-    if (!map.size) return '';
+    const signs = chatSigns(ch), map = signs[ui.who], other = ui.who === 'char' ? playerName() : ch.name;
+    // 2.4.0: an older/younger turn-on can't light until both ages are known, so say which one is missing.
+    const prefs = (ui.who === 'char' ? getState(ch) : getUserState())?.prefs ?? {};
+    const ageTurn = Object.keys(prefs).some(id => prefs[id] > 0 && /^(older|younger)_/.test(id));
+    const missing = ageTurn ? [['char', ch.name], ['user', playerName()]].filter(([k]) => !signs.ages?.[k]).map(([, nm]) => shortName(nm)) : [];
+    const ageNote = missing.length ? `<small class="mw-hint">Older/younger turn-ons light once ${esc(missing.join(' and '))} ${missing.length > 1 ? 'have' : 'has'} an age (the Age box on the profile, or an age written in the card).</small>` : '';
+    if (!map.size) return ageNote ? `<div class="mw-sparks mw-signs">${ageNote}</div>` : '';
     // Each chip says why, since a phone has no hover: "\u2661 Brattiness bratty", "\u2713 Prudishness opposite: slutty".
     const chip = ([id, x]) => `<span class="mw-spark mw-sign ${x.is.length && x.v < 0 ? 'is-off' : ''}">${x.is.length ? x.v > 0 ? '\u2661' : '\u2715' : '\u2713'} ${esc(TURN_BY_ID[id].label)} <b>${esc(x.is.length ? x.is.join(', ') : `opposite: ${x.not.join(', ')}`)}</b></span>`;
-    return `<div class="mw-sparks mw-signs"><small>In play from ${esc(shortName(other))}</small>${[...map].map(chip).join('')}</div>`;
+    return `<div class="mw-sparks mw-signs"><small>In play from ${esc(shortName(other))}</small>${[...map].map(chip).join('')}${ageNote}</div>`;
 }
 // ---- Facts: the profile, what's going on with their body right now, who they are, what they carry ----
 const NOW_CATEGORIES = new Set(['body', 'bedroom', 'substances']);
@@ -167,7 +184,7 @@ function profileCard(state, ch) {
         ${genderRow(ch)}
         ${sizeRow(state, ch)}
         <div class="mw-profile-favs"><span class="mw-profile-sub">Favourites <small>sent when the scene comes near them</small></span>
-            <div class="mw-profile-grid">${FAVS.map(([k, label, hint]) => `<label class="mw-pf"><span>${esc(label.replace('Favourite ', ''))}</span><input type="text" data-fav="${k}" maxlength="60" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(state.favs?.[k] ?? '')}"></label>`).join('')}</div></div>
+            <div class="mw-profile-grid">${FAVS.map(([k, label, hint]) => `<label class="mw-pf${k === 'music' || k === 'artists' ? ' mw-pf-wide' : ''}"><span>${esc(label.replace('Favourite ', ''))}</span><input type="text" data-fav="${k}" maxlength="${k === 'music' || k === 'artists' ? 160 : 60}" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(state.favs?.[k] ?? '')}"></label>`).join('')}</div></div>
         <div class="mw-profile-voice"><span class="mw-profile-sub">Their words <small>sent every reply</small></span>
             <label class="mw-pf mw-pf-wide"><span>Pet names for ${esc(vs[1])}</span><textarea data-words="petNames" rows="2" maxlength="400" placeholder="doll, little lamb, sweetheart">${esc(state.petNames ?? '')}</textarea></label>
             <label class="mw-pf mw-pf-wide"><span>Catchphrases <small>one per line</small></span><textarea data-words="sayings" rows="3" maxlength="400" placeholder="Now, now.&#10;You'll do as you're told, won't you?">${esc(state.sayings ?? '')}</textarea></label>
@@ -227,15 +244,27 @@ function crimeBlock(state, ch) {
             <button type="button" class="mw-chip-btn mw-crime-add-btn" data-action="crime-add">Add this crime</button>
         </details></details>`;
 }
-const SECRET_CHIPS = [['hidden', 'Hidden'], ['suspected', 'Suspected'], ['known', 'Known'], ['out', 'Out']];
+// 2.4.0: one box per secret with \uff0b for another, a dropdown for whether the other one knows, and a fold for who else
+// knows it (cast members, or any name typed in). Whoever's in the scene and isn't listed is who it's kept from.
+const SECRET_PICKS = [['hidden', 'No'], ['suspected', 'Suspects'], ['known', 'Knows'], ['out', 'Everyone']];
 function secretBlock(state, ch, other) {
     if (!['char', 'user'].includes(ui.who) || settings().secrets === false) return '';
-    const sec = secretsNow(ch, effectiveChat(ctx().chat ?? [])), list = sec ? ui.who === 'char' ? sec.mine : sec.yours : [];
-    const rows = list.map(x => `<div class="mw-secret"><p>${esc(x.text)}${x.by === 'story' ? ' <small>moved by the story</small>' : ''}</p>
-        <div class="mw-secret-chips" role="group" aria-label="Where it stands">${SECRET_CHIPS.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-secret-set="${x.key}" data-secret-state="${k}" aria-pressed="${x.state === k || (k === 'known' && x.state === 'used')}">${label}${k === 'known' && x.state === 'used' ? ' \u00b7 used' : ''}</button>`).join('')}</div></div>`).join('');
-    return `<div class="mw-profile-voice mw-secrets"><span class="mw-profile-sub">Secrets <small>known means ${esc(other)} found out: a hook over them</small></span>
-        <label class="mw-pf mw-pf-wide"><span>One secret a line</span><textarea data-secrets rows="3" maxlength="600" placeholder="Having an affair with his secretary&#10;Owes money to the wrong people">${esc(state.secrets ?? '')}</textarea></label>
-        ${rows}</div>`;
+    const sec = secretsNow(ch, effectiveChat(ctx().chat ?? [])), list = (sec ? ui.who === 'char' ? sec.mine : sec.yours : null) ?? secretList(state).map(x => ({ ...x, state: 'hidden', by: '', knows: state.secretWho?.[x.key] ?? [] }));
+    const cast = getCast(ch).map(p => p.name).filter(Boolean), them = shortName(other);
+    const row = (x, i) => {
+        const names = [...new Set([...cast, ...x.knows])];
+        const whoChips = names.map(nm => `<button type="button" class="mw-chip-btn" data-secret-who="${x.key}" data-secret-name="${esc(nm)}" aria-pressed="${x.knows.includes(nm)}">${esc(nm)}</button>`).join('');
+        return `<div class="mw-secret">
+            <div class="mw-secret-top"><textarea data-secret-line="${i}" rows="2" maxlength="160" aria-label="Secret ${i + 1}">${esc(x.text)}</textarea><button type="button" class="mw-fam-del" data-secret-del="${i}" aria-label="Remove this secret">\u2715</button></div>
+            <label class="mw-secret-pick"><span>Does ${esc(them)} know?</span><select data-secret-pick="${x.key}">${SECRET_PICKS.map(([k, label]) => `<option value="${k}"${x.state === k || (k === 'known' && x.state === 'used') ? ' selected' : ''}>${label}${k === 'known' && x.state === 'used' ? ' (used)' : ''}</option>`).join('')}</select>${x.by === 'story' ? '<small>moved by the story</small>' : ''}</label>
+            <details class="mw-secret-who"><summary>Who else knows <b>${x.knows.length ? esc(x.knows.join(', ')) : 'nobody'}</b></summary>
+                <div class="mw-secret-chips" role="group" aria-label="Who else knows">${whoChips}</div>
+                <input type="text" data-secret-who-new="${x.key}" maxlength="40" enterkeyhint="done" placeholder="Add someone by name" aria-label="Add someone who knows"></details>
+        </div>`;
+    };
+    const draft = ui.secretDraft || !list.length ? `<div class="mw-secret"><div class="mw-secret-top"><textarea data-secret-line="new" rows="2" maxlength="160" placeholder="${list.length ? 'Another secret' : 'Having an affair with his secretary'}" aria-label="New secret"></textarea></div></div>` : '';
+    return `<div class="mw-profile-voice mw-secrets"><span class="mw-profile-sub">Secrets <small>${esc(them)} knowing gives them a hook; anyone in the scene who isn\u2019t listed is who it\u2019s kept from</small></span>
+        ${list.map(row).join('')}${draft}${list.length && list.length < 6 && !ui.secretDraft ? '<button type="button" class="mw-fam-add" data-action="secret-add">\uff0b Add a secret</button>' : ''}</div>`;
 }
 // How they've come to feel about the people the story keeps bringing up (1.79, engine/opinions.js). Tap someone to
 // correct it (2.0.26): pick the real feeling, Not at all to drop them, or Story decides to hand it back.

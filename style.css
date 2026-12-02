@@ -1504,3 +1504,21 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-dyn-fits button{min-height:44px;max-width:100%;padding:8px 14px;border-radius:999px;border:1px solid var(--mw-hair-2);background:#0b0a1d8c;color:var(--mw-text);font-size:14px;font-weight:600;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mw-panel .mw-dyn-fits button:active{border-color:var(--mw-gold);background:#e2c17f1f}
 .mw-panel .mw-dyn-side .mw-dyn-fits button{min-height:40px;font-size:13px;padding:6px 11px}
+/* 2.4.0: secrets, one box each */
+.mw-secret-top{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;align-items:start}
+.mw-secret-top textarea{width:100%;min-height:48px;box-sizing:border-box}
+.mw-secret-top:only-child textarea,.mw-secret-top textarea:only-child{grid-column:1/-1}
+.mw-panel .mw-secret-top .mw-fam-del{min-height:48px}
+.mw-secret-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.mw-secret-pick span{flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+.mw-secret-pick select{flex:1 1 140px;min-height:44px;font-size:16px;border-radius:10px}
+.mw-secret-pick small{flex-basis:100%;opacity:.6}
+.mw-secret-who{margin-top:6px}
+.mw-secret-who summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;overflow-wrap:anywhere}
+.mw-secret-who summary b{font-weight:600;min-width:0}
+.mw-secret-who input{width:100%;min-height:44px;margin-top:6px;font-size:16px;box-sizing:border-box}
+.mw-panel .mw-secret-who .mw-secret-chips .mw-chip-btn{flex:0 1 auto;min-height:44px}
+.mw-type-pairs{margin-top:10px;padding:10px;border-radius:12px;background:#00000026}.mw-type-pairs p{margin:6px 0 0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}.mw-type-pairs b{margin-right:4px}
+/* 2.4.0: a row of pills never runs off the screen; on a narrow phone the last ones drop to a second line */
+.mw-pills{flex-wrap:wrap;max-width:100%;border-radius:18px}
+.mw-secret-pick>.mw-pills{flex-basis:100%}

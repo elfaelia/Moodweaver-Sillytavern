@@ -150,7 +150,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
             ...stressLines(stressNow(ch, history), n), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
-            ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene }) : []),
+            ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, pressure: settings().crimePressure, st: state }) : [])].filter(Boolean);
         const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '' } }),

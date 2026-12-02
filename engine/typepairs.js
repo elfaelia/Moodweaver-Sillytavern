@@ -99,3 +99,11 @@ export function typePairLine(mine, theirs, names, { seed = 0, text = '', romance
     const l = usable[Math.floor(seed / every) % usable.length];
     return `How their types get on${romance >= 41 ? ' as lovers' : romance <= 0 ? ' as friends' : ''} (${l.tag}, a lens, not a rule): ${l.text}.`;
 }
+// Every pairing that applies right now, for the panel (2.4.0): [{ tag, text }], one per system set on both sides.
+export function typePairsAll(mine, theirs, names) {
+    const a = activePersonalities(mine), b = activePersonalities(theirs), nm = { a: names.n, b: names.u };
+    const pa = a.find(p => p.system === 'personality'), pb = b.find(p => p.system === 'personality');
+    const ea = a.find(p => p.system === 'enneagram'), eb = b.find(p => p.system === 'enneagram');
+    return [pa && pb && { tag: `${pa.type} and ${pb.type}`, text: mbtiLine(pa.type, pb.type, nm, 0) },
+        ea && eb && { tag: `${enneagramName(ea)} and ${enneagramName(eb)}`, text: enneaLine(ea.type, eb.type, nm) }].filter(x => x && x.text);
+}

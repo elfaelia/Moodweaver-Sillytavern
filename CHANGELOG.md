@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.4.0
+
+- Secrets have one box each, with ＋ Add a secret for another (up to six) and ✕ to remove one. Under each: Does (the other one) know? (No, Suspects, Knows, Everyone), and a fold for Who else knows, where you tap cast members or type any name. Changing a secret's wording keeps where it stands and who knows.
+- Secrets work with other people too. Claude hears who else knows; when someone who knows is in the scene, a hidden secret is close to the surface; and anyone in the scene who isn't listed is who it's kept from ("It's kept from Ruth and Tom").
+- Older/younger turn-ons (likes younger women and so on) need both ages. If the profile's Age box is empty, an age written in the card or persona ("a 38-year-old", "aged 24", "Age: 24") now counts, and the Turn-ons tab says whose age is missing when one of these can't light.
+- Personality type combos: the Personality type fold (Mind) now shows how your two types get on whenever both have a Myers-Briggs or Enneagram type, not only on the replies it's sent (about one in three).
+- A row of pill choices never runs off the side of the screen now; on a narrow phone the last ones drop to a second line.
+
+## 2.3.10
+
+- Your "diegetic shutterbug" playlist is built in (865 songs). The 449 songs that were new were each looked up (what the lyrics are about, how that exact recording sounds, and any film, TV, game or TikTok use) and tagged with moods, moments, energy, lyric cues and cue words. Every song has Heard in places now, so the music knows where it could really be playing: clubs (goth, emo and indie nights, pop clubs, hip hop, raves, strip clubs), gigs and shows (punk, metal, small rock gigs, arenas, festivals, bar bands, talent shows), bars (dive bars, pubs, cocktail lounges, jazz bars, karaoke), cafés, shops, restaurants, gyms, skate parks, buskers, open mics, house and frat parties, school dances, beach bonfires, church, jukeboxes, every kind of radio station, car stereos, and someone's own phone or headphones.
+- The 416 songs that were already built in (from Spider. Eye. Lamb. and SOLAD) kept their tags and gained Heard in places, sharper genres and a year, and now also belong to diegetic shutterbug.
+- Each song's note says who would have it on their own playlist (goth girl, skater, raver, hip hop head and so on).
+
+## 2.3.9
+
+- Fixed: a jazz bar played Butthole Surfers. "The band plays" was read as a rock gig, even with the jazz bar named a message earlier; a band now belongs to the place the story already put them in. Jazz bars, ballrooms, bars, clubs and parties also hold back songs whose Sound clashes with them (noise rock in a jazz bar), and an in-story playlist at a venue plays only what fits the place (the rest is Spotify search).
+- A song the band or singer names is caught in more wordings ("eases into", "a soft rendition of", "covers", "strikes up") and found on Spotify even when it isn't yours, then the place's music carries on.
+- Music taste now lives on each profile (Info › Profile › Favourites: Music and Artists). Claude hears it when music comes up in the story. The music uses it when that person puts music on, and gives liked songs a small lift in the mood music among songs that already fit. The Music tab's Music taste drawer shows what's set.
+- 9 more kinds of place: café, shop or mall, restaurant, gym, skate park or roller rink, pop club or VIP night, talent show, busker, and their own playlist (phone, earbuds, headphones, bedroom stereo). Jukebox is its own Heard in tag.
+- 92 new dynamics across all 13 sections (dark romance, toxic, drama, killers and the people around them), checked against the catalogue for duplicates, including 8 where you are the shy one (Shy around them, Tongue-tied in love, Shy in bed, Shy before authority, Shy strangers, Shy patient, Shy in company, Shy after the kiss).
+- The Intimacy tab (bed roles, sexual nature, attraction, psychosexual) was sent every reply; it now goes only in intimate moments (a private or sexual scene, or someone aroused).
+- Out in public (a bar, a club, a restaurant, a street, or a place fact like Jazz club), arousal alone no longer counts as an intimate moment: the Intimacy tab and the lit turn-ons' heat stay home, Claude is told desire stays under the surface until they're somewhere private, and desire feelings build at half speed there unless the scene turns plainly sexual. Lit turn-ons still show as what someone likes in a person.
+- Fixed: Fist fighting lit when someone banged a fist on a table or rubbed her knuckles. It now needs an actual fight (a punch, a swing, squaring up, fists flying, split knuckles), not any fist, knuckle, hit or jaw.
+
 ## 2.3.8
 
 - Kinds of place: 46 kinds in data/catalogue/venue-kinds.js. Clubs (goth club or hangout, techno, rave, disco, go-go and mod clubs, psychedelic happening, gay bar and drag shows, hip hop, Latin, indie night, emo night, strip club and burlesque), bars (dive bar, pub, hotel lounge, tiki bar, karaoke, coffeehouse and folk club, blues bar), parties (frat party, beach party, dinner party, goth party), shows (metal, punk, orchestra and opera, arena rock, pop concert, bar band, festival, church choir), radio stations (oldies, top 40, rock, college, country, jazz, classical, soul, hip hop, dance, easy listening, pirate radio, Spanish), and a diner jukebox. The story's words pick the kind; Claude is told what's playing (a radio tuned to the oldies station). At a kind, songs you tagged Heard in for it come first, then songs whose Sound fits; a song whose Sound clashes never plays there (no pop at a goth club), and a song with no Sound plays there only if tagged for it. Spotify search looks for the kind's own genres in the story's era. Favourite-artist searches step aside at a kind; liked songs of yours that fit still go first.

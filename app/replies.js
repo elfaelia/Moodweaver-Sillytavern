@@ -9,7 +9,7 @@ import { knowledgeEntry, listAuto, pruneAuto, trimFeelings } from '../engine/sta
 import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn } from '../engine/board.js';
 import { METERS, cleanBond, computeBond, computeDesire, dynamicLean, paceOf, setMeter, sliderAxes, sparkTarget, storedSteps } from '../engine/bond.js';
 import { LIGHT_DESIRE } from '../data/catalogue/music.js';
-import { sexHappened } from '../engine/scene-words.js';
+import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
 import { clamp, escapeHtml as esc, shortName } from '../engine/util.js';
 import { ROLE_HOMES, fill as fillDynamic } from '../engine/dynamics.js';
@@ -28,7 +28,7 @@ import { guessPronoun, setPronoun } from '../engine/pronouns.js';
 import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
-import { TURN_BY_ID, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
+import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
 import { computeStress, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
@@ -132,7 +132,7 @@ export function crimesNow(ch, chat = liveChat()) {
 export function secretsNow(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return null;
     const steps = secretSteps(ch, chat);
-    return { mine: secretStates(secretList(st), steps, st.secretSet, 'n'), yours: secretStates(secretList(ust), steps, ust?.secretSet, 'u'), now: Math.max(0, (chat?.length ?? 1) - 1) };
+    return { mine: secretStates(secretList(st), steps, st.secretSet, 'n', st.secretWho), yours: secretStates(secretList(ust), steps, ust?.secretSet, 'u', ust?.secretWho), now: Math.max(0, (chat?.length ?? 1) - 1) };
 }
 export function opinionsNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().opinions === false) return [];
@@ -421,8 +421,10 @@ export function chatSigns(ch, bond = bondData(ch)) {
     const st = getState(ch), me = getUserState();
     if (!st || !me) return { char: new Map(), user: new Map() };
     const g = pronounsFor(ch, bond), rel = userRelation(st);
-    return { char: turnSigns({ state: st }, { state: me, he: g.u, ties: yourSide(ch) }),
-        user: turnSigns({ state: me }, { state: st, he: g.n, ties: rel && rel.enabled !== false ? rel.moods ?? {} : {} }) };
+    // Ages from the card and persona when the profile's Age box is empty.
+    const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {}, hisAge = ageInText(`${ch.description ?? ''} ${ch.personality ?? ''}`), yourAge = ageInText(pu.persona_description);
+    return { ages: { char: cleanAge(st.age) || hisAge, user: cleanAge(me.age) || yourAge }, char: turnSigns({ state: st, age: hisAge }, { state: me, he: g.u, age: yourAge, ties: yourSide(ch) }),
+        user: turnSigns({ state: me, age: yourAge }, { state: st, he: g.n, age: hisAge, ties: rel && rel.enabled !== false ? rel.moods ?? {} : {} }) };
 }
 // Your turn-ons the character has picked up on from the story: the hidden line's "noticed" names them. Once
 // makes it a suspicion and twice means he knows (a suspected one becomes known the first time). Read from the
@@ -795,6 +797,10 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
                 const name = x.name.replace(/\s+(?:with|for|about|toward|towards|at|on|by|over)\s+.*$/, ''), id = feelingId(name);
                 if (id && !list.some(y => feelingId(y.name) === id)) list.push({ name, delta: paceDelta(x.delta <= -100 ? x.delta : Math.round(x.delta / 2) || Math.sign(x.delta), pace) });
             }
+            // 2.3.9: out in public (a bar, a club, a street) desire builds at half speed unless the reply is plainly sexual,
+            // so a lit turn-on or a warm look doesn't leave him aroused through a whole evening out.
+            if ((PUBLIC_FACTS.some(id => (st.moods?.[id] ?? 0) > 0) || PUBLIC_WORDS.test(m.mes)) && !EXPLICIT_WORDS.test(m.mes))
+                for (const x of list) if (x.delta > 0 && BY_ID[feelingId(x.name)]?.category === 'desire') x.delta = Math.ceil(x.delta / 2);
             // A reply that's plainly physical (kissing, mouths on skin) with no desire named still warms them a little.
             if (st.moodAuto !== false && !list.some(x => BY_ID[feelingId(x.name)]?.category === 'desire')) for (const [name, delta] of sceneFeelings(m.mes)) list.push({ name, delta: paceDelta(delta, pace) });
             // The scene touching what they're into (Facts \u203a Into) puts them a little in their element, never past strong.

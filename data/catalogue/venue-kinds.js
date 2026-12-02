@@ -260,9 +260,56 @@ export const VENUE_KINDS = [
         fit: ['latin', 'salsa', 'bachata', 'reggaeton', 'cumbia', 'mariachi', 'bolero', 'ranchera', 'tejano', 'latin pop', 'bossa nova'],
         clash: [...HEAVY, 'punk', 'grunge', 'emo', 'goth', 'industrial', 'country'],
         search: ['latin pop', 'bolero', 'salsa', 'cumbia', 'ranchera'] },
+    // ---- 2.3.9: everyday places with music on, a preppy club, street music, and their own playlist ----
+    { id: 'popclub', of: 'club', heard: 'Pop club / VIP night', label: 'the DJ at the club',
+        words: /\b(?:(?:pop|preppy|top 40|mainstream|commercial) (?:club|night)|bottle service|vip (?:section|booth|table|area)|velvet rope|the club line)\b/i,
+        fit: ['pop', 'dance pop', 'electropop', 'edm', 'house', 'r&b', 'hip hop', 'rap', 'reggaeton', 'big room', 'tropical house', 'dance'],
+        clash: [...HEAVY, ...SOFT, ...OLD, 'goth', 'darkwave', 'punk', 'folk', 'country', 'classical', 'emo', 'noise', 'shoegaze', 'grunge'],
+        search: ['dance pop', 'edm', 'electropop', 'house', 'pop rap'] },
+    { id: 'cafe', of: 'cocktail', heard: 'Caf\u00e9 / coffee shop', label: 'the music in the caf\u00e9',
+        words: /\b(?:caf[e\u00e9]s?\b|coffee shop|coffee bar|starbucks|bakery|tea ?room|brunch spot|barista)\b/i,
+        fit: ['indie', 'acoustic', 'folk', 'singer-songwriter', 'jazz', 'bossa nova', 'lo-fi', 'indie pop', 'soul', 'chill', 'bedroom pop', 'dream pop', 'neo soul'],
+        clash: [...HEAVY, ...EDM, 'trap', 'drill', 'industrial', 'noise', 'gabber', 'hardcore'],
+        search: ['indie folk', 'acoustic', 'lo-fi', 'bossa nova', 'indie pop'] },
+    { id: 'shop', of: 'cocktail', heard: 'Shop / mall', label: 'the music in the shop',
+        words: /\b(?:record (?:store|shop)|shopping mall|the mall\b|boutique|thrift (?:store|shop)|department store|supermarket|grocery store|bookstore|book shop|checkout line|fitting rooms?)\b/i,
+        fit: ['pop', 'indie pop', 'dance pop', 'r&b', 'soul', 'disco', 'funk', 'rock', 'indie', 'electropop', 'soft rock'],
+        clash: [...HEAVY, 'noise', 'industrial', 'drone', 'grindcore', 'goth', 'darkwave'],
+        search: ['pop', 'indie pop', 'soft rock', 'disco', 'soul'] },
+    { id: 'restaurant', of: 'cocktail', heard: 'Restaurant', label: 'the music in the restaurant',
+        words: /\b(?:restaurant|bistro|trattoria|steakhouse|sushi bar|brasserie|the waiter|the waitress|maitre d|ma\u00eetre d)\b/i,
+        fit: ['jazz', 'soul', 'bossa nova', 'lounge', 'indie', 'acoustic', 'classical', 'vocal jazz', 'chanson', 'italian', 'easy listening', 'neo soul'],
+        clash: [...HEAVY, ...EDM, ...RAP, 'punk', 'noise', 'industrial', 'goth', 'emo'],
+        search: ['vocal jazz', 'bossa nova', 'soul', 'acoustic', 'lounge'] },
+    { id: 'gym', of: 'cocktail', heard: 'Gym', label: 'the music at the gym',
+        words: /\b(?:the gym\b|at the gym|weight room|treadmill|locker room|boxing gym|workout|bench press|spin class)\b/i,
+        fit: ['edm', 'hip hop', 'rap', 'trap', 'rock', 'metal', 'dance', 'electro', 'workout', 'drum and bass', 'hard rock', 'nu metal', 'phonk'],
+        clash: [...SOFT, ...OLD, 'folk', 'ballad', 'classical', 'lullaby', 'ambient', 'singer-songwriter', 'shoegaze', 'dream pop'],
+        search: ['workout', 'hip hop', 'edm', 'hard rock', 'phonk'] },
+    { id: 'skate', of: 'party', heard: 'Skate park / roller rink', label: 'the music at the skate park',
+        words: /\b(?:skate ?park|skateboard\w*|half-?pipe|roller rink|skating rink|kickflip|ollie)\b/i,
+        fit: ['punk', 'skate punk', 'hip hop', 'rap', 'grunge', 'pop punk', 'alternative', 'indie', 'disco', 'funk', 'garage'],
+        clash: [...SOFT, 'classical', 'doo-wop', 'country', 'opera', 'big band', 'crooner'],
+        search: ['skate punk', 'pop punk', 'hip hop', 'alternative rock', 'grunge'] },
+    { id: 'talent', of: 'gig', heard: 'Talent show / battle of the bands', label: 'the act on stage',
+        words: /\b(?:talent show|battle of the bands|school play|variety show|open stage|recital night)\b/i,
+        fit: ['pop', 'rock', 'soul', 'r&b', 'musical', 'show tunes', 'indie', 'pop punk', 'acoustic', 'singer-songwriter'],
+        clash: ['noise', 'grindcore', 'drone', 'black metal', 'industrial'],
+        search: ['pop', 'pop rock', 'show tunes', 'soul', 'indie rock'] },
+    { id: 'busker', of: 'radio', heard: 'Busker / street music', label: 'a busker in the street',
+        words: /\b(?:busk(?:er|ers|ing)|street musician|guitar case open|plays (?:guitar|violin|sax|saxophone|accordion) on the corner|subway musician)\b/i,
+        fit: ['acoustic', 'folk', 'singer-songwriter', 'blues', 'indie', 'rock', 'soul', 'indie folk', 'jazz'],
+        clash: [...EDM, 'trap', 'industrial', 'metal', 'noise', 'synthpop', 'electropop'],
+        search: ['acoustic covers', 'folk', 'singer-songwriter', 'blues', 'indie folk'] },
+    // Their own music (a phone, earbuds, headphones, a speaker, a bedroom stereo): no clash list, so their taste and
+    // your tags lead and anything can play. Comes last so a named station wins.
+    { id: 'phone', of: 'radio', open: true, heard: 'Their own playlist (phone, earbuds, bedroom)', label: 'their own playlist',
+        words: /\b(?:(?:his|her|their|my|your) (?:phone|playlist|spotify|ipod|walkman|discman)|earbuds?|airpods|headphones|earphones|bluetooth speaker|aux cord|bedroom stereo|mixtape|playlist (?:he|she|they) made)\b/i,
+        fit: [], clash: [], search: ['indie', 'pop', 'alternative', 'hip hop', 'rock'] },
+
 ];
 export const KIND_BY_ID = Object.fromEntries(VENUE_KINDS.map(k => [k.id, k]));
 const has = (genres, list) => (genres ?? []).some(g => list.some(x => String(g).toLowerCase().includes(x)));
 export const fitsKind = (genres, kind) => has(genres, kind.fit);
 // A song clashes with a kind when its Sound matches the clash list and nothing in the fit list.
-export const clashesKind = (genres, kind) => has(genres, kind.clash) && !has(genres, kind.fit);
+export const clashesKind = (genres, kind) => !kind.open && has(genres, kind.clash) && !has(genres, kind.fit);

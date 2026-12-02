@@ -33,7 +33,7 @@ import { clearSection, lastMoodRec, tabKind } from './sections.js';
 import { dockHere, dockOf, tabStep, tabsFor } from './header.js';
 import { clearAllPins, clearEverything, pinCounts, pinWords, undoClear } from './settings-sheet.js';
 import { filterSkills } from './skills-tab.js';
-import { cleanSecrets } from '../engine/secrets.js';
+import { cleanSecrets, secretKey, secretList } from '../engine/secrets.js';
 import { cleanCrimeSet, cleanCrimes } from '../engine/crimes.js';
 import { BREAK_MAX, COPE_MAX } from '../engine/stress.js';
 import { settingFor } from '../engine/period.js';
@@ -156,6 +156,18 @@ export async function onPanelChange(e) {
     if (input.dataset.fav) { const k = input.dataset.fav, v = input.value; await changeState(s => { s.favs = cleanFavs({ ...s.favs, [k]: v }); }); return; }
     if (input.hasAttribute('data-crimes')) { const v = input.value; await changeState(s => { s.crimes = cleanCrimes(v); }); return; }
     if (input.hasAttribute('data-secrets')) { const v = input.value; await changeState(s => { s.secrets = cleanSecrets(v); }); return; }
+    // 2.4.0: one box per secret. Editing one moves its state and who-knows to the new wording.
+    if (input.dataset.secretLine) { const i = input.dataset.secretLine, v = input.value.replace(/\s+/g, ' ').trim();
+        if (i === 'new') ui.secretDraft = false;
+        await changeState(s => { const lines = secretList(s).map(x => x.text);
+            if (i === 'new') { if (v) lines.push(v); }
+            else { const old = lines[Number(i)]; if (old == null) return; if (v) lines[Number(i)] = v; else lines.splice(Number(i), 1);
+                const ok = secretKey(old), nk = v ? secretKey(v) : null;
+                for (const f of ['secretSet', 'secretWho']) if (s[f]?.[ok] && ok !== nk) { const m = { ...s[f] }; if (nk) m[nk] = m[ok]; delete m[ok]; s[f] = m; } }
+            s.secrets = cleanSecrets(lines.join('\n')); }); return; }
+    if (input.dataset.secretPick) { const k = input.dataset.secretPick, state = input.value, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state, pos: at } }; }); return; }
+    if (input.dataset.secretWhoNew) { const k = input.dataset.secretWhoNew, v = input.value.replace(/[<>\n]/g, '').trim().slice(0, 40); if (!v) return;
+        await changeState(s => { const list = s.secretWho?.[k] ?? []; if (!list.includes(v)) s.secretWho = { ...(s.secretWho ?? {}), [k]: [...list, v].slice(0, 6) }; }); return; }
     if (input.dataset.famField) { const [i, part] = input.dataset.famField.split(':'), v = input.value;
         await changeState(s => { const list = familyMembers(s); if (!list[i]) return; list[i][part] = v; s.family = familyString(list); }); return; }
     if (input.dataset.words) { const k = input.dataset.words, v = input.value; await changeState(s => { s[k] = cleanWords(v, k === 'speech' ? 1200 : k === 'speechLines' ? 800 : 400); }); return; }
@@ -725,6 +737,10 @@ export async function onPanelClick(e) {
     if (button.dataset.cardPick) { const i = ui.cardRead?.items?.[Number(button.dataset.cardPick)]; if (i) i.on = !i.on; render(); return; }
     if (button.dataset.action === 'card-cancel') { ui.cardRead = null; render(); return; }
     if (button.dataset.action === 'card-apply') { const story = getStoryState(); await changeState(s => applyCard(s, ['user', 'cast'].includes(ui.who) ? null : story)); return; }
+    if (button.dataset.action === 'secret-add') { ui.secretDraft = true; render(); ui.panel.querySelector('[data-secret-line="new"]')?.focus(); return; }
+    if (button.dataset.secretDel) { const i = Number(button.dataset.secretDel); await changeState(s => { const lines = secretList(s).map(x => x.text); lines.splice(i, 1); s.secrets = cleanSecrets(lines.join('\n')); }); return; }
+    if (button.dataset.secretWho) { const k = button.dataset.secretWho, nm = button.dataset.secretName;
+        await changeState(s => { const list = s.secretWho?.[k] ?? [], next = list.includes(nm) ? list.filter(x => x !== nm) : [...list, nm].slice(0, 6); s.secretWho = { ...(s.secretWho ?? {}), [k]: next }; }); return; }
     if (button.dataset.action === 'fam-add' || button.dataset.famDel) { const del = button.dataset.famDel;
         await changeState(s => { const list = familyMembers(s); if (del != null) list.splice(Number(del), 1); else list.push({ role: '', name: '', info: '' }); s.family = familyString(list); });
         if (del == null) ui.panel.querySelector(`[data-fam-field="${familyMembers(viewState()).length - 1}:role"]`)?.focus(); return; }

@@ -180,6 +180,7 @@ const CASES = [
 ];
 // Passages about nothing in particular: they should light at most a couple of skills.
 const PLAIN = [
+    'A man at the next table slams his fist down and laughs. He takes her hand and rubs her knuckles with his thumb.',
     'She looks at him for a long moment, then turns away and stares out of the window. The rain has not stopped all day.',
     '"Are you hungry?" he asks. She shakes her head. He sits on the edge of the bed and waits.',
     'He smiles, slow and small, and says nothing. The clock on the wall ticks. Somewhere downstairs a door closes.',

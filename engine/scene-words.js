@@ -132,6 +132,8 @@ const SONG_RES = [
     // hums "Title" / "Title" comes on / "Title" on the jukebox
     [new RegExp('\\b' + MUSIC_VERB + ' (?:a few bars of |the opening of |the chorus of |a bit of |along to )?' + QUOTED), m => ({ title: m[1] })],
     [new RegExp(QUOTED + ' (?:comes on|came on|starts playing|is playing|was playing|plays|blares|crackles|kicks in|on the (?:radio|jukebox|stereo|speakers))'), m => ({ title: m[1] })],
+    // 2.3.9: eases into "Misty" / a slow rendition of "Autumn Leaves" / covers "Fly Me to the Moon" (a band or singer)
+    [new RegExp('\\b(?:(?:eases?|eased|slides?|slid|drifts?|drifted|swings?|swung|segues?|segued|glides?|glided|moves?|moved|rolls?|rolled|launches|launched|kicks|kicked|breaks|broke|tears|tore) into|(?:a|an|their|his|her) (?:\\w+ ){0,2}(?:rendition|version|cover|arrangement|take) of|covers?|covering|strikes? up|struck up|starts? in on|started in on) (?:a |an |the |some )?(?:\\w+ ){0,2}' + QUOTED), m => ({ title: m[1] })],
     // a cover of Creep / launches into Wonderwall (a live band or a singer)
     [new RegExp('\\b(?:a cover of|covers?|covering|(?:launches|launched|kicks|kicked|tears|tore|breaks|broke) into) (?:the |a )?(' + CAP + ')'), m => ({ title: m[1] })],
     // a Taylor Swift song / some Taylor Swift
@@ -185,3 +187,9 @@ export function radioKind(text) {
     for (const [k, label] of [['karaoke', 'karaoke'], ['busker', 'a busker'], ['street musician', 'a street musician'], ['dj ', 'the DJ'], ['earbud', 'earbuds'], ['airpods', 'earbuds'], ['headphones', 'headphones'], ['aux', 'the car stereo'], ['car stereo', 'the car stereo'], ['bluetooth', 'a speaker'], ['the flip', 'a speaker'], ['jbl', 'a speaker'], ['sonos', 'a speaker'], ['speaker', 'a speaker'], ['boombox', 'a boombox'], ['shuffle', 'a playlist on shuffle'], ['phone', 'a phone'], ['live band', 'a live band'], ['singer', 'a singer'], ['pianist', 'a pianist'], ['guitarist', 'a guitarist'], ['orchestra', 'an orchestra'], ['quartet', 'a band'], ['trio', 'a band'], ['jukebox', 'a jukebox'], ['record player', 'a record player'], ['phonograph', 'a phonograph'], ['gramophone', 'a gramophone'], ['turntable', 'a record player'], ['car radio', 'the car radio'], ['transistor', 'a transistor radio'], ['band', 'a band'], ['record', 'a record player'], ['stereo', 'a stereo'], ['radio', 'a radio'], ['wireless', 'a wireless']]) if (t.includes(k)) return label;
     return 'a radio';
 }
+
+// 2.3.9: out in public, and whether the scene has plainly turned sexual anyway. In public (a bar, a club, a street, a
+// party), desire stays under the surface and arousal builds more slowly.
+export const PUBLIC_WORDS = /\b(?:in public|bar|pub|club|jazz|lounge|restaurant|diner|caf[e\u00e9]|coffee shop|party|dance floor|crowd\w*|strangers|street|sidewalk|pavement|church|office|lobby|theat(?:re|er)|cinema|movie theater|train|bus|subway|shop|store|mall|waiter|waitress|bartender|table for two|booth|everyone (?:is )?watching|people around)\b/i;
+export const EXPLICIT_WORDS = /\b(?:having sex|have sex|sex with|fuck(?:s|ed|ing)? (?:me|her|him|you|them)|naked|nude|undress\w*|unzips? (?:his|her|my|your)|strips? (?:off|down|naked)|pussy|clit\w*|orgasm\w*|climax\w*|thrust\w* (?:into|inside)|inside (?:her|him|me|you)|bedroom|in bed|(?:the|his|her|my|your|a) bed|hotel room|motel room|(?:his|her|my|your) (?:apartment|flat|place|house)|alone at last|between (?:her|his|my|your) (?:legs|thighs))\b/i;
+export const PUBLIC_FACTS = ['public', 'party', 'bar_club', 'jazz_club', 'fancy_restaurant', 'late_night_diner', 'dance_hall', 'movie_theatre', 'country_club', 'shopping_mall', 'lecture_hall', 'high_school', 'at_work', 'corporate_office', 'hospital_ward', 'police_station', 'funeral', 'train', 'art_gallery'];

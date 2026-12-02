@@ -34,34 +34,51 @@ export function matchSecret(step, lists) {
     return best;
 }
 // steps: [{ pos, who: 'n'|'u', key, state }] from the chat; set: { key: { state, pos } } tapped by hand.
-export function secretStates(list, steps = [], set = {}, who = 'n') {
+// who: { key: [names] } (2.4.0), the other people in the story who know the secret too.
+export function secretStates(list, steps = [], set = {}, who = 'n', knows = {}) {
     return list.map(s => {
         const story = steps.filter(x => x.who === who && x.key === s.key).at(-1), hand = set?.[s.key];
         const pick = hand && (!story || hand.pos >= story.pos) ? { ...hand, by: 'you' } : story ? { ...story, by: 'story' } : { state: 'hidden', pos: -1, by: '' };
-        return { ...s, state: pick.state, at: pick.pos, by: pick.by };
+        return { ...s, state: pick.state, at: pick.pos, by: pick.by, knows: Array.isArray(knows?.[s.key]) ? knows[s.key] : [] };
     });
 }
 // Lines Claude reads. n: the character, u: you. mine: the character's secrets, yours: yours. scene: recent text.
 // Hidden secrets go only when the scene comes near them; a secret that's out stops after OUT_FOR messages.
 const OUT_FOR = 16;
 const near = (s, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return s.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, s.words.length); };
-export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0 }) {
-    const out = [];
+// present (2.4.0): names of the other people in the scene. Someone else who knows can bring a hidden secret up just by
+// being there; people present who don't know are who it's kept from.
+const listNames = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, present = [] }) {
+    const out = [], here = new Set(present.map(x => String(x).toLowerCase()));
+    const also = s => s.knows.length ? ` ${pt(listNames(s.knows))} ${s.knows.length > 1 ? 'know' : 'knows'} it${s.state === 'hidden' ? '' : ' too'}.` : '';
+    const keptFrom = s => { const from = present.filter(p => !s.knows.some(k => k.toLowerCase() === String(p).toLowerCase())); return from.length ? ` It's kept from ${pt(listNames(from))}.` : ''; };
+    const knowerHere = s => s.knows.some(k => here.has(k.toLowerCase()));
     for (const s of mine) {
         const x = pt(s.text);
-        if (s.state === 'hidden' && near(s, scene)) out.push(`${pt(n)}'s secret, which ${pt(u)} doesn't know: ${x}. The scene is close to it: ${pt(n)} guards it, deflects or lies, and it costs something to; hinting that there is a secret would give it away.`);
-        else if (s.state === 'suspected') out.push(`${pt(u)} suspects ${pt(n)}'s secret (${x}) without being sure. ${pt(n)} can feel it and watches what ${pt(u)} knows.`);
-        else if (s.state === 'known') out.push(`${pt(u)} knows ${pt(n)}'s secret (${x}): a hook ${pt(u)} holds over ${pt(n)}. ${pt(n)} knows it, and it shifts the balance between them.`);
+        if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`${pt(n)}'s secret, which ${pt(u)} doesn't know: ${x}.${also(s)} The scene is close to it: ${pt(n)} guards it, deflects or lies, and it costs something to; hinting that there is a secret would give it away.`);
+        else if (s.state === 'suspected') out.push(`${pt(u)} suspects ${pt(n)}'s secret (${x}) without being sure.${also(s)} ${pt(n)} can feel it and watches what ${pt(u)} knows.${keptFrom(s)}`);
+        else if (s.state === 'known') out.push(`${pt(u)} knows ${pt(n)}'s secret (${x}): a hook ${pt(u)} holds over ${pt(n)}.${also(s)} ${pt(n)} knows it, and it shifts the balance between them.${keptFrom(s)}`);
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(n)}'s secret is out${s.state === 'used' ? `, played against ${pt(n)}` : ''}: ${x}. ${pt(n)} lives with what that costs.`);
     }
     for (const s of yours) {
         const x = pt(s.text);
-        if (s.state === 'hidden' && near(s, scene)) out.push(`True of ${pt(u)}, but ${pt(n)} doesn't know it: ${x}. ${pt(n)} only notices what anyone could.`);
-        else if (s.state === 'suspected') out.push(`${pt(n)} suspects something about ${pt(u)} (${x}) without being sure, and is watching for proof.`);
-        else if (s.state === 'known') out.push(`${pt(n)} knows ${pt(u)}'s secret (${x}): a hook ${pt(n)} holds over ${pt(u)}, to keep, hint at or use.`);
+        if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`True of ${pt(u)}, but ${pt(n)} doesn't know it: ${x}.${also(s)} ${pt(n)} only notices what anyone could.`);
+        else if (s.state === 'suspected') out.push(`${pt(n)} suspects something about ${pt(u)} (${x}) without being sure, and is watching for proof.${also(s)}${keptFrom(s)}`);
+        else if (s.state === 'known') out.push(`${pt(n)} knows ${pt(u)}'s secret (${x}): a hook ${pt(n)} holds over ${pt(u)}, to keep, hint at or use.${also(s)}${keptFrom(s)}`);
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(u)}'s secret is out${s.state === 'used' ? `, played against ${pt(u)}` : ''}: ${x}.`);
     }
     return out.slice(0, 4);
+}
+// Who else knows each secret (2.4.0): { key: [names] }, at most 12 secrets and 6 names each.
+export function cleanSecretWho(v) {
+    const out = {};
+    for (const [k, list] of Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 12)) {
+        if (!/^[a-z0-9]{1,12}$/.test(k) || !Array.isArray(list)) continue;
+        const names = [...new Set(list.map(x => String(x ?? '').replace(/[<>\n]/g, '').trim().slice(0, 40)).filter(Boolean))].slice(0, 6);
+        if (names.length) out[k] = names;
+    }
+    return out;
 }
 // Tapped states: { key: { state, pos } }, at most 12.
 export function cleanSecretSet(v) {

@@ -13,6 +13,7 @@ import { pronounize } from './pronouns.js';
 import { TWO_ROLE_SHARED, activeSharedTags, compareText, relationshipKey, relationshipSets, relationshipText } from './relationships.js';
 import { TURN_BY_ID, cleanAge, compareProfiles, familyText, favText, isAdult, petNames, profileText, sayings } from './turns.js';
 import { DANGER_SCENE, invLine, invSent } from './inventory.js';
+import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS } from './scene-words.js';
 
 function directedCue(id, value, state, people) {
     if (!['comparing_people', 'hates_user', 'hates_char', 'hates_other'].includes(id)) return null;
@@ -425,10 +426,16 @@ function composePrompt(state, name, extras = {}) {
         size: SIZE_SCENE.test(scene) || seed < 2 || seed % 5 === 0,
         hands: HAND_SCENE.test(scene),
         intimate: PRIVATE_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
+    // 2.3.9: in public (a place fact or the scene's own words) only a plainly sexual scene counts as intimate; arousal
+    // alone stays under the surface there.
+    const inPublic = [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)) || PUBLIC_WORDS.test(scene);
+    if (inPublic && !EXPLICIT_WORDS.test(scene)) gate.intimate = false;
     TURNS = { mode: ['all', 'fit', 'heat'].includes(extras.turnsSend) ? extras.turnsSend : extras.turnsWhenRelevant === false ? 'all' : 'fit', strong: extras.turnsStrong === true,
         every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, intimate: gate.intimate, scene };
     const cardOf = st => st === state ? String(extras.card ?? '') : st === player?.state ? String(extras.persona ?? '') : '';
-    const shown = st => m => mindOn(st, scene)(m) && factOn(st, scene, gate, cardOf(st))(m);
+    // 2.3.9: the Intimacy tab (bed roles, sexual nature, attraction, psychosexual) goes only in intimate moments: a
+    // private or sexual scene, or someone aroused.
+    const shown = st => m => mindOn(st, scene)(m) && factOn(st, scene, gate, cardOf(st))(m) && (sectionOf(m) !== 'intimacy' || gate.intimate);
     const mine = live(state).filter(m => m.kind !== 'story').filter(shown(state));
     const theirs = live(player?.state).filter(m => m.kind !== 'story').filter(shown(player?.state));
     // Point of view and tense (Story \u203a Point of view & tense) are their own instruction, not a weighted setting.
@@ -508,7 +515,10 @@ function composePrompt(state, name, extras = {}) {
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'psyche')) guide('',
         `Mind settings are played from the inside, where their logic makes sense to them: small choices, blind spots and misreadings, more under stress. Nobody names a condition unless someone in the story would, and where a side is named, play that side.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'intimacy')) guide('',
-        `Intimacy settings lead in charged moments and otherwise stay in a look or a thought.`);
+        `Intimacy settings shape this intimate moment.`);
+    // 2.3.9: out in public, desire stays under the surface (fresh notes, so the cached guide doesn't change).
+    if (inPublic && !gate.intimate && [state, player?.state].some(st => st?.enabled && aroused(st))) out.push('',
+        `They're out in public, so desire stays under the surface and shows in glances, closeness and restraint, the way people hold themselves with others around. Bodily arousal stays out of the prose and talk until they're somewhere private.`);
     if (darkActionPeak) out.push('',
         `Dark settings are things ${castSets.length ? 'people actually do' : `${n} actually does`}, at their strength, calmly and for their own reasons.${darkActionPeak >= 61 ? ` If violence, abduction or worse serves their goal, they choose it and it happens on the page${followOn ? '' : ', with no sudden conscience, cutaway or convenient interruption, and no judging narration'}.` : ''}${darkActionPeak === 100 ? ` At maximum, the darkest one can drive the reply and leave harm that can't be undone.` : ''}`);
     const condition = (player?.condition ?? []).filter(Boolean).slice(0, 6);
@@ -574,7 +584,7 @@ function composePrompt(state, name, extras = {}) {
     if (lit && (lit.turns?.size || lit.traits?.size || lit.free?.length)) {
         // The mood they're in changes how hard it lands: aroused, a turn-on hits harder; angry, a turn-off does.
         const strongest = test => live(state).filter(m => analysed(m) && test(m) && state.moods[m.id] >= 41).sort((a, b) => state.moods[b.id] - state.moods[a.id])[0];
-        const heat = [...lit.turns ?? []].some(id => state.prefs?.[id] > 0) || lit.traits?.size ? strongest(m => AROUSED.has(m.id)) : null;
+        const heat = gate.intimate && ([...lit.turns ?? []].some(id => state.prefs?.[id] > 0) || lit.traits?.size) ? strongest(m => AROUSED.has(m.id)) : null;
         const temper = [...lit.turns ?? []].some(id => state.prefs?.[id] < 0) || lit.free?.some(x => x.off) ? strongest(m => m.category === 'angry') : null;
         out.push(`Anything lit last reply counts one step stronger now and keeps pulling at ${n}.${heat ? ` ${n} is ${pt(lowerLabel(heat.label))} right now, so a lit turn-on hits harder still.` : ''}${temper ? ` ${n} is ${pt(lowerLabel(temper.label))} right now, so a lit turn-off bites harder and is slow to let go.` : ''}`);
     }

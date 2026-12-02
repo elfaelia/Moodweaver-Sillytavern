@@ -39,6 +39,9 @@ export const LIKES_TO_TURNS = {
 const SIGNS = Object.fromEntries(TURN_GROUPS.flatMap(g => g.subs.flatMap(sub => sub.rows.filter(r => r.signs || r.opposite)
     .map(r => [r.id, { is: String(r.signs ?? '').split(/\s+/).filter(Boolean), not: String(r.opposite ?? '').split(/\s+/).filter(Boolean) }]))));
 // ---- Profile facts (the card on the Facts tab): age, height, interests ----
+// An age written in a card or persona ("a 34-year-old", "aged 34", "34 years old", "Age: 34"), used when the profile's
+// Age box is empty (2.4.0), so older/younger turn-ons light without typing it twice.
+export const ageInText = text => { const m = String(text ?? '').match(/\b(\d{2})[- ](?:year|yr)s?[- ]old\b|\baged? (\d{2})\b|\bage:\s*(\d{2})\b/i); return m ? cleanAge(m[1] || m[2] || m[3]) : ''; };
 export const cleanAge = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 1 && n <= 999 ? n : ''; };
 export const cleanHeight = v => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 14);
 // Pet names (what this person calls the other) and sayings (phrases they really use): one per line, or pet names
@@ -59,13 +62,18 @@ export function heightCm(text) {
 // "38", "6'1" and "guitar, chess" \u2192 "38, 6'1, into guitar, chess". Empty when nothing's filled in.
 // Favourites: food, drink, colour and style. Sent only when the scene comes near them (a meal, a bar, a gift,
 // getting dressed) or every few replies, so they colour choices without being repeated each time.
+const MUSIC_TOPIC = /\b(music|songs?|radio|record\w*|album|band|singer|sings?|sang|concert|gig|jukebox|stereo|playlist|spotify|headphones|earbuds|tune|tunes|dance|dancing|club|vinyl|cassette|mixtape|listen\w*)\b/i;
 export const FAVS = [
     ['food', 'Favourite food', 'cherry pie', /\b(eat\w*|ate|food|dinner|lunch|breakfast|supper|meal|hungry|cook\w*|restaurant|diner|kitchen|snack\w*|dessert|order\w*|menu|bak\w*)\b/i],
     ['drink', 'Favourite drink', 'bourbon', /\b(drink\w*|drank|bar|pour\w*|coffee|tea|wine|whisk(e)?y|bourbon|beer|cocktail\w*|thirst\w*|glass|bottle|cup|toast)\b/i],
     ['colour', 'Favourite colour', 'deep green', /\b(colou?r\w*|paint\w*|flowers?|gift\w*|present|ribbon|dress\w*|lipstick|decorat\w*)\b/i],
     ['style', 'Style', 'sharp suits', /\b(cloth\w*|dress\w*|wear\w*|wore|outfit|suit|shop\w*|style|look\w*|mirror|wardrobe|shoes|jacket|hair)\b/i],
+    // 2.3.9: music taste. The Music tab uses these too (their radio, their car, their record player, and a little lift
+    // in the mood music for songs that already fit).
+    ['music', 'Favourite music', 'soul, doo-wop, surf rock', MUSIC_TOPIC],
+    ['artists', 'Favourite artists', 'Nina Simone, The Ronettes', MUSIC_TOPIC],
 ];
-export const cleanFavs = v => Object.fromEntries(FAVS.map(([k]) => [k, String(v?.[k] ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60)]).filter(([, t]) => t));
+export const cleanFavs = v => Object.fromEntries(FAVS.map(([k]) => [k, String(v?.[k] ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, k === 'artists' || k === 'music' ? 160 : 60)]).filter(([, t]) => t));
 export const favText = (st, scene = '', all = false) => FAVS.filter(([k, , , topic]) => st?.favs?.[k] && (all || topic.test(scene)))
     .map(([k, label]) => `${label.replace('Favourite ', '').toLowerCase()} ${st.favs[k]}`).join('; ');
 // Family (2.0): one box per person (role, name, about them), stored as lines "Role: Name, about them" so older chats
@@ -131,7 +139,7 @@ export function turnSigns(self, other) {
     const prefs = self?.state?.prefs ?? {}, st = other?.state;
     if (!self?.state?.enabled || !st?.enabled) return new Map();
     const moods = st.moods ?? {}, skills = st.skills ?? {}, ties = other.ties ?? {};
-    const a = cleanAge(self.state.age), b = cleanAge(st.age), gap = a && b ? b - a : 0;
+    const a = cleanAge(self.state.age) || cleanAge(self.age), b = cleanAge(st.age) || cleanAge(other.age), gap = a && b ? b - a : 0;
     const ha = heightCm(self.state.height), hb = heightCm(st.height), tall = ha && hb ? hb - ha : 0;
     const label = x => {
         if (x === 'older' || x === 'younger') return (x === 'older' ? gap >= AGE_GAP : gap <= -AGE_GAP) ? `${x} (${b})` : '';

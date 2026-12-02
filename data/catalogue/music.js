@@ -91,6 +91,7 @@ export const ROMANCE_MOODS = ['romantic', 'lovesick', 'devoted', 'devotion_quiet
 export const HEARD_IN = [
     { id: 'gig', label: 'Gig / punk show' }, { id: 'club', label: 'Club / rave' }, { id: 'party', label: 'House party' }, { id: 'cocktail', label: 'Bar' },
     { id: 'jazz', label: 'Jazz club' }, { id: 'dance', label: 'Dance / ballroom' }, { id: 'car', label: 'Car stereo' }, { id: 'radio', label: 'Radio / record player' },
+    { id: 'jukebox', label: 'Jukebox' },
     // 2.3.8: the kinds of each (a goth club, an oldies station), in data/catalogue/venue-kinds.js.
     ...VENUE_KINDS.map(k => ({ id: k.id, label: k.heard, of: k.of })),
 ];

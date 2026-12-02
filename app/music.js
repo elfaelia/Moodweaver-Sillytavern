@@ -13,7 +13,7 @@ import { readCsv, readXlsx } from '../engine/xlsx.js';
 import { shortName } from '../engine/util.js';
 import { stripBoard } from '../engine/board.js';
 import { BEATS, SCENE_WORDS, beatsIn, plainStory, radioIn, radioKind, songMention } from '../engine/scene-words.js';
-import { KIND_BY_ID, artistMatch, fitsVenue, kindIn, searchesFor, venueLabel, venueNow } from '../engine/venues.js';
+import { KIND_BY_ID, artistMatch, clashesVenue, fitsVenue, kindIn, searchesFor, venueLabel, venueNow } from '../engine/venues.js';
 import { clashesKind, fitsKind } from '../data/catalogue/venue-kinds.js';
 import { fitsMode } from '../engine/music.js';
 import * as amb from './ambience.js';
@@ -185,12 +185,20 @@ export function setTaste(who, field, value) {
     const t = m.taste[k] ??= {}; t[field] = String(value ?? '').split(/[,\n]/).map(x => x.trim()).filter(Boolean).slice(0, 12);
     mus.venueCache = new Map(); save(); changed();
 }
-export const tasteOf = (who, m = music()) => m.taste?.[tasteKey(who)] ?? {};
+// 2.3.9: taste lives on each profile (Info \u203a Profile \u203a Favourites: music and artists); what was typed on the
+// Music tab in 2.3.7 still counts until the profile has its own.
+const listOf = v => String(v ?? '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 12);
+export function tasteOf(who, m = music()) {
+    const st = who === 'user' ? getUserState() : getState(target()), old = m.taste?.[tasteKey(who)] ?? {};
+    const g = listOf(st?.favs?.music), a = listOf(st?.favs?.artists);
+    return { g: g.length ? g : old.g ?? [], a: a.length ? a : old.a ?? [] };
+}
 function chooserTaste(m, v) {
     const by = mus.radio?.by; if (!by || v.artist || !['radio', 'jukebox'].includes(v.id) || /karaoke|busker|street musician|DJ/.test(mus.radio?.kind ?? '')) return null;
     const ts = (by === 'both' ? ['char', 'user'] : [by]).map(w => tasteOf(w, m)), g = [...new Set(ts.flatMap(t => t.g ?? []))], a = [...new Set(ts.flatMap(t => t.a ?? []))];
     return g.length || a.length ? { g: g.map(x => x.toLowerCase()), a } : null;
 }
+const TASTE_LIFT = 1.5;
 const likes = (taste, genres, artists) => Boolean(taste) && ((genres ?? []).some(x => taste.g.some(g => String(x).toLowerCase().includes(g))) || taste.a.some(n => artistMatch(artists, n)));
 // ---- Lyric cues ----
 // When the story says a song's cue ("salivating like a dog"), that song gets a nudge for this reply and the next two,
@@ -242,6 +250,14 @@ function ranked(snap, m = music(), exclude = []) {
     const skipped = skippedNow(), all = usableSongs(m).filter(s => !exclude.includes(s.uri)), rest = all.filter(s => !skipped.has(s.uri));
     const songs = rest.length >= 3 ? rest : all, recent = new Set(m.recent.slice(-20));
     let list = rank(songs, snap, { recent, themeOn: m.themes, sound: m.sound, cued: cuedNow(m), radio: radioOn(m) });
+    // 2.3.9: whose music this is (Music follows): songs they like get a small lift, only among songs that already fit.
+    const fans = (m.follow === 'user' ? ['user'] : m.follow === 'char' ? ['char'] : ['char', 'user']).map(w => tasteOf(w, m));
+    const taste = { g: fans.flatMap(t => t.g).map(x => x.toLowerCase()), a: fans.flatMap(t => t.a) };
+    if (taste.g.length || taste.a.length) {
+        const songOf = new Map(songs.map(x => [x.uri, x]));
+        for (const x of list) { const s = songOf.get(x.uri); if (x.score >= GOOD_ENOUGH && likes(taste, s?.g, s?.song?.a)) { x.score += TASTE_LIFT; x.why = [...(x.why ?? []), 'their kind of music']; } }
+        list.sort((a, b) => b.score - a.score);
+    }
     // In-story radio: only songs from the story's era or earlier (by the sheet's Year), still in order of fit.
     if (radioOn(m) && !mus.radio.venue) {
         const end = eraEnd(), year = new Map(songs.map(s => [s.uri, s.tags.yr]));
@@ -302,12 +318,14 @@ async function venueLineup(m, v, exclude = [], snap = null) {
     let pool = dg.length ? (dgFresh.length >= 3 ? dgFresh : dg) : usableSongs(m).filter(s => !recent.has(s.uri) && inEra(s.tags?.yr));
     // At a kind, a song plays only when you tagged it Heard in there, or its Sound is known and doesn't clash (no pop at
     // a goth club). Songs with no Sound can't be checked, so they sit it out.
-    if (kind) pool = pool.filter(s => s.tags?.dg?.includes(kind.id) || ((s.g ?? []).length && !clashesKind(s.g, kind)));
-    const heardIn = [...(kind ? [kind.id] : []), ...(v.id === 'radio' ? ['radio', 'car'] : v.id === 'jukebox' ? ['radio', 'cocktail'] : [v.id])];
+    if (kind && !kind.open) pool = pool.filter(s => s.tags?.dg?.includes(kind.id) || ((s.g ?? []).length && !clashesKind(s.g, kind)));
+    else if (!v.artist) pool = pool.filter(s => s.tags?.dg?.includes(v.id) || !clashesVenue(s.g, v.id));
+    const heardIn = [...(kind ? [kind.id] : []), ...(v.id === 'radio' ? ['radio', 'car'] : v.id === 'jukebox' ? ['jukebox', 'radio', 'cocktail'] : [v.id])];
     const heardHere = v.artist ? [] : pool.filter(s => s.tags?.dg?.some(d => heardIn.includes(d))).sort((a, b) => Number(Boolean(b.tags.dg.includes(kind?.id))) - Number(Boolean(a.tags.dg.includes(kind?.id)))).map(s => s.uri);
     let own = [...heardHere, ...pool.filter(s => !heardHere.includes(s.uri) && kind && fitsKind(s.g, kind)).map(s => s.uri)];
     own = [...own, ...pool.filter(s => !own.includes(s.uri) && (v.artist ? artistMatch(s.a ?? m.songs[s.uri]?.a, v.artist) : fitsVenue(s.g, v.id))).map(s => s.uri)];
-    if (dg.length && !v.artist && !kind) own = [...own, ...pool.map(s => s.uri).filter(u => !own.includes(u))];
+    // The rest of an in-story playlist fills in only for a radio or jukebox; a venue plays what fits it, then search.
+    if (dg.length && !v.artist && !kind && ['radio', 'jukebox'].includes(v.id)) own = [...own, ...pool.map(s => s.uri).filter(u => !own.includes(u))];
     if (snap?.mode && !v.artist) { const tagsOf = new Map(pool.map(s => [s.uri, s.tags])), fit = own.filter(u => fitsMode(tagsOf.get(u) ?? emptyTags(), snap.mode, snap)); if (fit.length >= 4) own = [...fit, ...own.filter(u => !fit.includes(u))]; }
     // 2.3.7: their taste, when they picked the music. Liked songs of yours that suit the scene go first.
     const taste = chooserTaste(m, v), searchTaste = taste && !kind;
@@ -365,7 +383,7 @@ async function namedPlay(m, snap, said) {
     let rest = [];
     if (said.device || radioOn(m)) {
         if (said.device && !radioOn(m)) mus.radio = { chat: ctx().chatId, kind: said.kind || 'the music in the room', left: storyOnly(m) ? STORY_RADIO_REPLIES : RADIO_REPLIES, artist: said.artist };
-        rest = await venueLineup(m, { id: /jukebox/.test(mus.radio?.kind ?? '') ? 'jukebox' : 'radio', artist: said.artist ?? '' }, [hit.uri], snap);
+        rest = await venueLineup(m, mus.radio?.venue ? { id: mus.radio.venue, kind: mus.radio.sub, artist: said.artist ?? '' } : { id: /jukebox/.test(mus.radio?.kind ?? '') ? 'jukebox' : 'radio', artist: said.artist ?? '' }, [hit.uri], snap);
     } else if (!storyOnly(m)) { const list = ranked(snap, m, [hit.uri]); rest = list.length ? lineup(list, pick(list)) : []; }
     mus.named = { uri: hit.uri, phrase: said.phrase };
     try { await playList(m, [hit.uri, ...rest.filter(u => u !== hit.uri)].slice(0, 15), [`\u201c${said.phrase}\u201d in the story`], snap, true); m.on = true; save(); return true; }
@@ -620,7 +638,7 @@ export async function afterReply() {
         const byChar = radioIn(last?.is_user ? '' : last?.mes ?? '') === 'on', byUser = radioIn(chat.at(-2)?.is_user ? chat.at(-2).mes : last?.is_user ? last.mes : '') === 'on';
         // 2.3.8: the station (or for a jukebox, the place it's in) from the words around it: an oldies station, a diner.
         const dev = was ? '' : radioKind(turn), rid = /jukebox/.test(dev) ? 'jukebox' : 'radio', sub = was ? mus.radio.sub : kindIn([turn, ...recentStory(6)], rid), station = KIND_BY_ID[sub];
-        if (said === 'on') mus.radio = { chat: ctx().chatId, kind: was ? mus.radio.kind : station ? (rid === 'radio' ? `${dev} tuned to ${station.label}` : station.label) : dev, sub, left: storyOnly(m) ? STORY_RADIO_REPLIES : RADIO_REPLIES, artist: was ? mus.radio.artist ?? '' : '', by: was && mus.radio.by ? mus.radio.by : byChar && byUser ? 'both' : byUser ? 'user' : 'char' };
+        if (said === 'on') mus.radio = { chat: ctx().chatId, kind: was ? mus.radio.kind : station && !station.open ? (/station$/.test(station.label) ? `${dev} tuned to ${station.label}` : station.label) : dev, sub, left: storyOnly(m) ? STORY_RADIO_REPLIES : RADIO_REPLIES, artist: was ? mus.radio.artist ?? '' : '', by: was && mus.radio.by ? mus.radio.by : byChar && byUser ? 'both' : byUser ? 'user' : 'char' };
         else if (said === 'off') mus.radio = null;
         else if (was && --mus.radio.left <= 0) mus.radio = null;
         if (radioOn(m) !== was) {

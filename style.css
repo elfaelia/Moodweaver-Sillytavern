@@ -1831,3 +1831,19 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-tn-away>summary{gap:8px;color:#d6d0ee}.mw-panel .mw-tn-away>summary small{font-weight:400;opacity:.7}
 .mw-panel .mw-tn-away>.mw-tn-cast{margin:0 0 10px;opacity:.75}
 .mw-panel .mw-lore-quiet{margin-top:8px}.mw-panel .mw-lore-quiet>summary{gap:8px;color:var(--mw-muted)}
+/* 3.5.1: speed on iPhone. Double-tap zoom is off everywhere in the panel (a slow first tap no longer turns the second
+   into a zoom); weather and warning animations move with transform and opacity, which the phone's graphics chip does
+   on its own, instead of repainting the card every frame; the frosted bars sit on their own layer. */
+.mw-panel,.mw-panel *{touch-action:manipulation}
+.mw-panel .mw-sky{overflow:hidden;contain:paint}
+.mw-sky[data-weather=rain] .mw-sky-fx,.mw-sky[data-weather=storm] .mw-sky-fx,.mw-sky[data-weather=snow] .mw-sky-fx{inset:-120px -40px 0 -40px;will-change:transform}
+.mw-sky[data-weather=fog] .mw-sky-fx{inset:0 -100% 0 0;background-size:100% 100%;will-change:transform}
+@keyframes mw-rain{from{transform:translate(0,0)}to{transform:translate(-34px,120px)}}
+@keyframes mw-snow{from{transform:translate(0,0)}to{transform:translate(30px,120px)}}
+@keyframes mw-fog{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes mw-need-warn{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes mw-pulse{0%,100%{opacity:1}50%{opacity:.75}}
+.mw-panel .mw-tabbar,.mw-dock{will-change:transform}
+.mw-need.is-critical .mw-need-icon{box-shadow:0 0 0 1px var(--mw-need),0 0 16px 1px var(--mw-need)}
+.mw-tn-song.is-playing .mw-tn-eq i{height:16px;transform-origin:50% 100%}
+@keyframes mw-eq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}

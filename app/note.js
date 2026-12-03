@@ -64,6 +64,9 @@ export function syncPrompt(forGeneration = false, chat = null, type = '') {
     return Promise.resolve();
 }
 const NOTE_SETTLE_MS = 1200;
+// 3.5.1: a preview build gives the phone back between its big steps, so a tap that lands mid-build is answered at
+// once (and makes this build stop, since a newer one is coming) instead of waiting for the whole build.
+const breathe = () => new Promise(r => (globalThis.scheduler?.yield ? globalThis.scheduler.yield().then(r) : setTimeout(r, 0)));
 // Straight away, for a chat being opened or a reply that just arrived (not a tap in the panel).
 export function syncPromptNow() { clearTimeout(previewTimer); previewTimer = null; return buildNote(false); }
 // What SillyTavern already sends about them (2.0): the card (description, personality, scenario) and your persona.
@@ -108,6 +111,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             // 3.2: a web shape's own clock (an affair's Found out, a triangle's Forced to choose), for the people in it.
             for (const sh of webNow(ch, history)?.shapes ?? []) webClockFor(bond, sh, history.length);
         }
+        if (!forGeneration) { await breathe(); if (version !== run.promptVersion) return; }
         const threads = bond.on ? storyThreads(ch, history, n, u, state, mine) : { between: [], lines: [], rules: [], clocks: [] };
         // Wants from the meters (1.79), sent like hand-written ones while they last.
         const autoW = autoWantsNow(ch, history, bd); live.push(...autoW.live);
@@ -125,6 +129,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const stateNote = autoW.live.length ? { ...stateRel, wants: [...(stateRel.wants ?? []), ...autoW.live] } : stateRel;
         const knows = knowledgeNow(ch, history), notice = Object.entries(mine?.enabled ? mine.prefs ?? {} : {}).some(([id, v]) => v && knowledgeEntry(knows[`turn:${id}`]).mode !== 'known');
         // Secrets (1.79): the hidden line names one only when it moves, so it's listed by short title.
+        if (!forGeneration) { await breathe(); if (version !== run.promptVersion) return; }
         const crimeNow = crimesNow(ch, history);
         const sec = secretsNow(ch, history), secTitles = sec && (sec.mine.length || sec.yours.length) ? `Secrets: ${[[n, sec.mine], [u, sec.yours]].filter(([, l]) => l.length).map(([who, l]) => `${who}'s: ${l.map(x => x.title).join('; ')}`).join('. ')}.` : null;
         // Arcs (engine/arcs.js): while one runs the hidden line says when a stage is reached; otherwise, unless turned
@@ -199,6 +204,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);
         const cycle = settings().cycle === false ? [] : ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`cycle${k[0].toUpperCase()}${k.slice(1)}`] ?? CYCLE_DEFAULT.includes(k));
+        if (!forGeneration) { await breathe(); if (version !== run.promptVersion) return; }
         // 3.5.0: sexuality. Stored attraction toward someone outside it stays out of the note, warmth toward them reads as
         // friendship, and attraction a closeted person hides is marked hidden.
         const gs = pronounsFor(ch, bond), aims = new Map();

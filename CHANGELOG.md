@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.1
+
+Speed after taps, mainly on iPhone.
+
+- Saving: SillyTavern saves Moodweaver's data by sending the whole chat to the server, and each save waits for the one before. Every tap used to start its own save, so five quick taps on a long chat queued five whole-chat saves and the phone stayed busy for seconds. Now taps change everything straight away and the chat is saved once, shortly after the last tap. Hiding or leaving the page, or starting a reply, saves straight away.
+- The note rebuild that follows a change now gives the phone back between its big steps, so a tap that lands mid-rebuild is answered at once instead of waiting for the whole rebuild (which then starts again with your newest change).
+- Double-tap zoom is off everywhere inside the panel, so a slow first tap no longer turns the second into a zoom.
+- Animations that repainted a whole card every frame now run on the phone's graphics chip: rain, snow and fog on the Scene sky, the pulsing warning on a critical need (now a gentle fade with a steady glow), and the music equaliser bars. The frosted tab bar and dock sit on their own layer.
+
 ## 3.5.0
 
 - Sexuality on every profile (Info › Profile, under Gender, for the character, you and side characters): Not set, Straight, Gay, Bisexual or Pansexual, with a Closeted switch for gay, bisexual and pansexual.

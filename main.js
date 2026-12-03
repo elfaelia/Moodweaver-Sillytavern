@@ -1,7 +1,7 @@
 import * as bus from './engine/bus.js';
 import { wireSillyTavern } from './engine/bus.js';
 import { clearLore, loreActivated } from './app/lore.js';
-import { getState, identity, persist, target } from './app/chat.js';
+import { flushSave, getState, identity, persist, target } from './app/chat.js';
 import { addSlashCommand, addWandItem, launch, placeLauncher, setLaunch, warnDuplicate, wireLauncher } from './app/launcher.js';
 import { startGenerating, stopGenerating, syncPrompt, syncPromptNow } from './app/note.js';
 import { analyse, cancelAnalysis } from './app/reader.js';
@@ -43,6 +43,7 @@ globalThis.moodweaverBeforeGeneration = async (chat, _contextSize, _abort, type)
     // old one's feelings, needs, memory and board still in place.
     const settled = reconcile(type);
     if (settled.changed) { if (settled.notes.length) run.status = settled.notes.join(' '); void persist(); }
+    void flushSave();
     startGenerating();
     // Fresh dice for every new reply, swipe and regenerate (1.96.3); a continue finishes the same reply, so it keeps them.
     if (type !== 'continue') run.diceSalt = Math.floor(Math.random() * 0x7fffffff);

@@ -236,7 +236,26 @@ export const viewState = () => ui.who === 'user' ? getUserState() : ui.who === '
 export function profiles() {
     try { return ctx().ConnectionManagerRequestService.getSupportedProfiles(); } catch { return []; }
 }
-export async function persist(state) {
+// 3.5.1: SillyTavern saves metadata by sending the whole chat to the server, and waits for any save already running.
+// One save per tap queued them up on a long chat (five taps, five whole-chat saves, seconds of waiting and a busy
+// phone). Taps now change everything at once and the chat is saved once, shortly after the last tap; a save that
+// comes due while one is running waits and covers all of them. Leaving or hiding the page saves straight away.
+let saveTimer = null, saving = null, dirty = false;
+const SAVE_SETTLE_MS = 700;
+export function persist(state) {
     if (state) state.revision = (state.revision || 0) + 1;
-    try { await ctx().saveMetadata(); } catch { run.status = 'Could not save chat metadata. Try again before switching chats.'; renderStatus(); }
+    dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => { void flushSave(); }, SAVE_SETTLE_MS);
+    return Promise.resolve();
+}
+export async function flushSave() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (saving) { await saving; if (!dirty) return; }
+    if (!dirty) return;
+    dirty = false;
+    saving = (async () => { try { await ctx().saveMetadata(); } catch { dirty = true; run.status = 'Could not save chat metadata. Try again before switching chats.'; renderStatus(); } })();
+    try { await saving; } finally { saving = null; }
+}
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flushSave(); });
+    globalThis.addEventListener?.('pagehide', () => { void flushSave(); });
 }

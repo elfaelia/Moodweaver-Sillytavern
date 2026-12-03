@@ -529,8 +529,13 @@ function composePrompt(state, name, extras = {}) {
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'intimacy')) guide('',
         `Intimacy settings shape this intimate moment.`);
     // 2.3.9: out in public, desire stays under the surface (fresh notes, so the cached guide doesn't change).
-    if (inPublic && !gate.intimate && [state, player?.state].some(st => st?.enabled && aroused(st))) out.push('',
-        `They're out in public, so desire stays under the surface and shows in glances, closeness and restraint, the way people hold themselves with others around. Bodily arousal stays out of the prose and talk until they're somewhere private.`);
+    // 3.3.2: also whenever turn-ons are set, not only once someone's aroused: a turn-on or a combo sent in a bar was
+    // being read as a cue to start something there. A little steam is welcome; the rest waits for privacy.
+    if (inPublic && !gate.intimate && [state, player?.state].some(st => st?.enabled && (aroused(st) || livePrefs(st).some(([, v]) => v > 0)))) out.push('',
+        `They're out among other people right now, so heat stays at the level ${n} would show with others around: glances, teasing, closeness, a touch that stops short. Turn-ons and desire colour how ${n} looks at and talks to ${u} here, with bodily arousal kept out of the prose and talk; anything more waits until they're somewhere private.`);
+    // 3.3.2: in private but not an intimate moment, a turn-on is interest, not a body reacting out of nowhere.
+    else if (!inPublic && !gate.intimate && ![state, player?.state].some(st => st?.enabled && aroused(st)) && [state, player?.state].some(st => st?.enabled && livePrefs(st).some(([, v]) => v > 0))) out.push('',
+        `Outside an intimate moment, turn-ons show as attention: what ${n} notices, lingers on or teases about. ${n}'s body stays out of it until the scene itself turns that way.`);
     if (darkActionPeak) out.push('',
         `Dark settings are things ${castSets.length ? 'people actually do' : `${n} actually does`}, at their strength, calmly and for their own reasons.${darkActionPeak >= 61 ? ` If violence, abduction or worse serves their goal, they choose it and it happens on the page${followOn ? '' : ', with no sudden conscience, cutaway or convenient interruption, and no judging narration'}.` : ''}${darkActionPeak === 100 ? ` At maximum, the darkest one can drive the reply and leave harm that can't be undone.` : ''}`);
     const condition = (player?.condition ?? []).filter(Boolean).slice(0, 6);

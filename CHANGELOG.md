@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.3.2
+
+- Out among other people (a bar, a booth, a party, a place fact like Jazz club), the notes now keep heat at the level the character would show with others around whenever turn-ons are set, not only once someone is aroused: glances, teasing, closeness, a touch that stops short, with anything more waiting until they're somewhere private. Turn-ons still go now and then and still colour how he looks at and talks to you. A plainly sexual scene still counts as intimate wherever it is.
+- In private but outside an intimate moment, a set turn-on now shows as attention (what he notices, lingers on or teases about), and his body stays out of it until the scene itself turns that way. No more sudden bodily reactions in the middle of a conversation.
+- Scene: side characters who are off scene no longer sit under "In the scene". They have their own "Off scene" fold below it.
+- Scene: the small planets beside side characters were blank in 3.3.0; they show again.
+- Lorebook: entries tagged Quiet fold away into their own "Quiet" fold at the bottom of the list (still there so you can retag them), and the active count leaves them out.
+
+## 3.3.1
+
+- The notes now say plainly, once a reply, whose character is whose and who is in the room: "Ellie is the player's character; Damien is yours. Also in the scene: … Elsewhere right now, out of this scene: …". Before, nothing in the notes said which person was yours, so a name the story kept mentioning (someone missing, someone being talked about) could be taken for your character or treated as present. Who's in or out still comes from the newest info board's Present row, and from the tick beside each cast member.
+
 ## 3.3.0
 
 The new look, built from your picks in the two rounds of mock-ups. Nothing about how Moodweaver reads or writes the story changed; this is all how it looks and how it feels to tap.

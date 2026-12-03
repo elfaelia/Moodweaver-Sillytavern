@@ -181,7 +181,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);
         const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, swiped, woven: settings().wovenMoods !== false, player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, pronounLine: pronounLine(ch, bond, n, u), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, pronounLine: [whoLine(ch, n, u), pronounLine(ch, bond, n, u)].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -262,6 +262,13 @@ const lowNeeds = ch => settings().needsMood === false ? [] : (liveFor(ch)?.needs
 export const movePace = ch => temperPace(scenePace(ch), getState(ch)?.moods, lowNeeds(ch));
 // What the period does to what's switched on, and how the dynamic meets roles and the strongest feeling.
 const strongIn = (moods, ids, min = 41) => ids.some(id => (moods?.[id] ?? 0) >= min);
+// 3.3.1: who is who and who is here, said plainly once, so a name from the story (someone missing, someone talked
+// about) never gets taken for the player's character or put in the room. The cast's in/out comes from the newest board.
+function whoLine(ch, n, u) {
+    const cast = getCast(ch).filter(p => String(p.name ?? '').trim()), here = cast.filter(p => p.inScene).map(p => shortName(p.name)), away = cast.filter(p => !p.inScene).map(p => shortName(p.name)).slice(0, 5);
+    const list = a => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
+    return `${u} is the player's character; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}`;
+}
 // "Doctor Easterman is he/him; Lamb is she/her." Only the ones that are known.
 function pronounLine(ch, bond, n, u) {
     // "they" goes only when chosen (Non-binary under Info \u203a Profile \u203a Gender), not when Auto couldn't tell.

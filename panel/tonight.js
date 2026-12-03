@@ -82,15 +82,16 @@ function loreRow(ch, live) {
     const secretRow = secrets.length ? `<div class="mw-lore-places"><span>Secrets in the lore \u00b7 added as hidden</span>${secrets.map(x => `<button type="button" class="mw-chip-btn mw-lore-secret" data-lore-secret="${esc(x.key)}" data-text="${esc(x.text)}">\uff0b ${esc(shortName(x.name))}: ${esc(x.text)}</button>`).join('')}</div>` : '';
     if (!active.length && !places.length) return offer + groupOffer;
     const row = e => `<div class="mw-lore-row"><b>${esc(e.name)}</b>${e.set ? '' : ' <small>guess</small>'}<div class="mw-secret-chips" role="group" aria-label="What ${esc(e.name)} is">${LORE_KINDS.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-lore-kind="${esc(k)}" data-lore-name="${esc(e.name)}" aria-pressed="${e.kind === k}">${label}</button>`).join('')}</div></div>`;
+    const loud = active.filter(e => e.kind !== 'quiet'), quiet = active.filter(e => e.kind === 'quiet');
     const known = places.filter(p => !active.some(e => e.name.toLowerCase() === p.name.toLowerCase()));
     // 2.5.2: who the main two are to each other, when an entry says so; one tap adds it to Bond \u203a Who they are.
     const bond = bondData(ch), had = new Set((bond.roles ?? []).map(r => r.id)), n = shortName(ch.name), u = shortName(playerName()), g = pronounsFor(ch, bond);
     const roles = loreRoles(ch.name, playerName()).filter(r => !had.has(r.id)), year = loreYear();
     const roleRow = roles.length ? `<div class="mw-lore-places"><span>Who they are, from the lore</span>${roles.map(r => `<button type="button" class="mw-chip-btn" data-dyn-set="role" data-value="${esc(`${r.id}|${r.dir}`)}">\uff0b ${esc(roleText(r, n, u, g))}</button>`).join('')}</div>` : '';
-    return `${offer}${groupOffer}<details class="mw-tn-lore" data-anchor="tonight-lore"><summary>Lorebook <small>${active.length} active${places.length ? ` \u00b7 ${places.length} place${places.length > 1 ? 's' : ''}` : ''}</small></summary>
+    return `${offer}${groupOffer}<details class="mw-tn-lore" data-anchor="tonight-lore"><summary>Lorebook <small>${loud.length} active${places.length ? ` \u00b7 ${places.length} place${places.length > 1 ? 's' : ''}` : ''}</small></summary>
         <p class="mw-fine">Say what each entry is. A person can join the cast, bringing the feelings their entry names; a group offers everyone in it at once. A place is remembered for the music. A setting gives the story year and period. Other is only read for who they are to each other; Quiet is never read. No extra tokens: SillyTavern already sends the entries.</p>
         ${roleRow}${secretRow}${year ? `<p class="mw-fine">Story year from <b>${esc(year.name)}</b>: ${year.year} (the info board\u2019s date wins when it has one).</p>` : ''}
-        ${active.map(row).join('')}${known.length ? `<div class="mw-lore-places"><span>Places remembered</span>${known.map(p => `<button type="button" class="mw-chip-btn" data-lore-kind="other" data-lore-name="${esc(p.name)}" title="Forget ${esc(p.name)} as a place">${esc(p.name)} \u2715</button>`).join('')}</div>` : ''}
+        ${loud.map(row).join('')}${quiet.length ? `<details class="mw-lore-quiet"><summary>Quiet <small>${quiet.length}, never read</small></summary>${quiet.map(row).join('')}</details>` : ''}${known.length ? `<div class="mw-lore-places"><span>Places remembered</span>${known.map(p => `<button type="button" class="mw-chip-btn" data-lore-kind="other" data-lore-name="${esc(p.name)}" title="Forget ${esc(p.name)} as a place">${esc(p.name)} \u2715</button>`).join('')}</div>` : ''}
     </details>`;
 }
 // The cast on Tonight: everyone in the scene; the ones off scene fold into one chip once there are more than a few,
@@ -102,8 +103,7 @@ function castStars(cast) {
     const groups = [...new Set(cast.map(p => p.group).filter(Boolean))].map(g => { const all = cast.filter(p => p.group === g), inn = all.every(p => p.inScene);
         return `<button type="button" class="mw-chip-btn mw-cast-groupbtn" data-cast-group="${esc(g)}" aria-pressed="${inn}">${esc(g)} \u00b7 ${inn ? 'in scene' : 'out'}</button>`; }).join('');
     const gRow = groups ? `<div class="mw-tn-groups">${groups}</div>` : '';
-    if (here.length + away.length <= 4) return gRow + [...here, ...away].map(s).join('');
-    return `${gRow}${here.map(s).join('')}<details class="mw-tn-away" data-anchor="tonight-away"><summary>${away.length} off scene</summary>${away.map(s).join('')}</details>`;
+    return { here: gRow + here.map(s).join(''), away: away.map(s).join('') };
 }
 // Writers (2.0.15): who is writing, and one big tap to switch to the other.
 function writerRow() {
@@ -129,7 +129,7 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     // How near they are: the warmer of friendship and romance. It sets the thread's weight, and a cold one frays it.
     const near = d ? Math.max(d.f ?? 0, d.r ?? 0) : 0, nearWord = d ? ((d.r ?? 0) > (d.f ?? 0) ? d.romance : d.friend) : '';
     const w = (1.4 + Math.max(0, near) / 100 * 2.6).toFixed(1), cold = near < 0;
-    const here = cast.filter(p => p.inScene).length, away = cast.length - here;
+    const here = cast.filter(p => p.inScene).length, away = cast.length - here, stars = castStars(cast);
     return `<section class="mw-tonight" data-sky="${esc(live?.sky?.time ?? '')}" data-weather="${esc(live?.sky?.weather ?? '')}">
         ${song}
         <div class="mw-card mw-tn-pair${heat >= 41 ? ' is-hot' : ''}" data-tone="${d?.dynamic?.tone ?? 'none'}" style="--ca:${ca};--cb:${cb}">
@@ -142,10 +142,11 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
             </div>
             <button type="button" class="mw-tn-dyn" data-dock="us" aria-label="Open the two of them">${d?.dynamic?.cue ? `<span class="mw-tn-dyn-cue">${esc(d.dynamic.cue.charAt(0).toUpperCase() + d.dynamic.cue.slice(1))}</span>` : `<span class="mw-tn-dyn-cue">${d ? 'Their bond is on. The dynamic shows once the story gives them one.' : 'Tap to set up their bond.'}</span>`}${under ? `<span class="mw-tn-under">Underneath: <b>${esc(under.toLowerCase())}</b></span>` : ''}${d ? `<span class="mw-tn-near${cold ? ' is-cold' : ''}"><span>${esc(nearWord)}</span><i aria-hidden="true"><b style="width:${Math.round((near + 100) / 2)}%"></b></i></span>` : ''}</button>
         </div>
-        <div class="mw-lab">In the scene${cast.length ? ` <small>${here} here${away ? ` \u00b7 ${away} away` : ''}</small>` : ''}</div>
-        <div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters">${castStars(cast)}
+        <div class="mw-lab">In the scene${cast.length ? ` <small>${here} here</small>` : ''}</div>
+        <div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters in the scene">${stars.here}
             <button type="button" class="mw-tn-add" data-action="cast-new" aria-pressed="${ui.castAction === 'adding'}">${icon('plus')}<span>Add a side character</span></button></div>
         ${ui.castAction === 'adding' ? '<div class="mw-cast-add mw-new-cast"><input type="text" data-cast-new maxlength="80" aria-label="New side character name" placeholder="Their name"><button data-action="cast-add">Add</button></div>' : ''}
+        ${stars.away ? `<details class="mw-tn-away" data-anchor="tonight-away"><summary>Off scene <small>${away}</small></summary><div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters off scene">${stars.away}</div></details>` : ''}
         ${passingRow(ch, live)}${loreRow(ch, live)}
         ${writerRow()}
         ${directBlock(shortName(ch.name), shortName(playerName()))}

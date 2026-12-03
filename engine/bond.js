@@ -8,12 +8,16 @@ import { TURN_BY_ID } from './turns.js';
 import { RELATIONSHIP_BY_ID } from './relationships.js';
 import { cleanMore, computeMore, moreLines, MORE_METERS } from './meters.js';
 import { pronounize } from './pronouns.js';
+import { cleanSides, computeSides, sideWords, undertows, pullOf } from './sides.js';
 import { AFTER_AFTER, AFTER_FREE, AFTER_OF, DYNAMICS, DYNAMIC_GROUPS, NEEDS_SEX, NEEDS_THREAT, THREAT_WORDS, DYN_MERGED, ROLE_FROM, SLOW_ONLY } from '../data/catalogue/dynamics.js';
 import { ROLE_BY_ID } from '../data/catalogue/roles.js';
 import { NATURE_ROWS } from './nature.js';
 import { layerCombos } from './combos.js';
 import { matchDynamic, fill } from './dynamics.js';
 import { MOODS } from '../data/catalogue.js';
+import { shapeOfRow, isDark } from '../data/catalogue/shapes.js';
+import { stringKey } from './strings.js';
+import { cleanClocks } from './clocks.js';
 const MOOD_CATEGORY = new Map(MOODS.map(m => [m.id, m.category]));
 export const stripBond = stripWeave;
 // f friendship, r romance, t trust, p control (who really holds it; + is the character), l pull (who is
@@ -93,11 +97,11 @@ export const dynamicRows = () => DYNAMICS;
 const DYN_RENAMED = { 'Reagent and keeper': 'Subject and keeper', ...DYN_MERGED };
 export { SLOW_ONLY };
 const groupTone = Object.fromEntries(DYNAMIC_GROUPS.map(([id, , , tone]) => [id, tone]));
-const asDynamic = (row, n, u) => ({ name: fill(row[0], n, u), key: row[0], cue: pronounize(row[2](n, u), n, u), group: row[3] ?? 'own', tone: groupTone[row[3]] ?? 'rose', covers: row[5] ?? [] });
+const asDynamic = (row, n, u) => ({ name: fill(row[0], n, u), key: row[0], cue: pronounize(row[2](n, u), n, u), group: row[3] ?? 'own', tone: groupTone[row[3]] ?? 'rose', covers: row[5] ?? [], shape: shapeOfRow(row), dark: isDark(row) });
 // A name the story or the reader wrote that isn't in the catalogue still works, in its own words.
 const freeDynamic = (text, n, u) => {
     const t = String(text).replace(/\s+/g, ' ').trim().slice(0, 40), name = t.charAt(0).toUpperCase() + t.slice(1);
-    return { name, key: name, cue: `${n} and ${u}: ${t.toLowerCase()}. It decides how they act together: who gives way, what gets said and how close they stand`, group: 'own', tone: 'rose', covers: [] };
+    return { name, key: name, cue: `${n} and ${u}: ${t.toLowerCase()}. It decides how they act together: who gives way, what gets said and how close they stand`, group: 'own', tone: 'rose', covers: [], shape: shapeOfRow([name, null, null, 'own', t]), dark: false };
 };
 // What's on the cards right now that suits some kinds of dynamic more than others: { groups: { group: 0..1 },
 // ties: Set of tie ids }. Built in replies.js (bondAxes) from both people's moods, their ties and a mood clash.
@@ -297,6 +301,20 @@ export function cleanBond(raw = {}, on = true) {
         muted: [...new Set((b.muted ?? []).map(t => text(t).toLowerCase()).filter(Boolean))].slice(0, 30),
         own: [...new Set((b.own ?? []).map(t => text(t)).filter(Boolean))].slice(0, 6),
         desire: cleanDesire(b.desire), more: cleanMore(b.more),
+        // 3.0: the two sides (engine/sides.js); a chat from before starts both where its meters started.
+        // 3.1: strings, clocks and the shelf set by hand (the story's come from the chat), what was let go, and which
+        // shape held at each reply (for the shape's clock).
+        strings: (Array.isArray(b.strings) ? b.strings : []).filter(x => x && text(x.text, 90) && ['n', 'u'].includes(x.holder)).slice(-12).map(x => ({ key: text(x.key, 12) || stringKey(`${x.holder}:${x.text}`), holder: x.holder, text: text(x.text, 90), at: Number.isFinite(x.at) ? x.at : -1, spent: Number.isFinite(x.spent) ? x.spent : null })),
+        stringsSpent: Object.fromEntries(Object.entries(b.stringsSpent && typeof b.stringsSpent === 'object' ? b.stringsSpent : {}).filter(([k, v]) => text(k, 12) && Number.isFinite(v)).slice(-40)),
+        stringsGone: [...new Set((Array.isArray(b.stringsGone) ? b.stringsGone : []).map(x => text(x, 12)).filter(Boolean))].slice(-40),
+        clocks: cleanClocks(b.clocks), clocksGone: [...new Set((Array.isArray(b.clocksGone) ? b.clocksGone : []).map(x => text(x, 40)).filter(Boolean))].slice(-30),
+        shelf: (Array.isArray(b.shelf) ? b.shelf : []).filter(x => x && text(x.text, 60)).slice(-10).map(x => ({ key: text(x.key, 40) || text(x.text, 40).toLowerCase(), text: text(x.text, 60), at: Number.isFinite(x.at) ? x.at : -1 })),
+        shelfGone: [...new Set((Array.isArray(b.shelfGone) ? b.shelfGone : []).map(x => text(x, 40)).filter(Boolean))].slice(-40),
+        payoff: b.payoff && text(b.payoff.key, 40) ? { key: text(b.payoff.key, 40), pos: Number.isFinite(b.payoff.pos) ? b.payoff.pos : -1 } : null,
+        loreSaved: (Array.isArray(b.loreSaved) ? b.loreSaved : []).map(x => text(x, 40)).filter(Boolean).slice(-80),
+        loreSkipped: (Array.isArray(b.loreSkipped) ? b.loreSkipped : []).map(x => text(x, 40)).filter(Boolean).slice(-80),
+        shapeAt: Object.fromEntries(Object.entries(b.shapeAt && typeof b.shapeAt === 'object' ? b.shapeAt : {}).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string').slice(-40).map(([k, v]) => [k, v.slice(0, 20)])),
+        sides: cleanSides(b.sides, Object.fromEntries(METERS.map(k => [k, n(b.base?.[k])]))),
     };
 }
 // Older saves kept steps by message number; they're still readable for the one-time move to 1.36.
@@ -407,9 +425,12 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // 2.0.52: how the layers combine (who they are, now, underneath, by nature), up to two lines.
     const natures = bond.natureFixed ? [bond.natureFixed.name] : (axes?.nature ?? []).map(x => x.name);
     const combos = raw ? [] : layerCombos({ roles: (bond.roles ?? []).map(x => x.id), groups: [dynamic.group, under?.group], natures, m: axesNow, n, u });
+    // 3.0: a second card right now, from another group, when one fits too (any mix of light and dark).
+    const fits = raw ? [] : dynamicShortlist(axesNow, n, u, bond.pool, { ...ctxLean, turn: undefined }, sceneBan, 6);
+    const second = raw || bond.fixed ? null : dynamicShortlist(axesNow, n, u, bond.pool, { ...ctxLean, turn: undefined }, sceneBan, 3, dynamic.group).find(x => x.key !== dynamic.key && x.key !== under?.key) ?? null;
     return { ...v, more, thinks, sparks, recent, friend: levelOf(FRIEND_LEVELS, v.f), romance: levelOf(ROMANCE_LEVELS, v.r), trust: levelOf(TRUST_LEVELS, v.t),
         control: controlWord(v.p, n, u), pull: pullWord(v.l, n, u), power: controlWord(v.p, n, u), swing,
-        dynamic, auto: meters.name, byMeters: meters, fits: raw ? [] : dynamicShortlist(axesNow, n, u, bond.pool, { ...ctxLean, turn: undefined }, sceneBan, 6), underFits: raw || !bond.under ? [] : dynamicShortlist(settled, n, u, [], underLean, underBan, 6), moment: axes?.moment ?? null, nature: bond.natureFixed ? [fixedNature(bond.natureFixed, n, u, axes?.nature)] : axes?.nature ?? [], roles: rolesOf(bond, n, u, axes?.genders), combos, under, underRaw, source, call: called ? { ...call, name: called.name } : null, trend, scene: axesNow };
+        dynamic, auto: meters.name, byMeters: meters, fits, second, underFits: raw || !bond.under ? [] : dynamicShortlist(settled, n, u, [], underLean, underBan, 6), moment: axes?.moment ?? null, nature: bond.natureFixed ? [fixedNature(bond.natureFixed, n, u, axes?.nature)] : axes?.nature ?? [], roles: rolesOf(bond, n, u, axes?.genders), combos, under, underRaw, source, call: called ? { ...call, name: called.name } : null, trend, scene: axesNow };
 }
 // Dragging a meter sets where it stands now; later replies move it from there. The anchor sits just
 // after the newest reply, so swiping that reply keeps your value and the new swipe moves it.
@@ -472,9 +493,14 @@ export function sparkTarget(text, prefs = {}, traits = []) {
 // model less than "wary" does. The request for the hidden line is built in weave.js.
 export function bondStanding({ bond, chatLength, n, u, axes = null, list = null, mood = null }) {
     if (!bond?.on) return [];
-    const d = computeBond(bond, chatLength, n, u, axes, list), low = s => s.toLowerCase(), word = w => w === 'Even' ? 'even' : pt(w);
+    const d = computeBond(bond, chatLength, n, u, axes, list), word = w => w === 'Even' ? 'even' : pt(w);
+    // 3.0: each side in its own words, then the two kinds of power: control (literal: the door, the money, the
+    // facility) and pull (who needs whom less, leaned by how attached each side is).
+    // The player's side goes with Between them (app/note.js betweenLines); this is the character's toward them.
+    const sd = computeSides(bond, list ?? [], paceOf(bond).cap), feels = sideWords(sd.c, undertows(sd.c, mood?.aimed?.c ?? {}));
     return [
-        `where it stands now: friendship: ${low(d.friend)}; romance: ${low(d.romance)}${bond.extra ? `; trust: ${low(d.trust)}; control: ${word(d.control)}; pull: ${word(d.pull)}` : ''}`,
+        ...(feels ? [`feels: ${feels}`] : []),
+        ...(bond.extra ? [`power: control ${word(d.control)}; pull ${word(pullWordOf(pullOf(d.l, sd), n, u))}`] : []),
         ...(d.thinks.length ? [`${pt(n)} thinks ${pt(u)} is: ${d.thinks.map(t => pt(String(t.text).replace(new RegExp(`^(?:${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|she|he|they)\\s+(?:is|are)\\s+`, 'i'), ''))).join(', ')}`] : []),
         ...moreLines(bond.more, list ?? [], pt(n), pt(u), paceOf(bond).cap, mood),
         ...desireLines(bond, list ?? [], pt(n), pt(u)),
@@ -583,3 +609,5 @@ function desireLines(bond, list, n, u) {
     ].filter(Boolean);
     return [`desire for ${u}: ${tags.join('; ')}. ${how[0].toUpperCase()}${how.slice(1)}.${extra.map(e => ` ${e}`).join('')}`];
 }
+
+export const pullWordOf = (v, n, u) => pullWord(v, n, u);

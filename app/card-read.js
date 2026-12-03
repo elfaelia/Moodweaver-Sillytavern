@@ -4,21 +4,26 @@
 import { MOODS, isAuthor, lowerLabel, sectionOf } from '../data/catalogue.js';
 import { RELIGIONS, cleanAge, cleanHeight, cleanInterests, cleanWords, familyMembers, familyString } from '../engine/turns.js';
 import { ctx, ui } from './state.js';
+import { playerName, target } from './chat.js';
+import { loreFeelings } from './lore.js';
+import { RELATIONSHIP_BY_ID, cloneRelationships } from '../engine/relationships.js';
+import { newCastId } from '../engine/cast.js';
 
-const FIELDS = ['age', 'height', 'eyes', 'religion', 'into', 'family', 'pet names', 'sayings', 'traits', 'looks', 'job', 'era'];
-const ask = (who, lore = '') => `[Out of character. Don't continue the story. ${lore ? `This is ${who}'s lorebook entry:\n${lore}\n\nFrom it and` : 'From'} the character card, scenario, persona and lore you have, set down what they say about ${who}, in exactly these lines and nothing else. Use only what they state or clearly imply; leave the part after the colon empty when they don't say.
+const FIELDS = ['feelings', 'age', 'height', 'eyes', 'religion', 'into', 'hobbies', 'family', 'pet names', 'sayings', 'traits', 'looks', 'job', 'era'];
+const ask = (who, lore = '', feelsAbout = '') => `[Out of character. Don't continue the story. ${lore ? `This is ${who}'s lorebook entry:\n${lore}\n\nFrom it and` : 'From'} the character card, scenario, persona and lore you have, set down what they say about ${who}, in exactly these lines and nothing else. Use only what they state or clearly imply; leave the part after the colon empty when they don't say.
 age: a number
 height: like 6'1 or 185 cm
 eyes: their eye colour in a few words
 religion: one of ${RELIGIONS.join(', ')}, only if the card says
-into: up to five interests, comma separated
+into: up to five interests (things they like or follow), comma separated
+hobbies: up to four things they actively spend time doing, comma separated
 family: each relative as Role, Name, a few words about them; relatives separated by |
 pet names: what ${who} calls the other main character, comma separated
 sayings: phrases ${who} really uses, separated by |
 traits: up to eight one- or two-word personality traits, unpleasant ones included, comma separated
 looks: up to six short visible facts, comma separated
 job: one or two words
-era: decade and country, if the setting has one]`;
+era: decade and country, if the setting has one${feelsAbout ? `\nfeelings: how ${who} feels about ${feelsAbout}, each as a few words naming the person, comma separated` : ''}]`;
 
 // Catalogue names, lower-cased, to match what the model writes against: traits, then facts, then eras.
 const norm = s => String(s ?? '').toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/[^a-z0-9' -]/g, '').trim();
@@ -32,7 +37,7 @@ const lists = () => {
 const find = (map, word) => { const w = norm(word); if (!w || w.length < 3) return null;
     return map.get(w) ?? map.get(w.replace(/s$/, '')) ?? map.get(`${w}ed`) ?? [...map].find(([k]) => k.startsWith(`${w} `))?.[1] ?? null; };
 
-export function parseCard(text) {
+export function parseCard(text, people = null) {
     lists();
     const got = Object.fromEntries(FIELDS.map(f => [f, '']));
     for (const line of String(text ?? '').split('\n')) {
@@ -45,7 +50,8 @@ export function parseCard(text) {
     if (cleanHeight(got.height)) add('height', `Height ${cleanHeight(got.height)}`, cleanHeight(got.height));
     { const e = String(got.eyes ?? '').replace(/[<>]/g, '').trim().slice(0, 30); if (e && !/^(none|unknown|n\/a)$/i.test(e)) add('eyes', `Eyes ${e}`, e); }
     { const r = RELIGIONS.find(x => x.toLowerCase() === String(got.religion ?? '').trim().toLowerCase().replace(/\.$/, '')); if (r) add('religion', `Religion ${r}`, r); }
-    if (cleanInterests(got.into)) add('into', `Into ${cleanInterests(got.into)}`, cleanInterests(got.into));
+    if (cleanInterests(got.into)) add('into', `Interests ${cleanInterests(got.into)}`, cleanInterests(got.into));
+    if (cleanInterests(got.hobbies)) add('hobbies', `Hobbies ${cleanInterests(got.hobbies)}`, cleanInterests(got.hobbies));
     for (const part of got.family.split('|').map(x => x.trim()).filter(Boolean).slice(0, 8)) {
         const [role = '', name = '', ...info] = part.split(',').map(x => x.trim());
         const named = /^[A-Z]/.test(name), who = { role, name: named ? name : '', info: [named ? '' : name, ...info].filter(Boolean).join(', ') };
@@ -61,6 +67,11 @@ export function parseCard(text) {
     if (decade) { const us = /america|usa|united states|\bus\b/.test(era), uk = /brit|england|uk|london/.test(era);
         const m = ERAS.find(e => e.label.startsWith(`${decade}s`) && (us ? /america/i.test(e.label) : uk ? /brit/i.test(e.label) : !/america|brit/i.test(e.label))) ?? ERAS.find(e => e.label.startsWith(`${decade}s`));
         if (m) add('era', `Story set in the ${m.label}`, 70, { id: m.id }); }
+    // 2.5.2: a side character's feelings about the main two, clause by clause (app/lore.js loreFeelings).
+    if (got.feelings && people) for (const f of loreFeelings(got.feelings, people.n, people.u)) {
+        const label = RELATIONSHIP_BY_ID[f.id]?.label.replace(/\s*\{other\}\s*/g, ' ').trim() ?? f.id;
+        add('toward', `${label} ${(f.to === '{{char}}' ? people.n : people.u).split(' ')[0]}`, f.value, { id: f.id, to: f.to });
+    }
     return items;
 }
 
@@ -69,9 +80,10 @@ export function parseCard(text) {
 export async function readCard(who, name, lore = '') {
     const c = ctx(); ui.cardRead = { who, loading: true, items: [], note: '' };
     let text = '';
-    try { text = await c.generateQuietPrompt({ quietPrompt: ask(name || (who === 'user' ? '{{user}}' : '{{char}}'), lore), responseLength: 500 }); }
+    const people = who === 'cast' ? { n: target()?.name ?? '', u: playerName() } : null;
+    try { text = await c.generateQuietPrompt({ quietPrompt: ask(name || (who === 'user' ? '{{user}}' : '{{char}}'), lore, people ? `${people.n} and about ${people.u}` : ''), responseLength: 500 }); }
     catch (err) { console.warn('[Moodweaver] read the card failed', err); }
-    const items = parseCard(text);
+    const items = parseCard(text, people);
     ui.cardRead = { who, loading: false, items, note: items.length ? '' : 'Nothing usable came back. The card may not say much, or the model answered in story. Tap to try again.' };
 }
 
@@ -81,7 +93,10 @@ export async function readCard(who, name, lore = '') {
 export function applyCard(state, story) {
     const kept = (ui.cardRead?.items ?? []).filter(i => i.on);
     for (const i of kept) {
-        if (i.kind === 'age') state.age = i.value; if (i.kind === 'height') state.height = i.value; if (i.kind === 'eyes') state.eyes = i.value; if (i.kind === 'religion') state.religion = i.value; if (i.kind === 'into') state.interests = i.value;
+        if (i.kind === 'age') state.age = i.value; if (i.kind === 'height') state.height = i.value; if (i.kind === 'eyes') state.eyes = i.value; if (i.kind === 'religion') state.religion = i.value; if (i.kind === 'into') state.interests = i.value; if (i.kind === 'hobbies') state.hobbies = i.value;
+        if (i.kind === 'toward') { state.relationships ??= []; let rel = state.relationships.find(r => r.target === i.to);
+            if (!rel) { rel = cloneRelationships([{ id: newCastId(), target: i.to, enabled: true, moods: {} }])[0]; state.relationships.push(rel); }
+            rel.moods[i.id] = Math.max(rel.moods[i.id] ?? 0, i.value); }
         if (i.kind === 'pets') state.petNames = cleanWords([state.petNames, i.value].filter(Boolean).join(', '));
         if (i.kind === 'saying') state.sayings = cleanWords([state.sayings, i.value].filter(Boolean).join('\n'));
         if ((i.kind === 'trait' || i.kind === 'fact') && !(state.moods[i.id] > 0)) { state.moods[i.id] = i.value; if (!state.loadout.includes(i.id)) state.loadout.push(i.id); }

@@ -28,6 +28,8 @@ import { guessPronoun, setPronoun } from '../engine/pronouns.js';
 import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
+import { sideStep, toMeters } from '../engine/sides.js';
+import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
@@ -92,6 +94,8 @@ function needTimeline(ch, chat = liveChat()) {
 }
 // Stress and opinions of other people (1.79), read from the hidden lines still in the chat, so a swipe takes its
 // share with it. Stress counts feelings about anyone but someone named ("at his wife"); those build opinions.
+// 3.1: a hold the player spends on the character is strain for them (counted with crimes, as a weight they carry).
+const spentOn = (w, name) => settings().strings !== false && (w.strings ?? []).some(x => x.act === 'spend' && whoOf(x.who, name, playerName()) === 'u');
 export function stressNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false) return null;
     const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st), easy = easyFor(st), easySecrets = easy.secrets;
@@ -102,7 +106,7 @@ export function stressNow(ch, chat = liveChat()) {
     const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
         entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
-            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, heat: crimes.length ? heatAt(i) : 0 }); });
+            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + 6 } : {}) }); });
     const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false });
     const last = (ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).at(-1);
     return { ...out, weighing: last?.sw ?? [] };
@@ -354,7 +358,7 @@ function sparkRomance(prefs) {
 }
 // Whether a reply mentions one of the things someone is into (words of five letters or more, plurals and endings allowed).
 function touchesInterest(st, text) {
-    const into = cleanInterests(st?.interests).toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5).map(x => x.slice(0, Math.max(5, x.length - 1))); if (!into.length) return false;
+    const into = `${cleanInterests(st?.interests)} ${cleanInterests(st?.hobbies)}`.toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5).map(x => x.slice(0, Math.max(5, x.length - 1))); if (!into.length) return false;
     return stripWeave(String(text ?? '')).toLowerCase().split(/[^a-z]+/).some(x => into.some(stem => x.startsWith(stem)));
 }
 // Heated right now: a desire feeling at clear or above, or one the latest line names (it may not be saved yet).
@@ -383,6 +387,12 @@ export function bondList(ch, chat = liveChat()) {
         const w = weaveOf(m); if (!w) return;
         // A lit turn-on warms the romance a step and a lit turn-off cools it, when the line didn't move it itself.
         const step = { f: w.f, r: w.r || sparkPull(w.sparked), t: w.t, p: w.pRaw ? powerChange(w.pRaw, ch.name, playerName()) : w.p, l: w.lRaw ? powerChange(w.lRaw, ch.name, playerName()) : 0, thinks: w.thinks, sparks: w.sparked, d: w.desire ?? null, m: w.meters ?? null, dy: w.dynamic || '' };
+        // 3.0: each side's dials (engine/sides.js). When the line scored sides but not the old meters, the character's
+        // side gives friendship, romance and trust back, so the dynamics reading them keep working.
+        const sd = sideStep(w.sides ?? [], ch.name, playerName());
+        if (sd.c || sd.u) { step.sd = sd; if (sd.c && !w.f && !w.r && !w.t) { const old = toMeters(sd.c); step.f = old.f; step.r = old.r || step.r; step.t = old.t; } }
+        // 3.1: a hold gained gives its holder pull, and spending one tugs a little more (engine/strings.js).
+        for (const x of w.strings ?? []) { const who = whoOf(x.who, ch.name, playerName()); if (who) step.l = clamp((step.l ?? 0) + (who === 'n' ? 1 : -1) * (x.act === 'hold' ? 3 : 2), -25, 25); }
         // 1.86: a "toward" feeling that is really a meter (obsessed, trusts, resents) moves that meter instead, unless
         // the line moved it itself. "off" drops a one-way feeling a good step.
         for (const x of w.toward ?? []) {

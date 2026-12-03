@@ -87,13 +87,17 @@ function castOf(v) {
         return items.length ? { name: unquote(m[1]).slice(0, 60), items } : null;
     }).filter(Boolean).slice(0, 6);
 }
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|desire|meters|used|skills|dynamic|noticed|cast|arc)\b\s*:?\s*([\s\S]*)$/i;
+import { readSides } from './sides.js';
+import { readStrings } from './strings.js';
+import { readWeb } from './web.js';
+import { readClockTicks } from './clocks.js';
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
     for (const part of body.split('|')) {
         const x = part.trim().match(FIELDS); if (!x) continue;
-        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used');
+        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock');
         f[key] ??= x[2].trim();
     }
     const remember = unquote(f.remember ?? '');
@@ -124,6 +128,15 @@ function readLine(body) {
         facts: NONE.test(String(f.facts ?? '').trim()) ? [] : list(f.facts, 6, 60).map(x => ({ name: x.replace(/\s+(off|gone|ended|over)\.?$/i, '').trim(), off: /\s(off|gone|ended|over)\.?$/i.test(x) })).filter(x => x.name),
         you: 'you' in f ? (NONE.test(String(f.you).trim()) || /^(healed|fine|nothing|unhurt)\.?$/i.test(String(f.you).trim()) ? [] : list(f.you, 8, 60)) : null,
         cast: castOf(f.cast),
+        // 3.0: each one's side toward the other (engine/sides.js), raw: "Damien desire +2; Ellie fear +3".
+        sides: readSides(f.sides),
+        // 3.1: holds gained or spent (engine/strings.js), clock ticks (engine/clocks.js), and Chekhov's shelf.
+        strings: NONE.test(String(f.strings ?? '').trim()) ? [] : readStrings(f.strings),
+        clock: NONE.test(String(f.clock ?? '').trim()) ? [] : readClockTicks(f.clock),
+        planted: NONE.test(String(f.planted ?? '').trim()) ? [] : list(f.planted, 2, 60),
+        paid: NONE.test(String(f.paid ?? '').trim()) ? [] : list(f.paid, 2, 60),
+        // 3.2: the web between everyone (engine/web.js): "Jake wants Ellie +3; Mara suspects Damien".
+        web: NONE.test(String(f.web ?? '').trim()) ? [] : readWeb(f.web),
         thinks: list(f.thinks, 3, 60).map(trait).filter(t => t && t.split(' ').length <= 4),
         sparked: sparks(f.sparked), noticed: list(f.noticed, 3, 60),
         remember: !remember || NONE.test(remember) ? '' : remember.slice(0, 160),
@@ -154,6 +167,7 @@ export function parseWeave(mes) {
         out.facts = [...(out.facts ?? []), ...(x.facts ?? [])].slice(0, 8);
         out.secrets = [...(out.secrets ?? []), ...(x.secrets ?? [])].slice(0, 6);
         out.crimes = [...(out.crimes ?? []), ...(x.crimes ?? [])].slice(0, 4);
+        for (const k of ['sides', 'strings', 'clock', 'planted', 'paid', 'web']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 6);
         out.stress = Math.max(-20, Math.min(20, (out.stress ?? 0) + (x.stress ?? 0))); out.coped = out.coped || x.coped || ''; out.chose = Boolean(out.chose || x.chose); out.harm = Boolean(out.harm || x.harm); out.further = Boolean(out.further || x.further);
         out.cast = [...(out.cast ?? []), ...(x.cast ?? [])].slice(0, 8);
         if (x.you) out.you = x.you;
@@ -193,14 +207,16 @@ const SIZES = {
     volatile: { range: 25, ordinary: '5 to 10', turn: '15 to 25', step: 10 },
 };
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
-export function weavePrompt({ n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], arc = null }) {
+// 3.0: the two sides (engine/sides.js). The player's side moves only from what the player wrote; with "I steer" it isn't asked for.
+const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
+export function weavePrompt({ web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], arc = null }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
     // 2.0 brief: the shape uses [brackets] where words go and the fields say what they hold, with no sample words,
     // since Opus repeats any it's given. The line Moodweaver reads is unchanged.
     const example = [
         ...(moods ? [...(feelings ? ['moods [feeling] +10, [feeling] off'] : []), 'needs [need] low'] : []),
-        ...(bond ? ['romance +2', ...(extra ? [`control ${n} +1`] : []), 'sparked: [name]'] : []),
+        ...(bond ? [`sides ${n} [dial] +2; ${u} [dial] -1`, ...(extra ? [`control ${n} +1`] : []), 'sparked: [name]'] : []),
         ...(remember ? ['remember: [one line]'] : []),
     ];
     // split: the format is the same every reply and goes near the top to be cached; the step sizes (which follow
@@ -217,9 +233,9 @@ export function weavePrompt({ n, u, bond = true, extra = true, moods = true, fee
             ...(secrets ? [`secrets: one that moved, as suspected, known, out or used. ${secrets}`] : []),
             ...(crimes ? [`crimes: only when ${n} commits a crime this reply, as the kind and what, then / who would come looking for the victim (nobody, someone or many, by who they are and who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped. Or name one already listed with suspected, known or caught, only once the story has plainly shown it. Two crimes go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
             ...(stress ? [`stress: +5 to +20 for strain, or for acting against what ${n} believes, wants or feels about someone, the dynamic included; a minus for release or comfort. Add chose when it's restraint ${n} chose for a reason ${n} believes in; add coped and the way when ${n} leans on one of ${n}'s own ways to get through strain this reply, not for everyday habit or manner${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; add harmful when it was turned on someone: without their say, to control them, or in anger' : ''}${stress.escalate ? '; add further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` These come naturally to ${n} and are no strain: ${stress.easy.join('; ')}.` : ''}`] : []),
-            bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; liking, love and trust have their own fields.`
+            bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; desire, attachment, regard, trust and fear go in sides instead.`
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
-        ...(bond ? [`friendship, romance${extra ? ', trust' : ''}: -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.`,
+        ...(bond ? [sidesAsk(n, u, size, sides),
             ...(extra ? [`control: who gained real power, as ${n} +3 or ${u} +3, up to ${size.range}; pull: who gained emotional hold, the same way.`] : []),
             ...(dynamic ? [split ? 'dynamic: only if it has changed (see before the reply).' : `dynamic: only if it's no longer ${dynamic.now}, what it is now${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ' in two or three words'}.`] : []),
             `thinks: a word or two for what ${n} thinks ${u} is.`,
@@ -233,7 +249,11 @@ export function weavePrompt({ n, u, bond = true, extra = true, moods = true, fee
         ...(cast.length ? [`cast: for ${cast.join(', ')} while in the scene and changed this reply: name, one feeling with a step or off, and/or one lasting fact, people split by ; as [name]: [feeling] +10, [fact].`] : []),
         // 2.0.31: by meaning and by person, so a skill shown in speech counts (a guilt trip is manipulation even unnamed).
         ...(skills ? [`used: skills someone used or was tested on in this reply or in ${u}'s last message, judged by what they did and what they said, each as their name: skill.`] : []),
-        ...(remember ? [`remember: a turning point between them, in one line.`] : []),
+        ...(remember ? [`remember: a turning point between them, in one line, only when one really happens.`] : []),
+        ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
+        ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length ? `, from: ${clocks.join(', ')}` : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
+        ...(web ? [`web: only when feelings or ties between other people changed this reply (anyone but ${n} and ${u} toward each other), as [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, split by ;.`] : []),
+        ...(shelf ? [`planted: a detail this reply set up that could matter later (an object, a threat, a promise), in a few words. paid: one planted earlier that this reply paid off.`] : []),
         // arc: { running: true } while one runs, { names: [...] } to let the story name one it has clearly begun.
         ...(arc?.running ? ['arc: next when this reply reached the arc\'s next stage, away when the story turned from it.']
             : arc?.names?.length ? [`arc: only if the story has clearly begun one of these, its name: ${arc.names.join(', ')}.`] : []),

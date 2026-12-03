@@ -1,3 +1,4 @@
+import { CARDS_30, TWINS_30 } from './cards30.js';
 // Named dynamics between a character and your persona, in the order they're checked: the first one whose
 // test passes is the current dynamic, so the most specific go first and "Strangers" (always true) is last.
 // Each row: [name, test, what it looks like on the page, group, words matched in the story's own wording,
@@ -35,7 +36,7 @@ export const PERIOD_DYNAMICS = new Set(['Father knows best', 'Dinner at six', 'F
     'The man of the house', 'Saving it for the wedding', 'Proper on the surface', 'Not done', 'Treated like porcelain', 'Doctor knows best', 'One rumour from ruin', 'What people will say', 'Worth the scandal']);
 // 2.5.0: for sorting by Newest. The first row of each batch as it sits in the list, oldest batch first; every row
 // after one counts as that batch until the next one starts.
-export const DYN_BATCHES = ['Sidekick', 'Owed', 'Angel and the gutter', 'Kneel', 'Sorry with flowers', 'Always waiting up', 'Inside jokes', 'Kept close, never equal'];
+export const DYN_BATCHES = ['Sidekick', 'Owed', 'Angel and the gutter', 'Kneel', 'Sorry with flowers', 'Always waiting up', 'Inside jokes', 'Kept close, never equal', "Love's fool"];
 // 2.5.1: later chapters. What a dynamic can turn into once it has run its course, kindest first. They stay off the
 // main lists (shown under their parent), and the ones marked new only come up on their own once the parent has
 // been the dynamic for a while in this chat (bond.been); picking one yourself always works.
@@ -93,6 +94,8 @@ export const ROLE_HOMES = {
 };
 
 export const DYNAMICS = [
+    // 3.0: the new cards (data/catalogue/cards30.js).
+    ...CARDS_30,
     // 1.78: more complex ones, toxic, wholesome and in between, for a childhood friend who grew up into a dealer
     // (angel one minute, crude drunk the next, hiding that he likes her back), a 1950s-60s husband or doctor, and a
     // photographer or tutor with a prot\u00e9g\u00e9. Most lean on the 1.78 meters (one-sided, crudeness, paternalism,
@@ -2495,3 +2498,5 @@ export const DYNAMICS = [
         (n, u) => `${n} hasn't settled on what ${u} is yet: watching, testing, filing things away`,
         "distance", "strangers new unknown stranger unfamiliar", []],
 ];
+// 3.0: cards the plan named that already had a near twin are found by their names on the twin.
+for (const row of DYNAMICS) if (TWINS_30[row[0]]) row[4] = `${row[4]} ${TWINS_30[row[0]]}`;

@@ -376,9 +376,29 @@ const MIND_PRESS = [
     [/demand_avoid/, /\b(must|have to|has to|told (him|her|them) to|ordered|demand\w*|now\b|right now|should)\b/i, 1.5],
     [/adhd|minimal_brain/, /\b(wait\w*|queue|boring|paperwork|sit still|lecture|forms?)\b/i, 1],
 ];
+// 2.5.4: physical pain wears on them every reply it lasts, more the worse it is: a sore back a little, a migraine or a
+// broken bone more, a wound most. The worst one counts in full and the others add a little. Painkillers halve it, and so
+// does liking pain. The story's words for it ("agony", "barely bearable") make it count more; "dull" or "mild" less.
+// Tough people still feel it, at half, though nothing else weighs on them.
+const PAIN = { gunshot_wound: 2, stab_wound: 2, broken_bone: 1.5, migraine: 1.5, injured: 1.3, burned: 1.2, concussed: 1, cramps: 1, aching: 1, chronic_pain: 1,
+    withdrawal: 1, headache: 0.7, rope_burns: 0.6, sunburned: 0.4, limping: 0.5, sore: 0.5, bruised: 0.3, hungover: 0.5 };
+const PAIN_BAD = /\b(agony|agonis\w*|agoniz\w*|excruciating|unbearable|barely bear\w*|searing|screaming pain|throbb\w*|killing (him|her|them|me)|can'?t stand the pain|white-hot|stabbing pain|wincing|winces?|grimac\w*)\b/i;
+const PAIN_MILD = /\b(dull ache|mild\w*|a twinge|twinges?|nagging|bearable|barely notice\w*)\b/i;
+export function painStrain(st, text = '') {
+    const m = st?.moods ?? {}, hurts = Object.entries(PAIN).filter(([id]) => (m[id] ?? 0) > 0).map(([, w]) => w).sort((a, b) => b - a);
+    if (!hurts.length) return 0;
+    let v = hurts[0] + hurts.slice(1).reduce((n, w) => n + w * 0.3, 0);
+    if (PAIN_BAD.test(text)) v *= 1.5; else if (PAIN_MILD.test(text)) v *= 0.6;
+    if ((m.on_painkillers ?? 0) > 0) v /= 2;
+    if ((m.craving_pain ?? 0) >= 41) v /= 2;
+    if (TOUGH.some(id => (m[id] ?? 0) >= 61)) v /= 2;
+    return Math.min(2.5, Math.round(v * 10) / 10);
+}
 export function standingStrain(st, { text = '', group = '', needs = [], easy = easyFor(st) } = {}) {
     const m = st?.moods ?? {}, why = [];
-    if (!st || TOUGH.some(id => (m[id] ?? 0) >= 61)) return { v: 0, why };
+    const pain = st ? painStrain(st, text) : 0;
+    if (!st || TOUGH.some(id => (m[id] ?? 0) >= 61)) { if (pain) why.push('pain'); return { v: pain, why }; }
+    if (pain) why.push('pain');
     let held = 0;
     for (const [id, v] of Object.entries(m)) {
         const x = BY_ID[id]; if (!x || x.kind !== 'mood' || easy.feelings.has(id) || st.about?.[id]) continue;
@@ -396,6 +416,6 @@ export function standingStrain(st, { text = '', group = '', needs = [], easy = e
         const id = Object.keys(m).find(k => re.test(k) && (m[k] ?? 0) >= 21 && BY_ID[k]); if (!id || !press.test(text)) continue;
         mind += amt * Math.min(1, m[id] / 70); why.push(BY_ID[id].label.split('/')[0].trim().toLowerCase());
     }
-    const v = Math.min(6, Math.min(3, held) + lowNeeds + pressing + work + dyn + Math.min(3, mind));
+    const v = Math.min(6, Math.min(3, held) + lowNeeds + pressing + work + dyn + Math.min(3, mind) + pain);
     return { v: Math.round(v * 10) / 10, why };
 }

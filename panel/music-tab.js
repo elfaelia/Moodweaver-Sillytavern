@@ -246,7 +246,7 @@ function settingsCard(m) {
     const body = `<p class="mw-music-label">Change songs</p><div class="mw-mchips">${CHANGE_CHOICES.map(([v, l]) => choice('change', v, m.change, l)).join('')}</div>
         <p class="mw-music-label">Shortest time before cutting a song</p><div class="mw-mchips">${HOLD_CHOICES.map(([v, l]) => choice('hold', v, m.hold, l)).join('')}</div>
         <p class="mw-music-label">Theme songs play</p><div class="mw-mchips">${THEME_CHOICES.map(([v, l]) => choice('themes', v, m.themes, l)).join('')}</div>
-        <p class="mw-music-label">Story year <small>${(() => { const sy = storyYear(m), e = eraEnd(); return sy?.from === 'board' ? `following the info board: ${sy.year}` : sy ? `set: ${sy.year}` : e ? `from the era: up to ${e}` : 'none set, so any year plays'; })()}</small></p>
+        <p class="mw-music-label">Story year <small>${(() => { const sy = storyYear(m), e = eraEnd(); return sy?.from === 'board' ? `following the info board: ${sy.year}` : sy?.from === 'lore' ? `from the lorebook (${sy.name}): ${sy.year}` : sy ? `set: ${sy.year}` : e ? `from the era: up to ${e}` : 'none set, so any year plays'; })()}</small></p>
         <input type="number" class="mw-music-year" data-music-field="storyYear" min="1800" max="2100" inputmode="numeric" enterkeyhint="done" placeholder="Follows the info board" value="${esc(m.storyYear ?? '')}" aria-label="Story year">
         <p class="mw-fine">No song released after the story's year plays, searched or your own. Leave it empty to follow the year in the info board's date as the story moves on; with no board year, the era (Story \u203a Era) sets the decade.</p>
         <p class="mw-music-label">Extras</p><div class="mw-mchips">${chip('data-music="flag" data-k="feel"', m.feel, 'Let the story feel the music')}${chip('data-music="flag" data-k="tell"', m.tell, 'Tell the story the song')}${chip('data-music="flag" data-k="cues"', m.cues, 'Lyric cues')}</div>
@@ -284,11 +284,11 @@ const HEARD_GROUPS = [['club', 'Kinds of club'], ['cocktail', 'Kinds of bar'], [
 // Music taste: read from each profile's Favourites (music, artists), edited on Info \u203a Profile.
 function tasteCard(m) {
     const one = who => { const t = tasteOf(who, m), name = followName(who);
-        return `<p class="mw-music-label">${esc(name)}</p><p class="mw-music-note">${t.g.length || t.a.length ? esc([t.g.join(', '), t.a.join(', ')].filter(Boolean).join(' \u00b7 ')) : 'Nothing yet'}</p>`; };
+        return `<p class="mw-music-label">${esc(name)}</p><p class="mw-music-note">${t.g.length || t.a.length || t.n.length ? esc([t.g.join(', '), t.a.join(', '), t.n.length ? `not ${t.n.join(', ')}` : ''].filter(Boolean).join(' \u00b7 ')) : 'Nothing yet'}</p>`; };
     const n = ['char', 'user'].filter(w => { const t = tasteOf(w, m); return t.g.length || t.a.length; }).length;
     const body = `${one('char')}${one('user')}
-        <p class="mw-fine">Set these on each person\u2019s Info \u203a Profile \u203a Favourites (Music and Artists). Claude hears them when music comes up in the story.</p>
-        <p class="mw-fine">The music uses them two ways. When that person puts the music on in the story (their radio, record player, car stereo, speaker, headphones or a jukebox), their taste leads: your songs they like first, plus their favourite artists\u2019 better known songs from Spotify, in the story\u2019s era. In the mood music, songs they like get a small lift among the songs that already fit the scene. They still hear plenty of other music, and venues, gigs and DJs play what the place plays.</p>`;
+        <p class="mw-fine">Set these on each person\u2019s Info \u203a Profile \u203a Favourites (Music, Artists and Disliked music). Claude hears them when music comes up in the story.</p>
+        <p class="mw-fine">The music uses them two ways. When that person puts the music on in the story (their radio, record player, car stereo, speaker, headphones or a jukebox), their taste leads: your songs they like first, plus their favourite artists\u2019 better known songs from Spotify, in the story\u2019s era. In the mood music, songs they like get a small lift among the songs that already fit the scene. Genres they can\u2019t stand never come on when they put the music on themselves (their radio, car, in-story playlist), unless it\u2019s one of their favourite artists. In public they still come on, and when one plays in the story Claude is told they can\u2019t stand it. They still hear plenty of other music, and venues, gigs and DJs play what the place plays.</p>`;
     return drawer('taste', '\u266b', 'Music taste', n ? `${n} of 2 filled in` : 'Set on each profile\u2019s Favourites', body, ui.musicOpen?.taste);
 }
 function extrasCard(m) {

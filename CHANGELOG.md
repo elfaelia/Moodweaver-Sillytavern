@@ -1,5 +1,79 @@
 # Changelog
 
+## 3.2.0
+
+The last of the three big releases: the web, the new Bond pages, offscreen lives, lorebook saving and a health pass.
+
+- Bond is now three pages you tap between at the top: Us, Web and Story, in the Star chart look you picked.
+  - Us: a heart map where each of them is a star with a faint trail of the last few replies (left to right is scorn to admiration, bottom to top is cold to wanting), trust and fear as star rows under it, and the shape card with what each wants and this reply's move. Then clocks, strings, the trauma bond and everything that was on Bonds before.
+  - Web: the cast as a constellation (gold for a tie or family, rose for wanting, blue for fear, dashed for a secret or a threat). Tap a star to see their ties. Over 8 people it shows the list instead.
+  - Story: While you were away, Save to lorebook offers, turning points down a gold thread (newest at the top), Chekhov's shelf and recent changes.
+- Settings › Story threads › Bond pages look switches to Side by side: each side as rows of stars (Desire, Attachment, Regard, Trust, Fear), the cast as a list, and Story as plain cards. Star rows are bigger everywhere so they never look squeezed.
+- The web. Everyone who knows someone, with light feelings toward each other (want, regard, trust, fear) and ties (together, family, protects, threatens, suspects). No lines between strangers. It's built from the relationship sliders, the character's opinions of people, the two sides, lorebook entries that say who is whose wife or brother, and a new hidden-line field the story fills only when someone else is in the scene ("Jake wants Ellie +3; Mara suspects Damien").
+- Shapes the web finds by itself: triangle, chain, two couples crossing, affair, rivals, jealous watcher, protector and threat, and the drama triangle. An affair brings a Found out clock, a triangle Forced to choose, rivals Someone gets hurt. One short line each, at most two a reply, and only with a third person in the scene. Each kind can be switched off.
+- Focus: Around me, Around them or Everyone. People not named for a while (30 replies by default) go quiet; they keep their feelings and wake when named.
+- Offscreen lives (Off, Subtle, Lively). At a time skip, people out of the scene go on living: Jake misses Ellie, a spouse notices what doesn't add up, a rival makes a move, and clocks tick. It only moves feelings and clocks; nobody is brought into a scene. You get a While you were away card, and Claude gets one line the reply after.
+- Save to lorebook? When a hold, a turning point or a secret comes out, Bonds offers to save it to the character's lorebook (or the chat's) with the right keywords. Saved entries carry one marked line that Moodweaver reads back when the entry fires in a later chat, so the hold or the turning point is there again.
+- Health pass: every page checked at iPhone size. No page scrolls sideways, and every button, pill, chip, checkbox row and fold-out now has a tap area of at least 44px (small icons keep their look with a bigger invisible tap area).
+
+## 3.1.0
+
+The second of the three big releases: the story between them. Everything here shows under Bonds, is read from the story, follows Pace, goes back with a swipe or a rewind, and can be switched off under Settings › Story threads.
+
+- Clocks. Things that are coming, as a row of stars that fills: Found out for an affair, Breaks, or breaks out for a captive story, The deal's last day for a contract, Caught together, Forced to choose and more. The shape they're in brings its own, the story can start one by naming it, or you add your own. Risky moments fill them, faster or slower with Pace, and a cast member's clock waits while they're away.
+- When a clock is full, Ask me (the default) shows "It's full. Let it land now?" and nothing happens until you tap Let it land; then it happens on the next reply, in full. Auto lets it land by itself; Off stops it ticking. Each clock can be set on its own, or let go.
+- Forecast and odds, on the panel only: about how many replies until a clock fills at its recent rate, and how likely it is to move this reply.
+- Strings: who holds what over whom. They come from secrets the other one knows, crimes they know about or helped with, the story itself ("she saw him cry"), or you. Holding one shifts the power between them; spending one (guilt, blackmail, calling in a debt) is a move, and then it's gone. Tap Spent or let one go on Bonds.
+- Trauma bonds, both ways. Harm then warmth, again and again, binds tighter than steady warmth, faster when one holds the power or the other has no one else. Once it forms, Bonds shows how deep it is, where they are in the cycle (tension, the incident, reconciliation, calm), and whether they fight, flee, freeze or fawn.
+- Consequences for me (Settings › Feelings and people): Off, Body only (the default) or Body and impulses. What the story may write in your character when things hurt or a bond forms: a flinch, shock, pain, the pull to look, and with impulses, small urges like going back. Your words and choices always stay yours.
+- Turning points: the moments everything is built on, kept in a short list on Bonds. The last two and the biggest go with each reply in about 30 tokens.
+- Echoes: when a scene rhymes with an old turning point (the same place, the same words), one line lets the story call back to it, and a bonded side feels it in the body first.
+- Chekhov's shelf: things the story planted and hasn't paid off yet (the gun in the drawer, a letter, a promise). When things go quiet, Bonds asks whether to pay one off; tap Pay off now and it comes back this reply.
+
+## 3.0.0
+
+The first of the three big releases: foundations, two sides and cards.
+
+- Two sides. Every relationship is now two one-way sides, how the character feels about you and how you feel about them, each on five dials: Desire (the body), Attachment (the heart), Regard, Trust and Fear. Opposites live together as undertows: a feeling aimed at the other person that pulls against the side's lean (wants him, undertow of disgust; despises her, undertow of longing), read from the feelings and relationship sliders you already have.
+- Your side runs on Auto by default, read only from what you write. I steer holds it still so it only moves when you set it. Any dial on either side can be held at a level (◆) on Bonds › Two sides.
+- Power is now Control (literal: doors, money, freedom) and Pull (who needs whom less, leaned by how attached each side is).
+- Older chats carry over: their friendship, romance and trust start both sides, and replies that only scored the old meters still move the character's side.
+- Shapes. About 40 base shapes for what the two of them are caught in (Captor and kept, Cat and mouse, Corruption, Pining, Second chance, The triangle, Contract, Revenge, Gaze satire and more). Each becomes what each person wants this scene plus one move to play, rotating every reply. That replaces "let the dynamic decide a choice".
+- Cards. All 789 dynamics now sit under a shape and are tagged light or dark. A second card from another group can run next to the main one (any mix of light and dark), and the slow one underneath stays. Settings › Combos › A second card right now.
+- 51 new cards from fan culture, K-, C- and J-drama and the psychosexual, satirical end of horror: Love's fool, Defanged, Maker and made, Glass box, White moonlight, Chasing wife crematorium, Yandere, Babygirl, Wet cat, The gaze turned around, Final girl and the killer, The good wife, Hoovering, Situationship and more. Generic names take their vampire wording back (Chipped, Sire and childe) when the card or story is about vampires. Nine from the plan already had a near twin, so the twin answers to their name in search instead.
+- The budget composer. Over your target, a few whole lines that can wait (period lines, turn-on combos, aftermath and contagion, height and age gap, cravings, plan before writing) take turns, a different few each reply, so everything still gets through. Never part of a line, and your settings, moods, facts and the relationship always go. Mark any of them Always. Period lines are Always to start with. Or set it back to Only warn me.
+- The token meter now says what took turns, whether the guide is holding steady (so it's cached), and, once you enter your model's price from OpenRouter, what Moodweaver's part costs a reply.
+- Swipe memory. On a swipe, Claude hears in one short line how the take you threw away opened and went, so the new one goes somewhere else. Only on swipes.
+- The sameness alarm. Pattern breaker's check now runs on every reply for free, and its line only goes when it catches repetition. Turning Pattern breaker on under Story makes it stricter.
+- Moods as one blend. Each person's feelings go as one woven state: the strongest lead (fused when close), the middle ones edge them, the faint ones sit under it. Settings can switch back to the list.
+- Under the hood: one scene read per reply shared by the note's checks, and SillyTavern's events come in once through an event bus, so one part failing doesn't stop the others.
+
+## 2.5.5
+
+- Disliked music only keeps songs off someone's own music now: when they put the music on themselves (their radio, car, record player, headphones), genres they can't stand never come on (Spotify's genres for the artist are checked for searched songs), unless that would leave nothing to play. The mood music and public places (bars, clubs, shops, parties) play them like anything else.
+- When an in-story song is a genre someone present can't stand, Claude is told it grates on them, so a character who hates pop isn't calling it their jam.
+
+## 2.5.4
+
+- Profile: Interests and Hobbies are now two boxes. Interests are things someone likes and knows a bit about, sent as a light interest so they don't grow into an obsession; Hobbies are what they actually spend their free time doing. Read about them fills both.
+- Profile: Disliked food (next to the favourite) and Disliked music (genres) under "Likes and dislikes". Sent when the scene comes near food or music.
+- Music: genres someone can't stand drop to the back when the music follows them, in the mood music and on their own radio, unless the song is by one of their favourite artists.
+- Stress: physical pain now wears on someone every reply it lasts, more the worse it is (a sore back a little, a migraine or broken bone more, a wound most). Words like agony or wincing make it count more, dull or mild less; painkillers, liking pain and a tough nature halve it. Shows as "pain" in what's weighing on them.
+- Two new facts: In pain (backache, toothache, stomach ache, stiff neck and the like, found from the story's words, lasts 12 hours) and Chronic pain (stays).
+
+## 2.5.3
+
+- Lorebook Groups: a new Group kind on Scene › Lorebook (found on its own when an entry is named like "Damien's friends" and lists two or more people). Each member shows as a chip you can tap off, then one tap on "＋ Add" brings the chosen ones into the cast together, each with what the entry says about them and the feelings it gives them.
+- Group members carry a small group label on their cast card, and a group pill under Cast moves the whole group in or out of the scene at once.
+- Secrets in the lore: sentences in active entries that say someone secretly does something, hides something, hasn't told someone, pretends, or does something behind someone's back show as chips under "Secrets in the lore". Tap one to add it to that person's Secrets box as Hidden. Secrets already in the box are left out.
+
+## 2.5.2
+
+- Lorebook: two more kinds on Scene › Lorebook, Setting and Quiet. A Setting entry gives the story year for the music (after your own Story year and the info board's date) and turns on the matching Story period when none is on (2010s America from "Seattle, 2014"). Quiet entries are listed but never read for anything.
+- People bring their feelings: a lorebook person added to the cast starts with the feelings their entry names toward the main two, clause by clause ("resents Mark and is protective of Ellie"). The status line says what came with them; change it on their Bonds.
+- Read about them (side characters) now also suggests how they feel about the main two, as chips.
+- Who they are, from the lore: when an entry says "Ellie is Mark's ex" (or sister, boss, student, doctor, best friend…), Scene › Lorebook offers it as a one-tap chip for Bond › Who they are. Nothing is set by itself.
+
 ## 2.5.1
 
 - Later chapters: what a dynamic can turn into once it has run its course, two or three endings each, kindest first. Grooming the talent gains a middle one (Kept close, never equal), Keeping them pure gains one (Lets them in at the edges), and there are new sets for Will they, won't they (Finally together, Kissed and never talked about it, Ruined the friendship), Jealous of their wins (Friends again, wiser, Friends who keep score, Friends turned enemies), Battle of wits, Captor, Stolen moments, Can't stop hating them and Rescuer and wreck. 22 new dynamics.

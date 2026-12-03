@@ -162,6 +162,30 @@ Each meter's level words are `DEF[k][5]` in `engine/meters.js`, read top-down by
 
 Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue/merged.js` with the id it folds into, and its saved values move over the next time a chat loads.
 
+## 3.0: sides, shapes and the composer
+
+- **Two sides** (`engine/sides.js`): five dials per side (d desire, a attach, g regard, t trust, x fear). The hidden line's `sides` field moves them (`readSides`, `sideStep`); replies with only the old f/r/t move the character's side via `fromMeters`, and a sides step fills in f/r/t for the 800-row dynamics engine (`toMeters`, in `app/replies.js bondList`). `computeSides` replays them like the meters; pins always hold; `user: 'steer'` ignores the player's steps. Undertows come from aimed feelings (`undertows`). The character's side goes in the standing lines as "feels: ..."; the player's side goes in Between them (`app/note.js betweenLines`).
+- **Shapes** (`data/catalogue/shapes.js`): each card (dynamic row) sits under one shape: `SHAPE_BY_NAME`, then `KEY_RULES` on name and words, then the group. `shapeLine` turns a shape into the two wants plus one rotating move. `holder` picks whose want comes first (control, the more attached side, or the character). `asDynamic` carries `shape` and `dark`; `computeBond` returns `second`, a card from another group.
+- **New cards** live in `data/catalogue/cards30.js` (rows spread at the top of DYNAMICS, batch "Love's fool"). `TWINS_30` adds a plan card's name as words on its existing twin. `tests/shapes.mjs` checks shapes, cards and sides.
+- **Budget composer** (`engine/prompt.js`): lines that can take turns get an invisible mark of their kind (`ROT.kind + text`). `budgetPrompt` with `trim` leaves out at most half the marked lines when over the target, seeded by the reply count, never kinds in `always`, then strips the marks. Add a new rotating kind to `ROTATE_KINDS` and an `alwaysX` setting.
+- **Swipe memory** (`engine/swipes.js`), **scene read** (`engine/scene.js`), **event bus** (`engine/bus.js`, wired in `main.js`; `GENERATION_AFTER_COMMANDS` stays direct because SillyTavern waits on it).
+
+## 3.1: story threads
+
+- **Where they live**: `app/story-threads.js` reads each one back from the hidden lines still in the chat (so a swipe or a rewind takes its share with it) plus what was set by hand on Bond (stored on the bond: `strings`, `stringsSpent`, `stringsGone`, `clocks`, `clocksGone`, `shelf`, `shelfGone`, `payoff`, `shapeAt`, all cleaned in `cleanBond`). `storyThreads` in `app/note.js` turns them into note lines; the standing rules for holds, clocks and Consequences for me go in the cached guide.
+- **Strings** (`engine/strings.js`): hidden-line `strings` ("Ellie holds saw him cry; Damien spends her debt"), known secrets, crimes the other knows of or helped with, and your own. A held string leans Pull by 3, a spent one by 2 (`bondList` in `app/replies.js`); spending a crime string adds strain.
+- **Clocks** (`engine/clocks.js`): 4 to 8 segments. Ticks come from hidden-line `clock`, two of a clock's words in a reply (half a segment), and a slow drift while its shape holds. All scaled by Pace. A clock with people (`who`) waits while they're out of the scene. Full: Ask me waits for "Let it land" (`approved`), Auto lands on the next reply, Off never ticks. The shape's own clock comes from `SHAPE_CLOCKS` (`shapeClockFor`, at most four clocks). Story-named clocks are copied onto the bond the first time you touch them (`editClock` in `panel/events.js`).
+- **Trauma bonds** (`engine/cycle.js`): read from each reply's side steps, both ways. Harm then warmth within four replies is a cycle and binds hardest; power and having no one else speed it up. On after one cycle at strength 25. The player's side follows Settings › Feelings and people › Consequences for me (Off, Body only, Body and impulses).
+- **Turning points, echoes, shelf** (`engine/milestones.js`): hidden-line `remember`, `planted` and `paid`. The last two points plus the biggest are sent; an echo is an older point sharing two content words with the scene; "Pay off now" on Bond sets `payoff` for this reply.
+- `node tests/threads.mjs` checks all of it from scripted lines; `harness/ui310.mjs` taps through the Bond page.
+
+## 3.2: the web and the Bond pages
+
+- **The web** (`engine/web.js`, gathered in `app/web.js` `webNow`, memoised per chat state): nodes are the main two, the cast and anyone a link names; links come from relationship sliders (`TAG_WEB`), shared pair tags, opinions, the two sides, `loreTies()` in `app/lore.js`, and hidden-line `web` steps (`readWeb`, scale 4). `webShapes` finds the eight shapes; `webLines` sends at most two, only with three or more present. `webClockFor` in `app/story-threads.js` adds a shape's clock with its people as `who`.
+- **Offscreen lives**: `offscreenAt` at each reply whose skip (words or board clock) is 3+ hours (Lively) or 9+ (Subtle), seeded by the reply so it's the same every time; its links and clock ticks are read back like hidden-line steps.
+- **Lorebook**: `app/lore-save.js` offers (`loreOffers`), writes with `ctx().loadWorldInfo` and `saveWorldInfo` (`saveOffer`), and `loreMarks()` reads `[mw: string|point | ...]` back from fired entries.
+- **Pages**: `panel/bond-pages.js` (`bondPages`, `ui.bondPage`, `settings().bondLook` chart or list); `bondView` takes `page` and `threadsView` takes the parts to show. Harness: `ui320.mjs`, `ui321.mjs`, `health32.mjs` (tap targets and overflow on every page).
+
 ## Checking a change
 
 `node tests/dynamics.mjs` checks the main dynamic still follows scenes and the one underneath stays slower.

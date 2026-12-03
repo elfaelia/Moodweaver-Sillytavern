@@ -1,4 +1,6 @@
 import { MORE_METERS, MORE_PRESETS, computeMore, moreWord } from '../engine/meters.js';
+import { computeSides, DIALS, DIAL_LABELS, dialLevels, dialWord, cleanSides } from '../engine/sides.js';
+import { SHAPE_BY_ID } from '../data/catalogue/shapes.js';
 import { computeBond, computeDesire, DESIRE_CAPS, DESIRE_SCALES, scaleWord, frustrationWord, paceOf } from '../engine/bond.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -18,13 +20,23 @@ export function bondMini(bond, chatLength, axes = null, list = null) {
     return `<span class="mw-mini-bars" aria-hidden="true">${bar('is-f', d.f)}${bar('is-r', d.r)}</span>${bond.extra ? `<span class="mw-mini-dyn">${esc(d.dynamic.name)}</span>` : ''}`;
 }
 // opts: canRead (a scene reader is set up), pending (it's reading now), savedPool (picks saved for this character).
-export function bondView({ bond, charName, userName, chatLength, axes = null, list = null, tally = null, canRead = false, pending = false, savedPool = null, overlaps = [], drivers = null }) {
+export function bondView({ page = '', bond, charName, userName, chatLength, axes = null, list = null, tally = null, canRead = false, pending = false, savedPool = null, overlaps = [], drivers = null }) {
     const d = computeBond(bond, chatLength, charName, userName, axes, list);
     const changes = d.recent.filter(s => s.f || s.r || s.t || s.p || s.l);
     const pin = k => bond.pins[k] !== null;
     if (!bond.on) return `<section class="mw-bond is-off">
         <label class="mw-toggle"><input type="checkbox" data-bond-on> Hidden weave line for ${esc(charName)} in this chat</label>
         <p class="mw-fine">Off. The info board updates feelings instead.</p></section>`;
+    // 3.2: Story gets the recent changes and the line's settings; Us gets the rest.
+    const tail = `${changes.length ? `<div class="mw-bond-block" data-anchor="bond-recent"><h4>Recent changes</h4><ul class="mw-bond-recent">${changes.map(s => `<li><b>#${s.index + 1}</b>${[['f', 'friendship'], ['r', 'romance'], ['t', 'trust'], ['p', 'control'], ['l', 'pull']].filter(([k]) => s[k]).map(([k, w]) => `<span class="${s[k] > 0 ? 'is-up' : 'is-down'}">${w} ${sign(s[k])}</span>`).join('')}</li>`).join('')}</ul></div>` : ''}
+        <details class="mw-bond-settings"><summary>Weave line settings</summary>
+            <label class="mw-toggle"><input type="checkbox" data-bond-on checked> Hidden weave line for ${esc(charName)} in this chat</label>
+            <label class="mw-toggle"><input type="checkbox" data-bond-extra ${bond.extra ? 'checked' : ''}> Trust, Control, Pull and the named dynamic</label>
+            <p class="mw-fine">Control: who holds the doors, money and freedom. Pull: who\u2019s hooked on whom.</p>
+            <p class="mw-fine">Each reply ends with a hidden line saying what changed. Swipes and deletes undo it. Pin \u25c6 a meter to hold it.</p>
+        </details>
+`;
+    if (page === 'story') return `<section class="mw-bond">${tail}</section>`;
     return `<section class="mw-bond">
         ${bond.extra ? `<button type="button" class="mw-dyn-jump" data-tab="dyn"><small>Dynamic</small><b>${esc(d.dynamic.name)}</b><span>\u203a</span></button>` : ''}
         ${overlapBlock(overlaps)}
@@ -35,20 +47,33 @@ export function bondView({ bond, charName, userName, chatLength, axes = null, li
             ${meter('r', 'Romance', d.r, d.romance, pin('r'))}
             ${bond.extra ? `${meter('p', 'Control', d.p, d.control, pin('p'), [userName, charName])}${meter('l', 'Pull', d.l, d.pull, pin('l'), [userName, charName])}${meter('t', 'Trust', d.t, d.trust, pin('t'))}` : ''}
         </div>
+        ${sidesBlock(bond, list ?? [], d, charName, userName)}
         ${d.sparks.length ? `<div class="mw-bond-block" data-anchor="bond-lit"><h4>Lit lately <small>turn-ons and bedroom traits the last replies set off</small></h4><div class="mw-sparks">${d.sparks.map(x => `<span class="mw-spark ${x.off ? 'is-off' : ''} ${x.fresh ? 'is-fresh' : ''}" title="Message ${x.index + 1}">${x.off ? '\u2715' : '\u2727'} ${esc(x.text)}</span>`).join('')}</div></div>` : ''}
         ${tally?.sparks?.length ? `<div class="mw-bond-block" data-anchor="bond-tally"><h4>What gets to ${esc(charName)} <small>over this chat</small></h4><div class="mw-sparks">${tally.sparks.map(x => `<span class="mw-spark ${x.off ? 'is-off' : ''}">${x.off ? '\u2715' : '\u2727'} ${esc(x.text)} <b>\u00d7${x.count}</b></span>`).join('')}</div></div>` : ''}
         ${tally?.pressed?.length ? `<div class="mw-bond-block" data-anchor="bond-pressed"><h4>Hot buttons pressed</h4><div class="mw-sparks">${tally.pressed.map(x => `<span class="mw-spark is-off">\u26a1 ${esc(x.text)} <b>\u00d7${x.count}</b></span>`).join('')}</div></div>` : ''}
         <div class="mw-bond-block" data-anchor="bond-thinks"><h4>${esc(charName)} thinks ${esc(userName)} is\u2026</h4>
             <div class="mw-bond-thinks">${d.thinks.length ? d.thinks.map(t => `<span class="mw-bond-chip${t.own ? ' is-own' : ''}" title="${t.own ? 'Added by you' : `Strength ${Math.min(100, t.value)}`}">${esc(t.text)}<button type="button" data-bond-mute="${esc(t.text)}" aria-label="Remove ${esc(t.text)}">\u00d7</button></span>`).join('') : `<i class="mw-fine">Nothing yet.</i>`}</div>
             <div class="mw-bond-add"><input type="text" maxlength="40" data-bond-new placeholder="Add one (e.g. reckless)" aria-label="Add an opinion"><button type="button" data-action="bond-add">Add</button></div></div>
-        ${changes.length ? `<div class="mw-bond-block" data-anchor="bond-recent"><h4>Recent changes</h4><ul class="mw-bond-recent">${changes.map(s => `<li><b>#${s.index + 1}</b>${[['f', 'friendship'], ['r', 'romance'], ['t', 'trust'], ['p', 'control'], ['l', 'pull']].filter(([k]) => s[k]).map(([k, w]) => `<span class="${s[k] > 0 ? 'is-up' : 'is-down'}">${w} ${sign(s[k])}</span>`).join('')}</li>`).join('')}</ul></div>` : ''}
-        <details class="mw-bond-settings"><summary>Weave line settings</summary>
-            <label class="mw-toggle"><input type="checkbox" data-bond-on checked> Hidden weave line for ${esc(charName)} in this chat</label>
-            <label class="mw-toggle"><input type="checkbox" data-bond-extra ${bond.extra ? 'checked' : ''}> Trust, Control, Pull and the named dynamic</label>
-            <p class="mw-fine">Control: who holds the doors, money and freedom. Pull: who\u2019s hooked on whom.</p>
-            <p class="mw-fine">Each reply ends with a hidden line saying what changed. Swipes and deletes undo it. Pin \u25c6 a meter to hold it.</p>
-        </details>
+        ${page === 'us' ? '' : tail}
     </section>`;
+}
+
+// 3.0: two sides. How each feels toward the other on five dials, read from the replies (the player's from what they
+// write). Each dial can be held at a level; on I steer, the player's side only moves when they change it here.
+function sidesBlock(bond, list, d, n, u) {
+    const v = computeSides(bond, list, paceOf(bond).cap), pins = cleanSides(bond.sides, bond.base).pins, mode = v.user === 'steer' ? 'steer' : 'auto';
+    const dial = (who, k) => { const held = pins[who][k] !== null;
+        return `<label class="mw-side-dial${held ? ' is-held' : ''}"><span>${DIAL_LABELS[k]}</span><select data-pills="no" data-side-pin="${who}:${k}" aria-label="${esc(`${who === 'c' ? n : u}: ${DIAL_LABELS[k]}`)}">
+            <option value="" ${held ? '' : 'selected'}>${esc(dialWord(k, v[who][k]) || (k === 'x' ? 'no fear' : 'neutral'))}${held ? '' : ' (auto)'}</option>
+            ${dialLevels(k).map(([val, w]) => `<option value="${val}" ${held && pins[who][k] === val ? 'selected' : ''}>${esc(w)}${held && pins[who][k] === val ? ' \u25c6' : ''}</option>`).join('')}</select></label>`; };
+    const shape = SHAPE_BY_ID[d.dynamic?.shape], cards = [d.dynamic, d.second].filter(Boolean);
+    return `<div class="mw-bond-block mw-sides" data-anchor="bond-sides"><h4>Two sides <small>how each feels toward the other</small></h4>
+        ${bond.extra && shape && d.dynamic.key !== 'Strangers' ? `<p class="mw-side-shape"><b>${esc(shape.label)}</b> ${cards.map(c => `<span class="mw-card-tag is-${c.dark ? 'dark' : 'light'}">${esc(c.name)}</span>`).join(' ')}</p>` : ''}
+        <div class="mw-side"><h5>${esc(n)} toward ${esc(u)}</h5>${DIALS.map(k => dial('c', k)).join('')}</div>
+        <div class="mw-side"><h5>${esc(u)} toward ${esc(n)}</h5>
+            <select data-sides-mode aria-label="Your side"><option value="auto" ${mode === 'auto' ? 'selected' : ''}>Auto</option><option value="steer" ${mode === 'steer' ? 'selected' : ''}>I steer</option></select>
+            ${DIALS.map(k => dial('u', k)).join('')}</div>
+        <p class="mw-fine">Auto reads your side from what you write. I steer holds it still, so it only moves when you set it here. Pick a level to hold any dial there (\u25c6); pick the first line to let it move again.</p></div>`;
 }
 
 // Ideas switched on in more than one place. The note already sends each once; this shows where, and

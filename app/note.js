@@ -15,7 +15,7 @@ import { moodTone } from '../engine/tone.js';
 import { boardPromptLines, cleanBoardMeta, feelingId } from '../engine/board.js';
 import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
-import { budgetPrompt } from '../engine/prompt.js';
+import { ROTATE_KINDS, budgetPrompt, rotating } from '../engine/prompt.js';
 import { shortName } from '../engine/util.js';
 import { knowledgeEntry } from '../engine/state.js';
 import { fill as fillDynamic } from '../engine/dynamics.js';
@@ -34,6 +34,17 @@ import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine
 import { checkLines, sideLit } from '../engine/checks.js';
 import { stepOf } from '../engine/dials.js';
 import { stripWeave, weavePrompt } from '../engine/weave.js';
+import { computeSides, sideWords, undertows } from '../engine/sides.js';
+import { rejectedTakes, swipeLine } from '../engine/swipes.js';
+import { readScene } from '../engine/scene.js';
+import { clocksNow, cyclesNow, movesNow, pointsNow, shapeClockFor, shelfNow, stringsNow, webClockFor } from './story-threads.js';
+import { webNow } from './web.js';
+import { awayLine, webLines } from '../engine/web.js';
+import { stringLines } from '../engine/strings.js';
+import { clockLines } from '../engine/clocks.js';
+import { consequenceLine, cycleLine } from '../engine/cycle.js';
+import { echoLine, echoOf, payoffLine, pointsLine } from '../engine/milestones.js';
+import { SHAPE_BY_ID, VAMPIRE_NAMES, shapeLine } from '../data/catalogue/shapes.js';
 import { ARCS, arcLines } from '../engine/arcs.js';
 import { aftermathLines, contagionLine } from '../engine/echoes.js';
 
@@ -83,6 +94,15 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         lastDynamic.set(ch.avatar, bd?.dynamic.group ?? '');
         // 2.5.1: counts toward later chapters (AFTERMATH) opening up; once per reply, so a rebuild doesn't count twice.
         if (bd) noteBeen(bond, [bd.dynamic?.name, bd.under?.name], history.length);
+        // 3.1: which shape held from here on (for the shape's own clock), and that clock, the first time.
+        if (bd?.dynamic?.shape && bd.dynamic.key !== 'Strangers') {
+            const at = Object.keys(bond.shapeAt ?? {}).map(Number).sort((a, b) => a - b).at(-1);
+            if ((bond.shapeAt ?? {})[at] !== bd.dynamic.shape) bond.shapeAt = { ...(bond.shapeAt ?? {}), [history.length]: bd.dynamic.shape };
+            shapeClockFor(bond, bd.dynamic.shape, history.length);
+            // 3.2: a web shape's own clock (an affair's Found out, a triangle's Forced to choose), for the people in it.
+            for (const sh of webNow(ch, history)?.shapes ?? []) webClockFor(bond, sh, history.length);
+        }
+        const threads = bond.on ? storyThreads(ch, history, n, u, state, mine) : { between: [], lines: [], rules: [], clocks: [] };
         // Wants from the meters (1.79), sent like hand-written ones while they last.
         const autoW = autoWantsNow(ch, history, bd); live.push(...autoW.live);
         // Picks are listed in the hidden line only up to 25 (about 3 tokens each). Past that the line names it in a
@@ -105,9 +125,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // off, it can name one the story has clearly begun, offered on Scene as a chip.
         const arc = story?.enabled !== false ? settleArc(ch, history) : null, arcOn = arc && !arc.landed && !arc.fizzled;
         const arcAsk = arcOn ? { running: true } : settings().arcOffers !== false && !story?.arc ? { names: ARCS.filter(a => !(story.arcSkip ?? []).includes(a.id)).map(a => a.label.toLowerCase()) } : null;
-        const weave = bond.on ? weavePrompt({ arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
+        const weave = bond.on ? weavePrompt({ sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeNow.crimes.length ? `Listed: ${crimeNow.crimes.slice(-6).map(c => `${crimeLabel(c.kind).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
-            cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
+            web: settings().web !== false && getCast(ch).some(p => p.inScene), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
         if (!forGeneration) run.weaveAsk = { avatar: ch.avatar, lines: [...weave, ...(weave.live ?? [])], n, u, feelings: Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 21 && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1]).slice(0, 14).map(([id, v]) => `${BY_ID[id].label.split('/')[0].trim().toLowerCase()} ${v}`) };
         // Every skill goes as a short names-and-levels line; the full description only when the scene calls for it.
@@ -123,9 +143,11 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const skillsSet = skillFolk.some(p => p.all?.length);
         const skillExtra = Object.fromEntries(Object.entries(skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false)).map(([who, l]) => [who, l.filter(x => !/^(Skills the scene calls on|Bad at):/.test(x))]));
         // Pattern breaker: the character's last five replies, read here, no extra request.
-        const tics = story?.enabled && (story.moods?.prose_no_signposts ?? 0) > 0 ? findContrasts(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes), 3, TIC_RES) : [];
-        const contrasts = story?.enabled && (story.moods?.prose_no_not_but ?? 0) > 0 ? findContrasts(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes)) : [];
-        const patterns = story?.enabled && (story.moods?.pattern_breaker ?? 0) > 0 ? findPatterns(history.filter(m => writes(ch)(m) && !m.is_system).slice(-5).map(m => m.mes), { names: [name, player] }) : [];
+        const scene = readScene(history, writes(ch), ch.avatar);
+        const tics = story?.enabled && (story.moods?.prose_no_signposts ?? 0) > 0 ? findContrasts(scene.own, 3, TIC_RES) : [];
+        const contrasts = story?.enabled && (story.moods?.prose_no_not_but ?? 0) > 0 ? findContrasts(scene.own) : [];
+        // 3.0: the sameness alarm. Pattern breaker's check runs on every reply now (it costs nothing), and its line only goes when it catches repetition.
+        const patterns = (story?.enabled && (story.moods?.pattern_breaker ?? 0) > 0) || settings().samenessAlarm !== false ? findPatterns(scene.own, { names: [name, player] }) : [];
         // The count is only a report, so a tokenizer that can't be reached falls back to an estimate
         // instead of pausing the whole note for that reply.
         const count = async text => { try { const n = await c.getTokenCountAsync(text); return Number.isFinite(n) ? n : Math.ceil(text.length / 3.6); } catch { return Math.ceil(text.length / 3.6); } };
@@ -154,9 +176,12 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             ...stressLines(stressNow(ch, history), n), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
             ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, pressure: settings().crimePressure, st: state }) : [])].filter(Boolean);
-        const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
-            standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '' } }),
-            between: betweenLines(ch, bond, bd, n, u, links.links), weave, skills, skillsSet, lenses: links.lenses, pronounLine: pronounLine(ch, bond, n, u), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
+        // 3.0: swipe memory, only while a swipe is being written.
+        const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
+        const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);
+        const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, swiped, woven: settings().wovenMoods !== false, player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
+            standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, pronounLine: pronounLine(ch, bond, n, u), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -172,6 +197,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // The guide sits in the prompt above the chat (system role), so it stays the same text reply after reply and
         // can be cached along with everything before it.
         c.setExtensionPrompt(GUIDE_KEY, result.fixed ?? '', 0, 0, false, 0);
+        // 3.0: the caching check. The guide is only cheap when it's the same as last reply's, so count how long it's held.
+        const g = run.guideCheck ?? { text: '', held: 0, changed: 0 };
+        run.guideCheck = result.fixed === g.text ? { ...g, held: g.held + 1 } : { text: result.fixed, held: 0, changed: g.text ? g.changed + 1 : 0 };
         run.promptInfo = result; renderPreview();
     } catch (err) {
         console.error('[Moodweaver] could not build the note', err);
@@ -241,12 +269,68 @@ function pronounLine(ch, bond, n, u) {
     const parts = [[n, g.n, bond.pn], [u, g.u, bond.pu]].filter(([, p, set]) => p !== 'they' ? word[p] : set === 'they').map(([name, p]) => `${name} is ${word[p]}`);
     return parts.length ? `${parts.join('; ')}.` : '';
 }
+// 3.0: feelings aimed at the other person, for each side's undertows: their relationship sliders toward them, and
+// their own feelings that aren't aimed at anyone else.
+function aimedAt(st, rel) {
+    if (!st) return {};
+    const own = Object.fromEntries(Object.entries(st.moods ?? {}).filter(([id, v]) => v > 0 && !st.about?.[id]));
+    return { ...own, ...(rel && rel.enabled !== false ? rel.moods ?? {} : {}) };
+}
+function yourRelation(ch, mine) {
+    const name = String(ch?.name ?? '').toLowerCase();
+    return (mine?.relationships ?? []).find(r => r.target === '{{char}}' || String(r.target ?? '').toLowerCase() === name) ?? null;
+}
 // 2.0.51: "Between them", first in the relationships block: who they are (always, once set), the scene's dynamic,
 // the one underneath, then the links about them (roles, ties, core traits, a mood clash, their natures). The last line
 // asks for the scene's dynamic to decide something in this reply.
-function betweenLines(ch, bond, bd, n, u, links = []) {
-    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = [...bondBetween(bd ? { ...bd, combos: settings().layerCombos === false ? [] : (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2) } : bd, n, u, roles), ...links];
-    if (bd && bd.dynamic.key !== 'Strangers') lines.push(`This reply, let the right-now dynamic decide at least one real choice or exchange between them, shown a way it hasn't been shown yet`);
+// 3.1: strings (they go with Between them), trauma bonds, clocks, turning points, an echo and a payoff (their own
+// lines), and the standing rules for them, which go in the cached guide.
+function storyThreads(ch, history, n, u, state, mine) {
+    const scene = readScene(history, () => false, 'all').lastTwo, now = history.length, between = [], lines = [], rules = [];
+    const strings = stringsNow(ch, history);
+    between.push(...stringLines({ list: strings, n, u, scene, now }));
+    const cyc = cyclesNow(ch, history), level = settings().consequences ?? 'body';
+    if (cyc) { lines.push(cycleLine(cyc.c, n, u, { response: cyc.c.response })); lines.push(cycleLine(cyc.u, u, n, { player: true, consequences: level, response: cyc.u.response })); }
+    const clocks = clocksNow(ch, history);
+    lines.push(...clockLines(clocks, n, u));
+    const points = pointsNow(ch, history);
+    if (points.length) lines.push(pointsLine(points, now));
+    const echo = settings().echoes !== false ? echoOf(points, scene, now) : null;
+    if (echo) lines.push(rotating('echoes', echoLine(echo, cyc?.u?.on ? u : cyc?.c?.on ? n : '')));
+    // 3.2: the web's shapes with a third person in the scene (two at most), and offscreen news the reply after a skip.
+    const wn = webNow(ch, history);
+    if (wn) { lines.push(...webLines(wn.shapes, wn.present, wn.named)); const away = wn.away.at(-1); if (away && away.pos >= now - 2) lines.push(awayLine(away.items)); }
+    const bond = bondData(ch), pay = bond.payoff && bond.payoff.pos >= now - 1 ? shelfNow(ch, history).find(x => x.key === bond.payoff.key) : null;
+    if (pay) lines.push(payoffLine(pay));
+    if (strings.length || clocks.length) rules.push(`A hold is something one of them has over the other; it shifts the balance between them and can be kept, hinted at or spent. A coming clock builds through small signs and lands only when told it lands.`);
+    const conseq = consequenceLine(u, level); if (conseq && settings().consequences !== 'off') rules.push(conseq);
+    return { between: between.filter(Boolean), lines: lines.filter(Boolean), rules, clocks: clocks.filter(c => c.mode !== 'off' && c.landed === null).map(c => c.label) };
+}
+export { movesNow };
+// 3.0: the layers. Who they are, then what they're caught in (the shape: what each wants and one move, in place of
+// asking the dynamic to decide something), then up to two cards right now (light or dark, any mix), then the slow one.
+// A card named in generic words takes its vampire wording back when the card or the story is about vampires.
+const vampiric = (ch, story) => (story?.enabled && (story.moods?.vampire_fiction ?? 0) > 0) || /\bvampir/i.test(cardText(ch));
+export function holderOf(shape, bd, sides) {
+    if (shape.holder === 'control') return (bd?.p ?? 0) < -15 ? 'u' : 'n';
+    if (shape.holder === 'want' && sides) return (sides.u.a + sides.u.d) > (sides.c.a + sides.c.d) + 10 ? 'u' : 'n';
+    return 'n';
+}
+function betweenLines(ch, bond, bd, n, u, links = [], list = [], story = null) {
+    const vamp = bd && vampiric(ch, story), named = d => d && vamp && VAMPIRE_NAMES[d.key] ? { ...d, name: VAMPIRE_NAMES[d.key] } : d;
+    const second = bd && settings().secondCard !== false ? named(bd.second) : null;
+    const view = bd ? { ...bd, dynamic: named(bd.dynamic), under: named(bd.under), combos: settings().layerCombos === false ? [] : (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2) } : bd;
+    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = bondBetween(view, n, u, roles);
+    // The second card goes in right after the first, by name and its own line.
+    if (second) lines.splice(lines.findIndex(l => l.startsWith('right now')) + 1, 0, `and also right now, ${second.name.toLowerCase()}: ${second.cue}`);
+    // 3.0: the player's side, in words: how they feel toward the character, read from what they write (or held where
+    // they steer it). Left out when nothing is strong either way.
+    const sides = bond?.on ? computeSides(bond, list, paceOf(bond).cap) : null, mine = getUserState();
+    const yours = sides && mine?.enabled !== false ? sideWords(sides.u, undertows(sides.u, aimedAt(mine, yourRelation(ch, mine)))) : '';
+    if (yours) lines.push(`${u} toward ${n}: ${yours}`);
+    lines.push(...links);
+    const shape = bd && bd.dynamic.key !== 'Strangers' ? SHAPE_BY_ID[bd.dynamic.shape] : null;
+    if (shape) lines.push(shapeLine(shape.id, n, u, holderOf(shape, bd, sides), list.length));
     return lines;
 }
 // Feelings that show someone leading right now, or giving way (catering to her, eager to please, yielding).
@@ -337,15 +421,15 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     if (clash) add('Moods meeting', pronounize(clash, n, u));
     // How their natures fit (2.0.23): only when the scene touches it or every sixth reply.
     const natures = settings().natureFit === false ? [] : bd?.nature ?? bondAxes(ch).nature ?? [];
-    if (natures.length) { const nl = natureLine(natures, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1, Number(settings().mindCap ?? 1)); if (nl) add('Natures and Mind', pronounize(nl, n, u)); }
+    if (natures.length) { const nl = natureLine(natures, readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo, natures[0]?.picked ? 0 : ctx().chat?.length ?? 0, Number(settings().natureCap) || 1, Number(settings().mindCap ?? 1)); if (nl) add('Natures and Mind', pronounize(nl, n, u)); }
     // 2.5.0: Opposites attract, its own switch on Bond \u203a Dynamics (the old "Opposites attract" tie counts as on).
     if (mine?.enabled && (bond?.opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0)) {
         const own = Object.fromEntries(Object.entries(state.moods ?? {}).filter(([id]) => !state.about?.[id]));
-        const ol = oppositesLine(oppositesOf(own, mine.moods ?? {}), { n, u }, word, (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), ctx().chat?.length ?? 0);
+        const ol = oppositesLine(oppositesOf(own, mine.moods ?? {}), { n, u }, word, readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo, ctx().chat?.length ?? 0);
         if (ol) add('Opposites attract', pronounize(ol, n, u));
     }
     // How their personality types get on (2.3.0): both need a type set; about one reply in three.
-    if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: ctx().chat?.length ?? 0, text: (ctx().chat ?? []).slice(-2).map(m => m?.mes ?? '').join(' '), romance: bd?.r ?? 0 }); if (tl) add('Personality types', pronounize(tl, n, u)); }
+    if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: ctx().chat?.length ?? 0, text: readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo, romance: bd?.r ?? 0 }); if (tl) add('Personality types', pronounize(tl, n, u)); }
     return { lenses, links, tagged };
 }
 // The feelings on a character's list, as the plain names the hidden line uses (first part of the label).

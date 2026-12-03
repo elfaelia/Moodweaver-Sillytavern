@@ -175,10 +175,21 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
     const groups = Object.keys(peak).sort((a, b) => peak[b] - peak[a] || (ORDER[a] ?? 99) - (ORDER[b] ?? 99));
     // When several feelings lead together, say so first, so Opus writes one fused state instead of taking turns.
     const top = feelings[0] ? val(feelings[0]) : 0, fused = feelings.filter(m => val(m) >= 41 && top - val(m) <= 20).slice(0, 4);
-    return [...(fused.length > 1 ? [`${cap(fused.map(nameOf).join(' and '))} lead together, as one state.`] : []),
-        ...(feelings.length ? [line('Feelings', byTier(feelings))] : []), ...afterFeelings,
+    return [...(WOVEN ? wovenFeelings(feelings, fused, val, word, item) : [...(fused.length > 1 ? [`${cap(fused.map(nameOf).join(' and '))} lead together, as one state.`] : []),
+        ...(feelings.length ? [line('Feelings', byTier(feelings))] : [])]), ...afterFeelings,
         ...groups.map(g => line(GROUP_NAME[g] ?? CATEGORY_NAME[g], byTier(rest.filter(m => groupOf(m) === g).sort((a, b) => val(b) - val(a))))),
         ...(traitPick.back.length ? [`In the background: ${traitPick.back.map(m => pt(lowerLabel(m.label))).join(', ')}.`] : [])];
+}
+// 3.0: feelings as one woven blend instead of a list: the strongest lead (fused when close), the middle ones edge
+// them, and the faint ones sit underneath. Each keeps its strength word from the key. Off in Settings, the old list.
+let WOVEN = true;
+function wovenFeelings(feelings, fused, val, word, item) {
+    if (!feelings.length) return [];
+    const lead = fused.length > 1 ? fused : [feelings[0]], rest = feelings.filter(m => !lead.includes(m));
+    const edge = rest.filter(m => val(m) >= 21), under = rest.filter(m => val(m) < 21);
+    const say = m => `${word(m)} ${item(m)}`, and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
+    const head = lead.length > 1 ? `${and(lead.map(say))}, fused as one state` : say(lead[0]);
+    return [`Feelings, woven into one: ${head}${edge.length ? `; edged with ${and(edge.map(say))}` : ''}${under.length ? `; and under it, ${and(under.map(say))}` : ''}.`];
 }
 // Core traits: up to three, picked on the Traits tab, always true whatever the mood.
 const coreOf = st => (st?.core ?? []).map(id => BY_ID[id]).filter(m => m && (st.moods?.[m.id] ?? 0) > 0);
@@ -188,7 +199,7 @@ const beliefsOf = st => (st?.beliefs ?? []).map(id => BY_ID[id]).filter(m => m &
 const EYE_SCENE = /\b(eye colou?r|eyes? (?:are|were|look|looked|go|went|turn|turned|darken\w*|glint\w*|gleam\w*|shine|shone|flash\w*)|(?:blue|green|brown|hazel|grey|gray|amber|dark|pale|light|black|violet|golden) eyes|(?:into|meets?|met|meeting|holds?|held|holding|locks?|locked|searches|searched|catches|caught) (?:his|her|their|my|your|those) (?:eyes|gaze)|eye contact|irises|iris|pupils?|stares? into|staring into|gazes? into|gazing into|looks? deep into)\b/i;
 const eyeLine = (st, scene, all) => { const e = String(st?.eyes ?? '').trim(); return e && (all || EYE_SCENE.test(scene)) ? [`Eye colour: ${pt(e)}.`] : []; };
 const famLine = (st, scene) => { const t = familyText(st, scene); return t ? [`Family the scene just mentioned: ${pt(t).replace(/\.?$/, '.')}`] : []; };
-const favLine = (st, scene, all) => { const t = favText(st, scene, all); return t ? [`Favourites (for choices and small talk, never listed): ${pt(t)}.`] : []; };
+const favLine = (st, scene, all) => { const t = favText(st, scene, all); return t ? [`Tastes (for choices and small talk, never listed): ${pt(t)}.`] : []; };
 // Pet names and sayings, sent every reply as part of who someone is. For the character they are what to use instead of
 // made-up endearments and stock lines; for the player's character, what the character should recognise and answer.
 const q = list => list.map(x => `"${pt(x)}"`).join(', ');
@@ -416,6 +427,7 @@ function composePrompt(state, name, extras = {}) {
     // The story as the dials set it (engine/dials.js): their rows at the step's strength.
     const { player = null, story: storyState = null } = extras;
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
+    WOVEN = extras.woven !== false;
     const scene = String(extras.scene ?? ''), seed = Number(extras.seed) || 0;
     TRAITS = { focus: extras.traitFocus !== false, scene, seed };
     INV = { scene, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0 };
@@ -463,7 +475,7 @@ function composePrompt(state, name, extras = {}) {
     const standing = (Array.isArray(extras.standing) ? extras.standing : [extras.standing]).filter(Boolean), weaveLines = Array.isArray(extras.weave) ? extras.weave : [];
     const weaveOn = weaveLines.length > 0;
     if (!mine.length && !theirs.length && !story.length && !views.length && !cast.length && !relationships.length && !pairs.length && !mineExtra.length && !theirsExtra.length && !storyExtra.length
-        && ![state, player?.state].some(hasType) && !boardLines.length && !standing.length && !weaveLines.length && !(player?.condition ?? []).length && !Object.keys(extras.skills ?? {}).length && !extras.arcLines?.length && !(storyState?.enabled && dialParagraph(storyState, '', ''))) return { prompt: '', fixed: '' };
+        && ![state, player?.state].some(hasType) && !boardLines.length && !standing.length && !weaveLines.length && !(player?.condition ?? []).length && !Object.keys(extras.skills ?? {}).length && !extras.arcLines?.length && !extras.threads?.length && !(storyState?.enabled && dialParagraph(storyState, '', ''))) return { prompt: '', fixed: '' };
     const people = { focus: N, player: U, subject: N };
     const feelings = mine.filter(analysed), everyone = [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)];
     // A dark feeling aimed at someone else (murderous at her father) already says so on its own line; counting it here
@@ -576,7 +588,7 @@ function composePrompt(state, name, extras = {}) {
         }
         if (standing.length && !placed) out.push(`${n} toward ${u}: ${standingText()}`);
         if (split) out.push('</relationships>');
-        guide('', `${split ? 'In the relationships block, ' : ''}both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; the right-now dynamic is this scene and drives it; the one underneath and their natures colour it.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
+        guide('', `${split ? 'In the relationships block, ' : ''}both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; the right-now dynamic is this scene and drives it; the one underneath and their natures colour it; what they\'re caught in gives each of them a want for this scene and one move to play, shown through what they do.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
         if (!split) out.push('</relationships>');
     }
     if (signed || [state, ...cast.map(p => p.state)].some(st => st?.enabled && livePrefs(st).length)) guide('',
@@ -589,14 +601,14 @@ function composePrompt(state, name, extras = {}) {
         out.push(`Anything lit last reply counts one step stronger now and keeps pulling at ${n}.${heat ? ` ${n} is ${pt(lowerLabel(heat.label))} right now, so a lit turn-on hits harder still.` : ''}${temper ? ` ${n} is ${pt(lowerLabel(temper.label))} right now, so a lit turn-off bites harder and is slow to let go.` : ''}`);
     }
     // Cravings and combos.
-    if (lit?.craving?.size) out.push(`A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations.`);
-    for (const c of lit?.combos ?? []) out.push(`${pt(c.name)}: ${pt(c.text)}.`);
+    if (lit?.craving?.size) out.push(ROT.craving + `A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations.`);
+    for (const c of lit?.combos ?? []) out.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
     if ([...mine, ...theirs].some(m => COMPARISONS.has(m.id)) || relationships.some(r => r.tags.some(t => COMPARISONS.has(t.id) || t.id === 'richer')) || pairs.some(p => p.moods.size_difference > 0) || between) out.push('',
-        `Differences in height, size and age are noticed, felt and used at their strength.`);
+        ROT.noticed + `Differences in height, size and age are noticed, felt and used at their strength.`);
     const ageGapStrength = Math.max(mine.some(m => m.id === 'age_gap') ? state.moods.age_gap : 0, theirs.some(m => m.id === 'age_gap') ? player.state.moods.age_gap : 0,
         ...relationships.map(r => r.relation.moods.age_gap ?? 0), ...pairs.map(p => p.moods.age_gap ?? 0));
     if (ageGapStrength) out.push('',
-        `The age gap shows in how they look side by side and what each takes for granted${ageGapStrength >= 91 ? ', and the reply is built around it' : ageGapStrength >= 61 ? ', and it keeps coming back' : ''}.`);
+        ROT.noticed + `The age gap shows in how they look side by side and what each takes for granted${ageGapStrength >= 91 ? ', and the reply is built around it' : ageGapStrength >= 61 ? ', and it keeps coming back' : ''}.`);
     // Period first, then what happens, then how it reads: style settings aren't plot.
     // A regional era replaces its plain decade, so the period isn't described twice.
     const replaced = new Set(story.filter(m => ERA_LOCALE[m.id]).map(m => ERA_LOCALE[m.id].replaces));
@@ -604,7 +616,7 @@ function composePrompt(state, name, extras = {}) {
     // Cleaner writing is the player's rules for the prose, so it goes last, as plain sentences, and outranks any author.
     // The two steam rules only go while the scene is intimate or someone's aroused, so they cost nothing otherwise.
     const rules = story.filter(m => m.category === 'craft' && m.id !== 'pattern_breaker' && (!STEAM_RULES.has(m.id) || gate.intimate)).sort((x, y) => storyState.moods[y.id] - storyState.moods[x.id]);
-    const breaker = [...(story.some(m => m.id === 'pattern_breaker') ? patternLines(extras.patterns, storyState.moods.pattern_breaker) : []),
+    const breaker = [...patternLines(extras.patterns, story.some(m => m.id === 'pattern_breaker') ? storyState.moods.pattern_breaker : 20),
         // 2.0.66: the "not X, it's Y" shapes still in the last replies, quoted, while that rule is on.
         ...(story.some(m => m.id === 'prose_no_signposts') && extras.tics?.length ? [`The last replies still used signposting or shop-tag fragments here: ${extras.tics.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply; just say it, in full sentences.`] : []),
         ...(story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
@@ -619,7 +631,7 @@ function composePrompt(state, name, extras = {}) {
     const year = storyState?.targets?.year ? `, exactly ${pt(storyState.targets.year)}` : '';
     // The setting lines (Setting tab): what the world around them expects, says and risks. They go even when no
     // Story period is set, if a set was switched on by hand.
-    const lensLines = extras.lenses?.length ? [`The world around them, which is what others expect, say and risk; it doesn't decide how either of them acts, and it can be defied or ignored. ${extras.lenses.map(t => sentence(pt(t))).join(' ')}`] : [];
+    const lensLines = extras.lenses?.length ? [ROT.period + `The world around them, which is what others expect, say and risk; it doesn't decide how either of them acts, and it can be defied or ignored. ${extras.lenses.map(t => sentence(pt(t))).join(' ')}`] : [];
     if (!eras.length && lensLines.length) out.push('', ...lensLines);
     if (eras.length) {
         const eraLines = [...eras].sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).map((m, i) => `${i ? 'It also touches on' : 'Keep the story set in'} ${/^\d+s$/.test(m.label) ? 'the ' : ''}${m.label}${i ? '' : year}. ${m.cue[0].toUpperCase()}${m.cue.slice(1)}.`);
@@ -641,6 +653,9 @@ function composePrompt(state, name, extras = {}) {
     if (runs) out.push('', runs);
     // Arcs (engine/arcs.js): where the running arc stands, and lines left by arcs that landed; built in app/note.js.
     if (extras.arcLines?.length) out.push('', ...extras.arcLines);
+    // 3.1: clocks, turning points, echoes and a payoff (app/story-threads.js), and their standing rules for the guide.
+    if (extras.threads?.length) out.push('', ...extras.threads);
+    if (extras.threadRules?.length) (split ? fx : out).push('', ...extras.threadRules);
     const wildAt = storyState?.enabled ? DIAL_WILD[stepOf(storyState, 'turns')] : 0;
     const wild = wildAt ? wildcardOf(wildAt, extras.seed) : '';
     if (wild) out.push('', `Wildcard for this reply: ${wild}. Grow it from something already in the scene so it makes sense looking back.`);
@@ -697,7 +712,8 @@ function composePrompt(state, name, extras = {}) {
         if (high.length) top.push(`${pt(shortName(pair.names[0]))} and ${pt(shortName(pair.names[1]))}: ${high.join(', ')}`);
     }
     // Aftermath and contagion (engine/echoes.js): what a feeling leaves behind, and what rubs off.
-    if (extras.echoes?.length) out.push('', ...extras.echoes);
+    if (extras.echoes?.length) out.push('', ...extras.echoes.map(l => ROT.echoes + l));
+    if (extras.swiped) out.push('', extras.swiped);
     if (split) { if (boardLines.fixed?.length) fx.push('', ...boardLines.fixed); if (weaveLines.length) fx.push('', ...weaveLines); }
     if (boardLines.length) out.push('', ...boardLines);
     if (split ? weaveLines.live?.length : weaveLines.length) out.push('', ...(split ? weaveLines.live : weaveLines));
@@ -705,7 +721,7 @@ function composePrompt(state, name, extras = {}) {
     const strongCount = [[state, mine], [player?.state, theirs], [storyState, story], ...castSets].reduce((sum, [st, list]) => sum + list.filter(m => st.moods[m.id] >= 61).length, 0)
         + relationships.reduce((sum, r) => sum + r.tags.filter(t => r.relation.moods[t.id] >= 61).length, 0) + pairs.reduce((sum, p) => sum + p.tags.filter(t => p.moods[t.id] >= 61).length, 0);
     if (extras.blendPlan !== false && (top.length || strongCount >= 3)) out.push('',
-        `Before writing, settle how the strongest settings combine in this moment and which actions and lines carry several at once.`);
+        ROT.plan + `Before writing, settle how the strongest settings combine in this moment and which actions and lines carry several at once.`);
     out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? ' Keep the scene moving.' : ''} End the story on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, not a summary of feelings, and never mention these notes in it.`);
     // Dark, crude and explicit settings, named once more near the end so they land as instructions (1.97).
     const darkOn = story.filter(m => darkRow(m) && storyState.moods[m.id] >= 41).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 8);
@@ -792,13 +808,37 @@ export function viewpointLines(views, n, u, moods = {}, coarse = '') {
     return { guide, last };
 }
 
+// 3.0: the budget composer. Lines that can take turns carry an invisible mark of their kind while the note is built.
+// Over the target (and with "Keep to my target" on), whole marked lines are left out, never part of a line, at most
+// half of them a reply and a different half each time (by the reply count), so every switched-on setting still gets
+// through. Kinds the player marks as always are never left out. Everything else is always sent.
+const MARK = '\u2063';
+export const ROTATE_KINDS = [['period', 'Period lines'], ['combos', 'Turn-on combos'], ['echoes', 'Aftermath and contagion'], ['noticed', 'Height, size and age gap'], ['craving', 'Cravings'], ['plan', 'Plan before writing']];
+const ROT = Object.fromEntries(ROTATE_KINDS.map(([k]) => [k, `${MARK}${k}${MARK}`]));
+export const rotating = (kind, line) => line ? `${ROT[kind] ?? ''}${line}` : '';
+const unmark = t => String(t ?? '').replace(new RegExp(`${MARK}[a-z]+${MARK}`, 'g'), '');
+const mix = (k, i, seed) => (Math.imul((seed + 1) * 31 + i * 7 + k.length * 13, 0x9E3779B9) >>> 0) % 1000;
+async function trimToTarget(prompt, over, countTokens, seed = 0, always = []) {
+    const lines = prompt.split('\n'), marked = lines.map((l, i) => { const m = l.match(new RegExp(`^${MARK}([a-z]+)${MARK}`)); return m && !always.includes(m[1]) ? { i, k: m[1] } : null; }).filter(Boolean);
+    const order = marked.sort((a, b) => mix(a.k, a.i, seed) - mix(b.k, b.i, seed)).slice(0, Math.ceil(marked.length / 2)), cut = new Set(), kinds = new Set();
+    let saved = 0;
+    for (const x of order) { if (saved >= over) break; saved += await countTokens(lines[x.i]); cut.add(x.i); kinds.add(x.k); }
+    return { text: lines.filter((_, i) => !cut.has(i)).join('\n').replace(/\n{3,}/g, '\n\n'), kinds: [...kinds], saved };
+}
 export async function budgetPrompt(state, name, budget, countTokens, extras = {}) {
     const all = [...live(state), ...live(extras.player?.state), ...live(extras.story), ...liveCast(extras).flatMap(person => live(person.state).filter(m => m.kind !== 'story'))];
-    const { prompt, fixed, tail = '' } = composePrompt(state, name, extras);
-    const tokens = (prompt ? await countTokens(prompt) : 0) + (tail ? await countTokens(tail) : 0), fixedTokens = fixed ? await countTokens(fixed) : 0;
-    // The target is a warning only. Nothing the player set is ever dropped or shortened. With the note split, the
-    // target applies to the part sent fresh: the cached guide costs a fraction after the first reply.
-    return { prompt, tail, fixed, tokens: tokens + fixedTokens, liveTokens: tokens, fixedTokens, compact: false, overBudget: Math.max(0, tokens - budget), target: budget,
+    const made = composePrompt(state, name, extras), fixed = unmark(made.fixed), tail = unmark(made.tail ?? '');
+    let prompt = made.prompt, trimmed = [];
+    const count = async t => t ? await countTokens(unmark(t)) : 0;
+    let tokens = await count(prompt) + await count(tail);
+    const fixedTokens = fixed ? await countTokens(fixed) : 0;
+    // With the note split, the target applies to the part sent fresh: the cached guide costs a fraction after the first reply.
+    if (extras.trim && tokens > budget) {
+        const t = await trimToTarget(prompt, tokens - budget, count, extras.seed ?? 0, extras.always ?? []);
+        if (t.kinds.length) { prompt = t.text; trimmed = t.kinds; tokens = await count(prompt) + await count(tail); }
+    }
+    prompt = unmark(prompt);
+    return { prompt, tail, fixed, trimmed, tokens: tokens + fixedTokens, liveTokens: tokens, fixedTokens, compact: false, overBudget: Math.max(0, tokens - budget), target: budget,
         selectedIds: [...all.map(m => m.id), ...[state, extras.player?.state, ...liveCast(extras).map(p => p.state)].flatMap(activePersonalities).map(p => `${p.system}:${p.type}`), ...relationshipSets(state, String(name ?? '').trim() || 'the character', extras)
             .flatMap(({ name: subject, relation, tags }) => tags.map(tag => `${subject}:${relationshipKey(relation, tag.id)}`))], omittedIds: [], omitted: 0 };
 }

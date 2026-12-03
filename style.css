@@ -1544,3 +1544,111 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 /* 2.5.1: later chapters under their parent dynamic */
 .mw-dyn-after, .mw-pick-after { margin: 0 0 8px 22px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.14); display: flex; flex-direction: column; gap: 4px; }
 .mw-dyn-after > small, .mw-pick-after > small { opacity: .7; font-size: 12px; padding: 4px 0 2px; }
+/* 2.5.3: lorebook groups and secrets */
+.mw-lore-group { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); }
+.mw-lore-group > span { font-size: 13px; opacity: .8; }
+.mw-lore-group .mw-primary { min-height: 44px; align-self: flex-start; padding: 0 18px; }
+.mw-lore-secret { text-align: left; white-space: normal; line-height: 1.3; min-height: 44px; }
+.mw-tn-groups { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-bottom: 6px; }
+.mw-cast-groupbtn { min-height: 44px; }
+.mw-cast-group { align-self: center; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.07); opacity: .85; }
+/* 3.0: Two sides on the Bonds tab. Each dial is a full-width row with a native picker (no drags, 44px targets). */
+.mw-panel .mw-sides .mw-side{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--mw-hair-2);border-radius:var(--mw-r);background:#ffffff08}
+.mw-panel .mw-sides h5{margin:0 0 6px;font-size:14px;color:var(--mw-gold-2);font-weight:600}
+.mw-panel .mw-side-dial{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid var(--mw-hair)}
+.mw-panel .mw-side-dial:first-of-type{border-top:0}
+.mw-panel .mw-side-dial>span{font-size:14px;opacity:.85}
+.mw-panel .mw-side-dial select{min-height:40px;max-width:62%;padding:0 10px;border-radius:99px;border:1px solid var(--mw-hair-2);background:#ffffff0d;color:inherit;font-size:14px}
+.mw-panel .mw-side-dial.is-held select{border-color:#e2c17f99;color:var(--mw-gold-2)}
+.mw-panel .mw-side-shape{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}
+.mw-panel .mw-side-shape b{color:var(--mw-gold-2);margin-right:4px}
+.mw-panel .mw-card-tag{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:99px;font-size:13px;border:1px solid var(--mw-hair-2)}
+.mw-panel .mw-card-tag.is-dark{background:#3a0f1e;border-color:#a0405a88;color:#f1c3cf}
+.mw-panel .mw-card-tag.is-light{background:#2a2a52;border-color:#e2c17f55;color:var(--mw-gold-2)}
+
+/* 3.1 Story threads on Bonds: clocks, strings, trauma bond, turning points, Chekhov's shelf. */
+.mw-panel .mw-tclock{margin:8px 0;padding:10px 12px;border:1px solid var(--mw-hair-2);border-radius:var(--mw-r);background:#ffffff08}
+.mw-panel .mw-tclock.is-full{border-color:color-mix(in srgb,var(--mw-gold) 60%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--mw-gold) 22%,transparent)}
+.mw-panel .mw-tclock.is-landed{opacity:.6}
+.mw-tclock-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mw-tclock-head b{font-size:15px;color:var(--mw-gold-2);font-weight:600}
+.mw-tclock-stars{display:inline-flex;gap:4px}
+.mw-tclock-stars i{width:14px;height:14px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:#ffffff26}
+.mw-tclock-stars i.is-on{background:var(--mw-gold);filter:drop-shadow(0 0 3px #efd59c88)}
+.mw-tclock-stars i.is-half{background:linear-gradient(90deg,var(--mw-gold) 50%,#ffffff26 50%)}
+.mw-tclock-note{margin:6px 0 0;font-size:13px;opacity:.8}
+.mw-tclock-ask{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
+.mw-tclock-ask span{font-size:14px;color:var(--mw-gold-2)}
+.mw-tclock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.mw-tclock-row select{min-height:44px;flex:1 1 auto;max-width:60%}
+.mw-panel .mw-text-btn{min-height:44px;padding:8px 12px;background:transparent;border:0;color:var(--mw-text);opacity:.75;text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.mw-panel .mw-x{min-width:44px;min-height:44px;background:transparent;border:0;color:var(--mw-text);opacity:.6;font-size:15px}
+.mw-string-list{list-style:none;margin:6px 0;padding:0}
+.mw-string-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--mw-hair)}
+.mw-string-list li > span:first-child{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.35}
+.mw-string-list small{display:block;font-size:12px;opacity:.6}
+.mw-string-btns{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+.mw-points{margin:6px 0;padding-left:18px}.mw-points li{margin:4px 0;font-size:14px}.mw-points small{margin-left:6px;font-size:12px;opacity:.6}
+.mw-cycle{margin:6px 0;font-size:14px;line-height:1.4}
+.mw-shelf-flat{margin:6px 0;color:var(--mw-gold-2);font-size:14px}
+.mw-panel .mw-bond-add input,.mw-panel .mw-bond-add select,.mw-panel .mw-bond-add button{min-height:44px}
+.mw-panel .mw-bond-add select{max-width:34%}
+.mw-panel .mw-sides .mw-pills>button,.mw-panel .mw-tclock-row .mw-pills>button{min-height:44px}
+.mw-panel .mw-side-dial select{min-height:44px}
+.mw-tclock-row .mw-pills{max-width:70%}
+/* 3.2 web list, While you were away, lorebook offers */
+.mw-panel .mw-web-focus{margin:6px 0 8px}.mw-panel .mw-web-focus>button{min-height:44px}
+.mw-web-shape{margin:4px 0;font-size:13.5px;line-height:1.4}.mw-web-shape b{color:var(--mw-gold-2);font-weight:600;margin-right:4px}
+.mw-web-list{list-style:none;margin:6px 0;padding:0}
+.mw-web-list li{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--mw-hair)}
+.mw-web-name{font-size:15px;font-weight:600}.mw-web-name small{margin-left:8px;font-weight:400;font-size:12px;opacity:.6}
+.mw-web-ties{display:flex;flex-wrap:wrap;gap:4px}
+.mw-chip-tag{display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid #ffffff2e;font-size:12.5px}
+.mw-lore-offer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+.mw-lore-offer > span:first-child{flex:1 1 auto;min-width:0;font-size:14px}.mw-lore-offer small{display:block;font-size:12px;opacity:.65}
+.mw-away h4{color:var(--mw-gold-2)}
+/* 3.2 Bond pages: pager, heart map, constellation, timeline, side by side */
+.mw-panel .mw-bond-pager{margin:4px 0 10px;position:sticky;top:0;z-index:2}.mw-panel .mw-bond-pager>button{min-height:44px;font-size:14px}
+.mw-heart{position:relative;width:100%;aspect-ratio:272/220;max-height:320px}
+.mw-heart svg{position:absolute;inset:0;width:100%;height:100%}
+.mw-heart-box{fill:#ffffff05;stroke:var(--mw-hair-2)}.mw-heart-axis{stroke:#ffffff1a}
+.mw-heart-corner{font:400 11px var(--mw-round);fill:var(--mw-muted,#a59cc6)}
+.mw-heart-name{font:700 13px var(--mw-round);fill:var(--mw-text);paint-order:stroke;stroke:#0b0a1d;stroke-width:4px}
+.mw-heart-star{filter:drop-shadow(0 0 6px currentColor)}
+.mw-heart-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.mw-heart-rows{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--mw-hair-2);border-radius:12px;background:#ffffff06}
+.mw-heart-rows b{font-size:14px;color:var(--mw-gold-2)}
+.mw-heart-rows>span{display:flex;align-items:center;justify-content:space-between;gap:6px}.mw-heart-rows small{font-size:12px;opacity:.7}
+.mw-heart-rows .mw-tclock-stars i,.mw-side-row .mw-tclock-stars i{width:16px;height:16px}
+.mw-tclock-stars.is-cold i.is-on{background:#9fc4ff;filter:drop-shadow(0 0 3px #9fc4ff88)}
+.mw-shape-wants,.mw-shape-move{margin:4px 0;font-size:14px;line-height:1.45}.mw-shape-move b{color:var(--mw-gold-2)}
+.mw-sky{position:relative;height:340px;margin:6px 0 4px;border:1px solid var(--mw-hair-2);border-radius:var(--mw-r);background:radial-gradient(circle at 50% 50%,#2a216055,transparent 70%)}
+.mw-sky svg{position:absolute;inset:0;width:100%;height:100%}
+.mw-sky-line{stroke:#ffffff40;stroke-width:.6;vector-effect:non-scaling-stroke}
+.mw-sky-line{stroke-width:1.6}.mw-sky-line.is-tie{stroke:var(--mw-gold)}.mw-sky-line.is-warm{stroke:#e89bb4}.mw-sky-line.is-cold{stroke:#9fc4ff}.mw-sky-line.is-faint{stroke:#ffffff40}.mw-sky-line.is-dashed{stroke-dasharray:5 5}
+.mw-panel .mw-sky-star{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;min-width:64px;min-height:56px;padding:6px;background:none;border:0;color:var(--mw-text)}
+.mw-sky-star i{width:14px;height:14px;border-radius:50%;background:#f3dca6;box-shadow:0 0 8px #f3dca6}
+.mw-sky-star.is-main i{width:18px;height:18px}
+.mw-sky-star span{font:700 13px var(--mw-round);padding:1px 6px;border-radius:999px;background:#0b0a1dcc;white-space:nowrap}
+.mw-sky-star.is-picked span{box-shadow:inset 0 0 0 1px var(--mw-gold)}
+.mw-sky-key{margin-top:4px}
+.mw-timeline{list-style:none;padding-left:14px;border-left:1px solid #e2c17f66;margin-left:6px}
+.mw-timeline li{position:relative;margin:0 0 10px}
+.mw-timeline li::before{content:'';position:absolute;left:-19px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--mw-gold);box-shadow:0 0 6px var(--mw-gold)}
+.mw-timeline small{display:block;margin-left:0}
+.mw-side-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.mw-side-col{padding:10px;border:1px solid var(--mw-hair-2);border-radius:12px;background:#ffffff06}
+.mw-side-name{font-size:15px;font-weight:600;color:var(--mw-gold-2);margin-bottom:4px;overflow-wrap:anywhere}
+.mw-side-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px}.mw-side-row small{font-size:12.5px;opacity:.75}
+.mw-tclock-stars{gap:5px}
+/* 3.2 health pass: every tap target reaches 44px. Small icon buttons keep their look and get a larger invisible
+   tap area around them; pills, summaries and chips grow to 44px. */
+.mw-panel .mw-pills>button{min-height:44px}
+.mw-panel summary{min-height:44px}
+.mw-panel :is(.mw-token-pill,.mw-pin,.mw-list,.mw-clear,.mw-you-link,.mw-you-mood,.mw-step,.mw-core-chip,.mw-scope-chip,.mw-need-pin){position:relative}
+.mw-panel :is(.mw-token-pill,.mw-pin,.mw-list,.mw-clear,.mw-you-link,.mw-you-mood,.mw-step,.mw-core-chip,.mw-scope-chip,.mw-need-pin)::after{content:'';position:absolute;inset:max(-7px,calc((100% - 44px) / 2)) -4px;min-height:44px}
+.mw-panel :is(.mw-chip,.mw-primary,.mw-period-catbtn){min-height:44px}
+.mw-panel .mw-stars .mw-moon,.mw-panel .mw-moon{min-height:44px}
+.mw-panel .mw-pair-head>button,.mw-panel .mw-pair-tabs>button,.mw-panel .mw-scene-mark>button{min-height:44px}
+.mw-panel label:has(>input[type=checkbox]):not(.mw-scale-chip){min-height:44px;display:flex;align-items:center;gap:8px}
+.mw-panel label.mw-scale-chip{min-height:44px}

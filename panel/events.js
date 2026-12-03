@@ -8,7 +8,7 @@ import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, e
 import { settings } from '../app/settings.js';
 import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
-import { loreFor, setLoreKind } from '../app/lore.js';
+import { loreFeelings, loreFor, loreGroups, setLoreKind } from '../app/lore.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, setDesire, setMeter } from '../engine/bond.js';
@@ -33,6 +33,11 @@ import { clearSection, lastMoodRec, tabKind } from './sections.js';
 import { dockHere, dockOf, tabStep, tabsFor } from './header.js';
 import { clearAllPins, clearEverything, pinCounts, pinWords, undoClear } from './settings-sheet.js';
 import { filterSkills } from './skills-tab.js';
+import { clocksNow } from '../app/story-threads.js';
+import { loreOffers, saveOffer, skipOffer } from '../app/lore-save.js';
+import { clockKey } from '../engine/clocks.js';
+import { stringKey } from '../engine/strings.js';
+import { shelfKey } from '../engine/milestones.js';
 import { cleanSecrets, secretKey, secretList } from '../engine/secrets.js';
 import { cleanCrimeSet, cleanCrimes } from '../engine/crimes.js';
 import { BREAK_MAX, COPE_MAX } from '../engine/stress.js';
@@ -146,6 +151,7 @@ export function onPanelInput(e) {
     }
 }
 export function onPanelKeydown(e) {
+    for (const [box, act] of [['data-clock-new', 'clock-add'], ['data-string-new', 'string-add'], ['data-shelf-new', 'shelf-add']]) if (e.key === 'Enter' && e.target.hasAttribute(box)) { e.preventDefault(); ui.panel.querySelector(`[data-action="${act}"]`)?.click(); }
     if (e.key === 'Enter' && e.target.hasAttribute('data-inv-new')) { e.preventDefault(); ui.panel.querySelector('[data-action="inv-add"]')?.click(); }
     if (e.key === 'Enter' && e.target.dataset.wantNew) { e.preventDefault(); ui.panel.querySelector(`[data-action="want-add"][data-kind="${e.target.dataset.wantNew}"]`)?.click(); }
     if (e.key === 'Enter' && (e.target.dataset.boardAdd || e.target.dataset.boardField)) { e.preventDefault(); e.target.blur(); }
@@ -187,6 +193,12 @@ export async function onPanelChange(e) {
     if (input.hasAttribute('data-mood-fade')) { await changeState(s => { s.moodFade = input.checked; }); return; }
     if (input.hasAttribute('data-mood-scope')) { await changeState(s => { s.moodScope = input.value === 'list' ? 'list' : 'any'; }); return; }
     // One pace per character (Moods card or Bonds tab): feelings, meters and desire all follow it.
+    if (input.dataset.clockMode) { const mode = ['ask', 'auto', 'off'].includes(input.value) ? input.value : 'ask'; await editClock(input.dataset.clockMode, c => { c.mode = mode; }); return; }
+    if (input.hasAttribute('data-sides-mode')) { await editBond(b => { b.sides = { ...(b.sides ?? {}), user: input.value === 'steer' ? 'steer' : 'auto' }; }); return; }
+    if (input.dataset.sidePin) {
+        const [who, k] = input.dataset.sidePin.split(':'), val = input.value === '' ? null : Number(input.value);
+        await editBond(b => { const sd = b.sides ?? {}, pins = { c: { ...(sd.pins?.c ?? {}) }, u: { ...(sd.pins?.u ?? {}) } }; if (pins[who]) pins[who][k] = val; b.sides = { ...sd, pins }; }); return;
+    }
     if (input.hasAttribute('data-pace')) { await editBond(b => { b.pace = MOOD_PACE[input.value] ? input.value : 'steady'; }); return; }
     if (input.hasAttribute('data-desire-on')) { await editBond(b => { b.desire = { ...cleanDesire(b.desire), on: input.checked }; }); return; }
     if (input.hasAttribute('data-desire-cap')) { await editBond(b => { b.desire = { ...cleanDesire(b.desire), cap: Number(input.value) }; }); return; }
@@ -218,6 +230,7 @@ export async function onPanelChange(e) {
         await editBoard(b => { if (!value || value === own) delete b.fix[key]; else b.fix[key] = { text: value, on: found?.key ?? NO_BOARD, pos: found?.index ?? liveChat().length }; }); return;
     }
     if (input.dataset.settingBool) { settings()[input.dataset.settingBool] = input.checked; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
+    if (input.dataset.webShape) { const off = { ...(settings().webShapesOff ?? {}) }; if (input.checked) delete off[input.dataset.webShape]; else off[input.dataset.webShape] = true; settings().webShapesOff = off; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.settingChoice) { settings()[input.dataset.settingChoice] = input.value; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.wantText !== undefined || input.dataset.wantValue !== undefined) {
         const id = input.dataset.wantText ?? input.dataset.wantValue;
@@ -417,6 +430,30 @@ export async function onPanelClick(e) {
     if (button.dataset.dynBrowse) { const box = ui.panel.querySelector(`[data-dyn-results="${button.dataset.dynBrowse}"]`), find = ui.panel.querySelector('[data-dyn-find]');
         if (find) find.value = ''; if (box) { box.innerHTML = pickResults(button.dataset.dynBrowse, '', button.dataset.group ?? ''); box.scrollTop = 0; } return; }
     if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }
+    // 3.1 Bond threads: clocks, strings and the shelf.
+    if (button.dataset.bondPage) { ui.bondPage = button.dataset.bondPage; ui.webStar = ''; render(); return; }
+    if (button.dataset.webStar) { ui.webStar = ui.webStar === button.dataset.webStar ? '' : button.dataset.webStar; render(); return; }
+    if (button.dataset.webFocus) { ui.webFocus = button.dataset.webFocus; render(); return; }
+    if (button.dataset.loreSave) { const offer = loreOffers(target()).find(o => o.key === button.dataset.loreSave); if (!offer) return; button.disabled = true; try { run.status = await saveOffer(target(), offer); } catch (err) { run.status = `Couldn\u2019t save: ${err?.message ?? err}`; } renderStatus(); render(); return; }
+    if (button.dataset.loreSkip) { await skipOffer(button.dataset.loreSkip); return; }
+    if (button.dataset.clockLand) { await editClock(button.dataset.clockLand, c => { c.approved = liveChat().length - 1; }); return; }
+    if (button.dataset.clockGone) { const key = button.dataset.clockGone; await editBond(b => { b.clocks = (b.clocks ?? []).filter(c => clockKey(c.key ?? c.label) !== key); b.clocksGone = [...new Set([...(b.clocksGone ?? []), key])].slice(-40); }); return; }
+    if (button.dataset.action === 'clock-add') {
+        const box = ui.panel.querySelector('[data-clock-new]'), label = box?.value.trim(); if (!label) return; const key = clockKey(label);
+        await editBond(b => { b.clocks = [...(b.clocks ?? []).filter(c => clockKey(c.key ?? c.label) !== key), { label, size: 6, mode: settings().clockMode ?? 'ask', made: liveChat().length - 1, who: [] }].slice(-8); b.clocksGone = (b.clocksGone ?? []).filter(k => k !== key); }); return;
+    }
+    if (button.dataset.stringSpend) { const key = button.dataset.stringSpend; await editBond(b => { b.stringsSpent = { ...(b.stringsSpent ?? {}), [key]: liveChat().length - 1 }; }); return; }
+    if (button.dataset.stringGone) { const key = button.dataset.stringGone; await editBond(b => { b.strings = (b.strings ?? []).filter(x => x.key !== key); b.stringsGone = [...new Set([...(b.stringsGone ?? []), key])].slice(-60); }); return; }
+    if (button.dataset.action === 'string-add') {
+        const box = ui.panel.querySelector('[data-string-new]'), text = box?.value.trim(), holder = ui.panel.querySelector('[data-string-holder]')?.value === 'n' ? 'n' : 'u'; if (!text) return;
+        await editBond(b => { const key = stringKey(`${holder}:${text}`); b.strings = [...(b.strings ?? []).filter(x => x.key !== key), { key, holder, text, at: liveChat().length - 1 }].slice(-20); b.stringsGone = (b.stringsGone ?? []).filter(k => k !== key); }); return;
+    }
+    if (button.dataset.shelfPay) { const key = button.dataset.shelfPay; await editBond(b => { b.payoff = { key, pos: liveChat().length - 1 }; }); run.status = 'Asked for this reply: it comes back now.'; renderStatus(); return; }
+    if (button.dataset.shelfGone) { const key = button.dataset.shelfGone; await editBond(b => { b.shelf = (b.shelf ?? []).filter(x => x.key !== key); b.shelfGone = [...new Set([...(b.shelfGone ?? []), key])].slice(-60); }); return; }
+    if (button.dataset.action === 'shelf-add') {
+        const box = ui.panel.querySelector('[data-shelf-new]'), text = box?.value.trim(); if (!text) return; const key = shelfKey(text);
+        await editBond(b => { b.shelf = [...(b.shelf ?? []).filter(x => x.key !== key), { key, text, at: liveChat().length - 1 }].slice(-20); b.shelfGone = (b.shelfGone ?? []).filter(k => k !== key); }); return;
+    }
     if (button.dataset.action === 'dyn-pick-close') { ui.dynPicking = ''; render(); return; }
     if (button.dataset.action === 'nature-all') { ui.natureAll = !ui.natureAll; render(); return; }
     if (button.dataset.dynLayer) {
@@ -561,10 +598,34 @@ export async function onPanelClick(e) {
     if (button.dataset.loreKind) { const name = button.dataset.loreName, kind = button.dataset.loreKind; setLoreKind(name, kind);
         if (kind !== 'person') { const cast = getCast(), i = cast.findIndex(p => String(p.name).toLowerCase() === name.toLowerCase()); if (i >= 0) { cast.splice(i, 1); await persist(); await syncPrompt(); } }
         render(); return; }
+    // 2.5.3: lorebook groups and secrets.
+    if (button.dataset.loreMember) { const k = `${button.dataset.loreGroup}|${button.dataset.loreMember}`; ui.loreGroupOff ??= new Set();
+        if (ui.loreGroupOff.has(k)) ui.loreGroupOff.delete(k); else ui.loreGroupOff.add(k); render(); return; }
+    if (button.dataset.loreGroupAdd) { const g = button.dataset.loreGroupAdd, cast = getCast(), off = ui.loreGroupOff ?? new Set(), added = [];
+        for (const m of (loreGroups().find(([x]) => x === g)?.[1] ?? [])) {
+            if (off.has(`${g}|${m.name}`) || cast.some(p => p.name.toLowerCase() === m.name.toLowerCase())) continue;
+            try { const person = addCastMember(cast, m.name, newCastId(), [playerName(), ...members().map(ch => ch.name)]); person.group = g; added.push(person.name);
+                run.lorePeople = [...new Map([...(run.lorePeople ?? []), [person.name, m.about]])].slice(-12);
+                const felt = loreFeelings(m.about, target()?.name, playerName());
+                for (const to of ['{{char}}', '{{user}}']) { const mine = felt.filter(f => f.to === to); if (mine.length) (person.state.relationships ??= []).push(cloneRelationships([{ id: newCastId(), target: to, enabled: true, moods: Object.fromEntries(mine.map(f => [f.id, f.value])) }])[0]); }
+            } catch { /* a name already taken */ }
+        }
+        run.status = added.length ? `${added.join(', ')} joined the cast as ${g}.` : 'Everyone in that group is already in the cast.'; render(); await persist(); await syncPrompt(); return; }
+    if (button.dataset.castGroup) { const g = button.dataset.castGroup, all = getCast().filter(p => p.group === g), inn = all.every(p => p.inScene);
+        for (const p of all) p.inScene = !inn; render(); await persist(); await syncPrompt(); return; }
+    if (button.dataset.loreSecret) { const key = button.dataset.loreSecret, text = button.dataset.text ?? '', ch = target();
+        const st = key === 'char' ? getState(ch) : key === 'user' ? getUserState() : getCast().find(p => p.id === key)?.state;
+        if (st) { st.secrets = cleanSecrets([st.secrets, text].filter(Boolean).join('\n')); await persist(st); await syncPrompt(); run.status = 'Secret added, kept hidden.'; }
+        render(); return; }
     if (button.dataset.boardAddcast) {
         try {
             const person = addCastMember(getCast(), button.dataset.boardAddcast, newCastId(), [playerName(), ...members().map(ch => ch.name)]);
-            run.status = `${person.name} added to the cast, in this scene.`; render(); await persist(); await syncPrompt();
+            // 2.5.2: the feelings their lorebook entry names toward the main two come with them, as a starting point.
+            const felt = loreFeelings(loreFor(person.name), target()?.name, playerName());
+            for (const to of ['{{char}}', '{{user}}']) { const mine = felt.filter(f => f.to === to); if (!mine.length) continue;
+                const rel = cloneRelationships([{ id: newCastId(), target: to, enabled: true, moods: Object.fromEntries(mine.map(f => [f.id, f.value])) }])[0]; (person.state.relationships ??= []).push(rel); }
+            const said = felt.map(f => `${RELATIONSHIP_BY_ID[f.id]?.label.replace(/\s*\{other\}\s*/g, ' ').trim().toLowerCase() ?? f.id} ${f.to === '{{char}}' ? shortName(target()?.name ?? '') : shortName(playerName())}`);
+            run.status = `${person.name} added to the cast, in this scene.${said.length ? ` From their lorebook entry: ${said.join(', ')} (change it on their Bonds).` : ''}`; render(); await persist(); await syncPrompt();
         } catch (error) { run.status = error.message; renderStatus(); }
         return;
     }
@@ -945,4 +1006,15 @@ export async function onPanelClick(e) {
             run.status = ui.who === 'user' ? `Default saved for ${playerName()}\u2019s future chats.` : ui.who === 'story' ? 'Story default saved for this character\u2019s future chats.' : 'Default saved for this character\u2019s future chats.'; renderStatus(); break;
         }
     }
+}
+
+// A clock change: story-named clocks live only in the chat until touched, so copy one onto the bond first.
+async function editClock(key, change) {
+    const ch = target(); if (!ch) return;
+    const live = clocksNow(ch).find(c => c.key === key);
+    await editBond(b => {
+        const list = [...(b.clocks ?? [])]; let c = list.find(x => clockKey(x.key ?? x.label) === key);
+        if (!c && live) { c = { label: live.label, size: live.size, mode: live.mode, made: live.made, who: live.who, shape: live.shape, words: live.words }; list.push(c); }
+        if (!c) return; change(c); b.clocks = list.slice(-8);
+    });
 }

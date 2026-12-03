@@ -65,6 +65,8 @@ export function heightCm(text) {
 const MUSIC_TOPIC = /\b(music|songs?|radio|record\w*|album|band|singer|sings?|sang|concert|gig|jukebox|stereo|playlist|spotify|headphones|earbuds|tune|tunes|dance|dancing|club|vinyl|cassette|mixtape|listen\w*)\b/i;
 export const FAVS = [
     ['food', 'Favourite food', 'cherry pie', /\b(eat\w*|ate|food|dinner|lunch|breakfast|supper|meal|hungry|cook\w*|restaurant|diner|kitchen|snack\w*|dessert|order\w*|menu|bak\w*)\b/i],
+    // 2.5.4: food they can't stand, next to the favourite.
+    ['nofood', 'Disliked food', 'olives, liver', /\b(eat\w*|ate|food|dinner|lunch|breakfast|supper|meal|hungry|cook\w*|restaurant|diner|kitchen|snack\w*|dessert|order\w*|menu|bak\w*|dish\w*|plate)\b/i],
     ['drink', 'Favourite drink', 'bourbon', /\b(drink\w*|drank|bar|pour\w*|coffee|tea|wine|whisk(e)?y|bourbon|beer|cocktail\w*|thirst\w*|glass|bottle|cup|toast)\b/i],
     ['colour', 'Favourite colour', 'deep green', /\b(colou?r\w*|paint\w*|flowers?|gift\w*|present|ribbon|dress\w*|lipstick|decorat\w*)\b/i],
     ['style', 'Style', 'sharp suits', /\b(cloth\w*|dress\w*|wear\w*|wore|outfit|suit|shop\w*|style|look\w*|mirror|wardrobe|shoes|jacket|hair)\b/i],
@@ -72,10 +74,14 @@ export const FAVS = [
     // in the mood music for songs that already fit).
     ['music', 'Favourite music', 'soul, doo-wop, surf rock', MUSIC_TOPIC],
     ['artists', 'Favourite artists', 'Nina Simone, The Ronettes', MUSIC_TOPIC],
+    // 2.5.4: genres they can't stand. The Music tab plays them last for this person.
+    ['nomusic', 'Disliked music', 'country, jazz', MUSIC_TOPIC],
 ];
-export const cleanFavs = v => Object.fromEntries(FAVS.map(([k]) => [k, String(v?.[k] ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, k === 'artists' || k === 'music' ? 160 : 60)]).filter(([, t]) => t));
+const WIDE_FAV = new Set(['music', 'artists', 'nomusic']);
+export const wideFav = k => WIDE_FAV.has(k);
+export const cleanFavs = v => Object.fromEntries(FAVS.map(([k]) => [k, String(v?.[k] ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, WIDE_FAV.has(k) ? 160 : 60)]).filter(([, t]) => t));
 export const favText = (st, scene = '', all = false) => FAVS.filter(([k, , , topic]) => st?.favs?.[k] && (all || topic.test(scene)))
-    .map(([k, label]) => `${label.replace('Favourite ', '').toLowerCase()} ${st.favs[k]}`).join('; ');
+    .map(([k, label]) => k.startsWith('no') ? `${label.toLowerCase()}: ${st.favs[k]}` : `${label.replace('Favourite ', '').toLowerCase()} ${st.favs[k]}`).join('; ');
 // Family (2.0): one box per person (role, name, about them), stored as lines "Role: Name, about them" so older chats
 // read the same. A person is sent only when the latest messages name their role (mom, mum and mother all count) or
 // their name; nothing goes on general family talk or as a reminder, so the card and scenario never pull them in.
@@ -111,9 +117,11 @@ export const isAdult = st => { const age = cleanAge(st?.age); return age ? age >
 // 2.5.0: religion, picked from a short list on the profile (Info). Sent in the profile line as their faith.
 export const RELIGIONS = ['Atheist', 'Agnostic', 'Spiritual', 'Christian', 'Catholic', 'Lapsed Catholic', 'Protestant', 'Born-again Christian', 'Jewish', 'Pagan', 'Satanist'];
 export const cleanReligion = v => RELIGIONS.includes(v) ? v : '';
-export const profileText = st => { const age = cleanAge(st?.age), adult = isAdult(st), into = cleanInterests(st?.interests), faith = cleanReligion(st?.religion);
+// 2.5.4: interests and hobbies are separate. An interest is something they like and know a little about; a hobby is
+// something they actually spend time doing. Interests are sent as a light touch so they don't grow into obsessions.
+export const profileText = st => { const age = cleanAge(st?.age), adult = isAdult(st), into = cleanInterests(st?.interests), hob = cleanInterests(st?.hobbies), faith = cleanReligion(st?.religion);
     const parts = [age ? `${age}${adult ? ', an adult' : ''}` : adult ? 'an adult' : '', cleanHeight(st?.height)].filter(Boolean).join(', ');
-    return [parts, faith ? `faith: ${faith.replace(/^(Atheist|Agnostic|Spiritual|Lapsed|Born)/, c => c.toLowerCase())}` : '', into ? `into ${into} (when the scene gives it room)` : ''].filter(Boolean).join('; '); };
+    return [parts, faith ? `faith: ${faith.replace(/^(Atheist|Agnostic|Spiritual|Lapsed|Born)/, c => c.toLowerCase())}` : '', into ? `interested in ${into} (a light interest: they enjoy it and know a bit, when the scene gives it room)` : '', hob ? `hobbies: ${hob} (what they spend their free time doing)` : ''].filter(Boolean).join('; '); };
 // How two people compare: "14 years older and about a head taller". Only gaps worth saying.
 export function compareProfiles(a, b) {
     const ages = cleanAge(a?.age) && cleanAge(b?.age) ? cleanAge(a.age) - cleanAge(b.age) : 0, cm = heightCm(a?.height) && heightCm(b?.height) ? heightCm(a.height) - heightCm(b.height) : 0;
@@ -157,7 +165,7 @@ export function turnSigns(self, other) {
     };
     // "Older men" needs a man as well as the age.
     // Their interests: "guitar, old films" counts toward musicians or film buffs when a word starts the same.
-    const words = cleanInterests(st.interests).toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !STOP.has(w));
+    const words = `${cleanInterests(st.interests)} ${cleanInterests(st.hobbies)}`.toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !STOP.has(w));
     const intoIt = id => { if (!words.length) return ''; const t = TURN_BY_ID[id], names = `${t.noun} ${t.keys}`.toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4);
         const hit = words.find(w => names.some(n => n.startsWith(w.slice(0, 5)) || w.startsWith(n.slice(0, 5)))); return hit ? `into ${hit}` : ''; };
     // What they carry: a revolver counts toward gun turn-ons, a flask toward drinkers, the same way.

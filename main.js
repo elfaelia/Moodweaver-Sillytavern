@@ -1,3 +1,5 @@
+import * as bus from './engine/bus.js';
+import { wireSillyTavern } from './engine/bus.js';
 import { clearLore, loreActivated } from './app/lore.js';
 import { getState, identity, persist, target } from './app/chat.js';
 import { addSlashCommand, addWandItem, launch, placeLauncher, setLaunch, warnDuplicate, wireLauncher } from './app/launcher.js';
@@ -101,7 +103,9 @@ function setup() {
     onMusicChange(() => { if (ui.panel?.open && ui.tab === 'music' && !ui.settingsOpen) render(true); });
     try { initMusic(); } catch (err) { console.warn('[Moodweaver] music could not start', err); }
     const c = ctx();
-    c.eventSource.on(c.eventTypes.CHAT_CHANGED, () => {
+    // 3.0: SillyTavern's events arrive once, through the bus (engine/bus.js), and each part listens by name.
+    wireSillyTavern(c.eventSource, c.eventTypes);
+    bus.on('chat', () => {
         cancelAnalysis(); ui.selectedAvatar = ''; ui.selectedCastId = ''; ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = ''; run.status = ''; ui.boardEditing = false; ui.boardFocus = '';
         run.generating = false; run.resyncAfter = false; clearTimeout(run.genTimer);
         ++run.promptVersion; clearNotes(c); clearLore();
@@ -110,25 +114,19 @@ function setup() {
         queueBoard();
     });
     // Lorebook cast (app/lore.js): people whose lorebook entries fire are offered on Scene.
-    if (c.eventTypes.WORLD_INFO_ACTIVATED) c.eventSource.on(c.eventTypes.WORLD_INFO_ACTIVATED, entries => { try { loreActivated(entries); } catch (err) { console.warn('[Moodweaver] lore', err); } });
-    c.eventSource.on(c.eventTypes.GENERATION_STOPPED, () => { cancelAnalysis(); stopGenerating(); queueBoard(); });
-    c.eventSource.on(c.eventTypes.GENERATION_ENDED, () => { stopGenerating(); queueBoard(); });
-    for (const event of ['MESSAGE_RECEIVED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_SWIPE_DELETED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED', 'CHARACTER_FIRST_MESSAGE_SELECTED']) {
-        if (c.eventTypes[event]) c.eventSource.on(c.eventTypes[event], queueBoard);
-    }
+    bus.on('lore', entries => loreActivated(entries));
+    bus.on('stop', () => { cancelAnalysis(); stopGenerating(); queueBoard(); });
+    bus.on('end', () => { stopGenerating(); queueBoard(); });
+    bus.on('change', queueBoard);
     // The "Add the hidden line" button under a reply that came without one.
-    for (const event of ['CHAT_CHANGED', 'MESSAGE_RECEIVED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED', 'GENERATION_STARTED', 'GENERATION_ENDED', 'GENERATION_STOPPED', 'MORE_MESSAGES_LOADED']) {
-        if (c.eventTypes[event]) c.eventSource.on(c.eventTypes[event], queueFillIn);
-    }
+    for (const topic of ['chat', 'change', 'more', 'start', 'end', 'stop']) bus.on(topic, queueFillIn);
     c.eventSource.on(c.eventTypes.GENERATION_AFTER_COMMANDS, (type, _args, dryRun) => {
         if (['quiet', 'impersonate'].includes(type) && !(type === 'quiet' && run.fillIn)) { ++run.promptVersion; clearNotes(c); }
         // 2.0.41: a dry run is SillyTavern counting tokens, which it does after every change in its own settings. The
         // note already in place is counted as it is; building a fresh one each time made those settings slow.
         else if (dryRun) return;
     });
-    for (const event of ['CONNECTION_PROFILE_CREATED', 'CONNECTION_PROFILE_DELETED', 'CONNECTION_PROFILE_UPDATED']) {
-        if (c.eventTypes[event]) c.eventSource.on(c.eventTypes[event], () => { if (ui.panel.open) render(true); });
-    }
+    bus.on('profile', () => { if (ui.panel.open) render(true); });
     render(); void syncPromptNow();
 }
 // jQuery ready also works when installed after APP_READY has fired.

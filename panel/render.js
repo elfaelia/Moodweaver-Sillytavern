@@ -1,4 +1,6 @@
 // Drawing the panel, keeping search filters and scroll position, and the status lines.
+import { bondPages } from './bond-pages.js';
+import { ROTATE_KINDS } from '../engine/prompt.js';
 import { findView } from './find.js';
 import { autoOpened, currentPeer, getKnowledge, getPair, getState, getUserState, identity, keyForTarget, members, migratePairs, openRelationGroups, peers, persist, personKeyOfSubject, playerName, selectedCast, subjectName, swapTarget, target, viewState } from '../app/chat.js';
 import { syncPrompt } from '../app/note.js';
@@ -8,7 +10,7 @@ import { settings } from '../app/settings.js';
 import { SELF, VERSION, ctx, folderOf, generationSnapshots, run, tintLauncher, ui } from '../app/state.js';
 import { boardView, stressCard } from './needs-tab.js';
 import { matchMood } from '../engine/board.js';
-import { bondMini, bondView } from './bonds-tab.js';
+import { bondMini } from './bonds-tab.js';
 import { dynamicsView } from './dynamics-tab.js';
 import { activeMoods } from '../engine/state.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
@@ -34,6 +36,15 @@ import { skillsOf } from '../engine/skills.js';
 
 // The token meter: the header pill and the footer give the total; Settings \u203a What is sent splits it into the
 // guide (the same every reply, so cached after the first) and what's sent fresh, against your target.
+// 3.0: what took turns this reply, whether the guide is holding (so it's cached), and the cost if a price is set.
+const ROT_LABEL = Object.fromEntries(ROTATE_KINDS);
+function extraLegend(info, guide, fresh) {
+    const out = [], g = run.guideCheck, price = Number(settings().pricePerM) || 0;
+    if (info.trimmed?.length) out.push(`Taking turns this reply: ${info.trimmed.map(k => (ROT_LABEL[k] ?? k).toLowerCase()).join(', ')}`);
+    if (guide && g) out.push(g.held >= 1 ? `The guide has held for ${g.held + 1} replies, so it\u2019s cached` : g.changed ? 'The guide changed this reply (a setting moved), so it costs full price once' : 'The guide is cached from the next reply on');
+    if (price && info.tokens) { const cents = (fresh + guide * (g?.held >= 1 ? 0.1 : 1)) * price / 1e4; out.push(`About ${cents < 0.1 ? cents.toFixed(2) : cents.toFixed(1)}\u00a2 a reply for Moodweaver\u2019s part`); }
+    return out.length ? `<br>${out.join(' \u00b7 ')}` : '';
+}
 const kTokens = n => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 export function renderPreview() {
     if (!ui.panel) return;
@@ -46,7 +57,7 @@ export function renderPreview() {
     if (count) {
         const max = Math.max((info.target || 1) + guide, info.tokens || 0), w = n => `${Math.round(n / max * 100)}%`;
         count.innerHTML = `<div class="mw-token-meter" role="img" aria-label="${info.tokens} tokens: ${guide} cached guide, ${fresh} fresh"><i class="is-guide" style="width:${w(guide)}"></i><i class="is-fresh" style="width:${w(fresh)}"></i>${info.target ? `<b style="left:${w(info.target + (guide ? guide : 0))}" title="Your target"></b>` : ''}</div>
-            <p class="mw-token-legend">${guide ? `<span class="is-guide">Guide ${guide}</span> the same every reply, cached after the first \u00b7 ` : ''}<span class="is-fresh">Right now ${fresh}</span> sent fresh each reply \u00b7 warning at ${info.target ?? '\u2014'} \u00b7 ${info.selectedIds?.length || 0} settings in play</p>`;
+            <p class="mw-token-legend">${guide ? `<span class="is-guide">Guide ${guide}</span> the same every reply, cached after the first \u00b7 ` : ''}<span class="is-fresh">Right now ${fresh}</span> sent fresh each reply \u00b7 target ${info.target ?? '\u2014'} \u00b7 ${info.selectedIds?.length || 0} settings in play${extraLegend(info, guide, fresh)}</p>`;
     }
     const preview = ui.panel.querySelector('[data-preview]');
     if (preview) preview.textContent = info.prompt ? `${info.fixed ? `${info.fixed}\n\n` : ''}${info.prompt}${info.tail ? `\n\n[your message goes here]\n\n${info.tail}` : ''}` : 'No mood directions are being sent.';
@@ -151,7 +162,7 @@ function drawPanel() {
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynamicsView({ bond: bondData(ch), traits: { n: getState(ch)?.moods ?? {}, u: getUserState()?.enabled ? getUserState().moods ?? {} : {} }, n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch), opposites: bondData(ch).opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0 })
-        : ui.who !== 'story' && ui.tab === 'rel' ? (ui.who === 'char' && peer?.key === '{{user}}' ? bondView({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }) : '') + relationshipView({
+        : ui.who !== 'story' && ui.tab === 'rel' ? (ui.who === 'char' && peer?.key === '{{user}}' ? bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.
         : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;

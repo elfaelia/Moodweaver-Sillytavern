@@ -13,7 +13,7 @@ import { readCsv, readXlsx } from '../engine/xlsx.js';
 import { shortName } from '../engine/util.js';
 import { stripBoard } from '../engine/board.js';
 import { BEATS, SCENE_WORDS, beatsIn, plainStory, radioIn, radioKind, songMention } from '../engine/scene-words.js';
-import { withPlaces } from './lore.js';
+import { loreYear, withPlaces } from './lore.js';
 import { JUNK_TRACK, KIND_BY_ID, artistMatch, clashesVenue, fitsVenue, genresSuit, kindIn, searchesFor, venueLabel, venueNow } from '../engine/venues.js';
 import { clashesKind, fitsKind } from '../data/catalogue/venue-kinds.js';
 import { fitsMode } from '../engine/music.js';
@@ -192,15 +192,21 @@ const listOf = v => String(v ?? '').split(/[,;\n]/).map(x => x.trim()).filter(Bo
 export function tasteOf(who, m = music()) {
     const st = who === 'user' ? getUserState() : getState(target()), old = m.taste?.[tasteKey(who)] ?? {};
     const g = listOf(st?.favs?.music), a = listOf(st?.favs?.artists);
-    return { g: g.length ? g : old.g ?? [], a: a.length ? a : old.a ?? [] };
+    // 2.5.4: music they can't stand (Info \u203a Profile \u203a Disliked music), by genre.
+    return { g: g.length ? g : old.g ?? [], a: a.length ? a : old.a ?? [], n: listOf(st?.favs?.nomusic) };
 }
 function chooserTaste(m, v) {
     const by = mus.radio?.by; if (!by || v.artist || !['radio', 'jukebox'].includes(v.id) || /karaoke|busker|street musician|DJ/.test(mus.radio?.kind ?? '')) return null;
     const ts = (by === 'both' ? ['char', 'user'] : [by]).map(w => tasteOf(w, m)), g = [...new Set(ts.flatMap(t => t.g ?? []))], a = [...new Set(ts.flatMap(t => t.a ?? []))];
-    return g.length || a.length ? { g: g.map(x => x.toLowerCase()), a } : null;
+    const n = [...new Set(ts.flatMap(t => t.n ?? []))].map(x => x.toLowerCase());
+    return g.length || a.length || n.length ? { g: g.map(x => x.toLowerCase()), a, n } : null;
 }
 const TASTE_LIFT = 1.5;
 const likes = (taste, genres, artists) => Boolean(taste) && ((genres ?? []).some(x => taste.g.some(g => String(x).toLowerCase().includes(g))) || taste.a.some(n => artistMatch(artists, n)));
+// A genre they can't stand: "country" matches a song tagged country or country rock. Their favourite artists still pass.
+// 2.5.5: it only keeps songs off what they pick themselves (their radio, car, record player, their in-story playlist); in public it
+// plays like anything else, and the story is told they don't like it (musicLine below).
+const hates = (taste, genres, artists) => Boolean(taste?.n?.length) && (genres ?? []).some(x => taste.n.some(g => String(x).toLowerCase().includes(g))) && !taste.a.some(n => artistMatch(artists, n));
 // ---- Lyric cues ----
 // When the story says a song's cue ("salivating like a dog"), that song gets a nudge for this reply and the next two,
 // only if it fits the scene. Once it has played for a cue, its cues rest for 10 minutes so it doesn't keep coming back.
@@ -330,8 +336,8 @@ async function venueLineup(m, v, exclude = [], snap = null) {
     if (dg.length && !v.artist && !kind && ['radio', 'jukebox'].includes(v.id)) own = [...own, ...pool.map(s => s.uri).filter(u => !own.includes(u))];
     if (snap?.mode && !v.artist) { const tagsOf = new Map(pool.map(s => [s.uri, s.tags])), fit = own.filter(u => fitsMode(tagsOf.get(u) ?? emptyTags(), snap.mode, snap)); if (fit.length >= 4) own = [...fit, ...own.filter(u => !fit.includes(u))]; }
     // 2.3.7: their taste, when they picked the music. Liked songs of yours that suit the scene go first.
-    const taste = chooserTaste(m, v), searchTaste = taste && !kind;
-    if (taste) { const tagsOf = new Map(pool.map(s => [s.uri, s])), liked = own.filter(u => { const s = tagsOf.get(u); return likes(taste, s?.g, s?.a ?? m.songs[u]?.a) && (!snap?.mode || !hasTags(m.tags[u]) || fitsMode(s?.tags ?? emptyTags(), snap.mode, snap)); }); own = [...liked, ...own.filter(u => !liked.includes(u))]; }
+    const taste = chooserTaste(m, v), searchTaste = taste && (taste.g.length || taste.a.length) && !kind;
+    if (taste) { const tagsOf = new Map(pool.map(s => [s.uri, s])), liked = own.filter(u => { const s = tagsOf.get(u); return likes(taste, s?.g, s?.a ?? m.songs[u]?.a) && (!snap?.mode || !hasTags(m.tags[u]) || fitsMode(s?.tags ?? emptyTags(), snap.mode, snap)); }); const hated = new Set(own.filter(u => { const s = tagsOf.get(u); return !liked.includes(u) && hates(taste, s?.g, s?.a ?? m.songs[u]?.a); })); const rest = own.filter(u => !liked.includes(u) && !hated.has(u)); own = liked.length + rest.length ? [...liked, ...rest] : own; }
     const key = `${v.id}|${kind?.id ?? ''}|${v.artist}|${end}`; mus.venueCache ??= new Map(); mus.extra ??= new Map();
     let found = mus.venueCache.get(key);
     if (!found || found.filter(t => !recent.has(t.uri)).length < 6) {
@@ -368,6 +374,11 @@ async function venueLineup(m, v, exclude = [], snap = null) {
         for (const t of mine) mus.extra.set(t.uri, t);
         const theirs = shuffle(mine.filter(t => !recent.has(t.uri)).map(t => t.uri));
         searched = [...theirs, ...searched.filter(u => !theirs.includes(u))];
+    }
+    // 2.5.5: what they put on never includes a genre they can't stand: searched songs are checked by their artist's genres.
+    if (taste?.n?.length && searched.length) {
+        const byUri = new Map([...mus.extra.values()].map(t => [t.uri, t])), g = await sp.artistGenres(m, searched.flatMap(u => byUri.get(u)?.ai ?? [])).catch(() => null);
+        if (g) { const ok = searched.filter(u => { const t = byUri.get(u); return !hates(taste, (t?.ai ?? []).flatMap(id => g.get(id) ?? []), t?.a); }); if (ok.length) searched = ok; }
     }
     // Heard in songs keep their order of fit; the rest are shuffled so each visit sounds different.
     const fitFirst = snap?.mode && !v.artist ? own : [...shuffle(heardHere), ...shuffle(own.slice(heardHere.length))];
@@ -423,7 +434,9 @@ async function venuePlay(m, snap, exclude = []) {
 export function storyYear(m = music()) {
     const own = Number(m.storyYear); if (own >= 1800 && own <= 2100) return { year: own, from: 'you' };
     const date = String(liveFor()?.date ?? ''), y = date.match(/\b(1[89]\d\d|20\d\d)\b/);
-    return y ? { year: Number(y[1]), from: 'board' } : null;
+    if (y) return { year: Number(y[1]), from: 'board' };
+    // 2.5.2: a lorebook entry tagged Setting, when the board has no date.
+    const lore = loreYear(); return lore?.year ? { year: lore.year, from: 'lore', name: lore.name } : null;
 }
 export function eraEnd() {
     const sy = storyYear(); if (sy) return sy.year;
@@ -1060,12 +1073,24 @@ export function initMusic() {
 //         so one song can't hold the story in one place.
 const ENERGY_WORDS = ['', 'hushed', 'slow', 'steady', 'driving', 'frantic'];
 const FAMILY_WORDS = { happy: 'bright', bold: 'swaggering', closeness: 'tender', attachment: 'yearning', cold: 'cold', sad: 'melancholy', scared: 'uneasy', angry: 'harsh', cruel: 'menacing', calm: 'calm', masks: 'guarded', energy: 'restless', headspace: 'dreamlike', desire: 'sultry' };
+// 2.5.5: who present can't stand what's on the in-story radio, by the song's genres or the kind of place it plays in.
+// "Damien can't stand pop, so it grates on him", so a character who hates pop isn't singing along to it.
+function hatedNow(m) {
+    const uri = mus.now?.uri, song = usableSongs(m).find(x => x.uri === uri), extra = mus.extra?.get(uri);
+    const hay = [...(song?.g ?? []), ...(extra?.g ?? []), mus.radio?.kind ?? ''].map(x => String(x).toLowerCase());
+    const out = [];
+    for (const who of ['char', 'user']) {
+        const t = tasteOf(who, m), g = t.n.find(n => hay.some(h => h.includes(n.toLowerCase())));
+        if (g && !t.a.some(a => artistMatch(song?.song?.a ?? mus.now.artist, a))) out.push(`${followName(who)} can\u2019t stand ${g}, so it grates on them.`);
+    }
+    return out.length ? ` ${out.join(' ')}` : '';
+}
 export function musicLine() {
     const m = music();
     // In-story radio: the opposite of a film score. The characters hear it, so Claude is told what's on.
     if (m.on && mus.now?.playing && radioOn(m) && !mus.radio.empty) {
         const yr = cleanTags(m.tags[mus.now.uri] ?? {}).yr || mus.extra?.get(mus.now.uri)?.yr;
-        return `Music in the scene: ${mus.radio.kind} is playing "${mus.now.name}" by ${mus.now.artist || 'unknown'}${yr ? ` (${yr})` : ''}. Everyone present can hear it. It can be noticed, mentioned, hummed, danced to or switched off when that fits, but it doesn't take over the scene. Don't quote its lyrics.`;
+        return `Music in the scene: ${mus.radio.kind} is playing "${mus.now.name}" by ${mus.now.artist || 'unknown'}${yr ? ` (${yr})` : ''}.${hatedNow(m)} Everyone present can hear it. It can be noticed, mentioned, hummed, danced to or switched off when that fits, but it doesn't take over the scene. Don't quote its lyrics.`;
     }
     if ((!m.feel && !m.tell) || !m.on || !mus.now?.playing) return '';
     const t = usableSongs(m).find(s => s.uri === mus.now.uri)?.tags;

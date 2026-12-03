@@ -24,7 +24,7 @@ import { courseNote, fmtTokens, inventoryView, row, tagLabel, turnRow } from './
 import { reactiveBlock } from './wants-tab.js';
 import { personalityView } from './personality-tab.js';
 import { activePersonalities } from '../engine/personality.js';
-import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, isAdult, RELIGIONS, turnGroupKey } from '../engine/turns.js';
+import { FAMILY_MAX, FAVS, TURN_BY_ID, TURN_CATEGORIES, cleanAge, compareProfiles, familyMembers, isAdult, RELIGIONS, turnGroupKey, wideFav } from '../engine/turns.js';
 import { periodEra } from '../engine/period.js';
 import { faceSwitch, maskOn, maskView } from './mask.js';
 
@@ -184,12 +184,13 @@ function profileCard(state, ch) {
             <label class="mw-pf"><span>Height</span><input type="text" data-profile="height" maxlength="14" enterkeyhint="done" placeholder="6'1 or 185 cm" value="${esc(state.height ?? '')}"></label>
             <label class="mw-pf mw-pf-wide"><span>Eyes <small>sent when eyes are in focus</small></span><input type="text" data-profile="eyes" maxlength="30" enterkeyhint="done" placeholder="grey-blue, dark brown" value="${esc(state.eyes ?? '')}"></label>
             <label class="mw-pf mw-pf-wide"><span>Religion <small>sent with their profile</small></span><select data-profile="religion" aria-label="Religion"><option value="">Not set</option>${RELIGIONS.map(r => `<option ${state.religion === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
-            <label class="mw-pf mw-pf-wide"><span>Into</span><input type="text" data-profile="interests" maxlength="120" enterkeyhint="done" placeholder="guitar, old films, chess" value="${esc(state.interests ?? '')}"></label>
+            <label class="mw-pf mw-pf-wide"><span>Interests <small>things they like and know a bit about</small></span><input type="text" data-profile="interests" maxlength="120" enterkeyhint="done" placeholder="computers, old films, true crime" value="${esc(state.interests ?? '')}"></label>
+            <label class="mw-pf mw-pf-wide"><span>Hobbies <small>what they actually spend time doing</small></span><input type="text" data-profile="hobbies" maxlength="120" enterkeyhint="done" placeholder="restores old radios, plays chess on Sundays" value="${esc(state.hobbies ?? '')}"></label>
         </div>
         ${genderRow(ch)}
         ${sizeRow(state, ch)}
-        <div class="mw-profile-favs"><span class="mw-profile-sub">Favourites <small>sent when the scene comes near them</small></span>
-            <div class="mw-profile-grid">${FAVS.map(([k, label, hint]) => `<label class="mw-pf${k === 'music' || k === 'artists' ? ' mw-pf-wide' : ''}"><span>${esc(label.replace('Favourite ', ''))}</span><input type="text" data-fav="${k}" maxlength="${k === 'music' || k === 'artists' ? 160 : 60}" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(state.favs?.[k] ?? '')}"></label>`).join('')}</div></div>
+        <div class="mw-profile-favs"><span class="mw-profile-sub">Likes and dislikes <small>sent when the scene comes near them</small></span>
+            <div class="mw-profile-grid">${FAVS.map(([k, label, hint]) => `<label class="mw-pf${wideFav(k) || k === 'style' ? ' mw-pf-wide' : ''}"><span>${esc(label.replace('Favourite ', ''))}</span><input type="text" data-fav="${k}" maxlength="${wideFav(k) ? 160 : 60}" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(state.favs?.[k] ?? '')}"></label>`).join('')}</div></div>
         <div class="mw-profile-voice"><span class="mw-profile-sub">Their words <small>sent every reply</small></span>
             <label class="mw-pf mw-pf-wide"><span>Pet names for ${esc(vs[1])}</span><textarea data-words="petNames" rows="2" maxlength="400" placeholder="doll, little lamb, sweetheart">${esc(state.petNames ?? '')}</textarea></label>
             <label class="mw-pf mw-pf-wide"><span>Catchphrases <small>one per line</small></span><textarea data-words="sayings" rows="3" maxlength="400" placeholder="Now, now.&#10;You'll do as you're told, won't you?">${esc(state.sayings ?? '')}</textarea></label>

@@ -1,4 +1,5 @@
 // The settings sheet, and clearing pins or everything.
+import { ROTATE_KINDS } from '../engine/prompt.js';
 import { persist, personKeyOfSubject, playerName, subjectName, target } from '../app/chat.js';
 import { launchSettings } from '../app/launcher.js';
 import { syncPrompt } from '../app/note.js';
@@ -13,6 +14,7 @@ import { CATEGORIES } from '../data/catalogue.js';
 import { freshState } from '../engine/state.js';
 import { changeState, render } from './render.js';
 import { writerChoices, writerName } from '../app/writer.js';
+import { WEB_SHAPES } from '../engine/web.js';
 
 // 2.0: Settings as an observatory. A small sky at the top, then one card per subject, each folded to a line that
 // says what's inside. Switches sit on the right like every other switch in the panel; long explanations fold to an
@@ -25,6 +27,7 @@ export function settingsView(state) {
     const whose = ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName();
     const n = pinCounts(), words = n ? pinWords(n) : '';
     const combosOn = ['natureFit', 'typeFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
+    const threadsOn = ['clocks', 'strings', 'traumaBonds', 'turningPoints', 'echoes', 'shelf', 'web'].filter(on).length;
     const feelingsOn = ['aftermath', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
     return `<section class="mw-settings">
         ${card('sent', '\u25f7', '#efd59c', 'Tokens and the note', 'What goes to Claude each reply, and where', `
@@ -32,9 +35,15 @@ export function settingsView(state) {
             ${choice('noteOrder', 'Where the notes sit', [['after', 'After your message'], ['rules', 'Around your message'], ['before', 'Before your message']], 'Claude pays most attention to whatever it reads last.')}
             <p class="mw-fine mw-keep">${{ after: 'Everything Moodweaver sends comes after your newest message, so moods, settings and writing rules count most; a small detail in your message can get less attention.', rules: 'Moods, facts and the rest come before your message; only the point of view, writing rules and the hidden-line reminder come after it. A middle way.', before: 'Everything comes before your message except the hidden-line reminder, so your own message counts most.' }[settings().noteOrder] ?? ''}</p>
             ${sw('data-setting-bool="splitNote"', on('splitNote'), 'Cache the parts that never change', 'The rules that are the same every reply go once at the very top, where they\u2019re cached and cost about a tenth. Best on. It works with any of the three above.')}
-            <label class="mw-set-num">Warn me when the fresh part passes <input type="number" data-setting="tokenBudget" min="160" max="3000" value="${settings().tokenBudget}" aria-label="Token warning"></label>
-            <p class="mw-fine">In tokens. Only a warning: nothing you set is ever cut.</p>
+            <label class="mw-set-num">Target for the fresh part <input type="number" data-setting="tokenBudget" min="160" max="3000" value="${settings().tokenBudget}" aria-label="Token target"></label>
+            ${choice('budgetMode', 'Over the target', [['trim', 'Take turns'], ['warn', 'Only warn me']], 'Take turns leaves out a few whole lines that can wait (never part of a line), a different few each reply, so everything you switched on still gets through. Your settings, moods, facts and the relationship are always sent.')}
+            ${settings().budgetMode !== 'warn' ? `<p class="mw-fine">Always send, even over the target:</p>${ROTATE_KINDS.map(([k, label]) => { const key = `always${k[0].toUpperCase()}${k.slice(1)}`; return sw(`data-setting-bool="${key}"`, on(key), label, ''); }).join('')}` : ''}
+            <label class="mw-set-num">Price per million input tokens, in dollars <input type="number" data-setting="pricePerM" min="0" max="200" step="0.01" value="${settings().pricePerM || ''}" placeholder="from OpenRouter" aria-label="Price per million input tokens"></label>
+            <p class="mw-fine">From your model\u2019s page on OpenRouter. With it, the meter above shows what Moodweaver\u2019s part costs a reply.</p>
             ${sw('data-field="sceneBreathing"', state.sceneBreathing !== false, 'Keep scenes moving', 'Tells Claude to move each scene along rather than linger in it.')}
+            ${sw('data-setting-bool="swipeMemory"', on('swipeMemory'), 'Swipe memory', 'When you swipe, Claude hears in a line how the take you threw away opened and went, so the new one goes somewhere else. Only on swipes.')}
+            ${sw('data-setting-bool="wovenMoods"', on('wovenMoods'), 'Moods as one blend', 'Each person\u2019s feelings go as one woven state: the strongest lead, the middle ones edge them, the faint ones sit under it. Off sends them as a list by strength.')}
+            ${sw('data-setting-bool="samenessAlarm"', on('samenessAlarm'), 'Sameness alarm', 'Reads Claude\u2019s last five replies for repeated pet names, phrases and sentence shapes, and names them only when it finds some. Pattern breaker under Story makes it stricter.')}
             ${sw('data-setting-bool="fillInChip"', on('fillInChip'), 'Offer to add a missing hidden line', 'When Claude forgets the hidden line Moodweaver reads after a reply, a button under that reply adds it in one tap.')}
             ${sw('data-setting-bool="blendPlan"', yes('blendPlan'), 'Ask Claude to plan before writing', 'Asks Claude to work out how your strongest settings fit together before it writes. Opus 5.5 does this anyway, so best off.')}
             <details class="mw-sent-full"><summary>What\u2019s sent, in full</summary><pre data-audit></pre><b class="mw-pre-label">Ready to send</b><pre data-preview></pre><b class="mw-pre-label">Last reply</b><pre data-last-prompt></pre></details>
@@ -56,6 +65,7 @@ export function settingsView(state) {
             ${sw('data-setting-bool="copeRecover"', on('copeRecover'), 'Unhealthy coping can recover', 'A long stretch without leaning on an unhealthy way slowly turns it into its middling or healthy version; leaning on it hard again slides it back.')}
             ${sw('data-setting-bool="copeEscalate"', on('copeEscalate'), 'Unhealthy coping takes more over time', 'Tolerance builds, so it has to go further or somewhere new to work, and going without it for a while is its own strain. Never more often, only further, and one way at a time.')}
             ${sw('data-setting-bool="opinions"', on('opinions'), 'Feelings about other people build up', 'Sent only when the scene names that person.')}
+            ${choice('consequences', 'Consequences for me', [['off', 'Off'], ['body', 'Body only'], ['impulses', 'Body and impulses']], 'What the story may write in your character when things hurt or a trauma bond forms: Body only is a flinch, shock, pain, the pull to look; Body and impulses adds small urges, like going back or defending them. Your words and choices always stay yours.')}
             ${sw('data-setting-bool="secrets"', on('secrets'), 'Secrets and leverage', 'Hidden, suspected, known, out.')}
             ${sw('data-setting-bool="crimes"', on('crimes'), 'Crimes and heat', 'The story logs crimes on the character\u2019s profile; heat makes them careful. Nothing is sent while it\u2019s quiet. No dice, and nobody is caught unless the story writes it or you tap Caught.')}
             ${sw('data-setting-bool="crimeStress"', on('crimeStress'), 'Crimes add stress', 'Only for someone who\u2019d feel it: what comes easy to them and how they see it (on the Crimes section) take most or all of it away.')}
@@ -68,6 +78,24 @@ export function settingsView(state) {
             ${sw('data-setting-bool="autoWants"', yes('autoWants'), 'Wants from the meters', 'When a Bonds meter runs strong, they want what follows from it. \u2715 on the Wants tab takes one away for good.')}
             ${sw('data-setting-bool="wantSuggest"', on('wantSuggest'), 'Let the story suggest new wants', 'Offered as chips on the Wants tab; nothing is added until you tap one.')}
             ${sw('data-setting-bool="arcOffers"', on('arcOffers'), 'Offer arcs the story starts', 'A chip on Scene when the story begins a slow burn, a corruption and so on.')}`)}
+        ${card('threads', '\u29d6', '#9fc7e8', 'Story threads', `${threadsOn} of 7 on`, `
+            ${choice('bondLook', 'Bond pages look', [['chart', 'Star chart'], ['list', 'Side by side']], 'Star chart draws it: a heart map with a trail, and the cast as stars. Side by side writes it: each side as rows of stars, and the cast as a list.')}
+            <p class="mw-fine">What runs between the two of them over time, shown under Bonds. Each one is read from the story, follows Pace, and goes back with a swipe or a rewind.</p>
+            ${sw('data-setting-bool="clocks"', on('clocks'), 'Clocks', 'Things that are coming (found out, breaks, the deal\u2019s last day). Risky moments fill them; when one is full it lands.')}
+            ${choice('clockMode', 'When a clock is full', [['ask', 'Ask me first'], ['auto', 'It lands by itself'], ['off', 'Clocks don\u2019t tick']], 'Ask me first shows a \u201cLet it land now?\u201d button, and nothing happens until you tap it. Each clock can change this on Bonds.')}
+            ${sw('data-setting-bool="shapeClocks"', on('shapeClocks'), 'The shape brings its own clock', 'An affair brings Found out, a captive scene brings Breaks, or breaks out. Up to four clocks at once.')}
+            ${sw('data-setting-bool="forecast"', on('forecast'), 'Forecast', 'On Bonds only: about how many replies until a clock fills, at its recent rate.')}
+            ${sw('data-setting-bool="odds"', on('odds'), 'Odds this reply', 'On Bonds only: how likely a clock is to move this reply.')}
+            ${sw('data-setting-bool="strings"', on('strings'), 'Strings', 'Who holds what over whom: from secrets, crimes, the story, or you. Spending one shifts the power between them.')}
+            ${sw('data-setting-bool="traumaBonds"', on('traumaBonds'), 'Trauma bonds', 'Harm then warmth, again and again, binds either of them tighter. Shown on Bonds once it has formed. What it may do to your character follows Consequences for me under Feelings and people.')}
+            ${sw('data-setting-bool="turningPoints"', on('turningPoints'), 'Turning points', 'The moments everything is built on: the last two and the biggest are sent, about 30 tokens.')}
+            ${sw('data-setting-bool="echoes"', on('echoes'), 'Echoes', 'When a scene rhymes with an old turning point, one line so the story can call back to it.')}
+            ${sw('data-setting-bool="web"', on('web'), 'The web', 'Everyone who knows someone, and how they feel about each other. Triangles, affairs, rivals and jealous watchers are found by themselves, and sent only with a third person in the scene, two at most.')}
+            <details class="mw-advanced"><summary>Shapes the web finds</summary>${WEB_SHAPES.map(([id, label]) => sw(`data-web-shape="${id}"`, !settings().webShapesOff?.[id], label)).join('')}</details>
+            ${choice('offscreen', 'Offscreen lives', [['off', 'Off'], ['subtle', 'Subtle'], ['lively', 'Lively']], 'At a time skip, people out of the scene go on living: feelings grow and clocks tick. Nobody is brought into a scene by it. You get a While you were away note on Bonds.')}
+            ${choice('webQuiet', 'People go quiet after', [[10, '10 replies'], [20, '20 replies'], [30, '30 replies'], [50, '50 replies'], [80, '80 replies']], 'Not named for this long and not in the scene, they move to a quiet list. They keep their feelings and wake when named.')}
+            ${sw('data-setting-bool="loreChips"', on('loreChips'), 'Save to lorebook chips', 'When a hold, a turning point or a secret comes out, Bonds offers to save it to the character\u2019s lorebook so later chats know it too.')}
+            ${sw('data-setting-bool="shelf"', on('shelf'), 'Chekhov\u2019s shelf', 'Things the story planted and hasn\u2019t paid off. When things go quiet, Bonds offers one to pay off.')}`)}
         ${card('combos', '\u2726', '#f0c987', 'Combos', `${combosOn} of 5 on`, `
             <p class="mw-fine">Every kind of combo in one place: two things that together make something more than either alone. Each is one short line at most, so they stay light on tokens.</p>
             ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos: how their natures fit', 'Their traits against yours (a gentleman and a wild thing, a liar and a truth-teller). Shown on Bonds as By nature. Sent when the scene touches it, or every sixth reply.')}
@@ -80,6 +108,7 @@ export function settingsView(state) {
             ${choice('moodClash', 'When their moods meet', [['off', 'Off'], ['sometimes', 'Now and then'], ['often', 'Often']], 'Mood combos: your strongest mood against theirs, whether it fits, leads or rubs. Shown on Bonds as Right now. Traits never count.')}
             ${choice('layerCap', 'Dynamic combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']])}
             ${sw('data-setting-bool="layerCombos"', on('layerCombos'), 'Dynamic combos', 'Who they are to each other, the dynamic now and underneath, and their natures lining up into one story (a professor who is also a lover). Sent as \u201ctogether, \u2026\u201d.')}
+            ${sw('data-setting-bool="secondCard"', on('secondCard'), 'A second card right now', 'Next to the main dynamic, one from another group that fits the scene too, light or dark. Sent as \u201cand also right now, \u2026\u201d.')}
             ${sw('data-setting-bool="skillCombos"', on('skillCombos'), 'Skill combos', 'Two skills in play at once, as one line.')}
             ${sw('data-setting-bool="combosOn"', on('combosOn'), 'Turn-on combos', 'Two turn-ons at once fire a bigger effect. Also on the Wants tab.')}
             ${choice('turnComboCap', 'Turn-on combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']])}

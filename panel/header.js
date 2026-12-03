@@ -43,7 +43,7 @@ export function personCard(ch, state) {
     const canRead = ui.who !== 'story' && readerProfile() && state.enabled;
     const pill = (field, checked, label, title = '') => `<label class="mw-switch-pill"${title ? ` title="${title}"` : ''}><input type="checkbox" data-field="${field}" ${checked ? 'checked' : ''}><span>${label}</span></label>`;
     return `<div class="mw-person-switches" role="group" aria-label="Switches">${pill('enabled', state.enabled, ui.who === 'char' ? 'On' : 'Send', ui.who === 'char' ? 'Send this person\u2019s settings to Claude' : 'Send these settings to Claude')}
-        ${person ? `${pill('castInScene', person.inScene, 'In scene')}${pill('castFull', isFull(person), 'Full page', 'A full page gives them everything the main two have')}` : ''}
+        ${person?.group ? `<span class="mw-cast-group">${esc(person.group)}</span>` : ''}${person ? `${pill('castInScene', person.inScene, 'In scene')}${pill('castFull', isFull(person), 'Full page', 'A full page gives them everything the main two have')}` : ''}
         ${canRead ? `<button type="button" class="mw-quick-read" data-action="analyse" ${run.pending ? 'disabled' : ''} title="Read the scene now">${icon('read')}<span>${run.pending ? 'Reading\u2026' : 'Read the scene'}</span></button>` : ''}</div>
     ${person ? `<div class="mw-cast-read">${cardReadBlock('cast')}</div>` : ''}
     ${person ? `<details class="mw-cast-edit mw-manage"><summary>Manage ${esc(person.name)} and the cast</summary>

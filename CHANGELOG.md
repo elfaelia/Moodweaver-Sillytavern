@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.2
+
+- Mark kept narrating himself not speaking (his mouth opens and shuts again; he won't think about it now; he files nothing away). That came from several notes that each nudge towards holding back: Dialogue like people ("leave the big thing unsaid"), One telling detail ("leave the rest unsaid") and the Restraint meter ("shows in what he almost does"), plus Opus 5.5's own habit. Those wordings are changed, and a new line sits with your prose rules: when he has something to say he says it in his own way, and anything he keeps back simply stays out of the reply, with no showing him deciding not to speak, starting and stopping, or putting a thought off.
+
 ## 3.4.1
 
 - Voice back to how it was: every author's description is in the cached guide again. 3.4.0 sent only the leading author's write-up, last, right before the reply, and that pulled the voice and the dialogue much harder (clipped lines, period slang, a character pointedly not answering). The authors still take turns the same way.

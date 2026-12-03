@@ -758,6 +758,10 @@ function composePrompt(state, name, extras = {}) {
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
     if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);
+    // 3.4.2: rows like Dialogue like people, Trust the reader and Leave it unresolved, and the Restraint meter, led
+    // Opus 5.5 to narrate the character choosing not to speak (mouth opens, shuts again; doesn't think about it now)
+    // in reply after reply. Holding something back should simply leave it out.
+    if (firm.length || light.length) out.push('', `When ${n} has something to say, ${n} says it, in ${n}'s own way. Anything ${n} keeps back simply stays out of the reply: the narration goes straight to what ${n} does say and do, without showing ${n} deciding not to speak, starting to speak and stopping, or putting a thought off for later.`);
     if (firm.length || breaker.length) out.push('', `Check each sentence against ${firm.length ? 'these rules' : ''}${firm.length && breaker.length ? ' and ' : ''}${breaker.length ? 'the habits below' : ''} and rewrite any that slips.`);
     // The pattern breaker goes last of the writing notes (1.97), next to the reply, like a ban in an author's note.
     if (breaker.length) out.push('', ...breaker);

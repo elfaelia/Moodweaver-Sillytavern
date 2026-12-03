@@ -66,7 +66,7 @@ export const MORE_METERS = [
     ['dv', 'Devotion', false, 0, 'devotion', [[81, 'lives to serve them'], [61, 'devoted'], [41, 'eager to please'], [21, 'attentive'], [1, 'keen to help'], [0, 'goes their own way']],
         (n, u) => `${n} wants to please ${u} and serve ${u}'s wishes, and measures ${n}self by ${u}'s approval`, null, 'How much they live to please you.'],
     ['rt', 'Restraint', false, 0, 'restraint', [[81, 'won\u2019t let themselves'], [61, 'holding it in'], [41, 'careful'], [21, 'a little guarded'], [1, 'holds back a touch'], [0, 'unguarded']],
-        (n, u) => `${n} holds back what ${n} feels for ${u}, out of guilt, duty, propriety or fear of what it would cost; it shows in what ${n} almost does`, null, 'How much they hold back what they feel for you.'],
+        (n, u) => `${n} holds back what ${n} feels for ${u}, out of guilt, duty, propriety or fear of what it would cost; it shows in what ${n} does instead`, null, 'How much they hold back what they feel for you.'],
     // Seven more (1.69), for push-pull love, shared crimes, history, sacrifice and who's steering whom.
     ['sw', 'Sway', false, 0, 'sway', [[81, 'putty in their hands'], [61, 'easily swayed by them'], [41, 'bends for them'], [21, 'listens to them'], [1, 'hears them out'], [0, 'unmoved']],
         (n, u) => `${u} can steer ${n}: a look, a word or a sulk from ${u} changes what ${n} does, even while ${n} still gives the orders`, null, 'How much you can steer them, even when they hold the power.'],

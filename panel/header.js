@@ -1,5 +1,6 @@
 // The top of the panel: the people bar, the person card and the tab bar.
 import { cardReadBlock } from '../app/card-read.js';
+import { planet } from './planets.js';
 import { playerName, selectedCast, subjectName } from '../app/chat.js';
 import { readerProfile } from '../app/reader.js';
 import { settings } from '../app/settings.js';
@@ -85,7 +86,7 @@ export function dockBar(ch, badges = {}) {
     const places = [['tonight', 'scene', 'Scene', 0], ['char', 'planet', first(ch?.name) || 'Them', badges.char ?? 0], ['user', 'earth', first(playerName()), badges.user ?? 0], ['us', 'bond', 'Bond', 0], ['story', 'story', 'Story', 0], ...(musicShown() ? [['music', 'music', 'Music', 0]] : [])];
     const close = settings().dockClose !== false;
     return `<nav class="mw-dock" aria-label="Places">${places.map(([key, ic, label, n]) =>
-        `<button type="button" data-dock="${key}" aria-pressed="${here === key}"><span class="mw-dock-icon" aria-hidden="true">${icon(ic)}${n ? `<i>${n}</i>` : ''}</span><span class="mw-dock-label">${label}</span></button>`).join('')}${close ? `<button type="button" class="mw-dock-close" data-action="close" aria-label="Close Moodweaver"><span class="mw-dock-icon" aria-hidden="true">${icon('close')}</span><span class="mw-dock-label">Close</span></button>` : ''}</nav>`;
+        `<button type="button" data-dock="${key}" aria-pressed="${here === key}"><span class="mw-dock-icon${key === 'char' || key === 'user' ? ' is-world' : ''}" aria-hidden="true">${key === 'char' ? planet('gold', 28) : key === 'user' ? planet('rose', 28) : icon(ic)}${n ? `<i>${n}</i>` : ''}</span><span class="mw-dock-label">${label}</span></button>`).join('')}${close ? `<button type="button" class="mw-dock-close" data-action="close" aria-label="Close Moodweaver"><span class="mw-dock-icon" aria-hidden="true">${icon('close')}</span><span class="mw-dock-label">Close</span></button>` : ''}</nav>`;
 }
 // The tab one swipe away: dir 1 is the next, -1 the one before. Stays put at either end.
 export function tabStep(dir) {

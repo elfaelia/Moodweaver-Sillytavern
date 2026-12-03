@@ -68,7 +68,7 @@ export function skillsView(state, ch) {
         ui.lazyBodies.set(key, () => g.rows.map(row).join(''));
         return `<details data-skill-group="${esc(g.name)}" style="--mw-accent:${g.color}"><summary><span class="mw-category-icon">${g.icon}</span><span>${esc(g.name)}</span><small>${on ? `${on} of ${g.rows.length}` : g.rows.length}</small></summary><div class="mw-category-body mw-sk-list" ${open ? '' : `data-lazy="${esc(key)}"`}>${open ? g.rows.map(row).join('') : ''}</div></details>`; }).join('');
     return `<div class="mw-summary mw-hero" data-chapter="skills"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Skills<span>${skillsOf(state).length} set</span></div>
-        <div class="mw-chips">${chips || `<p>Nothing set. Tap \uff0b Add and pick what ${whose} can do.</p>`}</div>
+        <div class="mw-chips">${chips || `<p class="mw-hero-empty">Nothing set. Tap \uff0b Add and pick what ${whose} can do.</p>`}</div>
         ${diceBox()}
         <p class="mw-skill-now">${going.length ? `Going to Claude this reply: ${going.map(x => `${esc(x.label)} ${signed(x.level)}`).join(', ')}` : 'None this reply: skills go when the scene calls for them.'}</p></div>
     <div class="mw-tools"><input type="search" class="mw-search" data-skill-search placeholder="${browsing ? 'Search all\u2026' : 'Search\u2026'}" aria-label="Search skills">${browsing ? '<button data-action="browse-done" class="mw-primary">\u2713 Done</button>' : '<button data-action="browse" class="mw-primary">\uff0b Add skills</button>'}</div>

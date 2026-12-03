@@ -30,6 +30,7 @@ import { periodView } from './period-tab.js';
 import { filterPersonality } from './personality-tab.js';
 import { activePersonalities } from '../engine/personality.js';
 import { relationshipView } from './relationships-tab.js';
+import { peopleSky, planetOf } from './people-sky.js';
 import { musicView } from './music-tab.js';
 import { activeRelationshipTags, activeSharedTags } from '../engine/relationships.js';
 import { skillsOf } from '../engine/skills.js';
@@ -143,7 +144,7 @@ function drawPanel() {
     ui.panel.dataset.coarse = coarse; ui.drawnPeer = ui.selectedPeer; ui.drawnPairView = ui.pairView;
     ui.search = snapshot?.searches['#mw-catalogue-search'] ?? '';
     ui.openGroups = snapshot?.details ?? {}; ui.lazyBodies = new Map();
-    ui.panel.dataset.view = view;
+    ui.panel.dataset.view = view; ui.panel.dataset.dock = ui.who === 'story' ? 'story' : ui.tab === 'tonight' ? 'tonight' : dockOf(ui.tab);
     // The plumbob shows the leading feelings, or the board's mood when nothing is set by hand.
     let plumbob = moodTone(state?.moods);
     if (!plumbob.strength) { const boardMood = live?.state.map(t => matchMood(t.text)).find(m => m && TONES[m.category]); if (boardMood) plumbob = { lead: TONES[boardMood.category], shade: TONES[boardMood.category], strength: 40, id: boardMood.id }; }
@@ -162,7 +163,7 @@ function drawPanel() {
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynamicsView({ bond: bondData(ch), traits: { n: getState(ch)?.moods ?? {}, u: getUserState()?.enabled ? getUserState().moods ?? {} : {} }, n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch), opposites: bondData(ch).opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0 })
-        : ui.who !== 'story' && ui.tab === 'rel' ? (ui.who === 'char' && peer?.key === '{{user}}' ? bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) : '') + relationshipView({
+        : ui.who !== 'story' && ui.tab === 'rel' ? skyOf(ch, peer) + (ui.who === 'char' && peer?.key === '{{user}}' ? '<div class="mw-bond-pages">' + bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) + '</div>' : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.
         : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
@@ -187,6 +188,13 @@ function drawPanel() {
     restorePanelFields(ui.panel, snapshot); moonify(ui.panel); pillify(ui.panel); foldNotes(ui.panel); reglow(ui.panel);
     filterRows(); filterRelationships(ui.panel.querySelector('[data-relation-search]')?.value ?? ''); filterLocalLists(); filterPersonality(ui.panel);
     renderPreview(); filterSkills(); restorePanelPosition(ui.panel, snapshot, sameView); if (keepPlace && !ui.panel.querySelector(snapshot?.anchor || '[data-none]')) ui.panel.scrollTop = prevScroll; toggleTop();
+}
+// 3.3: the people this side knows, as a sky chart above the Bonds page (it replaces the old list of cards).
+function skyOf(ch, peer) {
+    const cast = ui.who === 'cast' ? selectedCast() : null, list = peers();
+    const kindOf = p => p.key === '{{char}}' ? 'gold' : p.key === '{{user}}' ? 'rose' : planetOf('cast', p.name);
+    const center = ui.who === 'char' ? { kind: 'gold', name: ch.name } : ui.who === 'user' ? { kind: 'rose', name: playerName() } : { kind: planetOf('cast', cast?.name ?? ''), name: cast?.name ?? '' };
+    return peopleSky({ peers: list, selectedKey: peer?.key, kindOf, center, main: ui.who === 'char' ? '{{user}}' : ui.who === 'user' ? '{{char}}' : '' });
 }
 // Draw the rows of folded groups that were left empty (all of them in scope, or the one just opened).
 export function fillLazy(scope) {

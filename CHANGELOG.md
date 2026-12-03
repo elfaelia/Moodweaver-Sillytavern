@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.3.0
+
+The new look, built from your picks in the two rounds of mock-ups. Nothing about how Moodweaver reads or writes the story changed; this is all how it looks and how it feels to tap.
+
+- One theme everywhere. A painted night sky sits behind the panel (a dusk sky on Scene, a deeper one on Bond), with planets painted as real pictures instead of flat circles. Reading cards are solid with a lit top edge and a soft violet shadow underneath; buttons you press are raised and sink when tapped; tracks, search boxes and fields are pressed in. Section labels are peach with a small four-point star.
+- Glass only where things float: the chapter tab bar at the top and the dock at the bottom are frosted glass (with a solid fallback if your phone has Reduce Transparency on).
+- The dock: Damien and Ellie are now their own planets (gold and rose). The page you're on wears a peach ring; Scene, Bond and Story light up as a peach orb.
+- Scene: the orrery. Damien is a ringed gold planet, Ellie a rose one, with the thread between them drifting slowly.
+- Body: needs are planets with a ring that fills, four to a row; tap one to open it full width.
+- Bond › Us: the star atlas. Desire, Attachment, Regard, Trust and Fear are each one line with both of them on it (gold for Damien, rose for Ellie), words at each end, and a faint ring where each stood four replies ago. Every block under it (the shape card, clocks, strings, the trauma bond and the rest) is now its own card inside the page edges.
+- Bond › Web: the observatory lens. The cast are planets inside a ringed lens with tick marks, and the card for the person you tap is deep-blue glass with a gold, ice and rose edge and a soft glow, so it belongs to the lens.
+- Bond: the people sky chart replaces the old list of people. The person whose page it is rises at the bottom; everyone they know sits on three rings above, closest ties nearest. Rings are evenly spaced and each spreads its people evenly, names get the room to their neighbours, and titles are skipped (Mrs Delacroix shows Delacroix). The first 15 are on the chart; anyone past that waits in a "more people" fold as tidy rows. Tap any planet to see the two of them, exactly as before.
+- Empty pages show a quiet patch of sky with a gold star instead of a bare line.
+- Every other page (Feels, Facts, Traits, Mind, Skills, Setting, Wants, Story, Turn-ons, Intimacy, Dynamics, You, Settings) picks up the same cards, buttons, fields and labels, so the whole panel reads as one.
+
+## 3.2.1
+
+- Fixed: the place and people icons on the sky card (Body and You) were drawn huge over the card. The Bond web's star map reused the sky card's class name, so its full-size drawing rule caught the sky card's icons too. The star map now has its own name (mw-wsky).
+- Music: the scene chips, Fits verdict buttons, the power switch, the editor's quiet button and the ambience buttons are now at least 44px to tap.
+
 ## 3.2.0
 
 The last of the three big releases: the web, the new Bond pages, offscreen lives, lorebook saving and a health pass.

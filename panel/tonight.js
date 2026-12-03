@@ -19,6 +19,7 @@ import { arcsCard } from './arcs-card.js';
 import { loreActive, loreGroups, lorePeople, lorePlaces, loreRoles, loreSecrets, loreYear } from '../app/lore.js';
 import { writerState } from '../app/writer.js';
 import { icon } from './icons.js';
+import { planetOf } from './planets.js';
 
 const NEED_TINT = { hunger: '#e8b36f', energy: '#b8a6e0', bladder: '#9fc6e8', hygiene: '#9fd3c9', comfort: '#e8936f', social: '#ef9fbe', fun: '#efd59c', health: '#e26d7a' };
 const tint = m => TONES[m?.category] ?? m?.color ?? '#c9b8f0';
@@ -34,7 +35,7 @@ const word = (st, m) => `${esc(tagLabel(m).toLowerCase())}`;
 function star(who, name, st, { moons = [], extra = '', castId = '', small = false, away = false, said = [] } = {}) {
     const f = feelingsOf(st), heard = f.top ? null : said.map(t => matchMood(t)).find(Boolean), core = f.top ? tint(f.top) : heard ? tint(heard) : '#b9b1dd', ring = f.mask ? tint(f.mask) : '';
     const words = f.feel.length ? f.feel.map(m => word(st, m)).join(' \u00b7 ') : said.length ? said.slice(0, 2).map(esc).join(' \u00b7 ') : '';
-    if (small) return `<button type="button" class="mw-tn-person${away ? ' is-away' : ''}" data-who="${who}"${castId ? ` data-cast-id="${esc(castId)}"` : ''} style="--core:${core}" aria-label="Open ${esc(name)}"><span class="mw-tn-mini" aria-hidden="true"></span><span class="mw-tn-person-text"><b>${esc(name)}</b><small>${away ? 'off scene' : words || 'nothing set yet'}</small></span>${icon('chev')}</button>`;
+    if (small) return `<button type="button" class="mw-tn-person${away ? ' is-away' : ''}" data-who="${who}"${castId ? ` data-cast-id="${esc(castId)}"` : ''} style="--core:${core}" aria-label="Open ${esc(name)}"><span class="mw-tn-mini is-p-${planetOf('cast', name)}" aria-hidden="true"></span><span class="mw-tn-person-text"><b>${esc(name)}</b><small>${away ? 'off scene' : words || 'nothing set yet'}</small></span>${icon('chev')}</button>`;
     const size = Math.round(54 + Math.min(100, f.value) / 100 * 18);
     return `<button type="button" class="mw-tn-star is-${who}" data-who="${who}" style="--core:${core};--ring:${ring || 'transparent'};--size:${size}px" aria-label="Open ${esc(name)}">
         <span class="mw-tn-slot" aria-hidden="true"><span class="mw-tn-orb"></span></span>

@@ -1,9 +1,8 @@
 import { escapeHtml as esc } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { KNOWLEDGE_MODES, knowledgeEntry } from '../engine/state.js';
-import { TO_METER, RELATIONSHIP_CATEGORIES, SHARED_CATEGORIES, RELATIONSHIP_BY_ID, SHARED_BY_ID, activeRelationshipTags, activeSharedTags, relationshipKey, relationshipCue } from '../engine/relationships.js';
+import { TO_METER, RELATIONSHIP_CATEGORIES, SHARED_CATEGORIES, RELATIONSHIP_BY_ID, activeRelationshipTags, activeSharedTags, relationshipKey, relationshipCue } from '../engine/relationships.js';
 
-const initial = name => esc((String(name).trim()[0] ?? '?').toUpperCase());
 const KNOW_LABELS = ['Scene only', 'Private', 'Suspected', 'Known'];
 const sliderRow = (attr, id, label, cue, value, extra = '') => `<div class="mw-mood" data-relation-row="${id}"><div class="mw-row-head"><label for="mw-${attr}-${id}">${esc(label)}</label><span data-lvl>${level(value)}</span><output for="mw-${attr}-${id}">${value}%</output></div>
     <input id="mw-${attr}-${id}" type="range" min="0" max="100" step="1" value="${value}" data-${attr}="${id}" style="--mw-fill:${value}%" aria-valuetext="${value} percent, ${level(value)}">
@@ -26,14 +25,6 @@ export function relationshipView({ subject, peers, selectedKey, relation, pair, 
     // 1.86: toward you, with the bond meters on, feelings that are really a meter live on Bonds above instead.
     const cats = meterRows ? RELATIONSHIP_CATEGORIES.map(([c, i, col, rows]) => [c, i, col, rows.filter(([id]) => !TO_METER[id])]).filter(([, , , rows]) => rows.length) : RELATIONSHIP_CATEGORIES;
     const selected = peers.find(p => p.key === selectedKey) ?? peers[0];
-    const list = peers.map(p => {
-        const shared = p.pair ? activeSharedTags(p.pair) : [], mine = p.relation ? activeRelationshipTags(p.relation) : [];
-        const summary = [...shared.slice(0, 2), ...mine.slice(0, 3)].map(t => `${esc(t.label)} <em>${level((SHARED_BY_ID[t.id] ? p.pair : p.relation).moods[t.id]).toLowerCase()}</em>`).join(' \u00b7 ');
-        const more = shared.length + mine.length - Math.min(2, shared.length) - Math.min(3, mine.length);
-        return `<button class="mw-peer ${p.key === selected?.key ? 'is-selected' : ''} ${p.offScene ? 'is-away' : ''}" data-peer="${esc(p.key)}" data-filter-item="peers" aria-pressed="${p.key === selected?.key}">
-            <span class="mw-avatar">${initial(p.name)}</span><span class="mw-peer-text"><b>${esc(p.name)}</b><small>${esc(p.role)}</small>
-            <span class="mw-peer-tags">${summary || '<i>Nothing set yet</i>'}${more > 0 ? ` \u00b7 +${more}` : ''}</span>${peerExtra[p.key] ?? ''}</span></button>`;
-    }).join('');
     const add = `<div class="mw-cast-add mw-peer-add"><input type="text" data-relation-new maxlength="80" aria-label="Someone not listed" placeholder="Someone not listed\u2026"><button data-action="relation-add">\uff0b Add</button></div>`;
     if (!selected) return `<div class="mw-rel"><p class="mw-explainer">Nobody else is here yet. Add a cast member above, or type a name.</p>${add}</div>`;
     const mineCount = relation ? activeRelationshipTags(relation).length + (relation.compare?.value && relation.compare?.with ? 1 : 0) : 0;
@@ -70,7 +61,7 @@ export function relationshipView({ subject, peers, selectedKey, relation, pair, 
         })}</div>`;
     return `<div class="mw-rel">
         <input type="search" data-filter-list="peers" placeholder="Find a person or relationship\u2026" aria-label="Search people and relationships">
-        <div class="mw-peers" role="list">${list}</div><p class="mw-fine" data-filter-empty="peers" hidden>No matching people. The selected pairing stays open below.</p>${add}
+        ${add}
         <div class="mw-pair">
             <div class="mw-pair-head"><div><span class="mw-eyebrow">${esc(subject)} &amp; ${esc(selected.name)}</span><h3>${esc(selected.name)}</h3></div>
                 ${swapLabel ? `<button data-action="rel-swap" title="Switch to their side of this relationship">\u21c4 ${esc(swapLabel)}</button>` : ''}</div>

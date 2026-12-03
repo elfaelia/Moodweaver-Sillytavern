@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.6.4
+
+- The whole hot-pull family, not one word at a time. The sameness alarm now catches, after a single one:
+  - a body part sending, firing or shooting pain somewhere (my left hip sends a hot jab down the outside of my thigh, my lower back fires off a warning);
+  - any pain word that travels (a twinge, jab, stab, throb, spasm, bolt and 30 more running, shooting, climbing, spreading or working its way up, down, into or through someone), and pain or stiffness itself doing it;
+  - any hot, white-hot, searing or electric pain word, wherever it sits;
+  - a route along a limb in a sentence about pain (down the outside of my thigh, along the length of his spine).
+  It only looks at sentences about pain, outside speech, so a hand sliding down a thigh, a shot of whiskey or a blush don't count. The "Bodies don't talk" row now says pain gets no heat or electricity and no body part sends it anywhere.
+- Pain as a price: a body part that burns, screams or aches "for it" or "in protest" (my hip burns for it) is caught too.
+- Chloe and other off-scene threads, three more places that kept her in mind every reply:
+  - Crimes: with nothing you said touching a crime, it now stays out of the note entirely below real heat (it used to go one reply in three at one bar), and at real heat one reply in three. The line that rests it after his own callbacks no longer names what he did.
+  - Story clocks still building ("Coming: ...") go only when your newest message touches them, or one reply in three. Before, every clock over half full went every reply. Full and landing clocks still go.
+  - Suspected and known secrets go when your newest message is near them, or one reply in three. Before, they went every reply.
+- "I don't X. I Y.": the "No not X, but Y" row now covers actions. It says to write the move someone makes without first saying what they don't do, and the alarm catches, after a single one, a person not doing something followed by the same person doing something else (I don't let Ellie step down. I tighten my arms...; he doesn't answer; he pours another; I don't say anything. Instead I...). Everyday pairs with a different subject (he doesn't like jazz. The band plays on) don't count.
+- New test: tests/pain.mjs (every pain shape she's hit, the everyday lines that must pass, and the don't-then-do shape).
+
+## 3.6.3
+
+- Bodies filing complaints: the sameness alarm now catches a body that files, lodges or submits a complaint, grievance or protest after a single one, even with words in between ("my hips are filing complaints", "his back has been filing a formal grievance", "everything below the waist is filing complaints"). It ignores speech and real complaints (filing one with HR). Talking body parts in general (votes, objects, lets him know) now flag after one too, instead of two. The "Bodies don't talk" row names filing complaints and grievances as well.
+
+## 3.6.2
+
+- No more hot pulls: the "Bodies don't talk" row now also says pain shows in what someone does about it, in a few plain words, without charting where a sensation runs, spreads or travels. The sameness alarm catches it after a single one (a slow hot pull runs from the joint into my thigh, a sharp ache shoots up her wrist) and quotes it back so the next reply leaves it out.
+
+## 3.6.1
+
+- Your stress: coping is only counted from plain words for doing it (sketching, playing the drums, a cigarette, going for a walk and so on). Before, "art" matched inside words like "heart" and "start", so the card said drawing was helping when she wasn't drawing. Ways with no clear words for them don't ease it from your text.
+- Stress card: tapping a way of coping or a way of breaking no longer folds the list shut (both lists were remembered as one, so the closed one shut the other).
+- The way of coping picked from traits (lit when you haven't chosen) can now be tapped off. Before, tapping it added it as a pick, so it stayed on. Tapping every way off keeps them all off.
+
 ## 3.6.0
 
 - **Villain line:** on Whose side the odds are on > Theirs or Stacked, the note adds that the character keeps their plans private and acts on them rather than explaining them, so the threat shows in what they've already done and arranged.

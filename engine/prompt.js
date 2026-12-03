@@ -637,7 +637,7 @@ function composePrompt(state, name, extras = {}) {
     const breaker = [...patternLines(extras.patterns, story.some(m => m.id === 'pattern_breaker') ? storyState.moods.pattern_breaker : 20),
         // 2.0.66: the "not X, it's Y" shapes still in the last replies, quoted, while that rule is on.
         ...(story.some(m => m.id === 'prose_no_signposts') && extras.tics?.length ? [`The last replies still used signposting or shop-tag fragments here: ${extras.tics.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply; just say it, in full sentences.`] : []),
-        ...(story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
+        ...(story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape (what isn\u2019t, or what someone doesn\u2019t do, before what is) here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
     // Dialect: the strongest regional era sets narration; a second one only covers its own speakers.
     const locales = [...new Set(eras.filter(m => ERA_LOCALE[m.id]).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).map(m => ERA_LOCALE[m.id].locale))];
     const stakes = story.filter(m => m.category === 'stakes');

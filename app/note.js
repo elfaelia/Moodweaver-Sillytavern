@@ -207,7 +207,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
             ...stressLines(stressNow(ch, history), n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
-            ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
+            ...(sec ? secretLines({ ...sec, n, u, scene: saidNow || skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : [])].filter(Boolean);
         // 3.0: swipe memory, only while a swipe is being written.
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
@@ -350,7 +350,9 @@ function storyThreads(ch, history, n, u, state, mine) {
     const cyc = cyclesNow(ch, history), level = settings().consequences ?? 'body';
     if (cyc) { lines.push(cycleLine(cyc.c, n, u, { response: cyc.c.response })); lines.push(cycleLine(cyc.u, u, n, { player: true, consequences: level, response: cyc.u.response })); }
     const clocks = clocksNow(ch, history);
-    lines.push(...clockLines(clocks, n, u));
+    // 3.6.4: only the player's newest message counts as touching a clock, so the character's own mention can't loop it.
+    const saidLast = stripWeave([...(history ?? [])].reverse().find(m => m?.is_user && !m.is_system)?.mes ?? '');
+    lines.push(...clockLines(clocks, n, u, { scene: saidLast, now }));
     const points = pointsNow(ch, history);
     if (points.length) lines.push(pointsLine(points, now));
     const echo = settings().echoes !== false ? echoOf(points, scene, now) : null;

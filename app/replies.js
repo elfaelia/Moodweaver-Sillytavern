@@ -118,13 +118,32 @@ export function stressNow(ch, chat = liveChat()) {
 // reads in what you write (seems), crimes you helped with or know about, and your secrets coming out, and eases
 // when you write your character coping in one of the ways picked on your Stress card. The same story dials move it.
 // The note never makes your character break: it tells the others what they can see, and the choice stays yours.
+const YOU_COPE = {
+    exercise: /\b(?:work(?:s|ed|ing)? out|exercis\w+|(?:goes|went|going) for a run|jogg(?:ed|ing)|lift(?:s|ed|ing)? weights|the gym)\b/i,
+    art: /\b(?:sketch(?:es|ed|ing)?|sketchbook|doodl(?:e|es|ed|ing)|paint(?:s|ed|ing)? (?:a|the|on|in|again|for)|draw(?:s|ing)? (?:in|on) (?:her|a|the) (?:sketchbook|notebook|pad|paper|canvas))\b/i,
+    music: /\b(?:play(?:s|ed|ing)? (?:the |her )?(?:drums|guitar|piano|bass|violin)|drumm(?:ed|ing)|drumsticks?|puts? (?:her )?headphones on)\b/i,
+    photography: /\b(?:camera|photograph(?:s|ed|ing)?|takes? (?:a )?(?:photo|picture)s?|took (?:a )?(?:photo|picture)s?)\b/i,
+    writing: /\b(?:journal(?:s|ed|ing)?|her diary|writes? it (?:all )?down|wrote it (?:all )?down)\b/i,
+    reading: /\b(?:read(?:s|ing)? (?:a|her|the) (?:book|novel)|curl(?:s|ed)? up with a book)\b/i,
+    crying: /\b(?:cr(?:y|ies|ied|ying)|sob(?:s|bed|bing))\b/i,
+    sleep: /\b(?:naps?|napp(?:ed|ing)|(?:goes|went|going) to (?:bed|sleep)|falls? asleep|fell asleep)\b/i,
+    outdoors: /\b(?:(?:goes|went|going) for a walk|fresh air)\b/i,
+    meditation: /\b(?:meditat(?:es|ed|ing)|deep breaths?)\b/i,
+    cooking: /\b(?:cook(?:s|ed|ing)|bak(?:es|ed|ing))\b/i,
+    cleaning: /\b(?:clean(?:s|ed|ing) (?:the|her|up)|scrub(?:s|bed|bing)|tid(?:ies|ied|ying) up)\b/i,
+    driving: /\b(?:(?:goes|went|going) for a drive|drives? around|drove around)\b/i,
+    drink: /\b(?:pours? (?:herself|a) (?:a )?drink|takes? a (?:swig|shot)|downs? (?:a|the|her) (?:drink|shot|beer)|drink(?:s|ing)? (?:a |her |the )?(?:beer|wine|whiskey|vodka|shot))\b/i,
+    smoke: /\b(?:cigarettes?|smok(?:es|ed|ing)|lights? (?:up|a cig)|vap(?:es|ed|ing))\b/i,
+};
 export function userStressNow(ch, chat = liveChat()) {
     const st = getUserState(); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false || settings().youStress === false) return null;
     const mine = writes(ch), entries = [], easy = easyFor(st), secret = secretSteps(ch, chat).filter(x => x.who === 'u').map(x => ({ ...x, who: 'n' }));
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
     const crimeAt = i => (cr?.crimes ?? []).filter(c => c.pos === i && ['helped', 'knows'].includes(c.her)).reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy) * (c.her === 'helped' ? 1 : 0.5), 0);
     const ids = copesOf(st).ids.map(id => COPE_BY[id]).filter(Boolean);
-    const copedIn = text => { const t = String(text ?? '').toLowerCase(); return ids.find(c => t.includes(c.label.toLowerCase()) || t.includes(c.base.replace(/_/g, ' ')))?.label ?? ''; };
+    // 3.6.1: only plain words for doing it count ("art" had matched inside "heart" and "start", so drawing helped
+    // when she wasn't drawing). Ways with no clear words here don't ease it from your text.
+    const copedIn = text => { const t = String(text ?? ''); return ids.find(c => YOU_COPE[c.base]?.test(t))?.label ?? ''; };
     let said = '';
     (chat ?? []).forEach((m, i) => { if (m?.is_system) return; if (m?.is_user) { said = stripWeave(m.mes ?? ''); return; }
         if (!mine(m)) return; const w = weaveOf(m); if (!w) return;

@@ -157,6 +157,8 @@ const COPE_DEFAULT = 'is short with everyone, sleeps badly and loses the thread 
 export function copesOf(st) {
     const picked = (Array.isArray(st?.copes) ? st.copes : []).filter(id => COPE_BY[id]).slice(0, COPE_MAX);
     if (picked.length) return { ids: picked, auto: false };
+    // 3.6.1: 'none' means every way was tapped off, so the one from their traits stays off too.
+    if (Array.isArray(st?.copes) && st.copes.includes('none')) return { ids: [], auto: false };
     let best = null, bestV = 0;
     for (const c of COPES) if (!c.alt) for (const id of c.traits) { const v = st?.moods?.[id] ?? 0; if (v > bestV) { best = c.id; bestV = v; } }
     return { ids: best ? [best] : [], auto: true };

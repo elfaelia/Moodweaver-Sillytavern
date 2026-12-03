@@ -140,8 +140,11 @@ export function crimeLines({ crimes = [], heat, n, u, scene = '', said = null, n
     // 3.4.0: with nothing the player said touching them, crimes come up now and then (one reply in three at low
     // heat, one in two when the heat is real), so a callback reads as a callback and not a refrain. 3.4.1: never
     // straight after the character's own replies already came back to one.
-    if (!touched.length && (echoed || (heat.level === 1 ? Math.floor(now / 2) % 3 !== 0 : Math.floor(now / 2) % 2 !== 0))) {
-        if (echoed) out.push(`${pt(n)}'s recent replies already came back to what ${pt(n)} did (${open.filter(c => near(c, scene)).slice(-2).map(c => pt(c.what)).join('; ')}); this reply rests it and stays on what's in front of ${pt(n)} now.`);
+    // 3.6.4: Chloe still came up mid-dance at one bar of heat. With nothing the player said touching it, a crime now
+    // stays out of the note entirely below real heat, and at real heat goes one reply in three. The resting line no
+    // longer names what was done, since naming it kept it in mind.
+    if (!touched.length && (echoed || heat.level < 2 || Math.floor(now / 2) % 3 !== 0)) {
+        if (echoed) out.push(`${pt(n)}'s recent replies already came back to what ${pt(n)} did; this reply rests it and stays on what's in front of ${pt(n)} now.`);
         return out;
     }
     const show = (heat.level >= 1 ? open : touched).slice(-4).map(c => `${pt(crimeLabel(c.kind).toLowerCase())}: ${pt(c.what)}${c.look === 'nobody' ? ', and nobody is looking' : c.look === 'many' ? ', and people are looking' : ''}${herWord(c, u) ? `; ${herWord(c, u)}` : ''}${c.state === 'suspected' ? '; someone suspects' : c.state === 'known' ? '; the law knows it was them' : ''}${crimeView(st, c) === 'worth' ? `; worth it to ${pt(n)}` : crimeView(st, c) === 'fine' ? `; ${pt(n)} sees nothing wrong in it` : ''}`);

@@ -42,9 +42,34 @@ const count = (map, key, example, reply) => { const e = map.get(key) ?? { n: 0, 
 // A beat: subject, then a plain verb or a negation, and done (\u201cHe doesn't wait.\u201d, \u201cShe doesn't answer.\u201d, \u201cHe stops.\u201d).
 const BEAT_RE = /^(?:he|she|they|it|i|[A-Z][a-z]+)\s+(?:(?:does ?n[o']t|did ?n[o']t|do ?n[o']t|won'?t|can'?t|is ?n[o']t|was ?n[o']t|never|barely|just|only)\s+)?[a-z]+(?:\s+[a-z]+){0,2}[.!]$/;
 const tidy = s => s.replace(/\s+/g, ' ').trim();
-const BODY = '(?:hip|hips|knee|knees|back|spine|shoulder|shoulders|neck|stomach|gut|head|skull|heart|lungs|ribs|joints?|bones|body|legs?|feet|ankle|wrist|hands?|bladder|liver|kidneys?|thigh)';
-const TALKING_BODY = new RegExp(`\\b(?:my|his|her|their|the)\\s+(?:left |right |bad |old |good |stiff )?${BODY}\\s+(?:votes?|voted|protests?|protested|complains?|complained|objects?|objected|argues?|argued|disagrees?|grumbles?|grumbled|registers? (?:a|its)|files? (?:a|its)|has (?:an |its )?opinions?|has (?:something|a few things|plenty) to say|reminds? (?:me|him|her|them)|informs? (?:me|him|her|them)|lets? (?:me|him|her|them) know|tells? (?:me|him|her|them)|weighs? in|has (?:other|its own) ideas|disapproves?|is not (?:happy|pleased|impressed)|isn'?t (?:happy|pleased|impressed)|is having none of it|sends? (?:up )?(?:a|its) (?:complaint|protest|memo|message|report|warning)|issues? (?:a|its))`, 'gi');
+const BODY = '(?:hip|hips|knee|knees|back|spine|shoulder|shoulders|neck|stomach|gut|head|skull|heart|lungs|ribs|joints?|bones|body|legs?|feet|ankle|wrist|hands?|bladder|liver|kidneys?|thighs?|arms?|elbows?|jaw|chest|calf|calves|shins?|groin|tailbone|pelvis|collarbone|temples?|teeth|lower back|sciatic nerve|nerves?)';
+const TALKING_BODY = new RegExp(`\\b(?:my|his|her|their|the)\\s+(?:left |right |bad |old |good |stiff |lower |upper )?${BODY}\\s+(?:(?:is|are|has|have|had|was|were|been|keeps?|kept|starts?|started|immediately|promptly|already|still|now|loudly|formally|finally|also|begins?|began)\\s+){0,3}(?:votes?|voted|protests?|protested|complains?|complained|objects?|objected|argues?|argued|disagrees?|grumbles?|grumbled|registers? (?:a|its)|fil(?:e|es|ed|ing) |lodg(?:e|es|ed|ing) |submit(?:s|ted|ting)? |register(?:s|ed|ing)? |has (?:an |its )?opinions?|has (?:something|a few things|plenty) to say|reminds? (?:me|him|her|them)|informs? (?:me|him|her|them)|lets? (?:me|him|her|them) know|tells? (?:me|him|her|them)|weighs? in|has (?:other|its own) ideas|disapproves?|is not (?:happy|pleased|impressed)|isn'?t (?:happy|pleased|impressed)|is having none of it|sends? (?:up )?(?:a|its) (?:complaint|protest|memo|message|report|warning)|issues? (?:a|its))`, 'gi');
+// 3.6.3: a complaint, grievance or protest filed anywhere in a sentence about the body ("everything below the waist is
+// filing complaints"), outside speech.
+const BODY_FILES = /\b(?:fil(?:e|es|ed|ing)|lodg(?:e|es|ed|ing)|submit(?:s|ted|ting)?|register(?:s|ed|ing)?|send(?:s|ing)?|sent|issu(?:e|es|ed|ing))\s+(?:(?:a|an|its|their|his|her|my|formal|official|several|multiple|fresh|new|another|strongly[- ]worded|written|noise)\s+){0,3}(?:complaints?|grievances?|protests?|objections?|petitions?|memos?|appeals?|notices?)\b/gi;
 const BODY_RE = new RegExp(`\\b${BODY}\\b`, 'gi');
+// 3.6.4: the whole family of pain written as a sensation with a route or a temperature. A body part that sends,
+// fires or shoots pain somewhere ("my left hip sends a hot jab down the outside of my thigh"), a pain word travelling
+// up, down or through someone, any hot or electric pain word, and a route along the outside or length of a limb.
+const PAIN_NOUN = '(?:pull|tug|jab|stab|spike|shot|ache|bolt|flare|flash|throb|twinge|burn|sting|pang|jolt|lance|needle|spasm|cramp|zing|zap|shock|pinch|wrench|crack|spark|knife|lightning|fire|current|pulse|warning|reminder|complaint)';
+const MOVE = '(?:runs?|ran|running|shoots?|shot|shooting|climbs?|climbed|climbing|spreads?|spreading|travels?|travell?ed|travell?ing|crawls?|crawled|blooms?|bloomed|radiates?|radiated|radiating|races?|raced|snakes?|snaked|arcs?|arced|threads?|threaded|lances?|lanced|works?\\s+its\\s+way|worked\\s+its\\s+way|unspools?|zips?|zipped|sings?|sang|licks?|licked|streaks?|streaked|flashes|flashed|rips?|ripped|tears?|tore|forks?|forked|fans?\\s+out|ripples?|rippled|rockets?|bursts?|jolts?|jolted|stabs?|stabbed|drags?|dragged|pulls?|pulled|slides?|slid|burns?|burned|burnt)';
+const DIR = '(?:from|up|down|through|into|along|across|to|over|out\\s+(?:to|into|along|across))';
+const PAIN_TOUR = new RegExp([
+    // a pain word that moves somewhere: "a slow hot pull runs from the joint into my thigh"
+    `\\b(?:a|an|the|that|this|its|another)\\s+(?:[\\w-]+[\\s,]+){0,3}${PAIN_NOUN}s?\\s+(?:of\\s+\\w+\\s+)?${MOVE}\\s+(?:\\w+\\s+){0,4}?${DIR}\\b`,
+    // pain itself moving: "pain shoots down his leg", "the ache climbs into her shoulder"
+    `\\b(?:pain|agony|soreness|stiffness|ache|aching|heat|fire)\\s+(?:\\w+\\s+){0,2}${MOVE}\\s+(?:\\w+\\s+){0,3}?${DIR}\\s+(?:my|his|her|their|the|a)\\b`,
+    // a body part that sends pain somewhere: "my left hip sends a hot jab down the outside of my thigh"
+    `\\b(?:my|his|her|their|the)\\s+(?:[\\w-]+\\s+){0,2}${BODY}\\s+(?:\\w+\\s+){0,2}(?:sends?|sent|sending|fires?|fired|firing|shoots?|shot|throws?|threw|kicks?\\s+(?:up|out)|answers?\\s+with|answered\\s+with|responds?\\s+with|responded\\s+with|delivers?|delivered|lets?\\s+(?:loose|out|go\\s+of)|gives?\\s+(?:up\\s+)?|gave\\s+(?:up\\s+)?|offers?|offered|serves?|served|hands?|handed)\\s+(?:\\w+\\s+){0,3}?${PAIN_NOUN}s?\\b`,
+    // any hot, electric or white-hot pain word, wherever it is: "a hot jab", "an electric twinge"
+    `\\b(?:hot|white-hot|red-hot|scalding|searing|molten|electric|electrical|lightning)[\\s,-]+(?:[\\w-]+[\\s,]+){0,2}${PAIN_NOUN}s?\\b`,
+    // a body part that pays for a move in pain: "my hip burns for it", "his knee screams in protest"
+    `\\b(?:my|his|her|their)\\s+(?:[\\w-]+\\s+)?${BODY}\\s+(?:burns?|burned|burning|aches?|ached|throbs?|throbbed|screams?|screamed|pays?|paid|sings?|sang|flares?|flared|howls?|howled|shrieks?|shrieked)\\s+(?:for\\s+it|in\\s+protest|at\\s+(?:the|this|that|it)|with\\s+(?:it|every|each)|the\\s+(?:whole|entire)|all\\s+the)`,
+    // a route along a limb: "down the outside of my thigh", "along the length of his spine"
+    `\\b(?:up|down|along|across|through|over|into)\\s+the\\s+(?:outside|inside|back|front|length|side|top|base|bottom|curve)\\s+of\\s+(?:my|his|her|their|the)\\s+(?:[\\w-]+\\s+)?${BODY}\\b`,
+].join('|'), 'gi');
+// Only where the sentence is about pain, so a hand sliding down the outside of a thigh or a shot of whiskey never counts.
+const PAIN_CTX = /\b(?:jab|stab|twinge|throb|pang|spasm|cramp|sting|ache|aching|agony|hurt|wince|winced|wincing|grit|grits|gritted|grimace|sore|stiff|injur|bruis|wound|pain|tender|crick|seiz|lock|protest|complain|pull|tug|warn|burn|flare|scream|howl)\w*/i;
 const PAIN = /\b(?:ache\w*|aching|twinge\w*|throb\w*|pull(?:s|ed)? (?:at|in|from)|a (?:hot |sharp |dull )?pull|grind\w*|complain\w*|protest\w*|stiff\w*|creak\w*|pain\w*|sore\w*|hurts?|hurting|cramp\w*|twist\w* wrong)\b/i;
 
 // The "not X, it's Y" family (2.0.66), every shape of it: defining something by first saying what it isn't. The
@@ -72,6 +97,11 @@ export const CONTRAST_RES = [
     /\b[a-z']+(?: [a-z']+){0,2}\s+rather than\s+[a-z']+/gi,
     /\bno\s+[a-z']+(?: [a-z']+){0,3}\s*[,.;\u2014\u2013-]+\s*(?:just|only)\s+[a-z']+/gi,
     /\bnever\s+[^.?!;\n]{1,40}[,;\u2014\u2013-]+\s*always\b/gi,
+    // 3.6.4: what someone doesn't do, then what they do, same person, next sentence or after a comma, semicolon or
+    // dash: "I don't let Ellie step down. I tighten my arms around her." / "He doesn't answer; he pours another."
+    /(?:^|[.!?"\u201c\u201d\u2014]\s*)(I|he|she|they|we|[A-Z][a-z]+)\s+(?:don't|doesn't|didn't|won't|can't|do not|does not|did not|will not|never|refuse to|refuses to|refused to)\s+[^.?!;\n]{1,80}(?:[.!;\u2014]|,\s*(?:and\s+)?)["\u201d]?\s*(?:(?:instead|so|and|then|just|but),?\s+)?\1\s+(?!(?:don't|doesn't|didn't|won't|can't|do|does|did|will|never)\b)[a-z']+/gi,
+    // "Instead, I ..." / "Instead he ..." right after a denial in the sentence before.
+    /\b(?:n't|not|never)\b[^.?!\n]{1,80}[.!]\s+Instead\b/gi,
 ];
 // 2.0.70: signposting (announcing the deal, the thing, the plan before saying it) and spec-sheet fragments (an object
 // given as a noun and its labels, like a shop tag: a colour or kind, then a comma and a spec). Quoted back the same way.
@@ -145,14 +175,22 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     // 4b. (3.5.2) Body parts that talk (a hip that votes against it, a knee that lets him know what it thinks), and the
     // same ache in the same body part coming back reply after reply. One talking body part across two replies is enough.
     const talk = new Map();
-    replies.forEach((t, r) => { for (const m of t.matchAll(TALKING_BODY)) count(talk, 'x', tidy(m[0]), r); });
+    replies.forEach((t, r) => { const said = t.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ');
+        for (const m of said.matchAll(TALKING_BODY)) count(talk, 'x', tidy(m[0]), r);
+        for (const x of sentences(said)) if (new RegExp(BODY_RE.source, 'i').test(x) || /\b(?:waist|muscles?|every (?:part|inch|bone) of|my body|his body|her body)\b/i.test(x)) if (x.match(BODY_FILES)) count(talk, 'x', tidy(x).slice(0, 120), r); });
     const tb = talk.get('x');
-    if (tb && tb.n >= 2 && tb.replies.size >= 2) out.push({ label: 'body parts that act like people (a hip that votes or complains, a knee that lets someone know what it thinks); a body part just hurts, stiffens or gives', examples: tb.ex.slice(0, 3), n: 6 });
+    if (tb) out.push({ label: 'body parts that act like people (a hip that votes or complains, a knee that lets someone know what it thinks); a body part just hurts, stiffens or gives', examples: tb.ex.slice(0, 3), n: 6 });
     const aches = new Map();
     replies.forEach((t, r) => { for (const x of sentences(t.replace(/"[^"]*"/g, ' '))) { if (!PAIN.test(x)) continue;
         for (const part of new Set((x.match(BODY_RE) ?? []).map(w => w.toLowerCase().replace(/s$/, '')))) if (!['joint', 'joints', 'body', 'head', 'hand', 'feet', 'leg'].includes(part) && (part !== 'back' || /\b(?:my|his|her|their|lower) back\b/i.test(x))) count(aches, part, tidy(x).slice(0, 120), r); } });
     const ache = [...aches.entries()].filter(([k, e]) => k && e.replies.size >= 3).sort((x, y) => y[1].replies.size - x[1].replies.size)[0];
     if (ache) out.push({ label: `the same ${ache[0]} ache coming back in reply after reply; leave it out of this reply unless it changes or stops someone doing something`, examples: ache[1].ex.slice(0, 2), n: 6 });
+    // 4c. (3.6.2) Pain written as a sensation travelling through the body ("a slow hot pull runs from the joint into my
+    // thigh"). The player dislikes it, so one in the recent replies is enough.
+    const tour = new Map();
+    replies.forEach((t, r) => { for (const x of sentences(t.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' '))) { if (!PAIN_CTX.test(x)) continue; for (const m of x.matchAll(PAIN_TOUR)) count(tour, 'x', tidy(m[0]), r); } });
+    const pt = tour.get('x');
+    if (pt) out.push({ label: 'pain written as a sensation with a route or a temperature (a hot pull or hot jab, a hip sending pain down a thigh, an ache climbing into a shoulder); pain shows in what someone does about it, in a few plain words', examples: pt.ex.slice(0, 2), n: 6 });
     // 5. Word chunks (4 words) that keep coming back across replies.
     const grams = new Map();
     replies.forEach((t, r) => {

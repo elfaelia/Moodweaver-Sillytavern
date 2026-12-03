@@ -79,10 +79,15 @@ export function computeClocks(clocks = [], list = [], { pace = 'steady', now = 0
     });
 }
 // Lines for this reply: a clock that lands, and the ones over half full (about 10 tokens each).
-export function clockLines(list = [], n = '', u = '') {
-    const out = [];
+// 3.6.4: scene and now: a clock still building ("Coming: ...") goes only when the scene touches it (its words or its
+// people) or one reply in three, so an off-scene thread doesn't get pulled into every reply.
+export function clockLines(list = [], n = '', u = '', { scene = '', now = 0 } = {}) {
+    const out = [], t = ` ${String(scene).toLowerCase().replace(/[^a-z' ]/g, ' ')} `;
+    const touches = c => [...String(c.words ?? '').split(/\s+/), ...String(c.label ?? '').toLowerCase().split(/[^a-z']+/).filter(w => w.length > 3), ...(c.who ?? []).map(w => String(w).toLowerCase().split(' ')[0])]
+        .filter(Boolean).some(w => t.includes(` ${w}`));
     for (const c of list) {
         if (c.mode === 'off' || c.landed !== null) continue;
+        if (!c.lands && !c.full && !touches(c) && now % 3 !== 0) continue;
         if (c.lands) out.push(`${pt(c.label)} lands this reply: it happens now, in full, and the story deals with what it brings${c.who.length ? ` for ${pt(c.who.join(' and '))}` : ''}.`);
         else if (c.full) out.push(`${pt(c.label)} is right at the edge: everything points at it, and it hasn't happened yet.`);
         else if (c.filled / c.size >= 0.5) out.push(`Coming: ${pt(c.label)} (${Math.floor(c.filled)} of ${c.size}). Small signs build toward it${c.filled / c.size >= 0.75 ? ', and it is close' : ''}.`);

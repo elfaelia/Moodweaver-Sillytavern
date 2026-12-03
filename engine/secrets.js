@@ -57,6 +57,8 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
     for (const s of mine) {
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`${pt(n)}'s secret, which ${pt(u)} doesn't know: ${x}.${also(s)} The scene is close to it: ${pt(n)} guards it, deflects or lies, and it costs something to; hinting that there is a secret would give it away.`);
+        // 3.6.4: a suspected or known secret the scene isn't near goes one reply in three, so it stays a hook, not a refrain.
+        else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && now % 3 !== 0) continue;
         else if (s.state === 'suspected') out.push(`${pt(u)} suspects ${pt(n)}'s secret (${x}) without being sure.${also(s)} ${pt(n)} can feel it and watches what ${pt(u)} knows.${keptFrom(s)}`);
         else if (s.state === 'known') out.push(`${pt(u)} knows ${pt(n)}'s secret (${x}): a hook ${pt(u)} holds over ${pt(n)}.${also(s)} ${pt(n)} knows it, and it shifts the balance between them.${keptFrom(s)}`);
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(n)}'s secret is out${s.state === 'used' ? `, played against ${pt(n)}` : ''}: ${x}. ${pt(n)} lives with what that costs.`);
@@ -64,6 +66,7 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
     for (const s of yours) {
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`True of ${pt(u)}, but ${pt(n)} doesn't know it: ${x}.${also(s)} ${pt(n)} only notices what anyone could.`);
+        else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && now % 3 !== 0) continue;
         else if (s.state === 'suspected') out.push(`${pt(n)} suspects something about ${pt(u)} (${x}) without being sure, and is watching for proof.${also(s)}${keptFrom(s)}`);
         else if (s.state === 'known') out.push(`${pt(n)} knows ${pt(u)}'s secret (${x}): a hook ${pt(n)} holds over ${pt(u)}, to keep, hint at or use.${also(s)}${keptFrom(s)}`);
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(u)}'s secret is out${s.state === 'used' ? `, played against ${pt(u)}` : ''}: ${x}.`);

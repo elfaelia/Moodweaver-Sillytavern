@@ -40,7 +40,7 @@ import { stringKey } from '../engine/strings.js';
 import { shelfKey } from '../engine/milestones.js';
 import { cleanSecrets, secretKey, secretList } from '../engine/secrets.js';
 import { cleanCrimeSet, cleanCrimes } from '../engine/crimes.js';
-import { BREAK_MAX, COPE_MAX } from '../engine/stress.js';
+import { BREAK_MAX, COPE_MAX, copesOf } from '../engine/stress.js';
 import { settingFor } from '../engine/period.js';
 import { browsedSet, periodChoice, periodFor, periodOff, periodWho, storyEra } from './period-tab.js';
 import { filterPersonality } from './personality-tab.js';
@@ -822,8 +822,10 @@ export async function onPanelClick(e) {
     // Ways of coping (2.0.3): tap to choose, up to six (2.0.6); the first tap replaces the one their traits suggested.
     if (button.dataset.break) { const id = button.dataset.break; await changeState(s => { const list = Array.isArray(s.breaks) ? s.breaks : [];
         s.breaks = list.includes(id) ? list.filter(x => x !== id) : [...list, id].slice(-BREAK_MAX); }); return; }
-    if (button.dataset.cope) { const id = button.dataset.cope; await changeState(s => { const list = Array.isArray(s.copes) ? s.copes : [];
-        const base = id.split(':')[0]; s.copes = list.includes(id) ? list.filter(x => x !== id) : [...list.filter(x => x.split(':')[0] !== base), id].slice(-COPE_MAX); }); return; }
+    // 3.6.1: starts from the ways shown, so the one picked from their traits can be tapped off too ('none' keeps it off).
+    if (button.dataset.cope) { const id = button.dataset.cope; await changeState(s => { const now = copesOf(s), list = now.ids;
+        const base = id.split(':')[0], next = list.includes(id) ? list.filter(x => x !== id) : [...list.filter(x => x.split(':')[0] !== base), id].slice(-COPE_MAX);
+        s.copes = next.length ? next : ['none']; }); return; }
     if (button.dataset.action === 'stress-reset') { const at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.stressFrom = at; }); return; }
     if (button.dataset.pin) { await changeState(s => { s.pins[button.dataset.pin] = !s.pins[button.dataset.pin]; }); return; }
     // Core traits: up to three, always sent. Starring one that's off puts it on at a clear 60.

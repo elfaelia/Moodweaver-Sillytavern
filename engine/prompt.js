@@ -416,10 +416,9 @@ function authorLines(authors, moods, roles = {}, locale = '', turn = null) {
         .map(([role, head]) => [head, sorted.filter(m => (roles[m.id] ?? '') === role)]).filter(([, list]) => list.length);
     const out = [turn ? 'The authors for this story and how each writes. One leads at a time and the lead changes every few replies, so the voice shifts from one stretch of the story to the next; the note near the end names who leads now:'
         : sorted.length > 1 ? 'Take inspiration from these authors, blended into one voice in every paragraph by their shares:' : 'Take inspiration from how this author writes:'];
-    // 3.4.0: with authors taking turns, the guide names them all and the note near the end describes only who's
-    // writing this stretch (the lead and the touches), so ten write-ups don't go every reply.
-    if (turn) out.splice(0, 1, `The authors for this story take turns leading, a few replies each, so the voice shifts from one stretch of the story to the next. The note near the end names who leads now and describes how they write. ${groups.map(([head, list]) => `${groups.length > 1 || head !== 'Narration and dialogue:' ? `${head} ` : ''}${list.map(m => m.label).join(', ')}.`).join(' ')}`);
-    else for (const [head, list] of groups) out.push(...(groups.length > 1 || head !== 'Narration and dialogue:' ? [head] : []), ...list.map(line));
+    // 3.4.1: back to every author described here in the cached guide. 3.4.0 sent only the lead's write-up, last,
+    // right before the reply, and that pulled the voice (and how people talk) far harder than before.
+    for (const [head, list] of groups) out.push(...(groups.length > 1 || head !== 'Narration and dialogue:' ? [head] : []), ...list.map(line));
     // An American setting with British authors (or the other way round): their technique, the setting's English.
     const foreign = locale === 'us' ? sorted.filter(m => BRITISH.test(m.origin ?? '')) : ['uk', 'scot'].includes(locale) ? sorted.filter(m => /^American/.test(m.origin ?? '')) : [];
     if (foreign.length) out.push(`${foreign.map(m => m.label.replace(/ \(.*\)$/, '')).join(', ')} ${foreign.length > 1 ? 'write' : 'writes'} ${locale === 'us' ? 'British' : 'American'} English: take the technique, grit and attitude, written in ${locale === 'us' ? 'American' : 'British'} English, with ${locale === 'us' ? 'American' : 'British'} speech and words.`);
@@ -504,7 +503,7 @@ function composePrompt(state, name, extras = {}) {
     // which in a story read as leave to stop checking them). It never asks for the message to be restated or listed:
     // that turns replies into point-by-point answers.
     const order = ['before', 'rules'].includes(extras.order) ? extras.order : 'after';
-    const out = [`The player's newest message, ${order === 'after' ? 'just before these notes' : 'just after them'}, is where this reply picks up: it happens as written and the story carries on from it without retelling it. What's established still holds: where everyone is, what they know, wear and hold, what's happened, and what a body or object can physically do next.${extras.split === true ? '' : ' These notes are the player\'s settings for now and outrank the card where they differ.'}`];
+    const out = [`The player's newest message, ${order === 'after' ? 'just before these notes' : 'just after them'}, is where this reply picks up: it happens as written and the story carries on from it without retelling it. What's established still holds: where everyone is, what they know, wear and hold, what's happened, and what a body or object can physically do next. These notes are the player's settings for now and outrank the card where they differ.`];
     // Split (Settings \u203a What is sent): the explanations, the board format, the hidden-line format and the author notes
     // don't change from reply to reply, so they go in a guide near the top (fx) where the API can cache them. What's
     // true right now, and anything meant to change the scene, stays here, last, where it carries the most weight.
@@ -742,8 +741,7 @@ function composePrompt(state, name, extras = {}) {
     // long chat, so a change of lead says to drop them.
     const talksSet = Boolean(String(state?.speech ?? '').trim() || String(state?.speechLines ?? '').trim());
     if (turn) { const nm = m => m.label.replace(/ \(.*\)$/, ''), role = m => storyState.authorRole?.[m.id] ? ` (${storyState.authorRole[m.id]})` : '';
-        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`,
-            ...[turn.lead, ...turn.touches].map(m => `- ${m.label}${role(m)}: ${briefFor(m.style ?? m.cue, storyState.authorRole?.[m.id])}`)); }
+        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
     // Last, closest to the reply: the prose rules as full sentences, firm ones apart from lighter ones.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.1
+
+- Voice back to how it was: every author's description is in the cached guide again. 3.4.0 sent only the leading author's write-up, last, right before the reply, and that pulled the voice and the dialogue much harder (clipped lines, period slang, a character pointedly not answering). The authors still take turns the same way.
+- With Split the note on, the line saying your notes outrank the card is back. 3.4.0 dropped it there by mistake, which could let the card's way of talking win over your How X talks box.
+- Crime loop fixed: only your newest message counts as bringing a crime near. Before, the character's own recent replies counted too, so one callback to Chloe made the next reply's note list the kidnapping again, every reply. Now, when his recent replies already came back to it and you didn't, the note tells this reply to rest it and stay on what's in front of him. Untouched crimes otherwise come up one reply in three (one in two once the heat is real). Nothing needs deleting.
+
 ## 3.4.0
 
 Token cuts from your picks on the token plan. On a heavy chat the cached part of the note went from about 3,960 tokens to about 3,030, and with cycling on, a few more parts rest every other reply. Nothing Moodweaver stores or shows changed.

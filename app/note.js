@@ -133,8 +133,11 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 3.4.0: which situational hidden-line fields this scene can fill (engine/weave.js, now). Generous on purpose:
         // a field missing for a reply costs nothing, while one asked for every reply costs tokens every reply.
         const sceneNow = skillScene(ch, history).scene, seedNow = history.length;
+        // 3.4.1: crimes are asked for when the player's message or the newest reply raises one (not older replies, so a
+        // callback doesn't keep the field coming back).
+        const sceneNew = (history ?? []).filter(m => m && !m.is_system).slice(-2).map(m => stripWeave(m.mes)).join('\n');
         const askNow = settings().weaveOnDemand === false ? null : {
-            crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNow),
+            crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNew),
             strings: STRING_RX.test(sceneNow) || DANGER_SCENE.test(sceneNow) || seedNow % 4 === 0,
             clocks: (threads.clocks?.length ?? 0) > 0 || seedNow % 4 === 0,
             shelf: seedNow % 3 === 0 || DANGER_SCENE.test(sceneNow) || SHELF_RX.test(sceneNow),
@@ -189,7 +192,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
             ...stressLines(stressNow(ch, history), n), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
             ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
-            ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, pressure: settings().crimePressure, st: state }) : [])].filter(Boolean);
+            ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: stripWeave([...(history ?? [])].reverse().find(m => m?.is_user && !m.is_system)?.mes ?? ''), pressure: settings().crimePressure, st: state }) : [])].filter(Boolean);
         // 3.0: swipe memory, only while a swipe is being written.
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);

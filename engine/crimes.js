@@ -128,14 +128,21 @@ export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0) {
 const CAUGHT_FOR = 16;
 const near = (c, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return c.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, c.words.length) || KIND_BY[c.kind]?.[3].test(scene); };
 const herWord = (c, u) => c.her === 'helped' ? `${u} helped` : c.her === 'knows' ? `${u} knows` : c.her === 'suspects' ? `${u} suspects` : '';
-export function crimeLines({ crimes = [], heat, n, u, scene = '', now = 0, pressure = 'fit', st = {} }) {
+export function crimeLines({ crimes = [], heat, n, u, scene = '', said = null, now = 0, pressure = 'fit', st = {} }) {
     const out = [], caught = crimes.filter(c => c.state === 'caught' && now - c.stateAt <= CAUGHT_FOR);
     for (const c of caught) out.push(`${pt(n)} has been caught for ${pt(crimeLabel(c.kind).toLowerCase())} (${pt(c.what)}). The story goes on from there, with what that costs.`);
-    const open = crimes.filter(c => c.state !== 'caught'), touched = open.filter(c => near(c, scene));
+    // 3.4.1: only the player's newest message brings a crime near. The scene also holds the character's own recent
+    // replies, and counting those let one callback (Chloe) trigger the next, every reply, as a loop.
+    const open = crimes.filter(c => c.state !== 'caught'), touched = open.filter(c => near(c, said ?? scene));
+    const echoed = said !== null && !touched.length && open.some(c => near(c, scene));
     if (!open.length || (heat.level < 1 && !touched.length)) return out;
-    // 3.4.0: with nothing in the scene touching them, low-heat crimes come up one reply in three, so a callback to
-    // what he did reads as a callback and not a refrain.
-    if (!touched.length && heat.level === 1 && Math.floor(now / 2) % 3 !== 0) return out;
+    // 3.4.0: with nothing the player said touching them, crimes come up now and then (one reply in three at low
+    // heat, one in two when the heat is real), so a callback reads as a callback and not a refrain. 3.4.1: never
+    // straight after the character's own replies already came back to one.
+    if (!touched.length && (echoed || (heat.level === 1 ? Math.floor(now / 2) % 3 !== 0 : Math.floor(now / 2) % 2 !== 0))) {
+        if (echoed) out.push(`${pt(n)}'s recent replies already came back to what ${pt(n)} did (${open.filter(c => near(c, scene)).slice(-2).map(c => pt(c.what)).join('; ')}); this reply rests it and stays on what's in front of ${pt(n)} now.`);
+        return out;
+    }
     const show = (heat.level >= 1 ? open : touched).slice(-4).map(c => `${pt(crimeLabel(c.kind).toLowerCase())}: ${pt(c.what)}${c.look === 'nobody' ? ', and nobody is looking' : c.look === 'many' ? ', and people are looking' : ''}${herWord(c, u) ? `; ${herWord(c, u)}` : ''}${c.state === 'suspected' ? '; someone suspects' : c.state === 'known' ? '; the law knows it was them' : ''}${crimeView(st, c) === 'worth' ? `; worth it to ${pt(n)}` : crimeView(st, c) === 'fine' ? `; ${pt(n)} sees nothing wrong in it` : ''}`);
     out.push(`Crimes ${pt(n)} hasn't been caught for: ${show.join('. ')}.`);
     if (heat.level === 0) out.push(`It's quiet; ${pt(n)} covers it the way ${pt(n)} would if it comes near.`);

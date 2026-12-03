@@ -570,6 +570,9 @@ export async function onPanelClick(e) {
             if (v) { st.opinionSet[key] = v; if (name) st.opinionNames[key] = name; } else { delete st.opinionSet[key]; delete st.opinionNames[key]; } });
         ui.opinionEdit = ''; return;
     }
+    if (button.dataset.orient) { const v = button.dataset.orient === 'none' ? '' : button.dataset.orient; await changeState(s => { s.orient = v; if (!v || v === 'straight') s.closeted = false; }); return; }
+    if (button.dataset.closeted) { await changeState(s => { s.closeted = s.closeted !== true; }); return; }
+    if (button.dataset.castGender) { const v = button.dataset.castGender; await changeState(s => { s.gender = v === 'auto' ? '' : v; }); return; }
     if (button.dataset.gender) { const key = ui.who === 'user' ? 'pu' : 'pn', v = button.dataset.gender; await editBond(b => { b[key] = v; }); return; }
     if (button.dataset.size) {
         // One size per group: tapping one clears the others in its group; tapping the one that's on clears it.

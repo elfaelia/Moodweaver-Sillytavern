@@ -1,5 +1,6 @@
 // The Moods, Traits, Body, Turn-ons and Story tabs: the catalogue list, the scene reader card
 // and the per-section tools.
+import { ORIENTS, cleanOrient, isCloseted } from '../engine/orientation.js';
 import { getCast, getKnowledge, getState, getUserState, playerName, profiles, selectedCast, subjectName, turnKnowledgeRows } from '../app/chat.js';
 import { FEELINGS_COUNT, lastRestraint, lastSnap, listedFeelings, movePace, scenePace } from '../app/note.js';
 import { readerProfile, readerRequest, readerSubject, roughTokens, sceneStart } from '../app/reader.js';
@@ -188,6 +189,7 @@ function profileCard(state, ch) {
             <label class="mw-pf mw-pf-wide"><span>Hobbies <small>what they actually spend time doing</small></span><input type="text" data-profile="hobbies" maxlength="120" enterkeyhint="done" placeholder="restores old radios, plays chess on Sundays" value="${esc(state.hobbies ?? '')}"></label>
         </div>
         ${genderRow(ch)}
+        ${orientRow(state)}
         ${sizeRow(state, ch)}
         <div class="mw-profile-favs"><span class="mw-profile-sub">Likes and dislikes <small>sent when the scene comes near them</small></span>
             <div class="mw-profile-grid">${FAVS.map(([k, label, hint]) => `<label class="mw-pf${wideFav(k) || k === 'style' ? ' mw-pf-wide' : ''}"><span>${esc(label.replace('Favourite ', ''))}</span><input type="text" data-fav="${k}" maxlength="${wideFav(k) ? 160 : 60}" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(state.favs?.[k] ?? '')}"></label>`).join('')}</div></div>
@@ -292,6 +294,17 @@ function genderRow(ch) {
     const k = ui.who === 'user' ? 'u' : 'n', bond = bondData(ch), v = bond[k === 'u' ? 'pu' : 'pn'] ?? 'auto', now = pronounsFor(ch, bond)[k];
     return `<div class="mw-profile-size mw-gender"><span class="mw-profile-sub">Gender <small>${v === 'auto' ? `Auto reads ${k === 'u' ? 'your persona' : 'the card'}: ${GENDER_WORD[now]}` : GENDER_WORD[v]}. Sets pronouns, period lines and body rows</small></span>
         <div class="mw-size-row" role="group" aria-label="Gender">${GENDERS.map(([id, label]) => `<button type="button" class="mw-size-chip" data-gender="${id}" aria-pressed="${v === id}">${label}</button>`).join('')}</div></div>`;
+}
+// 3.5.0: sexuality, and a side character's own gender (theirs isn't in the pronoun settings). Straight blocks
+// attraction toward their own gender, gay toward the other; bisexual and pansexual block nothing. Closeted keeps
+// the attraction real and hidden.
+function orientRow(state) {
+    const v = cleanOrient(state), cast = ui.who === 'cast', g = ['he', 'she'].includes(state?.gender) ? state.gender : '';
+    const gRow = cast ? `<div class="mw-profile-size mw-gender"><span class="mw-profile-sub">Gender <small>${g ? GENDER_WORD[g] : 'Auto reads the chat'}. Used for who they're drawn to</small></span>
+        <div class="mw-size-row" role="group" aria-label="Gender">${[['', 'Auto'], ['he', 'Man'], ['she', 'Woman']].map(([id, label]) => `<button type="button" class="mw-size-chip" data-cast-gender="${id || 'auto'}" aria-pressed="${g === id}">${label}</button>`).join('')}</div></div>` : '';
+    const hint = !v ? 'not set: nothing is blocked' : v === 'straight' ? 'attraction and romance only toward the other gender; warmth toward their own reads as friendship' : v === 'gay' ? 'attraction and romance only toward their own gender; warmth toward the other reads as friendship' : 'drawn to more than one gender';
+    return `${gRow}<div class="mw-profile-size mw-orient"><span class="mw-profile-sub">Sexuality <small>${hint}${isCloseted(state) ? '; closeted, so the attraction to their own gender is hidden' : ''}</small></span>
+        <div class="mw-size-row" role="group" aria-label="Sexuality">${ORIENTS.map(([id, label]) => `<button type="button" class="mw-size-chip" data-orient="${id || 'none'}" aria-pressed="${v === id}">${label}</button>`).join('')}${v && v !== 'straight' ? `<button type="button" class="mw-size-chip" data-closeted="1" aria-pressed="${isCloseted(state)}">Closeted</button>` : ''}</div></div>`;
 }
 // Body size on the profile, by gender: penis size for a man, breast size for a woman, both when the pronouns
 // don't say. Each is a private fact (sent only in intimate or private moments); tap one to set it, tap it again

@@ -4,7 +4,7 @@ import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
 import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
-import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, secretsNow, stressNow, userRelation, weaveOf, writes } from './replies.js';
+import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userRelation, weaveOf, writes } from './replies.js';
 import { copeLabels, easyFor, stressLines } from '../engine/stress.js';
 import { opinionLines } from '../engine/opinions.js';
 import { secretLines } from '../engine/secrets.js';
@@ -17,6 +17,7 @@ import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBon
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
 import { CYCLE_DEFAULT, ROTATE_KINDS, budgetPrompt, rotating } from '../engine/prompt.js';
 import { shortName } from '../engine/util.js';
+import { drawnTo, hiddenToward, isRomance, orientLine } from '../engine/orientation.js';
 import { knowledgeEntry } from '../engine/state.js';
 import { fill as fillDynamic } from '../engine/dynamics.js';
 import { DOM_TRAITS, DOM_TURNS, MEDICINE_PAIRS, MEDICINE_ROLES, POWER_PAIRS, POWER_ROLES, ROMANCE_PAIRS, SCENE, SUB_TRAITS, SUB_TURNS, UNDER_ROLES, periodLines } from '../engine/period.js';
@@ -198,9 +199,21 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);
         const cycle = settings().cycle === false ? [] : ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`cycle${k[0].toUpperCase()}${k.slice(1)}`] ?? CYCLE_DEFAULT.includes(k));
-        const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
+        // 3.5.0: sexuality. Stored attraction toward someone outside it stays out of the note, warmth toward them reads as
+        // friendship, and attraction a closeted person hides is marked hidden.
+        const gs = pronounsFor(ch, bond), aims = new Map();
+        const aimFor = (st, self) => { const out = {}; if (!st?.orient) return out;
+            for (const [id, v] of Object.entries(st.moods ?? {})) { if (!(v > 0)) continue; const m = BY_ID[id], who = st.about?.[id], tg = genderOfName(ch, who || player);
+                if (!drawnTo(st, self, tg)) out[id] = isRomance(m) ? 'drop' : who && m?.category === 'closeness' ? 'friend' : '';
+                else if (who && isRomance(m) && hiddenToward(st, self, tg)) out[id] = 'hidden'; }
+            return out; };
+        const dropOut = (st, marks) => Object.values(marks).includes('drop') ? { ...st, moods: Object.fromEntries(Object.entries(st.moods).map(([id, v]) => [id, marks[id] === 'drop' ? 0 : v])) } : st;
+        const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mine, markU) : mine;
+        aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
+        const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
+        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u)].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';

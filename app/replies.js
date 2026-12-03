@@ -25,6 +25,7 @@ import { FACTS, REPLY_HOURS, factFeelings, factStep, fadeStep, heldBy, paceDelta
 import { findOverlaps } from '../engine/overlap.js';
 import { render, renderSoon } from '../panel/render.js';
 import { guessPronoun, setPronoun } from '../engine/pronouns.js';
+import { drawnTo, isRomance, kinGender } from '../engine/orientation.js';
 import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
@@ -279,6 +280,22 @@ function usePronouns(ch, bond) {
     const p = pronounsFor(ch, bond);
     for (const name of [ch.name, shortName(ch.name)]) setPronoun(name, p.n);
     for (const name of [playerName(), shortName(playerName())]) setPronoun(name, p.u);
+}
+// 3.5.0: the gender of someone a feeling is aimed at, for sexuality. The character and you from Gender on the profile;
+// a side character from their own Gender on the profile, then a relation word ("her father"), then how the
+// recent chat refers to them. '' when unsure, which never blocks anything.
+export function genderOfName(ch, name) {
+    const nm = String(name ?? '').trim().toLowerCase(); if (!nm || !ch) return '';
+    const g = pronounsFor(ch, bondData(ch)), is = full => full && [String(full).toLowerCase(), String(shortName(full)).toLowerCase()].includes(nm);
+    if (['you', 'her', 'him', 'them'].includes(nm) || is(playerName())) return g.u;
+    if (is(ch.name)) return g.n;
+    const kin = kinGender(nm); if (kin) return kin;
+    const person = getCast(ch).find(p => is(p.name) || String(p.name ?? '').toLowerCase().includes(nm) || nm.includes(String(shortName(p.name ?? '')).toLowerCase() || '\u0000'));
+    if (['he', 'she'].includes(person?.state?.gender)) return person.state.gender;
+    const key = shortName(person?.name ?? name).toLowerCase(); if (key.length < 2) return '';
+    const said = (ctx().chat ?? []).slice(-30).map(m => stripWeave(m?.mes ?? '')).join(' ').split(/(?<=[.!?\n])\s+/)
+        .filter(x => x.toLowerCase().includes(key) && ![playerName(), ch.name].some(o => o && x.toLowerCase().includes(shortName(o).toLowerCase()))).join(' ');
+    return guessPronoun(said);
 }
 export function bondData(ch) {
     const meta = ctx().chatMetadata?.[KEY]; if (!meta || !ch) return cleanBond({}, false);
@@ -819,6 +836,9 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
             if (st.moodAuto !== false && !list.some(x => BY_ID[feelingId(x.name)]?.category === 'desire')) for (const [name, delta] of sceneFeelings(m.mes)) list.push({ name, delta: paceDelta(delta, pace) });
             // The scene touching what they're into (Facts \u203a Into) puts them a little in their element, never past strong.
             if (st.moodAuto !== false && (st.moods.in_their_element ?? 0) < 41 && !list.some(x => feelingId(x.name) === 'in_their_element') && touchesInterest(st, m.mes)) list.push({ name: 'in their element', delta: paceDelta(8, pace) });
+            // 3.5.0: sexuality. Attraction and romance toward someone outside who this person is drawn to don't land.
+            if (st.orient) { const self = pronounsFor(writer, bondData(writer)).n;
+                for (let i = list.length - 1; i >= 0; i--) { const x = list[i]; if (x.delta > 0 && isRomance(BY_ID[feelingId(x.name)]) && !drawnTo(st, self, genderOfName(writer, x.about || playerName()))) list.splice(i, 1); } }
             rec.m = track(moodTarget(st), list, (name, delta) => { const id = resolve(name, delta); if (id) named.add(id); return id && hold?.m?.has(id) ? null : id; });
             // The skip's moves came before this line's, so their starting values are what Undo goes back to.
             for (const [id, [a, z]] of Object.entries(skipped)) rec.m[id] = [a, rec.m[id]?.[1] ?? z];

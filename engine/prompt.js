@@ -251,7 +251,7 @@ const live = s => s?.enabled ? activeMoods(s) : [];
 // Mind settings at clear or above, or starred as core, go every reply; fainter ones only when the scene
 // (the player's last message and the latest replies) uses one of their words.
 // 3.4.0 scene-aware sending (an option): Mind settings below strong wait for a scene that touches them.
-let SCENE_AWARE = false, AWAY = [];
+let SCENE_AWARE = false, AWAY = [], AIMS = new Map();
 const mindOn = (st, scene) => m => sectionOf(m) !== 'psyche' || st.moods[m.id] >= (SCENE_AWARE ? 61 : 41) || st.core?.includes(m.id) || sceneHas(m, scene);
 // Who-they-are facts (looks, style, voice, past, job, fighting, standing) usually repeat the card, so with
 // factsWhenRelevant on they go only when the scene touches them (their own name or their topic), at overwhelming
@@ -305,7 +305,10 @@ const causeOf = (state, id, m = null, other = '') => {
     const why = state?.causes?.[id] ? `, because ${pt(state.causes[id])}` : '';
     // 3.4.3: a feeling aimed at someone out of the scene stays his, but under the surface until the scene turns to them.
     const gone = at && AWAY.some(nm => at.toLowerCase().includes(nm.toLowerCase())) ? `, who's out of this scene, so it stays under the surface unless the scene turns to them` : '';
+    const mark = AIMS.get(state)?.[id];
+    if (mark === 'friend' && at) return `${why} (toward ${at} only, as a friend${gone})`;
     if (WARM(m)) return `${why} (toward ${at || pt(shortName(other))} only${gone})`;
+    if (mark === 'hidden' && at) return `${why} (at ${at}, kept hidden${gone})`;
     return why || (at ? ` (at ${at}${gone})` : '');
 };
 const liveWants = (state, done = null) => (state?.wants ?? []).filter(w => !w.done && w.value > 0 && w.text && !done?.has(w.id)).sort((a, b) => b.value - a.value);
@@ -436,6 +439,7 @@ function composePrompt(state, name, extras = {}) {
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
     WOVEN = extras.woven !== false;
     SCENE_AWARE = extras.sceneAware === true;
+    AIMS = extras.aims instanceof Map ? extras.aims : new Map();
     AWAY = (extras.away ?? []).filter(nm => String(nm ?? '').trim().length >= 2);
     const scene = String(extras.scene ?? ''), seed = Number(extras.seed) || 0;
     TRAITS = { focus: extras.traitFocus !== false, scene, seed };

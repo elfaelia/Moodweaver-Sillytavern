@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.5.0
+
+- Sexuality on every profile (Info › Profile, under Gender, for the character, you and side characters): Not set, Straight, Gay, Bisexual or Pansexual, with a Closeted switch for gay, bisexual and pansexual.
+  - Straight means attraction and romance only toward the other gender; Gay only toward their own. Bisexual and Pansexual block nothing. Not set blocks nothing either, so every chat works as before until you pick.
+  - When the hidden line aims desire or romance (horny, heated, smitten, romantic, yearning, lovesick and the rest of the desire family) at someone outside that, it simply doesn't land. Ones already stored that way stay out of the note.
+  - Warm feelings toward someone outside it (affectionate, devoted, caring) stay possible and now read "as a friend", so Mark can still be fond of Gil without it reading as a crush.
+  - Closeted: the attraction to their own gender is real and hidden from everyone; they work to keep it hidden and it shows only in what slips. Feelings like that aimed at someone are marked "kept hidden".
+  - One plain line about it goes with the who's-who line every reply.
+- Side characters get their own Gender row (Auto, Man, Woman), used for who someone is drawn to. On Auto it's read from a relation word (her father, his wife) or how the recent chat refers to them; when it can't tell, nothing is blocked.
+
 ## 3.4.3
 
 - Chloe kept cutting into scenes (mid slow dance) even with heat at one bar. Two more places named her every reply, on top of the crime line fixed in 3.4.1:

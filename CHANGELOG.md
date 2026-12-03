@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.2
+
+- Physical, mental and social checks (⚙ What is sent, under Dice checks, on): when what's on screen calls on something nobody has a skill for, traits and state roll for it, like a skill check.
+  - What counts as on screen: your own newest message for your character, the newest reply for the character and anyone it names. Nothing rolls from older messages.
+  - Physical: dancing, waltzing, spins and dips, balance, catching, climbing, stairs in heels, pouring, stumbling and so on. Mental: remembering, counting, working something out, chess, directions. Social: a toast, a speech, meeting people, compliments, blushing, stammering, keeping a straight face.
+  - A lit skill always comes first: if Dancing, Fitness, Charm, Intelligence or the like is already rolling for that person, no ability check is made.
+  - The modifier comes from traits (clumsy, ditsy, athletic, elegant, genius, logical, composed, suave, self-conscious and more, scaled by how strong they are), feelings (focused, distracted, anxious, embarrassed) and body state (tipsy, drunk, high, hungover, tired, hurt, sprained ankle, concussed). A few count only where they fit (Dance machine for dancing, Computer whiz for computers), and a hobby or interest that matches what's happening adds a little.
+  - It only rolls when something changes the odds, so an ordinary scene costs nothing. Like skill checks it says how well it goes, never how, and the dice show in the Dice box on Skills when that's on.
+
 ## 3.5.1
 
 Speed after taps, mainly on iPhone.

@@ -79,6 +79,7 @@ export function settingsView(state) {
             ${sw('data-setting-bool="factsWhenRelevant"', on('factsWhenRelevant'), 'Who-they-are facts only when the scene touches them', 'Looks, style, voice, job and past. Saves tokens when the card already says it.')}
             ${sw('data-setting-bool="traitFocus"', on('traitFocus'), 'Traits in focus', 'Three in full each reply, the rest as names in the background.')}
             ${sw('data-setting-bool="diceOn"', on('diceOn'), 'Dice checks for skills in play')}
+            ${on('diceOn') ? sw('data-setting-bool="abilityChecks"', on('abilityChecks'), 'Physical and mental checks', 'When the scene calls on something physical or mental that nobody has a skill for, traits and state roll for it: clumsy, drunk, tired or hurt pull it down; athletic, focused or sharp push it up. Only rolled when something changes the odds.') : ''}
             ${sw('data-setting-bool="autoWants"', yes('autoWants'), 'Wants from the meters', 'When a Bonds meter runs strong, they want what follows from it. \u2715 on the Wants tab takes one away for good.')}
             ${sw('data-setting-bool="wantSuggest"', on('wantSuggest'), 'Let the story suggest new wants', 'Offered as chips on the Wants tab; nothing is added until you tap one.')}
             ${sw('data-setting-bool="arcOffers"', on('arcOffers'), 'Offer arcs the story starts', 'A chip on Scene when the story begins a slow burn, a corruption and so on.')}`)}

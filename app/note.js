@@ -32,7 +32,7 @@ import { renderPreview, renderStatus } from '../panel/render.js';
 import { TIC_RES, findContrasts, findPatterns } from '../engine/patterns.js';
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine/skills.js';
-import { checkLines, sideLit } from '../engine/checks.js';
+import { abilityLines, checkLines, sideLit } from '../engine/checks.js';
 import { stepOf } from '../engine/dials.js';
 import { stripWeave, weavePrompt } from '../engine/weave.js';
 import { computeSides, sideWords, undertows } from '../engine/sides.js';
@@ -160,6 +160,13 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
         const dice = settings().diceOn !== false ? checkLines(skillFolk, (history.length * 7919 + (run.diceSalt ?? 0)) | 0, { player: shortName(playerName()), edge: story?.enabled ? stepOf(story, 'danger') : 1 }) : { by: {}, rolls: [] };
+        // 3.5.2: physical and mental checks for what nobody has a skill for, from traits and state (Settings \u203a What is sent).
+        if (settings().diceOn !== false && settings().abilityChecks !== false) {
+            const chatNow = (history ?? []).filter(m => m && !m.is_system), mineSaid = stripWeave([...chatNow].reverse().find(m => m.is_user)?.mes ?? ''), replyNow = stripWeave([...chatNow].reverse().find(m => !m.is_user)?.mes ?? '');
+            const sts = skillPeople(ch, state, mine), you = shortName(playerName());
+            const ab = abilityLines(skillFolk.map((f, i) => ({ ...f, likes: `${sts[i]?.st?.interests ?? ''} ${sts[i]?.st?.hobbies ?? ''}`,
+                scene: f.name === you ? mineSaid : f.name === n ? replyNow : replyNow.split(/(?<=[.!?\n])\s+/).filter(x => x.includes(f.name)).join(' ') })), (history.length * 7919 + (run.diceSalt ?? 0) + 3301) | 0);
+            for (const [who, lines] of Object.entries(ab.by)) (dice.by[who] ??= []).push(...lines); dice.rolls.push(...ab.rolls); }
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
         const insight = insightLines(skillFolk, skillScene0.scene, history.length), skillLinks = settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1) : {};

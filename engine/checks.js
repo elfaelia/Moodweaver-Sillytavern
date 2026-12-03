@@ -136,3 +136,69 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', edge =
     if (fooled) by[fooled.a].push(`If that deception happens, the reader is fooled along with ${player}: it reads as true on the page, with no knowing narration or tells pointed out, and surfaces later only through what happens.`);
     return { by, rolls: order };
 }
+
+// 3.5.2: ability checks, for what nobody has a skill for. When what's on screen calls on something physical (dancing,
+// balance, catching, climbing), something that takes a clear head (remembering, counting, working something out) or
+// keeping your cool with people (a toast, a compliment, a straight face), and the person has no skill lit for it,
+// they roll a plain d20 with a modifier from their traits, feelings and state: clumsy, drunk, tired or hurt pull it
+// down; athletic, focused, composed or a genius push it up, and a hobby or interest that matches helps. Rolled only
+// when something changes the odds, so it costs nothing in an ordinary scene. Like skill checks, it says how well it
+// goes, never how. What counts as on screen: the player's own newest message for the player's character, the newest
+// reply for everyone else.
+const ABILITY = {
+    physical: { label: 'tries anything physical',
+        covered: ['dexterity', 'sleight_of_hand', 'strength', 'endurance', 'fitness', 'parkour', 'swimming', 'skateboarding', 'climbing', 'yoga', 'dancing', 'boxing', 'martial_arts', 'self_defence', 'bowling', 'golf', 'horse_riding', 'striptease', 'riding'],
+        words: /\b(danc\w*|waltz\w*|tango|foxtrot|twirl\w*|spins?|spun|dips? (?:her|him|me)|dipped|climb\w*|balanc\w*|catch\w*|caught|throws?|threw|jump\w*|leap\w*|sprint\w*|trip\w*|stumbl\w*|lift\w*|swim\w*|skat\w*|kick\w*|stairs|ladder|dodg\w*|heels|steps? on|stepped on|pours?|poured|juggl\w*|tightrope|ledge|fumbl\w*|drops?|dropped)\b/i,
+        mods: { clumsy: -5, ditsy: -2, careless: -1, reckless: -1, sim_couch_potato: -2, sim_unlucky: -1, sim_active: 2, sim_lucky: 1, athletic: 3, elegant: 2, composed: 1, disciplined: 1,
+            adrenaline_high: 2, focused: 1, distracted: -2, tipsy: -2, drunk: -4, hazy_drunk: -3, blackout_drunk: -7, weepy_drunk: -3, punch_drunk: -2, high: -2, stoned: -2, tweaking: -1, hungover: -2,
+            sleepy: -1, tired: -2, exhausted_to_the_bone: -4, grief_tired: -2, sickly: -2, sick: -2, feverish: -3, weak: -3, injured: -3, bruised: -1, sprained_ankle: -4, limping: -4, broken_bone: -5, concussed: -4, morning_sickness: -1 },
+        // Traits that only count for one kind of thing.
+        only: [[/danc|waltz|tango|foxtrot|twirl|spin|spun|dip/i, { sim_dance_machine: 4 }], [/swim/i, { sim_loves_swim: 3, sim_hydrophobic: -4 }], [/pour/i, { sim_natural_cook: 2 }]] },
+    mental: { label: 'has to think clearly',
+        covered: ['intelligence', 'mathematics', 'research', 'card_games', 'gambling', 'reading_people', 'intuition', 'surveillance', 'bookkeeping', 'record_keeping', 'history', 'literacy'],
+        words: /\b(remember\w*|recall\w*|memori[sz]\w*|count\w*|calculat\w*|figur\w* (?:it )?out|work\w* (?:it )?out|puzzl\w*|riddle\w*|quiz\w*|exam|chess|concentrat\w*|recogni[sz]\w*|maths?|sums?|directions|keeps? track|lost track|crossword|trivia)\b/i,
+        mods: { genius: 5, logical: 3, bookish: 2, methodical: 2, intuitive: 1, street_smart: 2, observant: 3, focused: 3, sim_bookworm: 2, ditsy: -3, slow: -4, oblivious: -4, sim_absent_minded: -4, careless: -2, distracted: -3,
+            tipsy: -1, drunk: -3, hazy_drunk: -3, blackout_drunk: -7, weepy_drunk: -2, high: -3, stoned: -3, euphoric_high: -2, tweaking: -2, hungover: -2, sleepy: -2, tired: -2, exhausted_to_the_bone: -3, feverish: -3, concussed: -5, broken_mind: -4, drinking_to_forget: -2 },
+        only: [[/computer|code|phone|laptop/i, { sim_computer_whiz: 3, sim_technophobe: -4 }]] },
+    social: { label: 'has to stay smooth with people',
+        covered: ['charisma', 'charm', 'seduction', 'small_talk', 'wit', 'comedy', 'showmanship', 'public_speaking', 'etiquette', 'deportment', 'masking_emotions', 'courtship', 'lady_manners', 'gentleman_manners', 'acting'],
+        words: /\b(toast|speech|introduc\w*|meet the|small talk|compliment\w*|straight face|keeps? (?:a |her |his |their )?(?:cool|composure)|stammer\w*|stutter\w*|blush\w*|flustere?d?|tongue-tied|awkward\w*|make conversation|smooth it over)\b/i,
+        mods: { charismatic: 3, suave: 3, eloquent: 2, composed: 3, even_tempered: 1, extroverted: 2, life_of_party: 2, sim_schmoozer: 3, sim_star_quality: 2, sim_irresistible: 2, social_chameleon: 2, classy: 1,
+            introverted: -1, self_conscious: -3, self_doubting: -2, worrier: -2, cant_say_it: -2, dorky: -2, nerdy: -1, wallflower: -2, overexplainer: -1, sim_neurotic: -2,
+            embarrassed: -2, anxious: -2, shy: -2, flustered: -2, tipsy: 1, drunk: -2, blackout_drunk: -5, high: -1 },
+        only: [] },
+};
+// A feeling or trait counts more the stronger it is; a body fact (on or off) counts in full.
+const weightOf = v => v >= 81 ? 1.25 : v >= 61 ? 1 : v >= 41 ? 0.75 : v > 0 ? 0.5 : 0;
+const ABILITY_WORDS = {
+    botch: ['goes badly wrong, in a way that fits who they are', 'goes wrong at the worst moment'],
+    bad: ['goes clearly wrong', 'goes wrong, and it shows'],
+    fail: ['comes out a little wrong', 'half works, with a fumble or a slip'],
+    pass: ['goes fine', 'gets there'],
+    great: ['goes well and looks easy', 'goes smoothly'],
+    crit: ['goes beautifully', 'could hardly have gone better'],
+};
+const stems = text => String(text ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4).map(w => w.slice(0, 5));
+// people: [{ name, moods, lit, scene, likes }]: scene is what's on screen for that person, likes their hobbies and
+// interests. Returns { by, rolls }.
+export function abilityLines(people = [], seed = 0) {
+    const by = {}, rolls = [];
+    for (const person of people.slice(0, 3)) for (const [kind, a] of Object.entries(ABILITY)) {
+        const text = String(person.scene ?? ''), hit = text.match(a.words); if (!hit) continue;
+        // A skill already rolling for this person covers it (Dancing for a dance, Fitness for a climb).
+        if ((person.lit ?? []).some(sk => a.covered.includes(sk.id))) continue;
+        const sentence = text.split(/(?<=[.!?\n])\s+/).find(x => a.words.test(x)) ?? '';
+        const mods = { ...a.mods, ...Object.assign({}, ...a.only.filter(([rx]) => rx.test(sentence)).map(([, m]) => m)) };
+        const parts = Object.entries(mods).map(([id, m]) => [id.replace(/^sim_/, '').replace(/_/g, ' '), m * weightOf(person.moods?.[id] ?? 0)]).filter(([, m]) => m);
+        const near = new Set(stems(sentence)), like = stems(person.likes).find(w => near.has(w));
+        if (like) parts.push(['their hobbies and interests', 2]);
+        const mod = Math.max(-8, Math.min(8, Math.round(parts.reduce((t, [, m]) => t + m, 0))));
+        if (!mod) continue;
+        const r = roll(seed, `${person.name}:ability:${kind}`, mod), total = r + mod, t = tier(r, total, DC);
+        const why = parts.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map(([w]) => w).join(', ');
+        const line = `If ${person.name} ${a.label} this reply (${hit[0].toLowerCase()}, say), with no skill for it and ${why} in play, it ${ABILITY_WORDS[t][r % 2]}.`;
+        rolls.push({ kind: 'ability', a: person.name, skill: `${kind} (${why})`, level: mod, roll: r, total, tier: t, text: line });
+        (by[person.name] ??= []).push(line);
+    }
+    return { by, rolls };
+}

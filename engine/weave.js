@@ -253,7 +253,7 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
         ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
         ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length ? `, from: ${clocks.join(', ')}` : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
         ...(web ? [`web: only when feelings or ties between other people changed this reply (anyone but ${n} and ${u} toward each other), as [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, split by ;.`] : []),
-        ...(shelf ? [`planted: a detail this reply set up that could matter later (an object, a threat, a promise), in a few words. paid: one planted earlier that this reply paid off.`] : []),
+        ...(shelf ? [`planted: a detail this reply set up that could matter later (an object, a threat, a promise), in a few words. paid: if this reply already resolved one planted earlier, its few words. Both only record what the reply did; the story goes where the scene takes it.`] : []),
         // arc: { running: true } while one runs, { names: [...] } to let the story name one it has clearly begun.
         ...(arc?.running ? ['arc: next when this reply reached the arc\'s next stage, away when the story turned from it.']
             : arc?.names?.length ? [`arc: only if the story has clearly begun one of these, its name: ${arc.names.join(', ')}.`] : []),

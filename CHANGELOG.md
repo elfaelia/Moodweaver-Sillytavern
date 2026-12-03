@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.6.6
+
+- Old promises stop being pulled back in. The hidden line asks now and then for anything a reply planted (an object, a threat, a promise) and anything it paid off. That ask sat at the end of the note and read as a request to pay something off, so his promise of leftover cake for Chloe kept coming back as a "loose end". Now:
+  - the ask says both fields only record what the reply did, and the story goes where the scene takes it;
+  - it goes one reply in three, or when the scene turns dangerous. Words like later, tomorrow, camera and photo used to trigger it almost every reply for a photographer;
+  - an echo of an earlier turning point is called up only by your newest message, not his own reply, so his callback can't loop.
+- Paying something off on purpose still works the same: tap it on the shelf on Bonds.
+- Crime reminders much rarer: with nothing you said touching a crime, it now comes up once every 15 replies at real heat and once every 10 when red hot (it was every 3). Below real heat it stays out unless you bring it up, as in 3.6.4.
+
+## 3.6.5
+
+- Traits stop stacking up in one reply. The strength words had told Claude that a Strong trait "shows several times" in a reply and a Clear one "at least once", which read as a quota. Now Strong is once or twice and decides one choice, Clear is once. And one new line says that traits and feelings pointing the same way show together in one moment, not a moment each, and then the reply moves on. Mark's narcissism came out twice in one reply (credit for her hair, then for her patience) at less than full strength.
+
 ## 3.6.4
 
 - The whole hot-pull family, not one word at a time. The sameness alarm now catches, after a single one:

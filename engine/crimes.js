@@ -143,7 +143,9 @@ export function crimeLines({ crimes = [], heat, n, u, scene = '', said = null, n
     // 3.6.4: Chloe still came up mid-dance at one bar of heat. With nothing the player said touching it, a crime now
     // stays out of the note entirely below real heat, and at real heat goes one reply in three. The resting line no
     // longer names what was done, since naming it kept it in mind.
-    if (!touched.length && (echoed || heat.level < 2 || Math.floor(now / 2) % 3 !== 0)) {
+    // 3.6.6: and at real heat only once in a long while (every 15 replies, every 10 when red hot), since a scene can
+    // run 20 replies or more without any reason to think of it.
+    if (!touched.length && (echoed || heat.level < 2 || Math.floor(now / 2) % (heat.level >= 3 ? 10 : 15) !== 0)) {
         if (echoed) out.push(`${pt(n)}'s recent replies already came back to what ${pt(n)} did; this reply rests it and stays on what's in front of ${pt(n)} now.`);
         return out;
     }

@@ -52,7 +52,6 @@ import { DANGER_SCENE } from '../engine/inventory.js';
 // 3.4.0: words that mean a crime, a hold over someone or a planted detail could come up this reply.
 const CRIME_RX = /\b(?:kill\w*|murder\w*|dead|corpse|body|steal\w*|stole|rob\w*|theft|thief|drugs?|dealer|dealing|bribe\w*|blackmail\w*|kidnap\w*|hostage|poison\w*|arson|smuggl\w*|break(?:s|ing)? in|broke in|police|cops?|detective|evidence|alibi|crime|illegal|fraud|forg\w*|launder\w*|bury|buried|hide the|cover(?:ed)? up|witness\w*|confess\w*)\b/i;
 const STRING_RX = /\b(?:secret\w*|owe[sd]?|debt|blackmail\w*|leverage|favou?r|rescue\w*|saved|caught|weakness|knows? about|found out|promise\w*|threat\w*|tell anyone|hold over|photos?|pictures?|letter|confess\w*)\b/i;
-const SHELF_RX = /\b(?:gun|pistol|knife|key|keys|letter|note|photo\w*|picture|drawer|bottle|pills?|syringe|ring|locket|tape|camera|film|envelope|map|ticket|promise\w*|swore|someday|later|tomorrow)\b/i;
 
 // The note is built in full right before every reply (forGeneration). Taps in the panel only ask for a preview
 // rebuild, and a burst of taps is folded into one, a moment after the last, so the panel stays quick.
@@ -147,7 +146,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNew),
             strings: STRING_RX.test(sceneNow) || DANGER_SCENE.test(sceneNow) || seedNow % 4 === 0,
             clocks: (threads.clocks?.length ?? 0) > 0 || seedNow % 4 === 0,
-            shelf: seedNow % 3 === 0 || DANGER_SCENE.test(sceneNow) || SHELF_RX.test(sceneNow),
+            // 3.6.6: asked one reply in three or when the scene turns dangerous. SHELF_RX words (later, camera, photo) came up
+            // nearly every reply for a photographer, and the ask itself pulled old promises (the cake for Chloe) back in.
+            shelf: seedNow % 3 === 0 || DANGER_SCENE.test(sceneNow),
             skills: true, arcOffer: seedNow % 3 === 0 };
         const weave = bond.on ? weavePrompt({ now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeNow.crimes.length ? `Listed: ${crimeNow.crimes.slice(-6).map(c => `${crimeLabel(c.kind).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
@@ -355,7 +356,8 @@ function storyThreads(ch, history, n, u, state, mine) {
     lines.push(...clockLines(clocks, n, u, { scene: saidLast, now }));
     const points = pointsNow(ch, history);
     if (points.length) lines.push(pointsLine(points, now));
-    const echo = settings().echoes !== false ? echoOf(points, scene, now) : null;
+    // 3.6.6: only the player's newest message calls up an echo, so the character's own callback can't loop it.
+    const echo = settings().echoes !== false ? echoOf(points, saidLast, now) : null;
     if (echo) lines.push(rotating('echoes', echoLine(echo, cyc?.u?.on ? u : cyc?.c?.on ? n : '')));
     // 3.2: the web's shapes with a third person in the scene (two at most), and offscreen news the reply after a skip.
     const wn = webNow(ch, history);

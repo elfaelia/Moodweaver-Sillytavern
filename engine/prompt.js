@@ -142,7 +142,7 @@ const pa = v => pt(v).replace(/"/g, '\u201d');
 const tierWord = v => tierOf(v).name.toLowerCase();
 // The strength key in the note, shorter than the panel's wording but saying the same thing.
 const TIER_NOTE = { maximum: 'full force in nearly every line', overwhelming: 'dominates voice and action', intense: 'in most of what they say and do',
-    strong: 'shows several times and decides a choice', clear: 'shapes something they say or do', mild: 'a light tint', subtle: 'one small tell', faint: 'a flicker' };
+    strong: 'once or twice, and decides a choice', clear: 'once, shaping one thing they say or do', mild: 'a light tint', subtle: 'one small tell', faint: 'a flicker' };
 // Strongest sections first, then strongest entries inside each; stable catalogue order breaks ties.
 // 2.0: one line per strength inside each group ("clear: caught out; possessive"), so the list reads as a blend, and
 // facts of every kind share one group. Only strong feelings, the top two and ones the player described carry their
@@ -526,6 +526,9 @@ function composePrompt(state, name, extras = {}) {
     const key = list => `Strength words, weakest to strongest: ${list.map(t => `${t.name.toLowerCase()} (${TIER_NOTE[t.name.toLowerCase()]})`).join(', ')}.`;
     if (split) fx.push('', key(TIERS.filter(t => TIER_NOTE[t.name.toLowerCase()]).reverse()));
     else if (used.length) out.push('', key([...used].reverse()));
+    // 3.6.5: Mark showed narcissism twice in one reply at Strong (credit for her hair, then for her patience). Traits and
+    // feelings that point the same way share one moment.
+    guide(`When several of someone\u2019s traits or feelings point the same way, they show together in one moment rather than one moment each, and a trait shows best once, in what they do or say, and then lets the reply move on.`);
     // Rows describe what to show, never lines to say, so no period or genre voice lands on the wrong character.
     guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, era and place, and it all shows through what people do, say, notice and choose, never by naming it.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
     if ([state, player?.state, ...cast.map(p => p.state)].some(hasType)) guide('',

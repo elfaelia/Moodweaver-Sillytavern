@@ -251,7 +251,7 @@ const live = s => s?.enabled ? activeMoods(s) : [];
 // Mind settings at clear or above, or starred as core, go every reply; fainter ones only when the scene
 // (the player's last message and the latest replies) uses one of their words.
 // 3.4.0 scene-aware sending (an option): Mind settings below strong wait for a scene that touches them.
-let SCENE_AWARE = false;
+let SCENE_AWARE = false, AWAY = [];
 const mindOn = (st, scene) => m => sectionOf(m) !== 'psyche' || st.moods[m.id] >= (SCENE_AWARE ? 61 : 41) || st.core?.includes(m.id) || sceneHas(m, scene);
 // Who-they-are facts (looks, style, voice, past, job, fighting, standing) usually repeat the card, so with
 // factsWhenRelevant on they go only when the scene touches them (their own name or their topic), at overwhelming
@@ -303,8 +303,10 @@ const WARM = m => m?.category === 'closeness';
 const causeOf = (state, id, m = null, other = '') => {
     const at = state?.about?.[id] && state.moods?.[id] > 0 ? pt(state.about[id]) : '';
     const why = state?.causes?.[id] ? `, because ${pt(state.causes[id])}` : '';
-    if (WARM(m)) return `${why} (toward ${at || pt(shortName(other))} only)`;
-    return why || (at ? ` (at ${at})` : '');
+    // 3.4.3: a feeling aimed at someone out of the scene stays his, but under the surface until the scene turns to them.
+    const gone = at && AWAY.some(nm => at.toLowerCase().includes(nm.toLowerCase())) ? `, who's out of this scene, so it stays under the surface unless the scene turns to them` : '';
+    if (WARM(m)) return `${why} (toward ${at || pt(shortName(other))} only${gone})`;
+    return why || (at ? ` (at ${at}${gone})` : '');
 };
 const liveWants = (state, done = null) => (state?.wants ?? []).filter(w => !w.done && w.value > 0 && w.text && !done?.has(w.id)).sort((a, b) => b.value - a.value);
 const WANT_WORD = { want: 'want', goal: 'goal', fear: 'fear', button: 'hot button' };
@@ -434,6 +436,7 @@ function composePrompt(state, name, extras = {}) {
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
     WOVEN = extras.woven !== false;
     SCENE_AWARE = extras.sceneAware === true;
+    AWAY = (extras.away ?? []).filter(nm => String(nm ?? '').trim().length >= 2);
     const scene = String(extras.scene ?? ''), seed = Number(extras.seed) || 0;
     TRAITS = { focus: extras.traitFocus !== false, scene, seed };
     INV = { scene, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0 };

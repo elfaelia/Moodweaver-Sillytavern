@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.3
+
+- Chloe kept cutting into scenes (mid slow dance) even with heat at one bar. Two more places named her every reply, on top of the crime line fixed in 3.4.1:
+  - The who's-who line (3.3.1) listed everyone off scene by name, every reply ("Elsewhere right now, out of this scene: Chloe"). Now people out of the scene are named only when your newest message mentions them; otherwise it just says everyone else is out of this scene and the reply stays with the people in it.
+  - Feelings the hidden line aimed at someone (possessive at Chloe, and so on) went every reply as "(at Chloe)". When that person is out of the scene and you haven't mentioned them, the feeling now says it stays under the surface unless the scene turns to them. The feeling itself is kept.
+
 ## 3.4.2
 
 - Mark kept narrating himself not speaking (his mouth opens and shuts again; he won't think about it now; he files nothing away). That came from several notes that each nudge towards holding back: Dialogue like people ("leave the big thing unsaid"), One telling detail ("leave the rest unsaid") and the Restraint meter ("shows in what he almost does"), plus Opus 5.5's own habit. Those wordings are changed, and a new line sits with your prose rules: when he has something to say he says it in his own way, and anything he keeps back simply stays out of the reply, with no showing him deciding not to speak, starting and stopping, or putting a thought off.

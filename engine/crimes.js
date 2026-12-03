@@ -133,11 +133,14 @@ export function crimeLines({ crimes = [], heat, n, u, scene = '', now = 0, press
     for (const c of caught) out.push(`${pt(n)} has been caught for ${pt(crimeLabel(c.kind).toLowerCase())} (${pt(c.what)}). The story goes on from there, with what that costs.`);
     const open = crimes.filter(c => c.state !== 'caught'), touched = open.filter(c => near(c, scene));
     if (!open.length || (heat.level < 1 && !touched.length)) return out;
+    // 3.4.0: with nothing in the scene touching them, low-heat crimes come up one reply in three, so a callback to
+    // what he did reads as a callback and not a refrain.
+    if (!touched.length && heat.level === 1 && Math.floor(now / 2) % 3 !== 0) return out;
     const show = (heat.level >= 1 ? open : touched).slice(-4).map(c => `${pt(crimeLabel(c.kind).toLowerCase())}: ${pt(c.what)}${c.look === 'nobody' ? ', and nobody is looking' : c.look === 'many' ? ', and people are looking' : ''}${herWord(c, u) ? `; ${herWord(c, u)}` : ''}${c.state === 'suspected' ? '; someone suspects' : c.state === 'known' ? '; the law knows it was them' : ''}${crimeView(st, c) === 'worth' ? `; worth it to ${pt(n)}` : crimeView(st, c) === 'fine' ? `; ${pt(n)} sees nothing wrong in it` : ''}`);
     out.push(`Crimes ${pt(n)} hasn't been caught for: ${show.join('. ')}.`);
     if (heat.level === 0) out.push(`It's quiet; ${pt(n)} covers it the way ${pt(n)} would if it comes near.`);
-    else if (heat.level === 1) out.push(`The risk sits at the back of ${pt(n)}'s mind: ${pt(n)} takes care, keeps the story straight and steers talk away, as well as ${pt(n)}'s skills and nature allow.`);
-    else out.push(`The heat is real now: ${pt(n)} is ${heat.cool ? 'colder and more careful' : 'on edge and slipping'}, covers tracks, keeps alibis ready and watches anyone who asks questions.`);
+    else if (heat.level === 1) out.push(`The risk sits at the back of ${pt(n)}'s mind: ${pt(n)} takes care, keeps the story straight and steers talk away, as well as ${pt(n)}'s skills and nature allow. It stays off the page unless something in the scene brings it near.`);
+    else out.push(`The heat is real now: ${pt(n)} is ${heat.cool ? 'colder and more careful' : 'on edge and slipping'}, covers tracks, keeps alibis ready and watches anyone who asks questions. Thoughts of it surface when something brings it near, not every reply.`);
     const press = pressure === 'more' ? heat.level >= 1 : pressure === 'fit' ? heat.level >= 2 : false;
     if (press) out.push(`When it fits the scene, the outside world can start to press in, in ways that fit the time and place. Nothing ends on its own, and no one stumbles on the truth by chance.`);
     return out;

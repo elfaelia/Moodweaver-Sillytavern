@@ -1,5 +1,5 @@
 // The settings sheet, and clearing pins or everything.
-import { ROTATE_KINDS } from '../engine/prompt.js';
+import { CYCLE_DEFAULT, ROTATE_KINDS } from '../engine/prompt.js';
 import { persist, personKeyOfSubject, playerName, subjectName, target } from '../app/chat.js';
 import { launchSettings } from '../app/launcher.js';
 import { syncPrompt } from '../app/note.js';
@@ -35,6 +35,10 @@ export function settingsView(state) {
             ${choice('noteOrder', 'Where the notes sit', [['after', 'After your message'], ['rules', 'Around your message'], ['before', 'Before your message']], 'Claude pays most attention to whatever it reads last.')}
             <p class="mw-fine mw-keep">${{ after: 'Everything Moodweaver sends comes after your newest message, so moods, settings and writing rules count most; a small detail in your message can get less attention.', rules: 'Moods, facts and the rest come before your message; only the point of view, writing rules and the hidden-line reminder come after it. A middle way.', before: 'Everything comes before your message except the hidden-line reminder, so your own message counts most.' }[settings().noteOrder] ?? ''}</p>
             ${sw('data-setting-bool="splitNote"', on('splitNote'), 'Cache the parts that never change', 'The rules that are the same every reply go once at the very top, where they\u2019re cached and cost about a tenth. Best on. It works with any of the three above.')}
+            ${sw('data-setting-bool="cycle"', settings().cycle !== false, 'Take turns (cycling)', 'The parts ticked below go every other reply instead of every reply, each on its own beat, so a different few rest each time. The replies in between still carry them. Feelings, the dynamic and anything the scene touches always go.')}
+            ${settings().cycle !== false ? ROTATE_KINDS.map(([k, label]) => { const key = `cycle${k[0].toUpperCase()}${k.slice(1)}`; return sw(`data-setting-bool="${key}"`, settings()[key] ?? CYCLE_DEFAULT.includes(k), label, ''); }).join('') : ''}
+            ${sw('data-setting-bool="weaveOnDemand"', settings().weaveOnDemand !== false, 'Hidden line on demand', 'The hidden line always reports moods, feelings, facts and the rest. Its rarer fields (crimes, strings, clocks, planted things, arcs) are asked for only when the scene turns their way or every few replies. Off asks for every field every reply.')}
+            ${sw('data-setting-bool="sceneAware"', settings().sceneAware === true, 'Scene-aware sending', 'Mind settings below strong, and traits sitting in the background, wait until the scene touches them instead of going every reply. Strong ones and your core traits always go.')}
             <label class="mw-set-num">Target for the fresh part <input type="number" data-setting="tokenBudget" min="160" max="3000" value="${settings().tokenBudget}" aria-label="Token target"></label>
             ${choice('budgetMode', 'Over the target', [['trim', 'Take turns'], ['warn', 'Only warn me']], 'Take turns leaves out a few whole lines that can wait (never part of a line), a different few each reply, so everything you switched on still gets through. Your settings, moods, facts and the relationship are always sent.')}
             ${settings().budgetMode !== 'warn' ? `<p class="mw-fine">Always send, even over the target:</p>${ROTATE_KINDS.map(([k, label]) => { const key = `always${k[0].toUpperCase()}${k.slice(1)}`; return sw(`data-setting-bool="${key}"`, on(key), label, ''); }).join('')}` : ''}

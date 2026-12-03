@@ -209,7 +209,7 @@ const SIZES = {
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
 // 3.0: the two sides (engine/sides.js). The player's side moves only from what the player wrote; with "I steer" it isn't asked for.
 const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
-export function weavePrompt({ web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], arc = null }) {
+export function weavePrompt({ web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], arc = null, now = null }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
     // 2.0 brief: the shape uses [brackets] where words go and the fields say what they hold, with no sample words,
@@ -231,8 +231,8 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
             `needs: hunger, energy, bladder, hygiene, comfort, social, fun or health as critical, low, okay or fine, or a change, only when this reply shows it unmet or met, and each reply it stays unmet.`,
             `facts: what started or stopped being true of ${n}: lasting things, and anything ${n} drank, smoked or took this reply, by its plain name; off when it ends.`,
             ...(secrets ? [`secrets: one that moved, as suspected, known, out or used. ${secrets}`] : []),
-            ...(crimes ? [`crimes: only when ${n} commits a crime this reply, as the kind and what, then / who would come looking for the victim (nobody, someone or many, by who they are and who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped. Or name one already listed with suspected, known or caught, only once the story has plainly shown it. Two crimes go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
-            ...(stress ? [`stress: +5 to +20 for strain, or for acting against what ${n} believes, wants or feels about someone, the dynamic included; a minus for release or comfort. Add chose when it's restraint ${n} chose for a reason ${n} believes in; add coped and the way when ${n} leans on one of ${n}'s own ways to get through strain this reply, not for everyday habit or manner${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; add harmful when it was turned on someone: without their say, to control them, or in anger' : ''}${stress.escalate ? '; add further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` These come naturally to ${n} and are no strain: ${stress.easy.join('; ')}.` : ''}`] : []),
+            ...(crimes ? [`crimes: only for a crime ${n} commits this reply, as kind and what / who would come looking for the victim (nobody, someone or many, by who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped. Or a listed one with suspected, known or caught, once the story plainly shows it. Two go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
+            ...(stress ? [`stress: +5 to +20 for strain or for acting against what ${n} believes, wants or feels about someone (the dynamic included); a minus for release or comfort. Add chose for restraint ${n} chose for a reason ${n} believes in; coped and the way when ${n} leans on one of ${n}'s own ways through strain, not everyday habit${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; harmful when it was turned on someone without their say, to control them or in anger' : ''}${stress.escalate ? '; further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` No strain for ${n}: ${stress.easy.join('; ')}.` : ''}`] : []),
             bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; desire, attachment, regard, trust and fear go in sides instead.`
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
         ...(bond ? [sidesAsk(n, u, size, sides),
@@ -258,6 +258,16 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
         ...(arc?.running ? ['arc: next when this reply reached the arc\'s next stage, away when the story turned from it.']
             : arc?.names?.length ? [`arc: only if the story has clearly begun one of these, its name: ${arc.names.join(', ')}.`] : []),
     ];
+    // 3.4.0: fields only some scenes can fill (a crime, a hold, a clock, a planted detail, a skill, a new arc) are
+    // asked for only while the scene can use them. Everything already stored stays stored, and a field comes back
+    // the reply the scene turns its way. With the split note they go in the fresh part, so the cached guide holds.
+    if (now) {
+        const SITU = [['crimes:', 'crimes'], ['used:', 'skills'], ['strings:', 'strings'], ['clock:', 'clocks'], ['planted:', 'shelf'], ['arc: only if', 'arcOffer']];
+        const kindOf = l => SITU.find(([pre]) => String(l).startsWith(pre))?.[1];
+        const keep = lines.filter(l => !kindOf(l)), situ = lines.filter(l => kindOf(l) && now[kindOf(l)]);
+        if (split) { if (situ.length) live.push(`Also in the hidden line this reply, when it happens:\n${situ.join('\n')}`); keep.live = live; return keep; }
+        return [...keep, ...situ];
+    }
     if (split) lines.live = live;
     return lines;
 }

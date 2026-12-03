@@ -9,13 +9,13 @@ import { MOVED_WORDS } from '../data/catalogue/merged.js';
 
 // The board layout. The optional desire row is off unless selected for this chat.
 const boardTemplate = (char, user, includeHorny = false, rows = {}) => `<div class="ihyll-style">
-\ud83d\udcc5 <b>Date:</b> [In-world date: Weekday, Month Day, Year] | [Season] | [Weather Emoji] | [Forecast: Temp (\u00b0C/\u00b0F)]<br>
-\ud83d\udd52 <b>Time:</b> [Scene time (12h AM/PM)]<br>
-\ud83d\uddfa\ufe0f <b>Location:</b> [Location] | <b>Present:</b> [NPCs currently visible] | <b>Activity:</b> [NPC posture/activity]<br>
-\ud83d\udc54 <b> ${char}\u2019s Outfit:</b> [Current appearance & outfit, short]<br>
-\ud83d\udc57 <b>${user}\u2019s Outfit:</b> [Current appearance & outfit, short]<br>
-\ud83e\udde0 <b>State:</b> [2\u20135 words for ${char}'s current mood, led by the strongest feelings; ${char}'s own state, not a description of what ${user} said or did]<br>
-\ud83d\udc8e <b>Physical State:</b> [One short line on ${char}'s own body only: injuries, wet, drunk, tired, hungry or other bodily needs right now]${includeHorny ? '<br>\n\ud83e\udd84 <b>Horny:</b> [Current level, including none; one short line]' : ''}${rows.toward ? `<br>\n\ud83d\udc9e <b>Toward ${user}:</b> [2\u20134 words for how ${char} feels about ${user} right now, strongest first]` : ''}${rows.remember ? `<br>\n\ud83d\udccc <b>Remember:</b> [none, unless something just happened between ${char} and ${user} that a later scene needs: one short line of plain fact]` : ''}
+\ud83d\udcc5 <b>Date:</b> [Weekday, Month Day, Year] | [Season] | [Weather emoji] [Temp \u00b0C/\u00b0F]<br>
+\ud83d\udd52 <b>Time:</b> [12h time]<br>
+\ud83d\uddfa\ufe0f <b>Location:</b> [Location] | <b>Present:</b> [who is here] | <b>Activity:</b> [what they're doing]<br>
+\ud83d\udc54 <b> ${char}\u2019s Outfit:</b> [outfit, short]<br>
+\ud83d\udc57 <b>${user}\u2019s Outfit:</b> [outfit, short]<br>
+\ud83e\udde0 <b>State:</b> [2\u20135 words: ${char}'s strongest feelings now]<br>
+\ud83d\udc8e <b>Physical State:</b> [short line on ${char}'s body: pain, injuries, wet, drunk, tired, hungry]${includeHorny ? '<br>\n\ud83e\udd84 <b>Horny:</b> [level now, including none]' : ''}${rows.toward ? `<br>\n\ud83d\udc9e <b>Toward ${user}:</b> [2\u20134 words, strongest first]` : ''}${rows.remember ? `<br>\n\ud83d\udccc <b>Remember:</b> [none, or one plain fact a later scene needs]` : ''}
 </div>`;
 
 // ---- Reading a board back ----
@@ -443,7 +443,7 @@ export function boardPromptLines({ send, live, char, user, n, u, stripped = fals
     if (split) out.fixed = fixed;
     if (ended.length) out.push(`${n} no longer feels ${ended.join(', ')}: the player ended ${ended.length > 1 ? 'them' : 'it'}. Leave ${ended.length > 1 ? 'them' : 'it'} off the board's State and out of how ${n} acts, unless something new in this reply clearly brings ${ended.length > 1 ? 'them' : 'it'} back.`);
     const includeHorny = live?.meta?.includeHorny === true, toward = live?.meta?.includeToward === true;
-    if (send) fixed.push(`Info board: start every reply with this board, filled in for this moment, HTML exactly as shown and only these rows. It's an impersonal snapshot that never quotes or retells ${u}'s words. After it, the scene opens on ${n}'s own answer, decision or action.`,
+    if (send) fixed.push(`Info board: start every reply with this board, filled in for this moment, HTML exactly as shown and only these rows. It's an impersonal snapshot of ${n}, never retelling ${u}'s words; after it, the scene opens on ${n}'s own answer, decision or action.`,
         boardTemplate(char, user, includeHorny, { toward, remember }));
     if (stripped && live?.found) { const record = boardContinuity(live, char, user, split); if (record) { out.push(record); if (split) fixed.push(`The last reply's board, when the notes give it: ${CONTINUITY_RULE}`); } }
     fixed.push(`The board reports; it doesn't steer. State is ${n}'s strongest feelings this moment, fresh each reply; Physical State is ${n}'s body now.${send && toward ? ` Toward ${u} is ${n}'s strongest feelings about ${u}.` : ''}${send && remember ? ' Remember stays none except at a real turning point.' : ''} Nothing's invented to fill a row.${includeHorny ? ' Horny reports desire that\u2019s already there, including none.' : ''}`);

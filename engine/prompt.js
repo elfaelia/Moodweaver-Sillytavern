@@ -162,7 +162,8 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
     const nameOf = m => (PROMPT_NAME[m.id] ?? lowerLabel(m.label)).split(':')[0].replaceAll('{other}', other);
     const quiet = m => SCALED_MOOD_CUES[m.id]?.find(([min]) => val(m) >= min)?.[1] ?? MERGED_PROMPT_CUES[m.id] ?? nameOf(m);
     const feelings = list.filter(m => analysed(m) && m.kind === 'mood').sort((a, b) => val(b) - val(a) || ORDER[a.category] - ORDER[b.category]);
-    const told = new Set(feelings.filter((m, i) => SHOWS !== 'off' && (i < 2 || val(m) >= 61 || state.shows?.[m.id])));
+    // 3.4.0: only the top two feelings (and any with your own "how it shows") carry a bracket; the rest go by name and strength.
+    const told = new Set(feelings.filter((m, i) => SHOWS !== 'off' && (i < 2 || state.shows?.[m.id])));
     const item = m => joinNote(`${analysed(m) && m.kind === 'mood' && !told.has(m) ? quiet(m) : bracket(moodName(m, other, val(m), state, people))}`, `${causeOf(state, m.id, m, other)}${lit?.traits?.has(m.id) ? ' (lit last reply)' : ''}`);
     const byTier = rows => { const out = []; for (const m of rows) { const w = word(m), last = out[out.length - 1];
         if (last?.[0] === w) last[1].push(item(m)); else out.push([w, [item(m)]]); } return out; };
@@ -178,7 +179,7 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
     return [...(WOVEN ? wovenFeelings(feelings, fused, val, word, item) : [...(fused.length > 1 ? [`${cap(fused.map(nameOf).join(' and '))} lead together, as one state.`] : []),
         ...(feelings.length ? [line('Feelings', byTier(feelings))] : [])]), ...afterFeelings,
         ...groups.map(g => line(GROUP_NAME[g] ?? CATEGORY_NAME[g], byTier(rest.filter(m => groupOf(m) === g).sort((a, b) => val(b) - val(a))))),
-        ...(traitPick.back.length ? [`In the background: ${traitPick.back.map(m => pt(lowerLabel(m.label))).join(', ')}.`] : [])];
+        ...(traitPick.back.length && !SCENE_AWARE ? [`In the background: ${traitPick.back.map(m => pt(lowerLabel(m.label))).join(', ')}.`] : [])];
 }
 // 3.0: feelings as one woven blend instead of a list: the strongest lead (fused when close), the middle ones edge
 // them, and the faint ones sit underneath. Each keeps its strength word from the key. Off in Settings, the old list.
@@ -199,7 +200,7 @@ const beliefsOf = st => (st?.beliefs ?? []).map(id => BY_ID[id]).filter(m => m &
 const EYE_SCENE = /\b(eye colou?r|eyes? (?:are|were|look|looked|go|went|turn|turned|darken\w*|glint\w*|gleam\w*|shine|shone|flash\w*)|(?:blue|green|brown|hazel|grey|gray|amber|dark|pale|light|black|violet|golden) eyes|(?:into|meets?|met|meeting|holds?|held|holding|locks?|locked|searches|searched|catches|caught) (?:his|her|their|my|your|those) (?:eyes|gaze)|eye contact|irises|iris|pupils?|stares? into|staring into|gazes? into|gazing into|looks? deep into)\b/i;
 const eyeLine = (st, scene, all) => { const e = String(st?.eyes ?? '').trim(); return e && (all || EYE_SCENE.test(scene)) ? [`Eye colour: ${pt(e)}.`] : []; };
 const famLine = (st, scene) => { const t = familyText(st, scene); return t ? [`Family the scene just mentioned: ${pt(t).replace(/\.?$/, '.')}`] : []; };
-const favLine = (st, scene, all) => { const t = favText(st, scene, all); return t ? [`Tastes (for choices and small talk, never listed): ${pt(t)}.`] : []; };
+const favLine = (st, scene, all) => { const t = favText(st, scene, all); return t ? [ROT.tastes + `Tastes (for choices and small talk, never listed): ${pt(t)}.`] : []; };
 // Pet names and sayings, sent every reply as part of who someone is. For the character they are what to use instead of
 // made-up endearments and stock lines; for the player's character, what the character should recognise and answer.
 const q = list => list.map(x => `"${pt(x)}"`).join(', ');
@@ -249,7 +250,9 @@ function personaLines(state, list, other, knowledge = {}, subject = 'the player\
 const live = s => s?.enabled ? activeMoods(s) : [];
 // Mind settings at clear or above, or starred as core, go every reply; fainter ones only when the scene
 // (the player's last message and the latest replies) uses one of their words.
-const mindOn = (st, scene) => m => sectionOf(m) !== 'psyche' || st.moods[m.id] >= 41 || st.core?.includes(m.id) || sceneHas(m, scene);
+// 3.4.0 scene-aware sending (an option): Mind settings below strong wait for a scene that touches them.
+let SCENE_AWARE = false;
+const mindOn = (st, scene) => m => sectionOf(m) !== 'psyche' || st.moods[m.id] >= (SCENE_AWARE ? 61 : 41) || st.core?.includes(m.id) || sceneHas(m, scene);
 // Who-they-are facts (looks, style, voice, past, job, fighting, standing) usually repeat the card, so with
 // factsWhenRelevant on they go only when the scene touches them (their own name or their topic), at overwhelming
 // or above, or every few replies as a reminder. Right-now facts and places always go; age and height are in the profile.
@@ -379,7 +382,7 @@ const isDark = (m, set) => set.has(m.id) || m.dark === true;
 // Said once, in the cached guide (1.97): Opus 5.5 plans as itself unless told the people in the story aren't it, and
 // then talks itself out of villains being villains. This frames the work as the player's adult fiction and asks it
 // to judge choices by the character and the story. It doesn't ask it to drop its own judgement.
-const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs, and a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply around what this person would really do from their own nature, wants and ties, not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it, or uses it, while someone who does care acts on it in their own manner, gruff, controlling or sly as that may be; guilt waits until the story causes it; people talk like themselves, never like a therapist; kindness from the player's character softens only someone it really would; cold people stay calm and work the angle. Warm feelings reach only whoever they're aimed at, and everyone else gets the person's usual self. Dark settings here are the player's deliberate choices.`;
+const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply from what this person would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
 // Story settings that make a reply darker, cruder or more explicit. When any is clear or stronger, one short line near
 // the end names them and asks for them on the page (1.97); before, they sat in long lists and read as a mood.
 const DARK_CATS = new Set(['dark_plot', 'smut_style', 'stakes', 'combat_style']);
@@ -413,7 +416,10 @@ function authorLines(authors, moods, roles = {}, locale = '', turn = null) {
         .map(([role, head]) => [head, sorted.filter(m => (roles[m.id] ?? '') === role)]).filter(([, list]) => list.length);
     const out = [turn ? 'The authors for this story and how each writes. One leads at a time and the lead changes every few replies, so the voice shifts from one stretch of the story to the next; the note near the end names who leads now:'
         : sorted.length > 1 ? 'Take inspiration from these authors, blended into one voice in every paragraph by their shares:' : 'Take inspiration from how this author writes:'];
-    for (const [head, list] of groups) out.push(...(groups.length > 1 || head !== 'Narration and dialogue:' ? [head] : []), ...list.map(line));
+    // 3.4.0: with authors taking turns, the guide names them all and the note near the end describes only who's
+    // writing this stretch (the lead and the touches), so ten write-ups don't go every reply.
+    if (turn) out.splice(0, 1, `The authors for this story take turns leading, a few replies each, so the voice shifts from one stretch of the story to the next. The note near the end names who leads now and describes how they write. ${groups.map(([head, list]) => `${groups.length > 1 || head !== 'Narration and dialogue:' ? `${head} ` : ''}${list.map(m => m.label).join(', ')}.`).join(' ')}`);
+    else for (const [head, list] of groups) out.push(...(groups.length > 1 || head !== 'Narration and dialogue:' ? [head] : []), ...list.map(line));
     // An American setting with British authors (or the other way round): their technique, the setting's English.
     const foreign = locale === 'us' ? sorted.filter(m => BRITISH.test(m.origin ?? '')) : ['uk', 'scot'].includes(locale) ? sorted.filter(m => /^American/.test(m.origin ?? '')) : [];
     if (foreign.length) out.push(`${foreign.map(m => m.label.replace(/ \(.*\)$/, '')).join(', ')} ${foreign.length > 1 ? 'write' : 'writes'} ${locale === 'us' ? 'British' : 'American'} English: take the technique, grit and attitude, written in ${locale === 'us' ? 'American' : 'British'} English, with ${locale === 'us' ? 'American' : 'British'} speech and words.`);
@@ -428,6 +434,7 @@ function composePrompt(state, name, extras = {}) {
     const { player = null, story: storyState = null } = extras;
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
     WOVEN = extras.woven !== false;
+    SCENE_AWARE = extras.sceneAware === true;
     const scene = String(extras.scene ?? ''), seed = Number(extras.seed) || 0;
     TRAITS = { focus: extras.traitFocus !== false, scene, seed };
     INV = { scene, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0 };
@@ -497,7 +504,7 @@ function composePrompt(state, name, extras = {}) {
     // which in a story read as leave to stop checking them). It never asks for the message to be restated or listed:
     // that turns replies into point-by-point answers.
     const order = ['before', 'rules'].includes(extras.order) ? extras.order : 'after';
-    const out = [`The player's newest message, ${order === 'after' ? 'just before these notes' : 'just after them'}, is where this reply picks up: it happens as written and the story carries on from it without retelling it. What's established still holds: where everyone is, what they know, wear and hold, what's happened, and what a body or object can physically do next. These notes are the player's settings for now and outrank the card where they differ.`];
+    const out = [`The player's newest message, ${order === 'after' ? 'just before these notes' : 'just after them'}, is where this reply picks up: it happens as written and the story carries on from it without retelling it. What's established still holds: where everyone is, what they know, wear and hold, what's happened, and what a body or object can physically do next.${extras.split === true ? '' : ' These notes are the player\'s settings for now and outrank the card where they differ.'}`];
     // Split (Settings \u203a What is sent): the explanations, the board format, the hidden-line format and the author notes
     // don't change from reply to reply, so they go in a guide near the top (fx) where the API can cache them. What's
     // true right now, and anything meant to change the scene, stays here, last, where it carries the most weight.
@@ -682,7 +689,7 @@ function composePrompt(state, name, extras = {}) {
     if (plainStyles.length) guide('', `How it's written:`, ...listLines(storyState, plainStyles, U), `These set the voice of the whole reply, first line to last.${stylePeak >= 91 ? ' An overwhelming one shapes every sentence.' : ''}`);
     const turn = authorTurn(authors, storyState?.moods ?? {}, seed);
     if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0], turn),
-        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: take nothing from their plots, characters or settings. The authors stay behind the page: nobody in the story names them or their books, unless that person would really know them in their own time and place and it fits the moment.${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while who they are, their era and class stay their own.' : ''}`);
+        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: nothing from their plots, characters or settings. Nobody in the story names them or their books unless that person would really know them in their time and place.${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while their era and class stay their own.' : ''}`);
     if (styles.length) guide('', `Use contractions the way people talk, in narration and dialogue.`);
     // With the guide split off, a short line here keeps the voice in force right before the reply.
     const voiceNames = styles.filter(m => storyState.moods[m.id] >= 41 && !darkRow(m)).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 4)
@@ -735,7 +742,8 @@ function composePrompt(state, name, extras = {}) {
     // long chat, so a change of lead says to drop them.
     const talksSet = Boolean(String(state?.speech ?? '').trim() || String(state?.speechLines ?? '').trim());
     if (turn) { const nm = m => m.label.replace(/ \(.*\)$/, ''), role = m => storyState.authorRole?.[m.id] ? ` (${storyState.authorRole[m.id]})` : '';
-        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
+        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`,
+            ...[turn.lead, ...turn.touches].map(m => `- ${m.label}${role(m)}: ${briefFor(m.style ?? m.cue, storyState.authorRole?.[m.id])}`)); }
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
     // Last, closest to the reply: the prose rules as full sentences, firm ones apart from lighter ones.
@@ -818,7 +826,9 @@ export function viewpointLines(views, n, u, moods = {}, coarse = '') {
 // half of them a reply and a different half each time (by the reply count), so every switched-on setting still gets
 // through. Kinds the player marks as always are never left out. Everything else is always sent.
 const MARK = '\u2063';
-export const ROTATE_KINDS = [['period', 'Period lines'], ['combos', 'Turn-on combos'], ['echoes', 'Aftermath and contagion'], ['noticed', 'Height, size and age gap'], ['craving', 'Cravings'], ['plan', 'Plan before writing']];
+export const ROTATE_KINDS = [['period', 'Period lines'], ['combos', 'Turn-on combos'], ['echoes', 'Aftermath and contagion'], ['noticed', 'Height, size and age gap'], ['craving', 'Cravings'], ['plan', 'Plan before writing'], ['tastes', 'Tastes']];
+// 3.4.0: on by default in Settings \u203a What is sent \u203a Take turns (cycling): these go every other reply.
+export const CYCLE_DEFAULT = ['period', 'noticed', 'plan', 'tastes'];
 const ROT = Object.fromEntries(ROTATE_KINDS.map(([k]) => [k, `${MARK}${k}${MARK}`]));
 export const rotating = (kind, line) => line ? `${ROT[kind] ?? ''}${line}` : '';
 const unmark = t => String(t ?? '').replace(new RegExp(`${MARK}[a-z]+${MARK}`, 'g'), '');
@@ -834,6 +844,11 @@ export async function budgetPrompt(state, name, budget, countTokens, extras = {}
     const all = [...live(state), ...live(extras.player?.state), ...live(extras.story), ...liveCast(extras).flatMap(person => live(person.state).filter(m => m.kind !== 'story'))];
     const made = composePrompt(state, name, extras), fixed = unmark(made.fixed), tail = unmark(made.tail ?? '');
     let prompt = made.prompt, trimmed = [];
+    // 3.4.0: cycling. Lines of the kinds the player lets take turns go every other reply, each kind on its own beat
+    // so a different few rest each time; recent replies carry them in between. Nothing else is touched.
+    const cycle = extras.cycle ?? [];
+    if (cycle.length) { const beat = Math.floor((Number(extras.seed) || 0) / 2), off = k => [...k].reduce((h, c) => h + c.charCodeAt(0), 0) % 2;
+        prompt = prompt.split('\n').filter(l => { const m = l.match(new RegExp(`^${MARK}([a-z]+)${MARK}`)); return !m || !cycle.includes(m[1]) || (beat + off(m[1])) % 2 === 0; }).join('\n').replace(/\n{3,}/g, '\n\n'); }
     const count = async t => t ? await countTokens(unmark(t)) : 0;
     let tokens = await count(prompt) + await count(tail);
     const fixedTokens = fixed ? await countTokens(fixed) : 0;

@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.4.0
+
+Token cuts from your picks on the token plan. On a heavy chat the cached part of the note went from about 3,960 tokens to about 3,030, and with cycling on, a few more parts rest every other reply. Nothing Moodweaver stores or shows changed.
+
+- Hidden line on demand (⚙ What is sent › Hidden line on demand, on): the hidden line still reports moods, feelings, facts and everything the panel reads every reply. Its rarer fields (crimes, strings, clocks, planted things, arc offers) are only asked for when the scene turns their way, or every few replies. Turn it off to ask for every field every reply.
+- Authors: the cached part now holds a short roster of your authors; only the ones writing this reply get their full description, in the fresh part near the end.
+- Said once: with Split the note on, rules that were repeated in both parts are said once. They still rebuild from your settings every reply, so changing a setting changes the note straight away.
+- Take turns (cycling) (⚙ What is sent): the parts you tick go every other reply, each on its own beat. On by default for Period lines, Height size and age gap, Plan before writing and Tastes; Turn-on combos, Aftermath and contagion and Cravings can be ticked too. Feelings, the dynamic and anything the scene touches always go.
+- Compact feelings: the two strongest feelings (and any you've set to always show) keep their full how-it-shows text; the rest go as names.
+- Tighter wording across the fiction frame, skills, crimes, stress and the authors closing, written plainly for Opus 5.5.
+- Scene-aware sending (⚙ What is sent, off by default): Mind settings below strong and background traits wait until the scene touches them.
+- Info board: the row hints are shorter. Every row is still there (date, time, place, who's present, outfits, State, Physical State with pain and injuries, and your optional rows), so the panel reads it exactly as before.
+- Crimes: off-screen crimes nod in far less often. When the scene doesn't touch a crime, it's mentioned about one reply in three instead of every reply, and the note says it stays off the page unless something brings it near, so Mark's narration won't circle back to Chloe four replies running.
+
 ## 3.3.2
 
 - Out among other people (a bar, a booth, a party, a place fact like Jazz club), the notes now keep heat at the level the character would show with others around whenever turn-ons are set, not only once someone is aroused: glances, teasing, closeness, a touch that stops short, with anything more waiting until they're somewhere private. Turn-ons still go now and then and still colour how he looks at and talks to you. A plainly sexual scene still counts as intimate wherever it is.

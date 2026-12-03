@@ -15,7 +15,7 @@ import { moodTone } from '../engine/tone.js';
 import { boardPromptLines, cleanBoardMeta, feelingId } from '../engine/board.js';
 import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
-import { ROTATE_KINDS, budgetPrompt, rotating } from '../engine/prompt.js';
+import { CYCLE_DEFAULT, ROTATE_KINDS, budgetPrompt, rotating } from '../engine/prompt.js';
 import { shortName } from '../engine/util.js';
 import { knowledgeEntry } from '../engine/state.js';
 import { fill as fillDynamic } from '../engine/dynamics.js';
@@ -47,6 +47,11 @@ import { echoLine, echoOf, payoffLine, pointsLine } from '../engine/milestones.j
 import { SHAPE_BY_ID, VAMPIRE_NAMES, shapeLine } from '../data/catalogue/shapes.js';
 import { ARCS, arcLines } from '../engine/arcs.js';
 import { aftermathLines, contagionLine } from '../engine/echoes.js';
+import { DANGER_SCENE } from '../engine/inventory.js';
+// 3.4.0: words that mean a crime, a hold over someone or a planted detail could come up this reply.
+const CRIME_RX = /\b(?:kill\w*|murder\w*|dead|corpse|body|steal\w*|stole|rob\w*|theft|thief|drugs?|dealer|dealing|bribe\w*|blackmail\w*|kidnap\w*|hostage|poison\w*|arson|smuggl\w*|break(?:s|ing)? in|broke in|police|cops?|detective|evidence|alibi|crime|illegal|fraud|forg\w*|launder\w*|bury|buried|hide the|cover(?:ed)? up|witness\w*|confess\w*)\b/i;
+const STRING_RX = /\b(?:secret\w*|owe[sd]?|debt|blackmail\w*|leverage|favou?r|rescue\w*|saved|caught|weakness|knows? about|found out|promise\w*|threat\w*|tell anyone|hold over|photos?|pictures?|letter|confess\w*)\b/i;
+const SHELF_RX = /\b(?:gun|pistol|knife|key|keys|letter|note|photo\w*|picture|drawer|bottle|pills?|syringe|ring|locket|tape|camera|film|envelope|map|ticket|promise\w*|swore|someday|later|tomorrow)\b/i;
 
 // The note is built in full right before every reply (forGeneration). Taps in the panel only ask for a preview
 // rebuild, and a burst of taps is folded into one, a moment after the last, so the panel stays quick.
@@ -125,7 +130,16 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // off, it can name one the story has clearly begun, offered on Scene as a chip.
         const arc = story?.enabled !== false ? settleArc(ch, history) : null, arcOn = arc && !arc.landed && !arc.fizzled;
         const arcAsk = arcOn ? { running: true } : settings().arcOffers !== false && !story?.arc ? { names: ARCS.filter(a => !(story.arcSkip ?? []).includes(a.id)).map(a => a.label.toLowerCase()) } : null;
-        const weave = bond.on ? weavePrompt({ sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
+        // 3.4.0: which situational hidden-line fields this scene can fill (engine/weave.js, now). Generous on purpose:
+        // a field missing for a reply costs nothing, while one asked for every reply costs tokens every reply.
+        const sceneNow = skillScene(ch, history).scene, seedNow = history.length;
+        const askNow = settings().weaveOnDemand === false ? null : {
+            crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNow),
+            strings: STRING_RX.test(sceneNow) || DANGER_SCENE.test(sceneNow) || seedNow % 4 === 0,
+            clocks: (threads.clocks?.length ?? 0) > 0 || seedNow % 4 === 0,
+            shelf: seedNow % 3 === 0 || DANGER_SCENE.test(sceneNow) || SHELF_RX.test(sceneNow),
+            skills: true, arcOffer: seedNow % 3 === 0 };
+        const weave = bond.on ? weavePrompt({ now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeNow.crimes.length ? `Listed: ${crimeNow.crimes.slice(-6).map(c => `${crimeLabel(c.kind).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
             web: settings().web !== false && getCast(ch).some(p => p.inScene), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
@@ -179,7 +193,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 3.0: swipe memory, only while a swipe is being written.
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);
-        const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, swiped, woven: settings().wovenMoods !== false, player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
+        const cycle = settings().cycle === false ? [] : ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`cycle${k[0].toUpperCase()}${k.slice(1)}`] ?? CYCLE_DEFAULT.includes(k));
+        const result = await budgetPrompt(stateNote, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, player: { state: mine, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
             between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, pronounLine: [whoLine(ch, n, u), pronounLine(ch, bond, n, u)].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;

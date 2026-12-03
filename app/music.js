@@ -479,6 +479,7 @@ const SEX_ACT = new RegExp(SCENE_WORDS.sex[0][1].source + '|\\b(?:on top of (?:h
 // than straddling, writhing or fingers busy with buttons and zips.
 const WET_HOT = /\b(?:wet for (?:him|her|me|you)|so (?:fucking )?wet|slick (?:with|between)|dripping (?:down (?:her|his) (?:thigh|leg)s?|for (?:him|her|me|you))|squelch\w*|lube[ds]?|spit-slick|juices|sopping|obscene(?:ly)? (?:wet|sounds?)|lewd (?:sounds?|noises?)|wet (?:sounds?|noises?)|sloppy (?:kiss\w*|sounds?)|soaked through (?:her|his) (?:panties|underwear|knickers|boxers))\b/i;
 const LOOSE_TOUCH = /\b(?:straddl\w+|writh\w+)|\bfingers? \w+[^.!?]{0,25}\b(?:buttons?|zips?|zipper|clasp|hooks?|laces?|buckle|belt|fly|hem|collar|tie|shirt|blouse|dress|bra|jeans|skirt|sleeves?|socks?|stockings?|coat|jacket)\b/gi;
+const SOLO_LOOSE = /\b(?:touch\w*|grip\w*|fist\w*|palm\w*|handl\w*|reliev\w*|finish\w*|work\w*|get(?:s|ting)?|got|brings?|brought|takes? care of|took care of|tend\w* to|steady\w*|rub\w*|squeez\w*) (?:him|her)self(?! off)\b|\b(?:his|her) own (?:hand|fist|grip|fingers)\b|\b(?:gets?|got|brings?|brought) (?:him|her)self there\b/gi;
 const PUBLIC_BEDS = new Set(['bar', 'barbusy', 'cafe', 'cafeteria', 'diner', 'restaurant', 'crowd', 'campus', 'campusnight', 'lobby', 'messhall', 'schoolhall', 'carnival', 'roadside', 'clubout', 'city', 'darkcity', 'waves', 'meadow', 'train', 'hospital', 'ward', 'chantry']);
 const PUBLIC_PLACES = new Set(CAT_PUBLIC);
 const realSentences = texts => texts.flatMap(t => String(t).split(/(?<=[.!?\u2026"\u201d])\s+|\n+/)).filter(x => x.trim() && !IMAGINED.test(x));
@@ -505,7 +506,9 @@ export function ambienceBeds(snap = mus.latest, m = music()) {
     // palm"), so the story's own wording counts. Heat isn't needed: the two together already say what's happening.
     // 2.0.56: without heat, only the newest message counts, so it stops as soon as the story moves on.
     // 2.0.60: a body word and a motion count only together, in one sentence or the one after it.
-    const soloSents = heatNow ? near2 : realSentences(texts.slice(0, 1)), W = amb.MORE_WORDS;
+    // 3.5.5: without heat, everyday reflexive wording doesn't count ("handles himself well", "worked himself up", "gets
+    // himself there", "touches himself on the chest"): a Sweet dance scene played "him touching himself".
+    const soloSents = heatNow ? near2 : realSentences(texts.slice(0, 1)).map(t => t.replace(SOLO_LOOSE, ' ')), W = amb.MORE_WORDS;
     const pairUp = body => soloSents.some((t, i) => { const two = `${t} ${soloSents[i + 1] ?? ''}`; return body.test(t) ? W.soloMove.test(two) : W.soloMove.test(t) && body.test(soloSents[i + 1] ?? ''); });
     const soloHim = soloSents.some(t => W.solo.test(t)) || pairUp(W.soloHim);
     const soloHer = soloSents.some(t => W.soloher.test(t)) || (pairUp(W.soloHer) && !soloHim);

@@ -29,7 +29,8 @@ const norm = s => String(s ?? '').toLowerCase().replace(/\s*\(.*\)\s*$/, '').rep
 let STORY = null;
 const storyRows = () => STORY ??= MOODS.filter(m => m.kind === 'story' && !isAuthor(m) && !['viewpoint', 'craft', 'era'].includes(m.category))
     .flatMap(m => [norm(m.label), ...(m.words ?? []).map(norm)].filter(k => k.length >= 4).map(k => [k, m])).sort((a, b) => b[0].length - a[0].length);
-const DIAL_STEPS = DIALS.flatMap(d => d.steps.map((s, i) => [norm(s[1]), d, i]).filter(([, , i]) => i !== 1)).sort((a, b) => b[0].length - a[0].length);
+// 3.5.6: the odds and notice dials have everyday step names (Yours, Even, Sharp), so Direct leaves them to the panel.
+const DIAL_STEPS = DIALS.filter(d => !['odds', 'notice'].includes(d.key)).flatMap(d => d.steps.map((s, i) => [norm(s[1]), d, i]).filter(([, , i]) => i !== 1)).sort((a, b) => b[0].length - a[0].length);
 function storyHits(line) {
     const out = [];
     for (const part of String(line ?? '').split(',').map(norm).filter(Boolean).slice(0, 3)) {

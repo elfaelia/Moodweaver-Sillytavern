@@ -48,12 +48,17 @@ const HELD_BACK = 0.8; // what a fact leaves behind: drunk at 80 becomes hungove
 // moods: the person's values. clock: { id: { h, v, at } }: hours it has run, its value when the count started,
 // and the value it was left at (a different value now means you or the story changed it: the count restarts).
 // named: facts the story mentioned this reply. Returns { set: { id: value }, clock, ended: [id] }.
-export function factStep(moods = {}, clock = {}, hours = REPLY_HOURS, named = new Set(), pins = {}, facts = LASTING) {
+// 3.6.0: wounds, illness and marks on the body heal at the story's pace: How much can go wrong sets heal (Safe 1.3
+// down to Anything goes 0.5), the share of each reply's hours they heal by. Passing states (flushed, out of breath)
+// and the body's own cycles run at their usual pace.
+const NOT_HURTS = new Set(['collared', 'stable_not_safe', 'on_period', 'ovulating', 'blood_hunger', 'dirty', 'starving', 'dehydrated', 'up_all_night']);
+export const HURTS = new Set(MOODS.filter(m => m.lasts >= 12 && (m.category === 'body' || m.category === 'bedroom') && !NOT_HURTS.has(m.id)).map(m => m.id));
+export function factStep(moods = {}, clock = {}, hours = REPLY_HOURS, named = new Set(), pins = {}, facts = LASTING, heal = 1) {
     const set = {}, next = {}, ended = [];
     for (const [id, f] of Object.entries(facts)) {
         const v = moods[id] ?? 0; if (!(v > 0) || pins[id] || id in set) continue;
         let c = clock[id]; if (!c || c.at !== v || named.has(id)) c = { h: 0, v, at: v };
-        const h = c.h + Math.max(0, hours), left = h >= f.lasts ? 0 : Math.max(1, Math.round(c.v * (1 - h / f.lasts)));
+        const h = c.h + Math.max(0, hours) * (HURTS.has(id) ? heal : 1), left = h >= f.lasts ? 0 : Math.max(1, Math.round(c.v * (1 - h / f.lasts)));
         if (left !== v) set[id] = left;
         if (left) { next[id] = { h: Math.round(h * 100) / 100, v: c.v, at: left }; continue; }
         ended.push(id);

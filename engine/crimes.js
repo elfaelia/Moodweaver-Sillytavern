@@ -110,7 +110,8 @@ export function coverOf(st) {
 }
 // Heat 0-100 now. now: the newest chat position.
 export const HEAT_LEVELS = [[80, 3, 'red hot'], [55, 2, 'real heat'], [25, 1, 'some risk'], [0, 0, 'quiet']];
-export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0) {
+// 3.5.6: dial: the story's dials (Whose side the odds are on, How much people notice) scale how fast heat builds.
+export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0, dial = 1) {
     const [, , mult, half] = COVERS.find(c => c[0] === coverId) ?? COVERS[0], cover = coverOf(st), seen = {};
     let heat = 0;
     for (const c of [...crimes].sort((a, b) => a.pos - b.pos)) {
@@ -118,7 +119,7 @@ export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0) {
         const k = seen[c.kind] = (seen[c.kind] ?? 0) + 1, w = KIND_BY[c.kind]?.[2] ?? 12;
         const look = LOOKS.find(l => l[0] === c.look)?.[2] ?? 1, ends = ENDS.find(e => e[0] === c.ends)?.[2] ?? 1;
         const age = c.pos < 0 ? half * 2 : Math.max(0, now - c.pos), fade = 0.5 ** (age / half);
-        heat += w * look * ends * Math.min(2.5, 1 + 0.25 * (k - 1)) * cover.factor * mult * fade + (c.state === 'suspected' ? 20 : c.state === 'known' ? 40 : 0) * mult;
+        heat += w * look * ends * Math.min(2.5, 1 + 0.25 * (k - 1)) * cover.factor * mult * fade * dial + (c.state === 'suspected' ? 20 : c.state === 'known' ? 40 : 0) * mult;
     }
     const v = Math.round(Math.min(100, heat));
     return { value: v, level: HEAT_LEVELS.find(([m]) => v >= m)[1], word: HEAT_LEVELS.find(([m]) => v >= m)[2], cool: cover.cool };
@@ -148,7 +149,8 @@ export function crimeLines({ crimes = [], heat, n, u, scene = '', said = null, n
     if (heat.level === 0) out.push(`It's quiet; ${pt(n)} covers it the way ${pt(n)} would if it comes near.`);
     else if (heat.level === 1) out.push(`The risk sits at the back of ${pt(n)}'s mind: ${pt(n)} takes care, keeps the story straight and steers talk away, as well as ${pt(n)}'s skills and nature allow. It stays off the page unless something in the scene brings it near.`);
     else out.push(`The heat is real now: ${pt(n)} is ${heat.cool ? 'colder and more careful' : 'on edge and slipping'}, covers tracks, keeps alibis ready and watches anyone who asks questions. Thoughts of it surface when something brings it near, not every reply.`);
-    const press = pressure === 'more' ? heat.level >= 1 : pressure === 'fit' ? heat.level >= 2 : false;
+    // 3.6.0: 'red' (Follows the story on Easy to fool) waits for red hot.
+    const press = pressure === 'more' ? heat.level >= 1 : pressure === 'fit' ? heat.level >= 2 : pressure === 'red' ? heat.level >= 3 : false;
     if (press) out.push(`When it fits the scene, the outside world can start to press in, in ways that fit the time and place. Nothing ends on its own, and no one stumbles on the truth by chance.`);
     return out;
 }

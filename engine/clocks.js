@@ -53,8 +53,9 @@ const sameClock = (name, c) => { const a = clockKey(name), b = c.key; return a =
 // Where each clock stands after the replies in list ([{ pos, ticks, shape, words, present }] oldest first).
 //   ticks: [{ name, step }] from the hidden line; shape: the shape that reply; words: its text; present: names in it.
 // Returns [{ ...clock, filled, full, fullAt, lands, landed, rate, odds }].
-export function computeClocks(clocks = [], list = [], { pace = 'steady', now = 0 } = {}) {
-    const rate = PACE_RATE[pace] ?? 1, drift = DRIFT[pace] ?? 6;
+// 3.6.0: wild: how much faster clocks fill with How wild the story runs (Restless x1.15, Volatile x1.3, Chaos x1.5).
+export function computeClocks(clocks = [], list = [], { pace = 'steady', now = 0, wild = 1 } = {}) {
+    const rate = (PACE_RATE[pace] ?? 1) * wild, drift = DRIFT[pace] ?? 6;
     return clocks.map(c => {
         let filled = c.extra, fullAt = null, lastTick = -1, ticks = 0, inShape = 0, landed = null;
         const words = new Set(String(c.words ?? '').split(/\s+/).filter(Boolean));

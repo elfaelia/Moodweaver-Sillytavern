@@ -163,17 +163,20 @@ function copeWatch(s) {
 }
 // Stress (1.79): where it stands, how they cope, and a break when one is happening. Read-only, with a "Let it go"
 // that starts the count again from the latest message (engine/stress.js).
-export function stressCard(s, name) {
+export function stressCard(s, name, you = false) {
     if (!s) return '';
     const lit = Math.round(s.value / 10), word = s.breaking ? 'breaking now' : s.after ? 'coming down from a break' : s.word;
     const stars = Array.from({ length: 10 }, (_, i) => `<i class="${i < lit ? 'is-lit' : ''}${i >= 9 ? ' is-edge' : ''}"></i>`).join('');
-    const note = s.breaking ? `This reply ${esc(name)} ${esc(s.breaking)}.` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? `Copes the way they do: ${esc(s.coping)}.` : 'Nothing is sent below \u201cunder strain\u201d.';
+    // 3.6.0: your own card. The story never breaks your character for you: it offers a way, for you to play if you like.
+    const note = you ? (s.breaking || s.level >= 3 ? `${esc(name)} is at breaking point, and the others can see it.${s.breaking ? ` One way ${esc(name)} might break, if you want to play it: ${esc(s.breaking)}.` : ''}` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? 'The others can see it on you and react in their own way; what you do about it is yours to write.' : 'Nothing is sent below \u201cunder strain\u201d.')
+        : s.breaking ? `This reply ${esc(name)} ${esc(s.breaking)}.` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? `Copes the way they do: ${esc(s.coping)}.` : 'Nothing is sent below \u201cunder strain\u201d.';
     return `<section class="mw-board"><div class="mw-board-block mw-stress" data-anchor="stress"><h4>Stress <small>${esc(name)} \u00b7 ${esc(word)}</small></h4>
         <div class="mw-stress-stars" role="img" aria-label="Stress ${s.value} of 100">${stars}</div>
         <p class="mw-fine">${note}</p>
         ${s.weighing?.length ? `<p class="mw-fine">Weighing on ${esc(name)} right now: <b>${esc(s.weighing.join(', '))}</b>.</p>` : ''}
         ${helpedLine(s.helped ?? [], name)}
-        <p class="mw-fine">Builds when they act against what they believe, want or feel about someone (the dynamic included), or when strain, fear, guilt and empty needs pile up, and a little every reply from what weighs on them as things stand (bad feelings held, low needs, debt or a manhunt, their work unless they\u2019re off, a hard dynamic for someone it would get to, and the scene pressing on their Mind); eases with rest, comfort, release and their own ways of coping.${s.rate !== 1 ? ` Their nature makes it build ${s.rate > 1 ? 'faster' : 'slower'}.` : ''} Past what they can hold, they break once, in character.</p>
+        ${you ? `<p class="mw-fine">Builds from the feelings the story reads in what you write, crimes you helped with or know about, and your secrets coming out. Eases a little every reply, and more when you write ${esc(name)} coping in one of the ways below. The story settings move it too.</p>` : ''}
+        <p class="mw-fine"${you ? ' hidden' : ''}>Builds when they act against what they believe, want or feel about someone (the dynamic included), or when strain, fear, guilt and empty needs pile up, and a little every reply from what weighs on them as things stand (bad feelings held, low needs, debt or a manhunt, their work unless they\u2019re off, a hard dynamic for someone it would get to, and the scene pressing on their Mind); eases with rest, comfort, release and their own ways of coping.${s.rate !== 1 ? ` Their nature makes it build ${s.rate > 1 ? 'faster' : 'slower'}.` : ''} Past what they can hold, they break once, in character.</p>
         <details class="mw-copes"><summary>How ${esc(name)} copes: <b>${esc(s.copes?.ids.length ? s.copes.ids.map(copeName).join(', ') : 'not chosen')}</b><small>${s.copes?.auto ? 'from who they are \u00b7 tap to open and choose' : 'tap to open and change \u00b7 up to six'}</small></summary>${[['h', 'Healthy', 'eases it steadily, a little less if it\u2019s the same thing reply after reply'], ['m', 'Middling', 'eases it well when fresh, less the same way again; switch it up to refresh'], ['u', 'Unhealthy', 'eases it most at first, takes more over time, and the cost shows']].map(([k, title, note]) =>
             `<h5 class="mw-cope-head mw-cope-${k}">${title} <small>${note}</small></h5><div class="mw-card-chips">${COPES.filter(c => c.kind === k).map(c =>
             `<button type="button" class="mw-card-chip${s.copes?.ids.includes(c.id) ? ' is-on' : ''}" data-cope="${c.id}" aria-pressed="${s.copes?.ids.includes(c.id) ?? false}">${esc(c.label)}</button>`).join('')}</div>`).join('')}

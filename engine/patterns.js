@@ -42,6 +42,10 @@ const count = (map, key, example, reply) => { const e = map.get(key) ?? { n: 0, 
 // A beat: subject, then a plain verb or a negation, and done (\u201cHe doesn't wait.\u201d, \u201cShe doesn't answer.\u201d, \u201cHe stops.\u201d).
 const BEAT_RE = /^(?:he|she|they|it|i|[A-Z][a-z]+)\s+(?:(?:does ?n[o']t|did ?n[o']t|do ?n[o']t|won'?t|can'?t|is ?n[o']t|was ?n[o']t|never|barely|just|only)\s+)?[a-z]+(?:\s+[a-z]+){0,2}[.!]$/;
 const tidy = s => s.replace(/\s+/g, ' ').trim();
+const BODY = '(?:hip|hips|knee|knees|back|spine|shoulder|shoulders|neck|stomach|gut|head|skull|heart|lungs|ribs|joints?|bones|body|legs?|feet|ankle|wrist|hands?|bladder|liver|kidneys?|thigh)';
+const TALKING_BODY = new RegExp(`\\b(?:my|his|her|their|the)\\s+(?:left |right |bad |old |good |stiff )?${BODY}\\s+(?:votes?|voted|protests?|protested|complains?|complained|objects?|objected|argues?|argued|disagrees?|grumbles?|grumbled|registers? (?:a|its)|files? (?:a|its)|has (?:an |its )?opinions?|has (?:something|a few things|plenty) to say|reminds? (?:me|him|her|them)|informs? (?:me|him|her|them)|lets? (?:me|him|her|them) know|tells? (?:me|him|her|them)|weighs? in|has (?:other|its own) ideas|disapproves?|is not (?:happy|pleased|impressed)|isn'?t (?:happy|pleased|impressed)|is having none of it|sends? (?:up )?(?:a|its) (?:complaint|protest|memo|message|report|warning)|issues? (?:a|its))`, 'gi');
+const BODY_RE = new RegExp(`\\b${BODY}\\b`, 'gi');
+const PAIN = /\b(?:ache\w*|aching|twinge\w*|throb\w*|pull(?:s|ed)? (?:at|in|from)|a (?:hot |sharp |dull )?pull|grind\w*|complain\w*|protest\w*|stiff\w*|creak\w*|pain\w*|sore\w*|hurts?|hurting|cramp\w*|twist\w* wrong)\b/i;
 
 // The "not X, it's Y" family (2.0.66), every shape of it: defining something by first saying what it isn't. The
 // player can't stand it, so with "No \u201cnot X, but Y\u201d" on, a single one in the last replies is quoted back.
@@ -138,6 +142,17 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     const firsts = replies.map(t => words(sentences(t)[0] ?? '').slice(0, 3).join(' ')).filter(Boolean);
     const sameStart = firsts.find((f, i) => firsts.filter(x => x === f).length >= 3 && firsts.indexOf(f) === i);
     if (sameStart) out.push({ label: `starting replies the same way (\u201c${sameStart} \u2026\u201d)`, examples: [], n: 5 });
+    // 4b. (3.5.2) Body parts that talk (a hip that votes against it, a knee that lets him know what it thinks), and the
+    // same ache in the same body part coming back reply after reply. One talking body part across two replies is enough.
+    const talk = new Map();
+    replies.forEach((t, r) => { for (const m of t.matchAll(TALKING_BODY)) count(talk, 'x', tidy(m[0]), r); });
+    const tb = talk.get('x');
+    if (tb && tb.n >= 2 && tb.replies.size >= 2) out.push({ label: 'body parts that act like people (a hip that votes or complains, a knee that lets someone know what it thinks); a body part just hurts, stiffens or gives', examples: tb.ex.slice(0, 3), n: 6 });
+    const aches = new Map();
+    replies.forEach((t, r) => { for (const x of sentences(t.replace(/"[^"]*"/g, ' '))) { if (!PAIN.test(x)) continue;
+        for (const part of new Set((x.match(BODY_RE) ?? []).map(w => w.toLowerCase().replace(/s$/, '')))) if (!['joint', 'joints', 'body', 'head', 'hand', 'feet', 'leg'].includes(part) && (part !== 'back' || /\b(?:my|his|her|their|lower) back\b/i.test(x))) count(aches, part, tidy(x).slice(0, 120), r); } });
+    const ache = [...aches.entries()].filter(([k, e]) => k && e.replies.size >= 3).sort((x, y) => y[1].replies.size - x[1].replies.size)[0];
+    if (ache) out.push({ label: `the same ${ache[0]} ache coming back in reply after reply; leave it out of this reply unless it changes or stops someone doing something`, examples: ache[1].ex.slice(0, 2), n: 6 });
     // 5. Word chunks (4 words) that keep coming back across replies.
     const grams = new Map();
     replies.forEach((t, r) => {

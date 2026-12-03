@@ -146,7 +146,7 @@ const COPE_ROWS = [
 export const COPE_KIND = { h: 'healthy', m: 'middling', u: 'unhealthy' };
 export const COPES = COPE_ROWS.flatMap(([id, label, kind, how, traits, alts = {}]) => [{ id, label, kind, how, traits, base: id },
     ...Object.entries(alts).map(([k, h]) => ({ id: `${id}:${k}`, label, kind: k, how: h, traits: [], base: id, alt: true }))]);
-const COPE_BY = Object.fromEntries(COPES.map(c => [c.id, c]));
+export const COPE_BY = Object.fromEntries(COPES.map(c => [c.id, c]));
 // A way's name with which version it is, when it isn't the usual one ("Photography (unhealthy)").
 export const copeName = id => { const c = COPE_BY[id]; return c ? `${c.label}${c.alt ? ` (${COPE_KIND[c.kind]})` : ''}` : ''; };
 // Up to six picked (2.0.6). All of them go as short names on the hidden line every reply; the full "how" goes only
@@ -254,6 +254,8 @@ function breakOf(st, families, seed) {
 const CRUEL_WAYS = new Set(['cruelty', 'fight', 'lashing', 'revenge', 'stealing', 'reckless']);
 export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
     const rate = stressRate(st), families = {}, easy = easyFor(st), slip = opts.slip !== false, escalate = opts.escalate !== false, recover = opts.recover !== false;
+    // 3.5.6: the story's dials: How much can go wrong builds it faster, How feelings come out lets it out slower.
+    const build = Number(opts.build) || 1, letOut = Number(opts.rest) || 1;
     let v = 0, lastBreak = null, cooldown = 0, streak = 0, lastWay = null, seen = new Set(), lastU = null;
     const trail = [], helped = [], ways = {}, recent = [];
     const way = base => ways[base] ??= { slide: 0, slipped: false, tol: 0, last: -99, rec: 0, up: false };
@@ -309,7 +311,7 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         const up = (Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0) + (Number(e.standing) || 0), down = Math.min(4, ease) + Math.max(0, -line) + (e.release ? 8 : 0) + cope + REST;
         // What coping did this reply, for Mind's quiet "helping" line (2.0.25).
         if (e.coped && used) helped.push({ id: used.id, label: used.label, kind, eased: Math.round(cope), streak, at: t });
-        v = clamp(v + up * rate - down, 0, 100);
+        v = clamp(v + up * rate * build - down * letOut, 0, 100);
         cooldown = Math.max(0, cooldown - 1);
         const edge = crit >= 2 ? 75 : 90;
         if (v >= edge && !cooldown) { lastBreak = { at: t, how: breakOf(st, families, e.pos) }; cooldown = BREAK_REST; }
@@ -328,6 +330,14 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         helped: helped.filter(h => end - h.at < 8).map(h => ({ ...h, ago: end - h.at })).reverse().slice(0, 4) };
 }
 
+// 3.6.0: the lines for the player's character. Nothing below under strain. The others see it and react in their own way;
+// what the player's character says and does about it stays the player's.
+export function youStressLines(s, u) {
+    if (!s || !(s.level >= 1 || s.breaking || s.after)) return [];
+    if (s.breaking || s.level >= 3) return [`${pt(u)} is at breaking point, and anyone who knows ${pt(u)} can see it: it colours how each of them treats ${pt(u)} this reply, in their own way. What ${pt(u)} does with it is the player\u2019s to write.`];
+    if (s.after) return [`${pt(u)} is drained and raw after reaching breaking point, and it shows. The player writes how ${pt(u)} carries it.`];
+    return [`${pt(u)} is ${s.word}, and it shows on ${pt(u)} enough for the others to notice, each in their own way. The player writes what ${pt(u)} says and does about it.`];
+}
 // The lines Claude reads: a break this reply, coming down from one, or the stress level and how they cope.
 export function stressLines(s, n) {
     if (!s) return [];

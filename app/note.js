@@ -4,8 +4,8 @@ import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
 import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
-import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userRelation, weaveOf, writes } from './replies.js';
-import { copeLabels, easyFor, stressLines } from '../engine/stress.js';
+import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
+import { copeLabels, easyFor, stressLines, youStressLines } from '../engine/stress.js';
 import { opinionLines } from '../engine/opinions.js';
 import { secretLines } from '../engine/secrets.js';
 import { crimeLabel, crimeLines } from '../engine/crimes.js';
@@ -32,8 +32,8 @@ import { renderPreview, renderStatus } from '../panel/render.js';
 import { TIC_RES, findContrasts, findPatterns } from '../engine/patterns.js';
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine/skills.js';
-import { abilityLines, checkLines, sideLit } from '../engine/checks.js';
-import { stepOf } from '../engine/dials.js';
+import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks.js';
+import { dialEffects } from '../engine/dials.js';
 import { stripWeave, weavePrompt } from '../engine/weave.js';
 import { computeSides, sideWords, undertows } from '../engine/sides.js';
 import { rejectedTakes, swipeLine } from '../engine/swipes.js';
@@ -159,13 +159,15 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, skillScene0.scene, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
-        const dice = settings().diceOn !== false ? checkLines(skillFolk, (history.length * 7919 + (run.diceSalt ?? 0)) | 0, { player: shortName(playerName()), edge: story?.enabled ? stepOf(story, 'danger') : 1 }) : { by: {}, rolls: [] };
+        // 3.5.5/3.5.6: the story's dials set how hard checks are and whose side the odds are on (engine/dials.js).
+        const fx = dialEffects(story), hard = { ...fx, player: shortName(playerName()), char: n };
+        const dice = settings().diceOn !== false ? checkLines(checkLevels(skillFolk), (history.length * 7919 + (run.diceSalt ?? 0)) | 0, hard) : { by: {}, rolls: [] };
         // 3.5.2: physical and mental checks for what nobody has a skill for, from traits and state (Settings \u203a What is sent).
         if (settings().diceOn !== false && settings().abilityChecks !== false) {
             const chatNow = (history ?? []).filter(m => m && !m.is_system), mineSaid = stripWeave([...chatNow].reverse().find(m => m.is_user)?.mes ?? ''), replyNow = stripWeave([...chatNow].reverse().find(m => !m.is_user)?.mes ?? '');
             const sts = skillPeople(ch, state, mine), you = shortName(playerName());
             const ab = abilityLines(skillFolk.map((f, i) => ({ ...f, likes: `${sts[i]?.st?.interests ?? ''} ${sts[i]?.st?.hobbies ?? ''}`,
-                scene: f.name === you ? mineSaid : f.name === n ? replyNow : replyNow.split(/(?<=[.!?\n])\s+/).filter(x => x.includes(f.name)).join(' ') })), (history.length * 7919 + (run.diceSalt ?? 0) + 3301) | 0);
+                scene: f.name === you ? mineSaid : f.name === n ? replyNow : replyNow.split(/(?<=[.!?\n])\s+/).filter(x => x.includes(f.name)).join(' ') })), (history.length * 7919 + (run.diceSalt ?? 0) + 3301) | 0, hard);
             for (const [who, lines] of Object.entries(ab.by)) (dice.by[who] ??= []).push(...lines); dice.rolls.push(...ab.rolls); }
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
@@ -204,9 +206,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const echoes = [snapAt, heldAt, ...(settings().aftermath !== false ? aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n) : []),
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
-            ...stressLines(stressNow(ch, history), n), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
+            ...stressLines(stressNow(ch, history), n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
             ...(sec ? secretLines({ ...sec, n, u, scene: skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
-            ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure, st: state }) : [])].filter(Boolean);
+            ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : [])].filter(Boolean);
         // 3.0: swipe memory, only while a swipe is being written.
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);

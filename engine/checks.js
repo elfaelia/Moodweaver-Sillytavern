@@ -57,7 +57,9 @@ export function sideLit(people = []) {
     return people;
 }
 const DC = 12;
-const tier = (roll, total, dc) => roll === 1 ? 'botch' : roll === 20 ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? 'pass' : total <= dc - 8 ? 'bad' : 'fail';
+// The bar a plain check has to beat (12) moves with the story's dials (3.5.5, engine/dials.js dialEffects), and a
+// Volatile or Chaos story swings wider: a 1 or 2 goes badly wrong and a 19 or 20 goes brilliantly.
+const tier = (roll, total, dc, swing = 0) => roll <= 1 + swing ? 'botch' : roll >= 20 - swing ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? 'pass' : total <= dc - 8 ? 'bad' : 'fail';
 // Each tier has a few ways to say it, picked by the roll, so the same outcome isn't worded the same way every reply.
 // They say how well it goes, never exactly how: that is left to the writing.
 const PLAIN = {
@@ -96,8 +98,14 @@ const contestOf = id => CONTESTS.find(c => c.oa && c.att.includes(id)) ?? CONTES
 const best = (all, ids) => all.filter(x => ids.includes(x.id)).sort((a, b) => b.level - a.level)[0];
 // people: [{ name, all: skillsOf(), lit: litSkills(), moods }]; two people at most are compared (the first two).
 // Returns { by, rolls }: sentences for each doer's paragraph, rolls for the panel.
-export function checkLines(people = [], seed = 0, { max = 3, player = '', edge = 1 } = {}) {
-    const rolls = [], used = new Set();
+// 3.5.6: odds (engine/dials.js dialEffects): tilt is the character's edge over the player's in a contest between the two
+// of them, tiltDc moves each one's own bar (easier for the character, harder for the player); sharp makes lies, sneaking
+// and persuading harder to pull off on anyone.
+const SHARP_WHAT = new Set(['deceiving', 'sneaking past', 'persuading']);
+export const dcFor = (name, { dc = DC, tiltDc = 0, player = '', char = '' } = {}) => dc + (name && name === player ? tiltDc : name && name === char ? -tiltDc : 0);
+export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0 } = {}) {
+    const rolls = [], used = new Set(), bar = name => dcFor(name, { dc, tiltDc, player, char });
+    const lean = (a, d) => (a === char && d === player ? tilt : a === player && d === char ? -tilt : 0);
     const [p, q] = people;
     const pairs = q ? [[p, q], [q, p]] : [];
     for (const c of CONTESTS) for (const [a, d] of pairs) {
@@ -108,7 +116,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', edge =
         const dk = best(d.all ?? [], c.def) ?? { id: c.def[0], prompt: c.def[0].replace(/_/g, ' '), level: 0 };
         if (!(sk.level || dk.level)) continue;
         const ra = roll(seed, `${a.name}:${sk.id}`, sk.level), rd = roll(seed, `${d.name}:${dk.id}`, dk.level);
-        const ta = ra + sk.level, td = rd + dk.level, win = ra === 20 || (ra !== 1 && ta > td);
+        const ta = ra + sk.level + lean(a.name, d.name), td = rd + dk.level + (SHARP_WHAT.has(c.what) ? sharp : 0), win = ra === 20 || (ra !== 1 && ta > td);
         used.add(`${a.name}:${sk.id}`);
         rolls.push({ kind: 'contest', a: a.name, d: d.name, skill: sk.prompt ?? sk.id, level: sk.level, roll: ra, total: ta, dskill: dk.prompt ?? dk.id, dlevel: dk.level, droll: rd, dtotal: td, win, what: c.what,
             hide: win && d.name === player && c.what === 'deceiving',
@@ -122,12 +130,12 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', edge =
             rolls.push({ kind: 'open', a: person.name, skill: sk.prompt, level: sk.level, roll: o.roll, total: o.total, olevel: o.olevel, oroll: o.oroll, win: o.win, text: o.text });
             continue;
         }
-        const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, DC);
+        const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing);
         rolls.push({ kind: 'check', a: person.name, skill: sk.prompt, level: sk.level, roll: r, total, tier: t,
             text: `If ${person.name} tries ${sk.prompt}, it ${PLAIN[t][r % PLAIN[t].length]}.` });
     }
     // Contests first (they're the ones between the two of you), then the plain checks, worst and best rolls first.
-    const order = rolls.sort((x, y) => (x.kind === 'contest' ? 0 : 1) - (y.kind === 'contest' ? 0 : 1) || Math.abs(y.total - DC) - Math.abs(x.total - DC)).slice(0, max);
+    const order = rolls.sort((x, y) => (x.kind === 'contest' ? 0 : 1) - (y.kind === 'contest' ? 0 : 1) || Math.abs(y.total - bar(y.a)) - Math.abs(x.total - bar(x.a))).slice(0, max);
     if (!order.length) return { by: {}, rolls: [] };
     // 2.0 brief: no numbers in the note (they stay on the panel), each result in the doer's own paragraph.
     const by = {};
@@ -181,24 +189,56 @@ const ABILITY_WORDS = {
 const stems = text => String(text ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4).map(w => w.slice(0, 5));
 // people: [{ name, moods, lit, scene, likes }]: scene is what's on screen for that person, likes their hobbies and
 // interests. Returns { by, rolls }.
-export function abilityLines(people = [], seed = 0) {
+export function abilityLines(people = [], seed = 0, { dc = DC, swing = 0, tiltDc = 0, player = '', char = '' } = {}) {
     const by = {}, rolls = [];
     for (const person of people.slice(0, 3)) for (const [kind, a] of Object.entries(ABILITY)) {
         const text = String(person.scene ?? ''), hit = text.match(a.words); if (!hit) continue;
         // A skill already rolling for this person covers it (Dancing for a dance, Fitness for a climb).
+        // 3.5.4: a lit skill that covers it rolls instead (its check now carries the same traits), so no second roll.
         if ((person.lit ?? []).some(sk => a.covered.includes(sk.id))) continue;
         const sentence = text.split(/(?<=[.!?\n])\s+/).find(x => a.words.test(x)) ?? '';
         const mods = { ...a.mods, ...Object.assign({}, ...a.only.filter(([rx]) => rx.test(sentence)).map(([, m]) => m)) };
         const parts = Object.entries(mods).map(([id, m]) => [id.replace(/^sim_/, '').replace(/_/g, ' '), m * weightOf(person.moods?.[id] ?? 0)]).filter(([, m]) => m);
+        const lendIds = { physical: { dexterity: 0.5, fitness: 0.3, strength: 0.2, yoga: 0.3, martial_arts: 0.2 }, mental: { intelligence: 0.5, mathematics: 0.3, research: 0.2 }, social: { charm: 0.4, charisma: 0.4, wit: 0.2, etiquette: 0.2 } }[kind];
+        for (const [id, w] of Object.entries(lendIds)) { const lv = (person.all ?? []).find(x => x.id === id)?.level ?? 0; if (lv) parts.push([`${id.replace(/_/g, ' ')} ${lv > 0 ? '+' : ''}${lv}`, w * lv]); }
+        // A musician keeps time in a dance even with no dance skill.
+        if (kind === 'physical' && /danc|waltz|tango|foxtrot/i.test(sentence) && /\b(drum\w*|piano|guitar|bass|band|music\w*|dj\w*|violin|sing\w*)\b/i.test(person.likes ?? '')) parts.push(['a musician\u2019s sense of rhythm', 1]);
         const near = new Set(stems(sentence)), like = stems(person.likes).find(w => near.has(w));
         if (like) parts.push(['their hobbies and interests', 2]);
         const mod = Math.max(-8, Math.min(8, Math.round(parts.reduce((t, [, m]) => t + m, 0))));
         if (!mod) continue;
-        const r = roll(seed, `${person.name}:ability:${kind}`, mod), total = r + mod, t = tier(r, total, DC);
+        const r = roll(seed, `${person.name}:ability:${kind}`, mod), total = r + mod, t = tier(r, total, dcFor(person.name, { dc, tiltDc, player, char }), swing);
         const why = parts.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map(([w]) => w).join(', ');
         const line = `If ${person.name} ${a.label} this reply (${hit[0].toLowerCase()}, say), with no skill for it and ${why} in play, it ${ABILITY_WORDS[t][r % 2]}.`;
         rolls.push({ kind: 'ability', a: person.name, skill: `${kind} (${why})`, level: mod, roll: r, total, tier: t, text: line });
         (by[person.name] ??= []).push(line);
     }
     return { by, rolls };
+}
+
+// 3.5.4: a skill check counts more than the one skill. Related skills lend a part of their level (Dexterity and Fitness
+// to a dance, Drums to keeping time in one), and the same traits, feelings and body state as the ability checks pull
+// it up or down (clumsy and tipsy make even a good dancer less sure). The level a check rolls with changes; the skill
+// on the sheet doesn't. people: [{ lit, all, moods }] \u2192 a copy with each lit skill's check level adjusted.
+const RELATED = {
+    dancing: { dexterity: 0.4, fitness: 0.3, yoga: 0.3, striptease: 0.3, drums: 0.3, piano: 0.15, guitar: 0.15, bass: 0.15, music_knowledge: 0.2, djing: 0.15 },
+    climbing: { strength: 0.4, fitness: 0.4, parkour: 0.4, endurance: 0.2 }, parkour: { fitness: 0.4, climbing: 0.3, dexterity: 0.3 },
+    swimming: { fitness: 0.4, endurance: 0.3 }, fitness: { endurance: 0.3, strength: 0.2 }, strength: { fitness: 0.3 },
+    sleight_of_hand: { dexterity: 0.5, magic_tricks: 0.4 }, pickpocketing: { dexterity: 0.4, sleight_of_hand: 0.4, stealth: 0.2 }, lockpicking: { dexterity: 0.4, mechanics: 0.2 },
+    boxing: { fitness: 0.3, strength: 0.3, martial_arts: 0.3 }, martial_arts: { fitness: 0.3, dexterity: 0.2, boxing: 0.3 }, self_defence: { martial_arts: 0.4, boxing: 0.4, fitness: 0.2 },
+    knife_fighting: { dexterity: 0.3, violence: 0.3 }, marksmanship: { dexterity: 0.2, gunsmithing: 0.3 }, cooking: { baking: 0.3 }, baking: { cooking: 0.3 },
+    bartending: { dexterity: 0.2, charm: 0.2 }, striptease: { dancing: 0.4, seduction: 0.3 }, seduction: { charm: 0.3, charisma: 0.3, dancing: 0.1 },
+    charm: { charisma: 0.3, wit: 0.2 }, small_talk: { charm: 0.3, wit: 0.2 }, public_speaking: { charisma: 0.4, showmanship: 0.3 },
+    mathematics: { intelligence: 0.4, bookkeeping: 0.3 }, research: { intelligence: 0.3, literacy: 0.3 }, card_games: { mathematics: 0.3, gambling: 0.3, reading_people: 0.2 },
+    drums: { dexterity: 0.2 }, piano: { dexterity: 0.3, music_knowledge: 0.2 }, guitar: { dexterity: 0.3, music_knowledge: 0.2 },
+};
+const kindOfSkill = id => Object.entries(ABILITY).find(([, a]) => a.covered.includes(id))?.[0] ?? '';
+export function checkLevels(people = []) {
+    return people.map(p => ({ ...p, lit: (p.lit ?? []).map(sk => {
+        const rel = RELATED[sk.id] ?? {}, kind = kindOfSkill(sk.id);
+        const lend = Object.entries(rel).reduce((t, [id, w]) => t + w * ((p.all ?? []).find(x => x.id === id)?.level ?? 0), 0);
+        const mods = kind ? Object.entries(ABILITY[kind].mods).reduce((t, [id, m]) => t + m * weightOf(p.moods?.[id] ?? 0), 0) : 0;
+        const level = Math.max(-10, Math.min(10, Math.round(sk.level + Math.max(-4, Math.min(4, lend)) + Math.max(-5, Math.min(5, mods * 0.6)))));
+        return level === sk.level ? sk : { ...sk, level, base: sk.level };
+    }) }));
 }

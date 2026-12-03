@@ -769,6 +769,9 @@ function composePrompt(state, name, extras = {}) {
     // Opus 5.5 to narrate the character choosing not to speak (mouth opens, shuts again; doesn't think about it now)
     // in reply after reply. Holding something back should simply leave it out.
     if (firm.length || light.length) out.push('', `When ${n} has something to say, ${n} says it, in ${n}'s own way. Anything ${n} keeps back simply stays out of the reply: the narration goes straight to what ${n} does say and do, without showing ${n} deciding not to speak, starting to speak and stopping, or putting a thought off for later.`);
+    // 3.5.5: Opus planned to hand her a small win ("so she gets one thing he misses") after Mark outdid her.
+    // 3.5.6: on Whose side the odds are on \u203a Yours, that dial's own line says how it leans instead.
+    if ((firm.length || light.length) && !(storyState?.enabled && stepOf(storyState, 'odds') === 0)) out.push(`When someone is better at something, that gap stands: ${u} gets the moments ${u}\u2019s own choices, nature and luck bring, and the story never adds one to even things out.`);
     if (firm.length || breaker.length) out.push('', `Check each sentence against ${firm.length ? 'these rules' : ''}${firm.length && breaker.length ? ' and ' : ''}${breaker.length ? 'the habits below' : ''} and rewrite any that slips.`);
     // The pattern breaker goes last of the writing notes (1.97), next to the reply, like a ban in an author's note.
     if (breaker.length) out.push('', ...breaker);

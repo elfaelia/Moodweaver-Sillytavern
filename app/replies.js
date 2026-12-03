@@ -34,11 +34,12 @@ import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
-import { computeStress, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
+import { COPE_BY, computeStress, copesOf, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
 import { matchSecret, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
+import { dialEffects } from '../engine/dials.js';
 import { CRIME_KINDS, cleanCrimeSet, crimeHeat, crimeList, crimeView, parseCrime } from '../engine/crimes.js';
 
 // ---- Needs board: read from the latest info board in the chat, plus the player's edits ----
@@ -103,14 +104,35 @@ export function stressNow(ch, chat = liveChat()) {
     // 2.0.65: crimes weigh on them, by who they are (engine/stress.js crimeStrain), and so does real heat.
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
     const crimeAt = i => crimes.filter(c => c.pos === i && c.by !== 'you').reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy, crimeView(st, c)), 0);
-    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i).level : 0;
+    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch)).heat).level : 0;
     const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
         entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
             needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + 6 } : {}) }); });
-    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false });
+    const fx = dialEffects(getStoryState(ch));
+    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest });
     const last = (ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).at(-1);
     return { ...out, weighing: last?.sw ?? [] };
+}
+// 3.6.0: your character's stress, on the same scale as the character's. It builds from the feelings the hidden line
+// reads in what you write (seems), crimes you helped with or know about, and your secrets coming out, and eases
+// when you write your character coping in one of the ways picked on your Stress card. The same story dials move it.
+// The note never makes your character break: it tells the others what they can see, and the choice stays yours.
+export function userStressNow(ch, chat = liveChat()) {
+    const st = getUserState(); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false || settings().youStress === false) return null;
+    const mine = writes(ch), entries = [], easy = easyFor(st), secret = secretSteps(ch, chat).filter(x => x.who === 'u').map(x => ({ ...x, who: 'n' }));
+    const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
+    const crimeAt = i => (cr?.crimes ?? []).filter(c => c.pos === i && ['helped', 'knows'].includes(c.her)).reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy) * (c.her === 'helped' ? 1 : 0.5), 0);
+    const ids = copesOf(st).ids.map(id => COPE_BY[id]).filter(Boolean);
+    const copedIn = text => { const t = String(text ?? '').toLowerCase(); return ids.find(c => t.includes(c.label.toLowerCase()) || t.includes(c.base.replace(/_/g, ' ')))?.label ?? ''; };
+    let said = '';
+    (chat ?? []).forEach((m, i) => { if (m?.is_system) return; if (m?.is_user) { said = stripWeave(m.mes ?? ''); return; }
+        if (!mine(m)) return; const w = weaveOf(m); if (!w) return;
+        entries.push({ pos: i, coped: copedIn(said), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i),
+            rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) });
+        said = ''; });
+    const fx = dialEffects(getStoryState(ch));
+    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest });
 }
 // Secrets and leverage (1.79, engine/secrets.js): each secret's state, from the story's steps in the chat and
 // your taps. Steps are read back from the chat, so a swipe takes them with it.
@@ -132,7 +154,7 @@ function crimesLogged(ch, chat) {
 export function crimesNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || settings().crimes === false) return null;
     const crimes = crimeList(crimesLogged(ch, chat), st.crimes, cleanCrimeSet(st.crimeSet)), now = Math.max(0, (chat?.length ?? 1) - 1);
-    return { crimes, now, cover: st.crimeCover ?? 'none', heat: crimeHeat(crimes, st, st.crimeCover ?? 'none', now) };
+    return { crimes, now, cover: st.crimeCover ?? 'none', heat: crimeHeat(crimes, st, st.crimeCover ?? 'none', now, dialEffects(getStoryState(ch)).heat) };
 }
 export function secretsNow(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return null;
@@ -639,9 +661,9 @@ function forget(writer, id) {
 // Facts running their course for one person over one reply, and (feel: true) the feelings they bring
 // (engine/moodpace.js). Changes st in place. Returns { m: { id: [before, after] }, fx: { id: why }, fc: the
 // clock before }, for the reply's record, so a swipe or Undo puts it all back.
-function runFacts(st, hours, named, feel = false, hold = null) {
+function runFacts(st, hours, named, feel = false, hold = null, heal = 1) {
     const fc = structuredClone(st.factClock ?? {}), before = { ...st.moods }, fx = {};
-    const step = factStep(st.moods, st.factClock ?? {}, hours, named, st.pins ?? {});
+    const step = factStep(st.moods, st.factClock ?? {}, hours, named, st.pins ?? {}, undefined, heal);
     st.factClock = step.clock;
     const after = new Map(step.ended.map(id => [FACTS[id].then, FACTS[id].label]));
     for (const [id, v] of Object.entries(step.set)) { if (hold?.m?.has(id)) continue; st.moods[id] = v; fx[id] = after.has(id) ? `after ${after.get(id).toLowerCase()}` : v ? 'wearing off' : 'wore off'; }
@@ -798,7 +820,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         for (const id of told) factsNamed.add(id);
         if (st.moodAuto !== false) for (const id of ended) if ((st.moods[id] ?? 0) > 0 && !st.pins?.[id] && (st.fromStory ?? []).includes(id)) { rec.m[id] = [rec.m[id]?.[0] ?? st.moods[id], 0]; st.moods[id] = 0; fx[id] = 'the story took it off'; st.fromStory = st.fromStory.filter(x => x !== id); }
         if (st.moodAuto !== false) { const was = structuredClone(st.fromStory ?? []); mergeMoved(rec, fromStory(st, new Set([...told, ...factsIn(board?.physical, hot), ...(board?.location ? placesIn(board.location, board.time) : (st.fromStory ?? []).filter(id => BY_ID[id]?.category === 'setting'))]), fx, { hold, full: board?.physical || board?.location ? 'loose' : false })); if (JSON.stringify(was) !== JSON.stringify(st.fromStory)) rec.sf = was; }
-        const r = runFacts(st, hours, factsNamed, feel, hold); mergeMoved(rec, r.m); rec.fc = r.fc;
+        const r = runFacts(st, hours, factsNamed, feel, hold, dialEffects(getStoryState(writer)).heal); mergeMoved(rec, r.m); rec.fc = r.fc;
         Object.assign(fx, r.fx); if (Object.keys(fx).length) rec.fx = { ...(rec.fx ?? {}), ...fx };
     };
     if (w) {
@@ -910,7 +932,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         const ufx = {}, sf = structuredClone(me.fromStory ?? []), fc = structuredClone(me.factClock ?? {});
         const skipped = fadeOf(me); for (const id of Object.keys(skipped)) ufx[id] = skipWords(skipH);
         const um = { ...skipped, ...(w?.you ? fromStory(me, listed, ufx, { full: true }) : {}), ...(w?.seems ? fromStory(me, seems, ufx, { kind: 'mood', full: true }) : {}) };
-        const r = runFacts(me, hours, new Set([...listed, ...factsIn(board?.physical, meHot)]));
+        const r = runFacts(me, hours, new Set([...listed, ...factsIn(board?.physical, meHot)]), false, null, dialEffects(getStoryState(writer)).heal);
         for (const [id, [a]] of Object.entries(skipped)) if (um[id]) um[id][0] = a;
         for (const [id, [a, z]] of Object.entries(r.m)) um[id] = [um[id]?.[0] ?? a, z];
         for (const [id, [a, z]] of Object.entries(trimFeelings(me))) um[id] = [um[id]?.[0] ?? a, z];
@@ -942,7 +964,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
             if (fact?.off) { if ((ps.moods[fact.id] ?? 0) > 0 && !ps.pins?.[fact.id] && (ps.fromStory ?? []).includes(fact.id)) { r.m[fact.id] = [ps.moods[fact.id], 0]; ps.moods[fact.id] = 0; ps.fromStory = ps.fromStory.filter(id => id !== fact.id); } }
             else if (fact) { named.add(fact.id); for (const [id, [a, z]] of Object.entries(fromStory(ps, new Set([fact.id]), fx))) r.m[id] = [r.m[id]?.[0] ?? a, z]; }
             // Facts with a course (drunk, bleeding) wear off for them too, and feelings the story gave them fade.
-            for (const [id, [a, z]] of Object.entries(runFacts(ps, hours, named).m)) r.m[id] = [r.m[id]?.[0] ?? a, z];
+            for (const [id, [a, z]] of Object.entries(runFacts(ps, hours, named, false, null, dialEffects(getStoryState(writer)).heal).m)) r.m[id] = [r.m[id]?.[0] ?? a, z];
             const values = Object.fromEntries((ps.fromStory ?? []).filter(id => BY_ID[id]?.kind !== 'state' && (ps.moods[id] ?? 0) > 0 && !ps.pins?.[id]).map(id => [id, ps.moods[id]]));
             const { faded, quiet } = fadeStep(values, named, ps.moodQuiet ?? {}, pace);
             ps.moodQuiet = quiet;

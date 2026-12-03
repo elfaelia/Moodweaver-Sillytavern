@@ -47,6 +47,20 @@ export const DIALS = [TURNS,
         ['\u263e', 'Grim', 'Wins cost, and no hope the story hasn\u2019t earned.', () => 'Every win costs something, and nobody gets comfort or hope the scene hasn\u2019t earned.'],
         ['\u2620\ufe0e', 'Ruin', 'It heads for defeat or ruin, with no last-minute rescue.', () => 'It\u2019s heading for defeat, corruption or ruin, and nothing rescues it at the last moment. No comfort the scene hasn\u2019t earned.'],
     ] },
+    // 3.5.6: whose side the odds are on when the two of them are set against each other (she plays against villains).
+    { key: 'odds', title: 'Whose side the odds are on', steps: [
+        ['\u2661', 'Yours', 'When you two are set against each other, the odds lean your way.', (n, u) => `When ${n} and ${u} are set against each other, the odds lean ${u}\u2019s way: ${n} misjudges or underestimates ${u} more often than not, and ${n}\u2019s wins against ${u} cost ${n} something.`],
+        ['\u25d0', 'Even', 'Skill and the dice decide, nothing added.'],
+        ['\u265b\ufe0e', 'Theirs', 'The odds lean their way against you.', (n, u) => `When ${n} and ${u} are set against each other, the odds lean ${n}\u2019s way: ${n} is usually a step ahead, and ${u}\u2019s wins against ${n} are hard-won. ${n} keeps ${n}\u2019s plans private and acts on them rather than explaining them, so the threat shows in what ${n} has already done and arranged.`],
+        ['\u2620\ufe0e', 'Stacked', 'They nearly always have the upper hand against you.', (n, u) => `When ${n} and ${u} are set against each other, ${n} nearly always has the upper hand: ${n} plans ahead, reads ${u}\u2019s moves and covers ${n}\u2019s own tracks, and ${u} gets the better of ${n} only through a real mistake of ${n}\u2019s or a clever, costly move of ${u}\u2019s own. ${n} keeps ${n}\u2019s plans private and acts on them rather than explaining them, so the threat shows in what ${n} has already done and arranged.`],
+    ] },
+    // 3.5.6: how much people notice: lies, masks, secrets, crimes and anything out of place.
+    { key: 'notice', title: 'How much people notice', steps: [
+        ['\u263e', 'Easy to fool', 'Lies, masks and secrets mostly hold.', () => 'People are easy to fool: lies, masks and hidden things mostly hold unless someone slips badly.'],
+        ['\u25d0', 'As it comes', 'The story decides; nothing added.'],
+        ['\u25c9', 'Sharp', 'People notice what doesn\u2019t add up.', () => 'People are sharp: they notice what doesn\u2019t add up, such as a story that changed, a mood that doesn\u2019t fit or something out of place, and they remember it.'],
+        ['\u2609', 'Nothing gets past', 'Small slips get noticed, remembered and compared.', () => 'Little gets past anyone for long: small slips get noticed and remembered, people compare what they\u2019ve seen, and a lie or a mask has to be very good to hold.'],
+    ] },
 ];
 const MIDDLE = 1;
 // How often a wildcard (picked by Moodweaver, so it's truly random) lands at each step of the first dial, out of 100.
@@ -86,4 +100,23 @@ export function dialParagraph(story, n, u) {
     // 2.0.10: the dials set the weather, and each person meets it as who they are (her protective Kenny had turned
     // Angst into insults every reply).
     return lines.length ? `How this story runs: ${lines.join(' ')} Each person meets this in their own way, through their personality and their dynamic.` : '';
+}
+
+// 3.5.6: what the dials do beyond the note's paragraph, in numbers. Checks: the bar a plain check has to beat (danger,
+// ending), wider swings (turns), the odds between the two of them (odds) and how hard lies and sneaking are to pull off
+// (notice). Stress: how fast it builds (danger) and how fast it lets out (how feelings come out). Crime heat: how fast it
+// builds on the character (odds, notice).
+const at = (list, i) => list[i] ?? list[MIDDLE];
+export function dialEffects(story) {
+    const on = Boolean(story?.enabled), s = key => on ? stepOf(story, key) : MIDDLE;
+    const danger = s('danger'), ending = s('ending'), turns = on ? stepOf(story, 'turns') : MIDDLE, odds = s('odds'), notice = s('notice'), heart = s('heart');
+    return {
+        dc: 12 + at([-2, 0, 1, 2, 3], danger) + at([-1, 0, 0, 1, 1], ending), swing: turns >= 3 ? 1 : 0, edge: danger,
+        tilt: at([-3, 0, 3, 6], odds), tiltDc: at([-1, 0, 1, 2], odds), sharp: at([-2, 0, 2, 4], notice),
+        pressure: at(['red', 'fit', 'more', 'more'], notice),
+        clocks: at([0.85, 1, 1.15, 1.3, 1.5], turns),
+        heal: at([1.3, 1, 0.8, 0.65, 0.5], danger),
+        stressBuild: at([0.8, 1, 1.1, 1.2, 1.3], danger), stressRest: at([1.3, 1, 0.75, 0.6, 0.5], heart),
+        heat: at([1.3, 1, 0.75, 0.5], odds) * at([0.7, 1, 1.25, 1.5], notice),
+    };
 }

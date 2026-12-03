@@ -1,7 +1,8 @@
 // 3.1: strings, clocks, trauma bonds, turning points and Chekhov's shelf for the character and the player, read back
 // from the hidden lines still in the chat (so a swipe takes its share with it) plus what was set by hand on Bond.
 import { bondData, bondList, crimesNow, liveChat, secretsNow, weaveOf, writes } from './replies.js';
-import { getCast, getState, getUserState, playerName } from './chat.js';
+import { getCast, getState, getStoryState, getUserState, playerName } from './chat.js';
+import { dialEffects } from '../engine/dials.js';
 import { settings } from './settings.js';
 import { paceOf } from '../engine/bond.js';
 import { computeSides } from '../engine/sides.js';
@@ -50,7 +51,7 @@ export function clocksNow(ch, chat = liveChat()) {
     // 3.2: offscreen lives tick a clock at a time skip (by its kind, Found out and the rest).
     const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).map(i => ({ name: i.clock, step: 1 }))]));
     const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? [])], shape: shapeOf(pos), words: contentWords(m.mes), present }));
-    return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1 });
+    return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1, wild: dialEffects(getStoryState(ch)).clocks });
 }
 // The shape's own clock, added the first time the pair is in that shape (unless you let it go). Returns true if added.
 export function shapeClockFor(bond, shape, pos) {

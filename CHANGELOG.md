@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.6.0
+
+- **Villain line:** on Whose side the odds are on > Theirs or Stacked, the note adds that the character keeps their plans private and acts on them rather than explaining them, so the threat shows in what they've already done and arranged.
+- **Wounds last longer on harder settings:** injuries, illness and marks (bruises, cuts, burns, broken bones, love bites and the rest) heal at the pace How much can go wrong sets: x1.3 on Safe, x0.8 on Real stakes, x0.65 on No one is safe, half speed on Anything goes. Passing things (flushed, out of breath) and the body's own cycles are unchanged.
+- **Story clocks follow How wild the story runs:** Calm x0.85, Restless x1.15, Volatile x1.3, Chaos x1.5.
+- **Crime pressure follows How much people notice:** Settings > Crimes > Pressure from outside has a new default, Follows the story. On Easy to fool only red-hot heat lets the world press in, on As it comes high heat (as before), and on Sharp or Nothing gets past any heat. Never, When it fits and More often still work as before if you pick one.
+- **Your own stress:** your character gets a Stress card at the top of your Mind tab, with the same stars, Let it go and coping picks.
+  - It builds from the feelings the hidden line reads in what you write, crimes you helped with (half for ones you only know about), and your secrets being suspected or coming out. The story dials move it the same way.
+  - It eases a little every reply, and more when you write your character coping in one of the ways on the card.
+  - The note never makes your character break. From under strain up, it tells the others they can see it and lets each react in their own way, and the choice stays yours. At breaking point the card offers one way your character might break, for you to play if you want.
+  - On by default; Settings > Feelings > Your stress too turns it off.
+
+## 3.5.6
+
+- Two new story dials:
+  - **Whose side the odds are on** (Yours / Even / Theirs / Stacked): for playing against a villain. On Theirs, the character gets +3 in any contest against your character and Stacked +6 (Yours gives you +3). Each person's own checks get easier for the character and harder for you by 1 or 2. Crime heat on the character builds slower (three quarters on Theirs, half on Stacked), and the note says the character is usually a step ahead.
+  - **How much people notice** (Easy to fool / As it comes / Sharp / Nothing gets past): lies, sneaking and persuading get harder or easier for everyone (+/-2 or +4 to the side resisting), crime heat builds faster when people are sharp, and the note says how much people pick up on.
+- The dials now reach further than the note:
+  - How much can go wrong: stress builds faster (x0.8 Safe up to x1.3 Anything goes).
+  - How feelings come out: stress lets out slower on Slow to settle (x0.75), Angst (x0.6) and Never said (x0.5), and faster on Said plainly.
+- The handed-wins line stays off when you set the odds to Yours, since that dial says how it leans.
+- New test: tests/dials.mjs checks every dial step and the numbers.
+
+## 3.5.5
+
+- No handed wins: when someone is better at something, the gap stands. Your character gets the moments her own choices, nature and luck bring, and the story no longer adds a small one to even things out.
+- Story settings now set how hard checks are. How much can go wrong moves the bar a plain skill check or a physical, mental or social check has to beat (Safe 10, As it comes 12, Real stakes 13, No one is safe 14, Anything goes 15); a Grim or Ruin ending adds 1 and Hopeful takes 1 off; a Volatile or Chaos story swings wider (a 1 or 2 goes badly wrong, a 19 or 20 goes brilliantly). Contests between two people stay even, and unnamed opponents already get tougher with the danger dial.
+- Ambience: everyday wording ("handles himself well", "worked himself up", "gets himself there") no longer starts the touching-himself sound outside a heated scene. A sweet slow dance played it.
+
+## 3.5.4
+
+- Skill checks now count more than the one skill. The level a check rolls with (the sheet stays as you set it):
+  - Related skills lend part of their level: Dexterity, Fitness, Yoga and Drums to Dancing; Strength and Fitness to Climbing; Charisma to Charm; Intelligence to Mathematics, and so on.
+  - The same traits, feelings and body state as the physical, mental and social checks pull it up or down: clumsy and tipsy make even a lit Dexterity or Dancing check shakier; athletic or focused steady it.
+  - Example from the waltz: Mark's Dancing 6 rolls at 7 with his Dexterity; your Dexterity -1 with Clumsy and tipsy rolls at -5, so it goes wrong most of the time.
+- Ability checks with no skill also take part of a related skill (Dexterity for anything physical, Intelligence for thinking, Charm or Charisma for people), and a musician (drums, piano, guitar, a band in hobbies) keeps time a little better in a dance.
+- Bodies don't talk: no bad hip, back, knee or neck by default at any age (it was written as "for being older", but it happens with characters of every age and gender).
+- The skills rule now says each dice result belongs to the person it names: one person's slip stays theirs and isn't turned into the other person's mistake (the waltz went wrong for you, and the story had Mark be the one dancing in the wrong time).
+
+## 3.5.3
+
+- Talking body parts ("my hip votes against it", "my knee lets me know exactly what it thinks") and the same ache coming back every reply:
+  - The sameness alarm (on by default) now catches both in his last few replies and quotes them back before the next reply: a body part acting like a person in two replies, or the same hip, back, knee or shoulder aching in three.
+  - New Cleaner writing row, "Bodies don't talk": body parts stay body parts, a lasting ache shows only when it changes or gets in the way, and nobody gets a bad hip, back or knee for being older unless the card, facts or story set one.
+  - The info board's rule now says a lasting ache or injury stays on the board, and the story brings it up only when it changes or gets in the way (Physical State carried from reply to reply was a likely feed for the hip coming back every time).
+
 ## 3.5.2
 
 - Physical, mental and social checks (⚙ What is sent, under Dice checks, on): when what's on screen calls on something nobody has a skill for, traits and state roll for it, like a skill check.

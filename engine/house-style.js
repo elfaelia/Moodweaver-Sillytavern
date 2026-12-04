@@ -1,0 +1,94 @@
+// 3.7.0: Cleaner writing as a short house style plus a reacting guard (her pick, 2026-12-04). Every row that's on adds
+// a few positive words to one paragraph that goes every reply. A row's full rule goes only when its habit turns up in
+// the character's recent replies (engine/patterns.js craftHits, quoted back), or, for rows that can't be read from
+// the text, now and then by rotation. Opus 5.5 follows "write like this" better than a wall of bans, and every ban
+// names the thing it bans, which kept the shapes in mind.
+import { CRAFT_CHECKS } from './patterns.js';
+
+export const CRAFT_SHORT = {
+    prose_no_ai_tells: 'every phrase specific to these people and this place',
+    prose_no_not_but: 'things said straight out, as what they are',
+    prose_no_signposts: 'people saying the thing itself, with details worked into full sentences',
+    prose_no_sass: 'plain, meant observations, with humour only from the people in the scene',
+    prose_unmannered: 'plain, literal prose in concrete nouns and verbs',
+    prose_no_similes: 'everything described as literally what it is',
+    prose_no_pointing_out: 'a visible reaction answered with action',
+    prose_no_narrating_player: 'the player\u2019s character exactly as written',
+    prose_no_empty_threats: 'threats and promises carried out',
+    prose_no_echo: 'an opening on what happens next',
+    prose_lead_with_action: 'a first sentence of someone acting or speaking',
+    prose_trust_reader: 'meaning left for the player to read',
+    prose_no_stock_gestures: 'each person\u2019s own physical habits',
+    prose_no_talking_body: 'bodies that simply ache, stiffen or give, with pain shown in what someone does about it',
+    prose_no_stock_senses: 'smells and sounds from this exact place',
+    prose_no_flourish_words: 'the precise word, standing alone',
+    prose_no_fragments: 'full paragraphs of three or more sentences',
+    prose_no_beat_lines: 'sentence length that follows what\u2019s happening',
+    prose_no_therapy_speak: 'feelings in each person\u2019s own words, era and class',
+    prose_real_dialogue: 'speech aimed at what the speaker wants from the listener, with the big things held back',
+    prose_no_rerun: 'every reply moving on to what comes after',
+    prose_no_reflection_breaks: 'events that keep moving',
+    prose_feeling_in_action: 'emotion carried by ordinary actions',
+    prose_use_whats_there: 'what\u2019s already set up used first',
+    prose_dark_plain: 'violence, sex and cruelty in exact nouns and verbs',
+    prose_steam_in_character: 'sex that grows out of who these two are',
+    prose_bed_talk: 'bed talk in each person\u2019s own voice',
+    prose_menace_no_speeches: 'danger that acts and stays brief',
+    prose_own_words: 'the story\u2019s own words, never the notes\u2019',
+    prose_unexpected: 'the less obvious move that still fits',
+    prose_follow_lead: 'the player\u2019s last action exactly as written, followed where it points',
+    prose_no_em_dashes: 'commas, full stops and new sentences in place of dashes',
+    prose_no_assistant_voice: 'people saying what they want and keeping their reasons to themselves',
+    prose_no_applause: 'a line left to stand while the next thing happens',
+    prose_speech_in_paragraphs: 'speech inside paragraphs, with something the speaker does',
+    prose_plan_as_character: 'planning done as the character',
+    prose_no_forced_jokes: 'humour only as a real person in that spot would make it',
+    prose_whole_people: 'whole people, with their famous habits rare',
+    prose_no_kickers: 'paragraphs that end mid-motion',
+    prose_no_waiting_end: 'replies that stop mid-moment on a plain beat, with the scene left open',
+    prose_say_less: 'only as much speech as the speaker would bother with',
+    prose_one_detail: 'the one detail that matters',
+    prose_easy_flirt: 'offhand flirting that leaves room for an answer',
+    prose_people_misread: 'people who guess and sometimes misread',
+    prose_ordinary: 'ordinary life where it would really come up',
+    prose_no_parroting: 'answers in people\u2019s own words',
+    prose_no_softening: 'people as hard as they are, with tenderness earned',
+    prose_loose_ends: 'fights and feelings left open',
+};
+// 3.7.1: the short forms go out grouped, each group with one reason, so the paragraph reads as a few principles
+// rather than fifty separate rules (instruction-following drops as rule counts climb). Research 2026-12-04.
+const HOUSE_GROUPS = [
+    ['Narration', ['prose_unmannered', 'prose_no_ai_tells', 'prose_no_not_but', 'prose_no_similes', 'prose_no_flourish_words', 'prose_one_detail', 'prose_no_stock_senses', 'prose_no_em_dashes', 'prose_own_words', 'prose_dark_plain', 'prose_no_sass'], 'the people should carry the colour, not the prose'],
+    ['Speech', ['prose_real_dialogue', 'prose_no_assistant_voice', 'prose_say_less', 'prose_no_therapy_speak', 'prose_no_parroting', 'prose_no_signposts', 'prose_easy_flirt', 'prose_no_forced_jokes', 'prose_bed_talk'], null],
+    ['Feeling', ['prose_feeling_in_action', 'prose_trust_reader', 'prose_no_pointing_out', 'prose_no_applause', 'prose_no_reflection_breaks'], 'the player reads it from what happens'],
+    ['Bodies', ['prose_no_stock_gestures', 'prose_no_talking_body'], 'stock moves could belong to anyone'],
+    ['Story', ['prose_no_echo', 'prose_lead_with_action', 'prose_follow_lead', 'prose_no_rerun', 'prose_use_whats_there', 'prose_unexpected', 'prose_no_empty_threats', 'prose_menace_no_speeches', 'prose_ordinary', 'prose_loose_ends', 'prose_plan_as_character'], 'the player already knows what they just wrote'],
+    ['People', ['prose_whole_people', 'prose_people_misread', 'prose_no_softening', 'prose_no_narrating_player', 'prose_steam_in_character'], 'the player wants them exactly as they are'],
+    ['Shape', ['prose_no_fragments', 'prose_no_beat_lines', 'prose_speech_in_paragraphs', 'prose_no_kickers', 'prose_no_waiting_end'], 'a neat closing line reads as performed'],
+];
+// rules: the Cleaner writing rows on, strongest first. hits: craftHits(). seed: the reply number. cueOf: a row's full
+// rule. Returns the paragraphs, in order: the house style, then the rules caught or due this reply.
+export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue) {
+    if (!rules.length) return [];
+    const on = new Set(rules.map(m => m.id).filter(id => CRAFT_SHORT[id]));
+    const parts = [];
+    for (const [head, ids, why] of HOUSE_GROUPS) {
+        const got = ids.filter(id => on.delete(id)).map(id => CRAFT_SHORT[id]);
+        if (got.length) parts.push(`${head}: ${got.join('; ')}${why && got.length > 1 ? `, because ${why}` : ''}.`);
+    }
+    if (on.size) parts.push(`Also: ${[...on].map(id => CRAFT_SHORT[id]).join('; ')}.`);
+    const out = parts.length ? [`The player's house style, for every paragraph and inside any voice above (earlier replies may break it; don't copy them). ${parts.join(' ')}`] : [];
+    // Rows with no short form (none today) go in full, as before.
+    const full = rules.filter(m => !CRAFT_SHORT[m.id]).map(cueOf);
+    // At most six caught rows a reply, the most persistent first, so a messy stretch doesn't flood the note.
+    const said = (m, h) => `${cueOf(m)}${h.quotes.length ? ` Seen here: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')}.` : ''}`;
+    const hit = rules.map(m => [m, hits.get(m.id)]).filter(([, h]) => h?.recent).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
+    const again = hit.filter(([, h]) => h.n >= 3).map(([m, h]) => said(m, h)), caught = hit.filter(([, h]) => h.n < 3).map(([m, h]) => said(m, h));
+    // Rows that can't be read from the text come up in full about one reply in four each, on their own beat.
+    const blind = rules.filter(m => CRAFT_SHORT[m.id] && !CRAFT_CHECKS[m.id]);
+    const due = blind.filter((m, i) => (seed + i) % 4 === 0).map(cueOf);
+    if (again.length) out.push(`These keep coming back in the last replies, so rewrite every sentence of this kind before it goes out: ${again.join(' ')}`);
+    if (caught.length) out.push(`Caught in the last replies, so these apply in full this reply: ${caught.join(' ')}`);
+    if (full.length || due.length) out.push(`Also this reply: ${[...full, ...due].join(' ')}`);
+    return out;
+}

@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.8.0
+
+Built from the deep research on prompting Opus 5.5 for roleplay (2026-12-04): give it a situation, not a style.
+
+- **Speech comes from what people want.** The guide now says each person speaks and acts to get something from the moment, aiming their words at what they want from the listener and leaving out what they keep back. The "Plan before writing" line (it rotates) now asks for the character's moment: what they want from your character right now, what they're keeping back, and what stands in the way.
+- **No more forcing "natural".** Rows that named surface habits (interrupting, dodging, trailing off, short and sideways talk, ordinary moments) were reworded around aims and situations instead, because a literal model turns named habits into quotas.
+- **Pushback with a reason.** Someone goes along with your character only for a reason of their own; otherwise they bargain, set terms, stall or refuse. As tension rises, people press their own agenda, the world moves, and hard people harden. Your character's thoughts, feelings, words and choices are named as yours to write. These three rules were measured to help on Opus 5.5.
+- **House style in seven groups.** The short house style is now grouped (Narration, Speech, Feeling, Bodies, Story, People, Shape), each group with one reason, so it reads as a few principles instead of fifty separate rules.
+- **New Opus 5.5 habits caught.** "This matters", "more than a ___", "It wasn't a question", "and that was enough", "load-bearing" and "the honest answer" are caught, along with endings that name the feeling ("something like relief", "he realises that").
+- **The self-check line is gone** while the house style is on, because the caught quotes already do that job.
+- **Caught lately card.** Cleaner writing now opens with a card showing which habits keep coming back, which are still showing and which are fading, with the quotes.
+- **A Moodweaver-tuned Geechan v5.2** is on the download page. Its Main Prompt is rewritten as plain prose at less than half the length, with the parts Moodweaver already sends removed, and reasoning effort is set to medium.
+
+## 3.7.0
+
+- **Cleaner writing as a house style, plus a guard that reacts.** This was her pick.
+  - Every row that's on now adds a few positive words to one short "house style" paragraph that goes every reply.
+  - A row's full rule goes only when its habit turns up in the character's last three replies, quoted back ("Seen here: …"). It goes at most six rows a reply, the most persistent first.
+  - A habit seen in three or more of the last five replies gets a stronger "these keep coming back" warning.
+  - Rows that text can't show (unexpected choices, whole people, let them stay hard, and so on) come up in full about one reply in four each.
+  - With all 49 rows on, the writing part of the note is about half the size on a messy stretch and much smaller on a clean one.
+- **24 rows now have their own detector:** not-this-but-that, signposting, similes, unmannered, dashes, talking bodies and pain routes, one-liners, speech-only paragraphs, beat lines, assistant voice, pointing out the obvious, say less, easy flirting, therapy-speak, underlining what's said, stock gestures, stock senses, AI tells, flourish words, waiting endings and wrap-ups, punchline endings, lists of three, and pausing to reflect.
+- **Quotes of the player's own words never count** against the character, in the guard or in the pattern breaker.
+- **New switch:** Settings › Tokens and the note › *Cleaner writing as a house style* (on). Off sends every rule in full every reply, as before.
+
 ## 3.6.9
 
 - **No more "last word" endings.** Three places asked for a strong final line: the *No waiting endings* row, the story's "who leads" line and the closing guide line. Together they made every reply finish on a zinger and start wrapping up the night. Now a reply stops mid-moment on a beat as plain as the lines before it, and the scene stays open. Nobody plans how the night ends unless the story is ending it.

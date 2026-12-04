@@ -183,7 +183,7 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
         ss.forEach((x, i) => { const w = words(x); if (w.length >= 2 && w.length <= 5 && BEAT_RE.test(x) && words(ss[i + 1] ?? '').length >= 9) count(beats, 'beat', tidy(x), r); });
     });
     const beat = beats.get('beat');
-    if (beat && beat.n >= 3 && beat.replies.size >= 2) out.push({ label: 'a short standalone beat sentence about what someone does or doesn\u2019t do, then a longer sentence that shows it', examples: beat.ex.slice(0, 3), n: beat.n });
+    if (beat && beat.n >= 3 && beat.replies.size >= 2) out.push({ label: 'a short standalone beat sentence about what someone does or doesn\u2019t do, then a longer sentence that shows it', examples: beat.ex.slice(0, 3), n: beat.n, row: 'prose_no_beat_lines' });
     // 4. The same sentence opening, and replies that all start the same way.
     const openers = new Map(); let total = 0;
     replies.forEach((t, r) => { for (const s of sentences(t)) { const w = words(s.replace(/^"/, '')).slice(0, 2); if (w.length < 2 || ignore.has(w[0])) continue; total++; count(openers, w.join(' '), s.split(/\s+/).slice(0, 5).join(' '), r); } });
@@ -199,7 +199,7 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
         for (const m of said.matchAll(TALKING_BODY)) count(talk, 'x', tidy(m[0]), r);
         for (const x of sentences(said)) if (new RegExp(BODY_RE.source, 'i').test(x) || /\b(?:waist|muscles?|every (?:part|inch|bone) of|my body|his body|her body)\b/i.test(x)) if (x.match(BODY_FILES)) count(talk, 'x', clip(x, 120, BODY_FILES), r); });
     const tb = talk.get('x');
-    if (tb) out.push({ label: 'body parts that act like people (a hip that votes or complains, a knee that lets someone know what it thinks); a body part just hurts, stiffens or gives', examples: tb.ex.slice(0, 3), n: 6 });
+    if (tb) out.push({ label: 'body parts that act like people (a hip that votes or complains, a knee that lets someone know what it thinks); a body part just hurts, stiffens or gives', examples: tb.ex.slice(0, 3), n: 6, row: 'prose_no_talking_body' });
     const aches = new Map();
     replies.forEach((t, r) => { for (const x of sentences(t.replace(/"[^"]*"/g, ' '))) { if (!PAIN.test(x)) continue;
         for (const part of new Set((x.match(BODY_RE) ?? []).map(w => w.toLowerCase().replace(/s$/, '')))) if (!['joint', 'joints', 'body', 'head', 'hand', 'feet', 'leg'].includes(part) && (part !== 'back' || /\b(?:my|his|her|their|lower) back\b/i.test(x))) count(aches, part, clip(x, 120, new RegExp(`\\b${part}`, 'i')), r); } });
@@ -210,7 +210,7 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     const tour = new Map();
     replies.forEach((t, r) => { for (const x of sentences(t.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' '))) { if (!PAIN_CTX.test(x)) continue; for (const m of x.matchAll(PAIN_TOUR)) count(tour, 'x', tidy(m[0]), r); } });
     const pt = tour.get('x');
-    if (pt) out.push({ label: 'pain written as a sensation with a route or a temperature (a hot pull or hot jab, a hip sending pain down a thigh, an ache climbing into a shoulder); pain shows in what someone does about it, in a few plain words', examples: pt.ex.slice(0, 2), n: 6 });
+    if (pt) out.push({ label: 'pain written as a sensation with a route or a temperature (a hot pull or hot jab, a hip sending pain down a thigh, an ache climbing into a shoulder); pain shows in what someone does about it, in a few plain words', examples: pt.ex.slice(0, 2), n: 6, row: 'prose_no_talking_body' });
     // 5. Word chunks (4 words) that keep coming back across replies.
     const grams = new Map();
     replies.forEach((t, r) => {
@@ -241,7 +241,7 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     if (many(endTalk)) out.push({ label: 'ending every reply on a line of dialogue; end this one on an action', examples: [], n: 4 });
     if (endAsk >= 3) out.push({ label: 'ending replies on a question; end this one on an action or a statement', examples: [], n: 4 });
     const triads = replies.map(t => (t.match(/\b[a-z]+, (?:[a-z]+ ){0,2}[a-z]+,? and [a-z]+\b/gi) ?? []).length);
-    if (many(triads.filter(k => k >= 2).length)) out.push({ label: 'lists of three (this, that, and the other); use pairs or single details this reply', examples: [], n: 4 });
+    if (many(triads.filter(k => k >= 2).length)) out.push({ label: 'lists of three (this, that, and the other); use pairs or single details this reply', examples: [], n: 4, row: 'prose_one_detail' });
     const ingOpen = replies.map(t => sentences(t).filter(x => /^[A-Z][a-z]+ing\b[^,.]{0,40},/.test(x)).length);
     if (many(ingOpen.filter(k => k >= 2).length)) out.push({ label: 'sentences opening on an -ing clause (Leaning in, he\u2026); open sentences on the subject or the action this reply', examples: [], n: 4 });
     const pro = replies.flatMap(t => sentences(t).filter(x => !x.startsWith('"'))), proStart = pro.filter(x => /^(he|she|they|his|her|their)\b/i.test(x) || ignore.has(words(x)[0] ?? '')).length;
@@ -258,4 +258,70 @@ export function patternLines(found, strength = 60) {
     return [`Pattern breaker. The last few replies fell into these habits; break every one of them in this reply:`,
         ...list.map(p => `- ${p.label}${p.examples.length ? `: ${p.quoted ? p.examples.join(', ') : p.examples.map(e => `\u201c${e}\u201d`).join(', ')}` : ''}`),
         `Breaking a habit means doing something different in its place, not the same move in new words or a near lookalike. Only these habits are out; ordinary words and contractions stay as normal.${strength >= 81 ? ' Vary sentence length, sentence openings and paragraph shape across the whole reply too.' : ''}`];
+}
+
+// 3.7.0: the reacting guard for Cleaner writing. Each row that can be caught in text has a check here; it reads one
+// reply's prose and returns short quotes of the habit. craftHits runs them over the character's last five replies.
+// A row whose habit turns up in the last three replies gets its full rule this reply (with the quotes), and one
+// seen in three or more of the five gets a stronger warning. Rows that can't be read from the text go by rotation.
+const outside = t => t.replace(/"[^"\n]*"/g, ' ');
+const quotesIn = t => [...t.matchAll(/"([^"\n]{1,600})"/g)].map(m => m[1]);
+const paras = t => t.split(/\n\s*\n|\n/).map(x => x.trim()).filter(x => x.length > 2);
+const sentHits = (t, re, max = 2) => { const out = []; for (const s of sentences(t)) { const m = s.match(re); if (m) { out.push(clip(s, 120, new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'))); if (out.length >= max) break; } } return out; };
+const SIMILE = /\b(?:like (?:a|an|the|some|someone|something)\b|as if\b|as though\b|as \w+ as (?:a|an|the)\b)/i;
+const ASSISTANT = /\b(?:here'?s the thing|let me (?:explain|tell you something|be clear)|does that make sense|you know what i mean|to be (?:clear|honest with you)|what i'?m saying is|the point is|i want you to know|because you'?re (?:\w+ing|\w+ and)|which means you|so don'?t you dare)\b/i;
+const POINTING = /\byou'?re (?:shaking|shivering|trembling|blushing|crying|smiling|grinning|red|flushed|pale|staring|nervous|scared|cold|crunching|swaying|giggling|laughing|yawning|fading|drunk|tipsy|falling asleep)\b/i;
+const THERAPY = /\b(?:boundar(?:y|ies)|validat(?:e|ed|ing|ion)|your feelings are valid|unpack(?:ing)? (?:this|that|it)|process(?:ing)? (?:this|that|it|what)|trauma(?:tic)?|triggered|healing journey|toxic|safe space|hold space|emotionally (?:available|unavailable)|self-care|i hear you|that'?s valid)\b/i;
+const APPLAUSE = /\b(?:the words? (?:hang|hangs|hung|land|lands|landed|settle|settles|settled|sit|sits)|hangs? (?:in the air|between (?:us|them))|lets? (?:that|it|the words?) (?:sink in|land|hang|settle)|the silence that follows)\b/i;
+const GESTURE = /\b(?:jaw (?:tightens|clenches|tightened|clenched|ticks|works)|a muscle (?:ticks|ticked|jumps|jumped|feathers)|breath (?:hitches|hitched|catches|caught)|runs? a hand through (?:his|her|my|their) hair|bites? (?:her|his|my) (?:lower )?lip|smirks?|smirked|eyes (?:darken|darkened|soften|softened)|swallows hard|lets? out a (?:shaky|slow|long|ragged) breath)\b/i;
+const SENSES = /\b(?:ozone|petrichor|sandalwood|smells? (?:of|like) (?:rain|home|danger|sin|sex|trouble)|coppery|copper tang|musky|cedarwood|bergamot)\b/i;
+const AI_TELLS = /\b(?:something (?:shifts|shifted|in (?:his|her|my|their) chest)|the air between (?:us|them)|a testament to|tapestry|palpable|the ghost of a smile|despite (?:himself|herself|myself|themselves)|in that moment|electric(?:ity)? (?:between|in the air)|(?:this|that|it) matters|(?:is|was) more than (?:just )?(?:a|an) \w+|(?:it|that) (?:wasn't|was not|isn't|is not) a question|load-bearing|the honest answer|(?:and|for now,?) that(?:'s| is| was) enough)\b/i;
+const FLOURISH = /\b(?:somehow|impossibly|unbearably|achingly|exquisitely|deliciously|devastatingly|utterly|almost imperceptibly|ever so|the faintest)\b/gi;
+const WAITING = /\b(?:waits?|waiting|watch(?:es|ing) (?:her|him|them) for|for (?:her|his|their) (?:answer|reply|response|verdict)|lets? the question (?:sit|hang)|see what (?:she|he|they) (?:does|says|do|say))\b/i;
+const WRAP_UP = /\b(?:putting you in the car|take you home|get you home|call it a night|one more (?:and|after this)|time to go|before we (?:go|leave|head out)|end of the night)\b/i;
+// 3.7.1: Opus 5.5 lands a scene, then closes on a line that names the feeling (NovelMage, Arize 2026).
+const NAMED_END = /\b(?:(?:he|she|they|i) (?:realizes?|realised?|realized|understands?|understood|knows?|knew) (?:then |now )?(?:that|how|what)|something (?:like|close to|almost like) (?:relief|hope|peace|fear|guilt|tenderness|want|grief|love|contentment)|(?:felt|feels) (?:like|something like) (?:home|relief|peace|a promise|safety))\b/i;
+const TRIAD = /\b([a-z]+(?: [a-z]+)?), ([a-z]+(?: [a-z]+)?),? and ([a-z]+(?: [a-z]+)?)\b/gi;
+const REFLECT = /\b(?:it occurs to me|i (?:think about|wonder (?:if|whether|what)|realize|realise)|part of me|somewhere in the back of my|i file (?:that|it) away|i make a note)\b/i;
+export const CRAFT_CHECKS = {
+    prose_no_not_but: t => findContrasts([t], 2),
+    prose_no_signposts: t => findContrasts([t], 2, TIC_RES),
+    prose_no_similes: t => sentHits(outside(t), SIMILE),
+    prose_unmannered: t => { const h = sentHits(outside(t), SIMILE, 3); return h.length >= 2 ? h.slice(0, 2) : []; },
+    prose_no_em_dashes: t => sentHits(t, /\u2014|\u2013|\s-\s|--/),
+    prose_no_talking_body: t => { const said = outside(t), out = [];
+        for (const m of said.matchAll(TALKING_BODY)) out.push(tidy(m[0]));
+        for (const x of sentences(said)) { if (PAIN_CTX.test(x)) for (const m of x.matchAll(PAIN_TOUR)) out.push(clip(x, 120, new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'))); if (BODY_FILES.test(x)) out.push(clip(x, 120, BODY_FILES)); }
+        return [...new Set(out)].slice(0, 2); },
+    prose_no_fragments: t => paras(t).filter(p => !/^"[^"]*"$/.test(p) && sentences(p).length < 3 && words(p).length < 40).map(p => clip(p, 100)).slice(0, 2),
+    prose_speech_in_paragraphs: t => paras(t).filter(p => /^"[^"]*"[.!?]?$/.test(p)).map(p => clip(p, 100)).slice(0, 2),
+    prose_no_beat_lines: t => { const ss = sentences(outside(t)), out = []; ss.forEach((x, i) => { const w = words(x); if (w.length >= 2 && w.length <= 5 && BEAT_RE.test(x) && words(ss[i + 1] ?? '').length >= 9) out.push(tidy(x)); }); return out.slice(0, 2); },
+    prose_no_assistant_voice: t => quotesIn(t).filter(q => ASSISTANT.test(q)).map(q => clip(q, 120, ASSISTANT)).slice(0, 2),
+    prose_no_pointing_out: t => quotesIn(t).filter(q => POINTING.test(q)).map(q => clip(q, 100, POINTING)).slice(0, 2),
+    prose_say_less: t => quotesIn(t).filter(q => words(q).length > 45).map(q => clip(q, 100)).slice(0, 2),
+    prose_easy_flirt: t => quotesIn(t).filter(q => words(q).length > 45).map(q => clip(q, 100)).slice(0, 1),
+    prose_no_therapy_speak: t => sentHits(t, THERAPY),
+    prose_no_applause: t => sentHits(outside(t), APPLAUSE),
+    prose_no_stock_gestures: t => sentHits(outside(t), GESTURE),
+    prose_no_stock_senses: t => sentHits(outside(t), SENSES),
+    prose_no_ai_tells: t => sentHits(t, AI_TELLS),
+    prose_no_flourish_words: t => { const n = [...outside(t).matchAll(FLOURISH)].length; return n >= 2 ? sentHits(outside(t), new RegExp(FLOURISH.source, 'i')) : []; },
+    prose_no_waiting_end: t => { const last = sentences(t).slice(-2).join(' '); return WAITING.test(last) || WRAP_UP.test(last) || NAMED_END.test(last) ? [clip(last, 120)] : sentHits(t.slice(-600), WRAP_UP, 1); },
+    prose_no_kickers: t => { const last = sentences(t).at(-1) ?? ''; return words(last).length && words(last).length <= 6 && (sentences(t).at(-2) ?? '').length > 40 ? [tidy(last)] : []; },
+    prose_one_detail: t => { const hits = [...outside(t).matchAll(TRIAD)].filter(m => ![m[1], m[2], m[3]].some(x => STOP.has(x.toLowerCase()))); return hits.length >= 2 ? hits.slice(0, 2).map(m => tidy(m[0])) : []; },
+    prose_no_reflection_breaks: t => { const h = sentHits(outside(t), REFLECT, 3); return h.length >= 2 ? h.slice(0, 2) : []; },
+};
+// texts: the character's replies, oldest first. said: the player's recent messages, so a quote of the player's own
+// words never counts against the character. Returns Map(row id \u2192 { quotes, n: replies of the last 5 with it, recent }).
+export function craftHits(texts, said = '') {
+    const replies = (texts ?? []).map(proseOf).slice(-5), hers = String(said ?? '').toLowerCase().replace(/[\u2019\u2018]/g, "'").replace(/[\u201c\u201d]/g, '"');
+    const mine = q => { const core = q.replace(/\u2026/g, '').toLowerCase().trim().slice(0, 40); return core.length >= 12 && hers.includes(core); };
+    const out = new Map();
+    for (const [id, check] of Object.entries(CRAFT_CHECKS)) {
+        const per = replies.map(t => { try { return check(t).filter(q => q && !mine(q)); } catch { return []; } });
+        const n = per.filter(l => l.length).length; if (!n) continue;
+        const recent = per.slice(-3).some(l => l.length);
+        out.set(id, { quotes: [...new Set(per.slice().reverse().flat())].slice(0, 2), n, recent });
+    }
+    return out;
 }

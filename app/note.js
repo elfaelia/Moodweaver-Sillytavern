@@ -29,7 +29,7 @@ import { cleanMore, computeMore, meterWeaveNames } from '../engine/meters.js';
 import { MOOD_PACE, RESTRAINT_BREAK, SHORT_FUSE, SNAP_COOL, restraintLine, restraintOdds, snapLine, snapOdds, snapRoll, snapped, temperPace } from '../engine/moodpace.js';
 import { droppedIds } from '../engine/overlap.js';
 import { renderPreview, renderStatus } from '../panel/render.js';
-import { TIC_RES, findContrasts, findPatterns } from '../engine/patterns.js';
+import { TIC_RES, craftHits, findContrasts, findPatterns } from '../engine/patterns.js';
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine/skills.js';
 import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks.js';
@@ -194,6 +194,15 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const contrasts = story?.enabled && (story.moods?.prose_no_not_but ?? 0) > 0 ? findContrasts(scene.own) : [];
         // 3.0: the sameness alarm. Pattern breaker's check runs on every reply now (it costs nothing), and its line only goes when it catches repetition.
         const patterns = (story?.enabled && (story.moods?.pattern_breaker ?? 0) > 0) || settings().samenessAlarm !== false ? findPatterns(scene.own, { names: [name, player] }) : [];
+        // 3.7.0: the house style's guard: which Cleaner writing habits turned up in the last replies (quotes of the
+        // player's own words don't count).
+        const herWords = (history ?? []).filter(m => m?.is_user && !m.is_system).slice(-6).map(m => stripWeave(m.mes ?? '')).join('\n');
+        const craftNow = story?.enabled && settings().houseStyle !== false ? craftHits(scene.own, herWords) : new Map();
+        // 3.7.0: what the guard and the pattern breaker caught, for the Story page's "Caught lately" card.
+        if (!forGeneration) run.caught = { avatar: ch.avatar, at: history.length, rows: [...craftNow.entries()].map(([id, h]) => ({ id, ...h })), habits: patterns.map(p => ({ label: p.label, examples: p.examples ?? [] })) };
+        // 3.7.0: the pattern breaker drops quotes that are really the player's own words, echoed back.
+        const herLow = herWords.toLowerCase().replace(/[\u2019\u2018]/g, "'").replace(/[\u201c\u201d]/g, '"');
+        for (const p of patterns) p.examples = (p.examples ?? []).filter(e => { const core = String(e).replace(/\u2026/g, '').toLowerCase().trim().slice(0, 40); return core.length < 12 || !herLow.includes(core); });
         // The count is only a report, so a tokenizer that can't be reached falls back to an estimate
         // instead of pausing the whole note for that reply.
         const count = async text => { try { const n = await c.getTokenCountAsync(text); return Number.isFinite(n) ? n : Math.ceil(text.length / 3.6); } catch { return Math.ceil(text.length / 3.6); } };
@@ -239,7 +248,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mine, markU) : mine;
         aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
-        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, contrasts, tics, showsMode: settings().showsMode,
+        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
             between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
@@ -331,7 +340,7 @@ export const awayNames = (ch, said = '') => getCast(ch).filter(p => String(p.nam
 function whoLine(ch, n, u, said = '') {
     const cast = getCast(ch).filter(p => String(p.name ?? '').trim()), here = cast.filter(p => p.inScene).map(p => shortName(p.name)), out = cast.filter(p => !p.inScene), away = out.filter(p => nameIn(p.name, said)).map(p => shortName(p.name)).slice(0, 5);
     const list = a => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
-    return `${u} is the player's character; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}${out.length > away.length ? ` Everyone else is out of this scene, and the reply stays with the people in it.` : ''}`;
+    return `${u} is the player's character, and ${u}'s thoughts, feelings, words and choices are the player's to write; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}${out.length > away.length ? ` Everyone else is out of this scene, and the reply stays with the people in it.` : ''}`;
 }
 // "Doctor Easterman is he/him; Lamb is she/her." Only the ones that are known.
 function pronounLine(ch, bond, n, u) {

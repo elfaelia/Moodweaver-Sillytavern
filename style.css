@@ -1847,3 +1847,11 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-need.is-critical .mw-need-icon{box-shadow:0 0 0 1px var(--mw-need),0 0 16px 1px var(--mw-need)}
 .mw-tn-song.is-playing .mw-tn-eq i{height:16px;transform-origin:50% 100%}
 @keyframes mw-eq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+/* 3.7.0: Caught lately, above Cleaner writing. */
+.mw-panel .mw-caught{margin:10px 0 14px;padding:12px 14px;border:1px solid #a9c7b555;border-radius:16px;background:linear-gradient(160deg,#a9c7b514,#0b0a1d55)}
+.mw-panel .mw-caught summary{min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer}
+.mw-panel .mw-caught summary small{color:var(--mw-muted);font-weight:400}
+.mw-panel .mw-caught-list{list-style:none;margin:6px 0 0;padding:0}
+.mw-panel .mw-caught-list li{padding:8px 0;border-top:1px solid var(--mw-line);font-size:13.5px;line-height:1.45}
+.mw-panel .mw-caught-list small{color:#a9c7b5}
+.mw-panel .mw-caught-list q{display:block;margin:4px 0 0;color:var(--mw-muted);font-style:italic;quotes:"\201c" "\201d"}

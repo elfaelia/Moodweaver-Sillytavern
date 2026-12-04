@@ -1,4 +1,5 @@
 // The hidden note sent to the model with each reply: every active setting in words, at its strength.
+import { houseStyleLines } from './house-style.js';
 import { BY_ID, CATEGORIES, MERGED_PROMPT_CUES, ON_PAGE, PROMPT_NAME, SCALED_MOOD_CUES, STYLE_CATEGORIES, analysed, isAuthor, lowerLabel, sectionOf } from '../data/catalogue.js';
 import { activeMoods, cleanTargets, knowledgeEntry } from './state.js';
 import { TIERS, tierOf } from './strength.js';
@@ -391,7 +392,7 @@ const isDark = (m, set) => set.has(m.id) || m.dark === true;
 // Said once, in the cached guide (1.97): Opus 5.5 plans as itself unless told the people in the story aren't it, and
 // then talks itself out of villains being villains. This frames the work as the player's adult fiction and asks it
 // to judge choices by the character and the story. It doesn't ask it to drop its own judgement.
-const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply from what this person would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
+const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply from what this person would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle. Someone goes along with what the player's character wants only for a reason of their own in the story; otherwise they bargain, set terms, stall or refuse. Pressure follows the scene: as tension rises, people press their own agenda, the world around them moves, and hard people harden rather than soften. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
 // Story settings that make a reply darker, cruder or more explicit. When any is clear or stronger, one short line near
 // the end names them and asks for them on the page (1.97); before, they sat in long lists and read as a mood.
 const DARK_CATS = new Set(['dark_plot', 'smut_style', 'stakes', 'combat_style']);
@@ -545,7 +546,7 @@ function composePrompt(state, name, extras = {}) {
     // feelings that point the same way share one moment.
     guide(`When several of someone\u2019s traits or feelings point the same way, they show together in one moment rather than one moment each, and a trait shows best once, in what they do or say, and then lets the reply move on.`);
     // Rows describe what to show, never lines to say, so no period or genre voice lands on the wrong character.
-    guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, era and place, and it all shows through what people do, say, notice and choose, never by naming it.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
+    guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, era and place, and it all shows through what people do, say, notice and choose, never by naming it. Each person speaks and acts to get something from this moment, so what they say is aimed at what they want from the listener and leaves out what they're keeping back; that aim, more than any manner of talking, is what makes them sound like themselves.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
     if ([state, player?.state, ...cast.map(p => p.state)].some(hasType)) guide('',
         `Personality types show in what someone notices and chooses, never by name, and belong only to the person they're listed under.`);
     // Profile (age, height, interests) and up to three core traits lead the block; the core traits aren't listed twice.
@@ -653,10 +654,12 @@ function composePrompt(state, name, extras = {}) {
     // Cleaner writing is the player's rules for the prose, so it goes last, as plain sentences, and outranks any author.
     // The two steam rules only go while the scene is intimate or someone's aroused, so they cost nothing otherwise.
     const rules = story.filter(m => m.category === 'craft' && m.id !== 'pattern_breaker' && (!STEAM_RULES.has(m.id) || gate.intimate)).sort((x, y) => storyState.moods[y.id] - storyState.moods[x.id]);
-    const breaker = [...patternLines(extras.patterns, story.some(m => m.id === 'pattern_breaker') ? storyState.moods.pattern_breaker : 20),
+    const houseOn = extras.houseStyle !== false && rules.length > 0, rowOn = id => rules.some(m => m.id === id);
+    const patternsLeft = houseOn ? (extras.patterns ?? []).filter(p => !(p.row && rowOn(p.row))) : extras.patterns;
+    const breaker = [...patternLines(patternsLeft, story.some(m => m.id === 'pattern_breaker') ? storyState.moods.pattern_breaker : 20),
         // 2.0.66: the "not X, it's Y" shapes still in the last replies, quoted, while that rule is on.
-        ...(story.some(m => m.id === 'prose_no_signposts') && extras.tics?.length ? [`The last replies still used signposting or shop-tag fragments here: ${extras.tics.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply; just say it, in full sentences.`] : []),
-        ...(story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape (what isn\u2019t, or what someone doesn\u2019t do, before what is) here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
+        ...(!houseOn && story.some(m => m.id === 'prose_no_signposts') && extras.tics?.length ? [`The last replies still used signposting or shop-tag fragments here: ${extras.tics.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply; just say it, in full sentences.`] : []),
+        ...(!houseOn && story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape (what isn\u2019t, or what someone doesn\u2019t do, before what is) here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
     // Dialect: the strongest regional era sets narration; a second one only covers its own speakers.
     const locales = [...new Set(eras.filter(m => ERA_LOCALE[m.id]).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).map(m => ERA_LOCALE[m.id].locale))];
     const stakes = story.filter(m => m.category === 'stakes');
@@ -752,10 +755,8 @@ function composePrompt(state, name, extras = {}) {
     if (boardLines.length) out.push('', ...boardLines);
     if (split ? weaveLines.live?.length : weaveLines.length) out.push('', ...(split ? weaveLines.live : weaveLines));
     if (top.length) out.push('', `Strongest right now, so these land hard: ${top.join('; ')}.${top.length > 1 || top[0].includes(',') ? ' They hit at once and change each other.' : ''}`);
-    const strongCount = [[state, mine], [player?.state, theirs], [storyState, story], ...castSets].reduce((sum, [st, list]) => sum + list.filter(m => st.moods[m.id] >= 61).length, 0)
-        + relationships.reduce((sum, r) => sum + r.tags.filter(t => r.relation.moods[t.id] >= 61).length, 0) + pairs.reduce((sum, p) => sum + p.tags.filter(t => p.moods[t.id] >= 61).length, 0);
-    if (extras.blendPlan !== false && (top.length || strongCount >= 3)) out.push('',
-        ROT.plan + `Before writing, settle how the strongest settings combine in this moment and which actions and lines carry several at once.`);
+    if (extras.blendPlan !== false) out.push('',
+        ROT.plan + `Before writing, settle ${n}'s moment from these notes: what ${n} wants from ${u} right now, what ${n} is keeping back, and what stands in the way. What ${n} says and does is aimed at that want, and the strongest settings colour how, several at once in the same actions and lines.`);
     out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? ' Keep the scene moving, and leave it open: it ends when something in the story ends it.' : ''} End the story mid-moment on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, as plain as the lines before it, not a summary of feelings or a closing zinger, and never mention these notes in it.`);
     // Dark, crude and explicit settings, named once more near the end so they land as instructions (1.97).
     const darkOn = story.filter(m => darkRow(m) && storyState.moods[m.id] >= 41).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 8);
@@ -768,7 +769,7 @@ function composePrompt(state, name, extras = {}) {
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
     // Last, closest to the reply: the prose rules as full sentences, firm ones apart from lighter ones.
-    const firm = rules.filter(m => storyState.moods[m.id] >= 61), light = rules.filter(m => storyState.moods[m.id] < 61);
+    const firm = rules.filter(m => storyState.moods[m.id] >= 61), light = rules.filter(m => storyState.moods[m.id] < 61), house = extras.houseStyle !== false;
     // 2.0.44: how the character talks (profile box), close to the reply: example dialogue sits at the top of a long
     // chat and fades, so this keeps the voice in force. It's a voice to write from, never lines to repeat.
     const speech = String(state?.speech ?? '').trim(), lines = String(state?.speechLines ?? '').trim();
@@ -779,8 +780,13 @@ function composePrompt(state, name, extras = {}) {
     if (speech || lines) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` Lines in this voice, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` ${n}'s lines run about ${words} words at a time, like these; go longer only when ${n} truly has a lot to say, and break it up with action and the other person's answers.` : ''} Every line ${n} says is new wording in this voice.`);
     const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
-    if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
-    if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);
+    // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only
+    // when its habit turned up in the last replies (quoted) or, for rows text can't show, by rotation.
+    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), Number(extras.seed) || 0, cueOf).flatMap((l, i) => i ? ['', l] : [l]));
+    else {
+        if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
+        if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);
+    }
     // 3.4.2: rows like Dialogue like people, Trust the reader and Leave it unresolved, and the Restraint meter, led
     // Opus 5.5 to narrate the character choosing not to speak (mouth opens, shuts again; doesn't think about it now)
     // in reply after reply. Holding something back should simply leave it out.
@@ -788,7 +794,10 @@ function composePrompt(state, name, extras = {}) {
     // 3.5.5: Opus planned to hand her a small win ("so she gets one thing he misses") after Mark outdid her.
     // 3.5.6: on Whose side the odds are on \u203a Yours, that dial's own line says how it leans instead.
     if ((firm.length || light.length) && !(storyState?.enabled && stepOf(storyState, 'odds') === 0)) out.push(`When someone is better at something, that gap stands: ${u} gets the moments ${u}\u2019s own choices, nature and luck bring, and the story never adds one to even things out.`);
-    if (firm.length || breaker.length) out.push('', `Check each sentence against ${firm.length ? 'these rules' : ''}${firm.length && breaker.length ? ' and ' : ''}${breaker.length ? 'the habits below' : ''} and rewrite any that slips.`);
+    const checked = house ? rules.length > 0 : firm.length > 0;
+    // 3.7.1: with the house style on, the caught quotes do the checking; a blanket self-check line is the kind of
+    // anxious extra Anthropic's Opus 5.5 guide says to drop.
+    if (!house && (checked || breaker.length)) out.push('', `Check each sentence against ${checked ? (house ? 'the house style' : 'these rules') : ''}${checked && breaker.length ? ' and ' : ''}${breaker.length ? 'the habits below' : ''} and rewrite any that slips.`);
     // The pattern breaker goes last of the writing notes (1.97), next to the reply, like a ban in an author's note.
     if (breaker.length) out.push('', ...breaker);
     // The hidden line goes last of all (1.96.2): the prose rules and the line about ending the story sit just above it,

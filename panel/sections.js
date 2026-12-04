@@ -72,7 +72,7 @@ function catalogueBlock(state, kind, ch, whose) { // kind is the tab's section: 
         if (kind === 'story' && hiddenGroups.has(id)) return '';
         const list = MOODS.filter(m => m.category === id && show(m.id) && !m.size && !(hideBody && id === 'body' && !state.moods[m.id])), n = list.filter(m => state.moods[m.id]).length;
         if (!list.length) return '';
-        return `${halfHead(id)}<details data-category="${id}" data-kind="${kind}" style="--mw-accent:${color}"><summary><span class="mw-category-icon">${icon}</span><span>${name}</span><small>${n ? `${n} on` : list.length}</small></summary>${body(id, list.length, () => list.map(m => row(m, state)).join(''))}</details>`;
+        return `${kind === 'story' && id === 'craft' ? caughtCard(state) : ''}${halfHead(id)}<details data-category="${id}" data-kind="${kind}" style="--mw-accent:${color}"><summary><span class="mw-category-icon">${icon}</span><span>${name}</span><small>${n ? `${n} on` : list.length}</small></summary>${body(id, list.length, () => list.map(m => row(m, state)).join(''))}</details>`;
     }).join('');
     const turns = kind !== 'turn' ? '' : TURN_CATEGORIES.map(([group, icon, color, rows]) => {
         const list = rows.filter(([id]) => show(`turn:${id}`) && TURN_BY_ID[id]), key = turnGroupKey(group);
@@ -464,4 +464,19 @@ function storyMoodBlock(state, ch) {
         <p class="mw-fine">${esc(pace.label)}, ${esc(pace.hint)}: up to ${moves.step} a reply.${fade ? ` A feeling nobody mentions for ${moves.after} repl${moves.after === 1 ? 'y' : 'ies'} loses ${moves.fade} a reply after that.` : ' Feelings stay until the story turns them down.'} Pinned \u25c6 ones never move.${moves.temper ? ` ${esc(moves.temper.slice(0, 2).map(id => BY_ID[id].label).join(' and '))} ${moves.temper.length > 1 ? 'shift' : 'shifts'} this: ${moves.swings > 0.2 ? 'feelings swing harder and let go sooner' : moves.swings < -0.2 ? 'feelings move less and hold on longer' : 'feelings hang on longer'}.` : ''}${moves.low?.length ? ` Low ${esc(moves.low.join(' and '))} make${moves.low.length > 1 ? '' : 's'} them quicker to flare.` : ''}</p>
         ${snapNote(ch, lastSnap.get(ch.avatar))}${(r => r && settings().snaps !== false ? `<p class="mw-fine mw-snap-odds">\u26a1 If a moment breaks through, ${esc(ch.name)}\u2019s restraint would give way about ${r.chance}% of the time.</p>` : '')(lastRestraint.get(ch.avatar))}
         ${moved.length ? `<div class="mw-moodlast"><small>Last reply</small><div>${moved.map(step).join('')}</div><button type="button" data-action="mood-undo-last">\u21b6 Undo</button></div>` : rec?.undone ? '<p class="mw-fine">Last reply\u2019s changes were undone.</p>' : ''}` : ''}</details>`;
+}
+// 3.7.0: \u201cCaught lately\u201d, above Cleaner writing: what the house style's guard and the pattern breaker found in the
+// character's last replies, read from the note as it was last built (app/note.js run.caught). A habit still showing in
+// the last three replies is \u201cstill showing\u201d; one only in older replies is fading.
+function caughtCard(state) {
+    const c = run.caught, on = id => (state?.moods?.[id] ?? 0) > 0;
+    if (!c || !state?.enabled) return '';
+    const rows = (c.rows ?? []).filter(r => on(r.id) && BY_ID[r.id]).sort((a, b) => b.n - a.n);
+    const habits = c.habits ?? [];
+    if (!rows.length && !habits.length) return `<div class="mw-caught"><b>\u2713 Caught lately</b><p class="mw-fine">Nothing from your Cleaner writing rows or the pattern breaker in the last five replies.</p></div>`;
+    const q = list => list.slice(0, 2).map(x => `<q>${esc(x.replace(/^"+|"+$/g, ''))}</q>`).join(' ');
+    const rowHtml = rows.map(r => `<li><b>${esc(BY_ID[r.id].label)}</b> <small>${r.recent ? (r.n >= 3 ? `keeps coming back \u00b7 ${r.n} of 5 replies` : `still showing \u00b7 ${r.n} of 5`) : 'fading'}</small>${r.quotes?.length ? `<br>${q(r.quotes)}` : ''}</li>`).join('');
+    const habitHtml = habits.map(h => `<li><b>${esc(h.label.split(';')[0])}</b>${h.examples?.length ? `<br>${q(h.examples)}` : ''}</li>`).join('');
+    return `<details class="mw-caught" data-caught="lately" open><summary><b>\u2702 Caught lately</b> <small>${rows.length + habits.length} habit${rows.length + habits.length === 1 ? '' : 's'} in the last replies</small></summary>
+        <p class="mw-fine">Moodweaver reads the last five replies. A caught habit gets its full rule and these quotes sent with the next reply until it stops.</p><ul class="mw-caught-list">${rowHtml}${habitHtml}</ul></details>`;
 }

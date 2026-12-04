@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.13.5
+- Example lines: under Specific moods there's a search box. Type part of a mood's name (or its group, like sad) and tap results to add several in a row; the results stay up while you pick, names first. Browsing by group is still there underneath.
+
+## 3.13.4
+- Sample lines can be up to 1,200 characters (was 200), so a whole lecture or speech fits, and the box grows as you type.
+- The usual length now comes from the middle sample, so one long speech doesn't make every line long, and speech runs as long as it needs when he's teaching, explaining, telling a story or making a speech.
+- New dial under How the story runs: How much they talk (Few words, Quiet, As it comes, Chatty, Holds forth). It's set per chat, goes near the end of the note and outranks any author's dialogue style, the sample lines' length and earlier replies. As it comes sends nothing.
+
+## 3.13.3
+- Speech that sounds like a person, not a performance. The "How X talks" sample lines no longer set a word cap ("lines run about N words"), which squeezed his talk into clipped fragments; they now show how much he usually says, said in loose everyday grammar with the small words left in.
+- Dialogue like people (row and house style) asks for loose, everyday grammar with the little words, half-thoughts and filler left in. Easy flirting asks for an easy, offhand line instead of a short one.
+- No punchline endings now covers quips and last words that cap the moment: replies end on an action or ordinary talk, with the next word left to the player.
+- Pattern breaker: catches speech clipped into bare fragments across recent replies and quotes them back; the dialogue-ending check names quips and last words.
+
 ## 3.13.2
 - New Cleaner writing row, No tacked-on pairs (Narration group): one exact describing word built into the sentence, in place of two joined by and hung on after a comma. Its full rule goes when the habit shows up in his replies, like the other rows.
 - Pattern breaker catches the same habit across recent replies and quotes it back. The lists-of-three check no longer suggests pairs instead.

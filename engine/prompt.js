@@ -8,7 +8,7 @@ import { escapeHtml, pt, sceneHas, shortName } from './util.js';
 import { ERA_LOCALE, LOCALE_RULES, LOCALE_SPEAKERS, toAmerican } from './locale.js';
 import { patternLines } from './patterns.js';
 import { WILDCARDS } from '../data/catalogue/story.js';
-import { DIAL_WILD, dialParagraph, stepOf } from './dials.js';
+import { DIAL_WILD, dialParagraph, stepOf, talkLine } from './dials.js';
 import { SKILL_RULE } from './skills.js';
 import { activePersonalities, activePersonality, personalityCue } from './personality.js';
 import { pronounize } from './pronouns.js';
@@ -846,6 +846,8 @@ function composePrompt(state, name, extras = {}) {
         out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
+    // 3.13.5: How much they talk, from the player; outranks the authors' dialogue amounts and the sample lines' length.
+    const talk = storyState?.enabled ? talkLine(storyState, n) : ''; if (talk) out.push('', talk);
     // Last, closest to the reply: the prose rules as full sentences, firm ones apart from lighter ones.
     const firm = rules.filter(m => storyState.moods[m.id] >= 61), light = rules.filter(m => storyState.moods[m.id] < 61), house = extras.houseStyle !== false;
     // 2.0.44: how the character talks (profile box), close to the reply: example dialogue sits at the top of a long
@@ -860,8 +862,9 @@ function composePrompt(state, name, extras = {}) {
         .sort((a, b) => (masked ? (BY_ID[b[0]].category === 'masks') - (BY_ID[a[0]].category === 'masks') : 0) || b[1] - a[1]);
     const voicePick = pickVoice(voiceAll, shownNow, Number(extras.seed) || 0), sample = voicePick.picked.map(voiceText);
     const allText = voiceAll.map(voiceText).filter(Boolean);
-    const words = allText.length ? Math.round(allText.reduce((t, l) => t + l.split(/\s+/).length, 0) / allText.length) : 0;
-    if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` ${n}'s lines run about ${words} words at a time, like these; go longer only when ${n} truly has a lot to say, and break it up with action and the other person's answers.` : ''} Every line ${n} says is new wording in this voice.`);
+    // 3.13.4: the middle length, so one long lecture among the samples doesn't make every line long.
+    const lens = allText.map(l => l.split(/\s+/).length).sort((a, b) => a - b), words = lens.length ? lens[Math.floor(lens.length / 2)] : 0;
+    if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` These show how much ${n} usually says at once (about ${words} words); ${n} says that much in loose, everyday grammar with the small words people use when talking left in, the way the samples do, so a line is never squeezed down to fit, unless How much ${n} talks says otherwise, and it runs as long as it needs when ${n} is teaching, explaining, telling a story or making a speech.` : ''} Every line ${n} says is new wording in this voice.`);
     const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only

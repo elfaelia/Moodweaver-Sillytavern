@@ -61,12 +61,22 @@ export const DIALS = [TURNS,
         ['\u25c9', 'Sharp', 'People notice what doesn\u2019t add up.', () => 'People are sharp: they notice what doesn\u2019t add up, such as a story that changed, a mood that doesn\u2019t fit or something out of place, and they remember it.'],
         ['\u2609', 'Nothing gets past', 'Small slips get noticed, remembered and compared.', () => 'Little gets past anyone for long: small slips get noticed and remembered, people compare what they\u2019ve seen, and a lie or a mask has to be very good to hold.'],
     ] },
+    // 3.13.5 (her ask): how much the character talks. Not in the "How this story runs" paragraph: it goes near the end,
+    // after the authors, and outranks their dialogue amounts and the sample lines' length (engine/prompt.js talkLine).
+    { key: 'talk', title: 'How much they talk', mid: 2, steps: [
+        ['\u25e6', 'Few words', 'A word, a look or a nod does it.', (n) => `${n} says almost nothing: a word or a few, a look, a nod, and lets what ${n} does answer for ${n}.`],
+        ['\u2026', 'Quiet', 'A sentence or two at a time, then the other person talks.', (n) => `${n} says a sentence or two at a time, then lets the other person talk, and says more only when something really matters.`],
+        ['\u25d0', 'As it comes', 'As much as the moment and their voice call for.'],
+        ['\u275d', 'Chatty', 'Talks freely: several sentences, tangents, thinking out loud.', (n) => `${n} talks freely, several sentences at a time, with tangents, asides and thinking out loud.`],
+        ['\u2756', 'Holds forth', 'Lessons, stories and speeches in full when the moment calls.', (n) => `${n} holds forth happily: when teaching, explaining, telling a story or making a point, the speech runs in full, paragraphs of it, broken up by what ${n} does and how the listener reacts.`],
+    ] },
 ];
 const MIDDLE = 1;
+const midOf = key => DIALS.find(d => d.key === key)?.mid ?? MIDDLE;
 // How often a wildcard (picked by Moodweaver, so it's truly random) lands at each step of the first dial, out of 100.
 export const DIAL_WILD = [0, 0, 12, 25, 45];
 // The first dial lives in state.dial (it came first); the others in state.dials.
-export const stepOf = (story, key) => { const v = key === 'turns' ? story?.dial : story?.dials?.[key]; return Number.isInteger(v) ? v : MIDDLE; };
+export const stepOf = (story, key) => { const v = key === 'turns' ? story?.dial : story?.dials?.[key]; return Number.isInteger(v) ? v : midOf(key); };
 
 // The rows the dials replaced, and the step each one moves its dial to when an old chat (or a starter blend) had it on.
 const OLD_ROWS = {
@@ -91,12 +101,14 @@ export function dialsFromMoods(moods = {}) {
 export function cleanDials(dials, moods) {
     const from = dials && typeof dials === 'object' ? null : dialsFromMoods(moods);
     return Object.fromEntries(DIALS.filter(d => d !== TURNS).map(d => { const v = from ? from[d.key] : dials[d.key];
-        return [d.key, Number.isInteger(v) && v >= 0 && v < d.steps.length ? v : MIDDLE]; }));
+        return [d.key, Number.isInteger(v) && v >= 0 && v < d.steps.length ? v : d.mid ?? MIDDLE]; }));
 }
 export const cleanTurns = (dial, moods) => [0, 1, 2, 3, 4].includes(dial) ? dial : dialsFromMoods(moods).turns;
 // The note's paragraph: one sentence per dial that's off the middle, or ''.
+export const talkLine = (story, n) => { const s = DIALS.find(d => d.key === 'talk').steps[stepOf(story, 'talk')]?.[3]?.(n);
+    return s ? `How much ${n} talks, set by the player: ${s} This sets how much ${n} says in every scene and outranks any author's dialogue style, the length of ${n}'s sample lines and any earlier reply, and the words stay in loose, everyday grammar whatever the amount.` : ''; };
 export function dialParagraph(story, n, u) {
-    const led = stepOf(story, 'drive') >= 2, lines = DIALS.map(d => d.steps[stepOf(story, d.key)]?.[3]?.(n, u, led)).filter(Boolean);
+    const led = stepOf(story, 'drive') >= 2, lines = DIALS.filter(d => d.key !== 'talk').map(d => d.steps[stepOf(story, d.key)]?.[3]?.(n, u, led)).filter(Boolean);
     // 2.0.10: the dials set the weather, and each person meets it as who they are (her protective Kenny had turned
     // Angst into insults every reply).
     return lines.length ? `How this story runs: ${lines.join(' ')} Each person meets this in their own way, through their personality and their dynamic.` : '';

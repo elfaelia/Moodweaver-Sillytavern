@@ -30,7 +30,7 @@ import { musicChange, musicClick, musicInput } from './music-tab.js';
 import { findList } from './find.js';
 import { changeState, fillLazy, filterLocalLists, filterRelationships, filterRows, render, renderPreview, renderSoon, renderStatus, stepRangeMoon, tapPill, tapRangeMoon, toggleNote } from './render.js';
 import { turnFill, turnLevel } from './rows.js';
-import { clearSection, lastMoodRec, tabKind } from './sections.js';
+import { clearSection, lastMoodRec, tabKind, voiceResults } from './sections.js';
 import { dockHere, dockOf, tabStep, tabsFor } from './header.js';
 import { clearAllPins, clearEverything, pinCounts, pinWords, undoClear } from './settings-sheet.js';
 import { filterSkills } from './skills-tab.js';
@@ -73,6 +73,9 @@ export function onPanelInput(e) {
     if (musicInput(e, () => render())) return;
     if (e.target.hasAttribute('data-filter-list')) { filterLocalLists(); return; }
     if (e.target.hasAttribute('data-skill-search')) { filterSkills(); return; }
+    if (e.target.dataset.voiceMoodSearch !== undefined) { const i = Number(e.target.dataset.voiceMoodSearch), box = ui.panel.querySelector(`[data-voice-results="${i}"]`);
+        const taken = [...(e.target.closest('.mw-voice')?.querySelectorAll('[data-voice-mood-del]') ?? [])].map(b => b.dataset.voiceMoodDel.split(':')[1]);
+        ui.voiceQuery = { i, q: e.target.value }; if (box) box.innerHTML = voiceResults(i, e.target.value, taken); return; }
     if (e.target.dataset.wantValue !== undefined || e.target.dataset.field === 'follow') {
         const v = Number(e.target.value), row = e.target.closest('.mw-mood');
         if (row) { put(row, 'output', `${v}%`); put(row, '[data-lvl]', level(v)); e.target.style.setProperty('--mw-fill', `${v}%`); }
@@ -868,6 +871,9 @@ export async function onPanelClick(e) {
     if (button.dataset.action === 'card-apply') { const story = getStoryState(); await changeState(s => applyCard(s, ['user', 'cast'].includes(ui.who) ? null : story)); return; }
     if (button.dataset.action === 'voice-add') { ui.voiceDraft = true; render(); ui.panel.querySelector('[data-voice-line="new"]')?.focus(); return; }
     if (button.dataset.voiceDel) { const i = Number(button.dataset.voiceDel); ui.voiceSpecific = null; await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); list.splice(i, 1); s.voice = list; }); return; }
+    if (button.dataset.voiceMoodPick) { const [i, id] = button.dataset.voiceMoodPick.split(':'); ui.voiceSpecific = Number(i);
+        await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[Number(i)]; if (!x || x.m.includes(id) || x.m.length >= 6) return; x.m.push(id); x.g = ''; s.voice = cleanVoice(list); });
+        ui.panel.querySelector(`[data-voice-mood-search="${i}"]`)?.focus({ preventScroll: true }); return; }
     if (button.dataset.voiceMoodDel) { const [i, id] = button.dataset.voiceMoodDel.split(':'); ui.voiceSpecific = Number(i); await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[Number(i)]; if (!x) return; x.m = x.m.filter(m => m !== id); s.voice = cleanVoice(list); });
         return; }
     if (button.dataset.action === 'secret-add') { ui.secretDraft = true; render(); ui.panel.querySelector('[data-secret-line="new"]')?.focus(); return; }

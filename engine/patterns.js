@@ -245,12 +245,19 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     const shortEnds = paras.flat().filter(pg => { const last = sentences(pg).at(-1) ?? ''; return sentences(pg).length > 1 && words(last).length <= 6; }).length, allParas = paras.flat().filter(pg => sentences(pg).length > 1).length;
     if (allParas >= 8 && shortEnds / allParas >= 0.5) out.push({ label: 'paragraphs ending on a short punchy sentence; end them mid-flow this reply', examples: [], n: 5 });
     const endTalk = paras.filter(ps => /^"/.test(ps.at(-1) ?? '')).length, endAsk = replies.filter(t => /\?["\u201d]?\s*$/.test(t)).length;
-    if (many(endTalk)) out.push({ label: 'ending every reply on a line of dialogue; end this one on an action', examples: [], n: 4 });
+    if (many(endTalk)) out.push({ label: 'ending every reply on a line of dialogue, often a quip or last word; end this one on something done, with the next word left to the player', examples: [], n: 4 });
     if (endAsk >= 3) out.push({ label: 'ending replies on a question; end this one on an action or a statement', examples: [], n: 4 });
     const triads = replies.map(t => (t.match(/\b[a-z]+, (?:[a-z]+ ){0,2}[a-z]+,? and [a-z]+\b/gi) ?? []).length);
     if (many(triads.filter(k => k >= 2).length)) out.push({ label: 'lists of three (this, that, and the other); use one exact detail this reply', examples: [], n: 4, row: 'prose_one_detail' });
     const pairs = replies.map(t => pairsIn(t));
     if (many(pairs.filter(x => x.length >= 1).length) && pairs.flat().length >= 4) out.push({ label: 'two describing words joined by and, tacked on after a comma; use one exact word this reply', examples: pairs.flat().slice(-3), n: 4, row: 'prose_no_tacked_pairs' });
+    // 3.13.3 (her screenshot): speech squeezed into bare fragments with the small words dropped, the clipped
+    // cool-guy register, even with natural sample lines. Fragments: a short quoted sentence with no subject word.
+    const SUBJ = /\b(?:i|i'm|i'd|i'll|i've|you|you're|we|we're|he|she|it|it's|they|there|that|that's|this|what|who|how|why|let's|don't|can't|won't|didn't|is|are|was|were|do|does|did)\b/i;
+    const said = replies.map(t => [...t.matchAll(/"([^"\n]+)"/g)].flatMap(m => m[1].split(/(?<=[.!?])\s+/)).map(x => x.trim()).filter(Boolean));
+    const frag = said.map(ss => ss.filter(x => { const w = words(x); return w.length >= 2 && w.length <= 6 && !SUBJ.test(x); }));
+    const allSaid = said.flat().length, allFrag = frag.flat().length;
+    if (allSaid >= 10 && allFrag / allSaid >= 0.35 && many(frag.filter(x => x.length >= 2).length)) out.push({ label: 'speech clipped into bare fragments with the small words dropped; let them talk in loose, full everyday sentences this reply', examples: frag.flat().slice(-3), n: 5 });
     const ingOpen = replies.map(t => sentences(t).filter(x => /^[A-Z][a-z]+ing\b[^,.]{0,40},/.test(x)).length);
     if (many(ingOpen.filter(k => k >= 2).length)) out.push({ label: 'sentences opening on an -ing clause (Leaning in, he\u2026); open sentences on the subject or the action this reply', examples: [], n: 4 });
     const pro = replies.flatMap(t => sentences(t).filter(x => !x.startsWith('"'))), proStart = pro.filter(x => /^(he|she|they|his|her|their)\b/i.test(x) || ignore.has(words(x)[0] ?? '')).length;

@@ -208,6 +208,13 @@ function profileCard(state, ch) {
         ${gap ? `<p class="mw-profile-vs">${esc(shortName(subjectName()))} is ${esc(gap)} than ${esc(vs[1])}.</p>` : ''}
     </section>`;
 }
+// 3.13.5 (her ask): a search box under Specific moods finds several moods at once; each tap adds one and the
+// results stay up, so a handful can go on in a row. Matches the mood's name or its group's.
+export function voiceResults(i, q, taken = []) {
+    const t = String(q ?? '').toLowerCase().trim(); if (!t) return '';
+    const hits = MOOD_GROUPS.flatMap(g => g.rows.filter(r => !taken.includes(r.id) && (r.label.toLowerCase().includes(t) || g.name.toLowerCase().includes(t))).map(r => [r, g])).sort((a, b) => b[0].label.toLowerCase().includes(t) - a[0].label.toLowerCase().includes(t)).slice(0, 14);
+    return hits.length ? hits.map(([r, g]) => `<button type="button" class="mw-voice-hit" data-voice-mood-pick="${i}:${r.id}"><b>\uff0b ${esc(r.label)}</b><small>${esc(g.name)}</small></button>`).join('') : '<p class="mw-fine">No mood by that name.</p>';
+}
 // 3.10.0 voice lines by mood (her idea): one box a line, each tied to any mood, one mood group, or specific moods.
 // Up to two that fit how they feel now are sent each reply (engine/voice.js). Pickers are native selects (no drags).
 function voiceBlock(state) {
@@ -219,13 +226,13 @@ function voiceBlock(state) {
         const when = specific ? 'm' : x.g ? `g:${x.g}` : '';
         const chips = x.m.map(id => `<button type="button" class="mw-chip-btn" data-voice-mood-del="${i}:${id}" aria-pressed="true" aria-label="Remove ${esc(BY_ID[id]?.label ?? id)}">${esc(BY_ID[id]?.label ?? id)} \u2715</button>`).join('');
         return `<div class="mw-secret mw-voice">
-            <div class="mw-secret-top"><textarea data-voice-line="${i}" rows="2" maxlength="200" aria-label="Line ${i + 1}">${esc(x.t)}</textarea><button type="button" class="mw-fam-del" data-voice-del="${i}" aria-label="Remove this line">\u2715</button></div>
+            <div class="mw-secret-top"><textarea data-voice-line="${i}" rows="2" maxlength="1200" aria-label="Line ${i + 1}">${esc(x.t)}</textarea><button type="button" class="mw-fam-del" data-voice-del="${i}" aria-label="Remove this line">\u2715</button></div>
             <label class="mw-secret-pick"><span>Used when</span><select data-voice-when="${i}" aria-label="When this line is used">
                 <option value=""${when === '' ? ' selected' : ''}>Any mood</option><optgroup label="A mood group">${groupOpts.replace(`value="${when}"`, `value="${when}" selected`)}</optgroup><option value="m"${when === 'm' ? ' selected' : ''}>Specific moods\u2026</option></select></label>
-            ${specific ? `<div class="mw-secret-chips" role="group" aria-label="Moods for this line">${chips}</div>${x.m.length < 6 ? `<label class="mw-secret-pick"><span>Add a mood</span><select data-voice-mood-add="${i}" aria-label="Add a mood"><option value="">Pick a mood</option>${moodOpts(x.m)}</select></label>` : ''}` : ''}
+            ${specific ? `<div class="mw-secret-chips" role="group" aria-label="Moods for this line">${chips}</div>${x.m.length < 6 ? `<input type="search" class="mw-voice-search" data-voice-mood-search="${i}" value="${esc(ui.voiceQuery?.i === i ? ui.voiceQuery.q : '')}" placeholder="Search moods: sad, flirty, jealous\u2026" aria-label="Search moods for this line" enterkeyhint="search" autocomplete="off"><div class="mw-voice-results" data-voice-results="${i}">${ui.voiceQuery?.i === i ? voiceResults(i, ui.voiceQuery.q, x.m) : ''}</div><label class="mw-secret-pick"><span>Or browse</span><select data-voice-mood-add="${i}" aria-label="Add a mood"><option value="">Pick a mood</option>${moodOpts(x.m)}</select></label>` : ''}` : ''}
         </div>`;
     };
-    const draft = ui.voiceDraft || !list.length ? `<div class="mw-secret mw-voice"><div class="mw-secret-top"><textarea data-voice-line="new" rows="2" maxlength="200" placeholder="${list.length ? 'Another line' : 'One of their real lines, in one mood'}" aria-label="New line"></textarea></div></div>` : '';
+    const draft = ui.voiceDraft || !list.length ? `<div class="mw-secret mw-voice"><div class="mw-secret-top"><textarea data-voice-line="new" rows="2" maxlength="1200" placeholder="${list.length ? 'Another line' : 'One of their real lines, in one mood'}" aria-label="New line"></textarea></div></div>` : '';
     return `<div class="mw-voice-lines"><span class="mw-profile-sub">Example lines <small>one a box; up to two that fit the mood go each reply, for the sound only, never reused</small></span>
         ${list.map(row).join('')}${draft}${list.length && list.length < VOICE_MAX && !ui.voiceDraft ? '<button type="button" class="mw-fam-add" data-action="voice-add">\uff0b Add a line</button>' : ''}</div>`;
 }

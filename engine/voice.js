@@ -10,7 +10,7 @@ const GROUPS = new Set(MOODS.filter(m => m.kind === 'mood').map(m => m.category)
 export function cleanVoice(list, old = '') {
     const src = Array.isArray(list) ? list : String(old ?? '').split(/\n+/).map(t => ({ t }));
     return src.map(x => {
-        const t = cleanWords(x?.t, 200).replace(/\n+/g, ' ');
+        const t = cleanWords(x?.t, 1200).replace(/\n+/g, ' ');
         const m = [...new Set((Array.isArray(x?.m) ? x.m : []).filter(id => BY_ID[id] && analysed(BY_ID[id]) && BY_ID[id].kind === 'mood'))].slice(0, 6);
         const g = !m.length && GROUPS.has(x?.g) ? x.g : '';
         return { t, g, m };

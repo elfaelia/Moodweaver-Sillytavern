@@ -1,17 +1,22 @@
 // The story's dials in numbers (3.5.6): how hard checks are, whose side the odds are on, how much people notice, and
 // how stress and crime heat move with them. Run: node tests/dials.mjs
-import { DIALS, dialEffects, dialParagraph } from '../engine/dials.js';
+import { DIALS, dialEffects, dialParagraph, talkLine } from '../engine/dials.js';
 import { checkLines, abilityLines, dcFor } from '../engine/checks.js';
 import { computeStress } from '../engine/stress.js';
 import { crimeHeat } from '../engine/crimes.js';
 let bad = 0; const ok = (c, msg) => { if (!c) { bad++; console.log('FAIL', msg); } };
 const story = dials => ({ enabled: true, dial: dials.turns ?? 1, dials });
 // Every step of every dial: a sentence for each step but the middle, and the paragraph names both people.
-for (const d of DIALS) d.steps.forEach((st, i) => {
+for (const d of DIALS.filter(x => x.key !== 'talk')) d.steps.forEach((st, i) => {
     ok(i === 1 ? !st[3] : typeof st[3] === 'function', `${d.key} step ${i} sentence`);
     const p = dialParagraph(story({ [d.key]: i, ...(d.key === 'turns' ? { turns: i } : {}) }), 'Mark', 'Ellie');
     ok(i === 1 ? p === '' : p.length > 20 && !/undefined/.test(p), `${d.key} step ${i} paragraph`);
 });
+// 3.13.5: How much they talk goes on its own line, never in the paragraph; its middle (As it comes) sends nothing.
+DIALS.find(x => x.key === 'talk').steps.forEach((st, i) => { const line = talkLine(story({ talk: i }), 'Mark');
+    ok(i === 2 ? line === '' : /Mark/.test(line) && /outranks any author/.test(line) && !/undefined/.test(line), `talk step ${i} line`);
+    ok(dialParagraph(story({ talk: i }), 'Mark', 'Ellie') === '', `talk step ${i} stays out of the paragraph`); });
+ok(talkLine({ enabled: true, dials: {} }, 'Mark') === '', 'talk unset is As it comes');
 // Off or middle: nothing moves.
 for (const fx of [dialEffects(null), dialEffects(story({})), dialEffects({ enabled: false, dials: { danger: 4, odds: 3 } })])
     ok(fx.dc === 12 && fx.tilt === 0 && fx.sharp === 0 && fx.stressBuild === 1 && fx.stressRest === 1 && fx.heat === 1 && fx.swing === 0, 'middle is neutral');

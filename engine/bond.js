@@ -501,7 +501,9 @@ export function bondStanding({ bond, chatLength, n, u, axes = null, list = null,
     return [
         ...(feels ? [`feels: ${feels}`] : []),
         ...(bond.extra ? [`power: control ${word(d.control)}; pull ${word(pullWordOf(pullOf(d.l, sd), n, u))}`] : []),
-        ...(d.thinks.length ? [`${pt(n)} thinks ${pt(u)} is: ${d.thinks.map(t => pt(String(t.text).replace(new RegExp(`^(?:${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|she|he|they)\\s+(?:is|are)\\s+`, 'i'), ''))).join(', ')}`] : []),
+        // 3.6.8: the three strongest only. Six pet-name-like phrases every reply (my blue girl, my blushing student) came back
+        // as the character's epithets in the prose.
+        ...(d.thinks.length ? [`${pt(n)} thinks ${pt(u)} is: ${d.thinks.slice(0, 3).map(t => pt(String(t.text).replace(new RegExp(`^(?:${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|she|he|they)\\s+(?:is|are)\\s+`, 'i'), ''))).join(', ')}`] : []),
         ...moreLines(bond.more, list ?? [], pt(n), pt(u), paceOf(bond).cap, mood),
         ...desireLines(bond, list ?? [], pt(n), pt(u)),
     ];

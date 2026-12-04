@@ -42,6 +42,15 @@ const count = (map, key, example, reply) => { const e = map.get(key) ?? { n: 0, 
 // A beat: subject, then a plain verb or a negation, and done (\u201cHe doesn't wait.\u201d, \u201cShe doesn't answer.\u201d, \u201cHe stops.\u201d).
 const BEAT_RE = /^(?:he|she|they|it|i|[A-Z][a-z]+)\s+(?:(?:does ?n[o']t|did ?n[o']t|do ?n[o']t|won'?t|can'?t|is ?n[o']t|was ?n[o']t|never|barely|just|only)\s+)?[a-z]+(?:\s+[a-z]+){0,2}[.!]$/;
 const tidy = s => s.replace(/\s+/g, ' ').trim();
+// 3.6.8: an example cut to about `max` characters on a word boundary, kept around the part that matters (the hip in a
+// long sentence) and marked with \u2026 where it was cut, instead of stopping mid-word before the point.
+const clip = (s, max = 120, near = null) => {
+    const t = tidy(s); if (t.length <= max) return t;
+    const at = near ? Math.max(0, t.toLowerCase().search(near)) : 0;
+    let a = Math.max(0, Math.min(at - Math.floor(max / 3), t.length - max)); if (a > 0) a = t.indexOf(' ', a) + 1 || a;
+    let b = Math.min(t.length, a + max); if (b < t.length) b = t.lastIndexOf(' ', b) > a ? t.lastIndexOf(' ', b) : b;
+    return `${a > 0 ? '\u2026' : ''}${t.slice(a, b)}${b < t.length ? '\u2026' : ''}`;
+};
 const BODY = '(?:hip|hips|knee|knees|back|spine|shoulder|shoulders|neck|stomach|gut|head|skull|heart|lungs|ribs|joints?|bones|body|legs?|feet|ankle|wrist|hands?|bladder|liver|kidneys?|thighs?|arms?|elbows?|jaw|chest|calf|calves|shins?|groin|tailbone|pelvis|collarbone|temples?|teeth|lower back|sciatic nerve|nerves?)';
 const TALKING_BODY = new RegExp(`\\b(?:my|his|her|their|the)\\s+(?:left |right |bad |old |good |stiff |lower |upper )?${BODY}\\s+(?:(?:is|are|has|have|had|was|were|been|keeps?|kept|starts?|started|immediately|promptly|already|still|now|loudly|formally|finally|also|begins?|began)\\s+){0,3}(?:votes?|voted|protests?|protested|complains?|complained|objects?|objected|argues?|argued|disagrees?|grumbles?|grumbled|registers? (?:a|its)|fil(?:e|es|ed|ing) |lodg(?:e|es|ed|ing) |submit(?:s|ted|ting)? |register(?:s|ed|ing)? |has (?:an |its )?opinions?|has (?:something|a few things|plenty) to say|reminds? (?:me|him|her|them)|informs? (?:me|him|her|them)|lets? (?:me|him|her|them) know|tells? (?:me|him|her|them)|weighs? in|has (?:other|its own) ideas|disapproves?|is not (?:happy|pleased|impressed)|isn'?t (?:happy|pleased|impressed)|is having none of it|sends? (?:up )?(?:a|its) (?:complaint|protest|memo|message|report|warning)|issues? (?:a|its))`, 'gi');
 // 3.6.3: a complaint, grievance or protest filed anywhere in a sentence about the body ("everything below the waist is
@@ -110,17 +119,28 @@ export const TIC_RES = [
     /\b(?:here'?s|this is|that'?s|there'?s)\s+(?:the|my|our|your)\s+(?:deal|thing|plan|offer|truth|problem|catch|rule|part|situation|score|point|kicker|question)\b/gi,
     /\bhere'?s\s+(?:what|how)\s+[^.?!\n]{0,30}?\b(?:happens|going to|gonna|works|it goes|we do|you do|i want)\b/gi,
     /\bthe\s+(?:deal|thing|truth|catch|point|plan|kicker|problem)\s+is\b/gi,
-    new RegExp(`(?:^|[.!?"\u201c\\u2014]\\s*)${INTERJECT}[A-Z][a-z'-]+(?:[- ][a-z'-]+)?,\\s+(?!(?:the|a|an|his|her|their|my|your|its|our|this|that)\\b)(?:[A-Za-z0-9'-]+,?\\s+){0,2}[A-Za-z0-9'-]+(?:[.]|,\\s+(?:so|and|but|which)\\b)`, 'g'),
+    // 3.6.8: a first word with an apostrophe (That's, She's) starts a real sentence, and a pet name after the comma is
+    // someone being spoken to, so neither counts as a shop-tag fragment.
+    new RegExp(`(?:^|[.!?"\u201c\\u2014]\\s*)${INTERJECT}[A-Z][a-z-]+(?:[- ][a-z'-]+)?,\\s+(?!(?:the|a|an|his|her|their|my|your|its|our|this|that|sweetheart|sweetie|honey|baby|babe|darling|dear|kid|love|doll|sugar|pal|buddy|man|girl|boy|son|sir|ma'am|miss|princess|angel|kiddo)\\b)(?:[A-Za-z0-9'-]+,?\\s+){0,2}[A-Za-z0-9'-]+(?:[.]|,\\s+(?:so|and|but|which)\\b)`, 'g'),
     new RegExp(`(?:^|[.!?"\u201c\\u2014]\\s*)${INTERJECT}[A-Z][a-z'-]+(?:-[a-z]+)?,\\s+[A-Za-z]+,\\s+(?:they|it|she|he|both|each)\\b`, 'g'),
 ];
+const clipAt = (raw, at, max) => {
+    const t = raw.replace(/\s+/g, ' ').trim(); if (t.length <= max) return t;
+    let a = Math.max(0, Math.min(at - 30, t.length - max)); if (a > 0) a = (t.indexOf(' ', a) + 1) || a;
+    let b = Math.min(t.length, a + max); if (b < t.length && t.lastIndexOf(' ', b) > a) b = t.lastIndexOf(' ', b);
+    return `${a > 0 ? '\u2026' : ''}${t.slice(a, b)}${b < t.length ? '\u2026' : ''}`;
+};
 // Up to `max` short quotes of the shape from the character's last replies (narration and dialogue alike).
 export function findContrasts(texts, max = 3, res = CONTRAST_RES) {
     const out = [];
     for (const t of (texts ?? []).map(proseOf).slice(-5).reverse()) for (const re of res) for (const m of t.matchAll(re)) {
         // The whole sentence it sits in (and the next, for the two-sentence shape), so the quote reads on its own.
         const at = m.index + m[0].match(/^[.!?"\u201c\s]*/)[0].length, end = m.index + m[0].length;
-        const from = Math.max(0, ...['. ', '! ', '? ', '\n'].map(x => { const k = t.lastIndexOf(x, at - 1); return k < 0 ? 0 : k + x.length; }));
-        const stop = t.slice(end).search(/[.!?\n]/), q = tidy(t.slice(from, /[.!?]"?$/.test(m[0]) ? end : stop < 0 ? t.length : end + stop + 1).replace(/^[.!?"\u201c\s]+/, '')).slice(0, 140);
+        // 3.6.8: a closing quote ends a sentence too, and a long sentence is cut around the match (with \u2026), so the
+        // quote shows the shape itself and not just the start of a long sentence that only turns later.
+        const from = Math.max(0, ...['. ', '! ', '? ', '." ', '!" ', '?" ', '.\u201d ', '!\u201d ', '?\u201d ', '\n'].map(x => { const k = t.lastIndexOf(x, at - 1); return k < 0 ? 0 : k + x.length; }));
+        const stop = t.slice(end).search(/[.!?\n]/), seg = t.slice(from, /[.!?]"?$/.test(m[0]) ? end : stop < 0 ? t.length : end + stop + 1);
+        const lead = seg.match(/^[.!?"\u201c\s]+/)?.[0].length ?? 0, q = clipAt(seg.slice(lead), Math.max(0, at - from - lead), 140);
         if (q.split(' ').length >= 2 && !out.some(x => x.includes(q) || q.includes(x))) out.push(q);
         if (out.length >= max) return out;
     }
@@ -177,12 +197,12 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     const talk = new Map();
     replies.forEach((t, r) => { const said = t.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ');
         for (const m of said.matchAll(TALKING_BODY)) count(talk, 'x', tidy(m[0]), r);
-        for (const x of sentences(said)) if (new RegExp(BODY_RE.source, 'i').test(x) || /\b(?:waist|muscles?|every (?:part|inch|bone) of|my body|his body|her body)\b/i.test(x)) if (x.match(BODY_FILES)) count(talk, 'x', tidy(x).slice(0, 120), r); });
+        for (const x of sentences(said)) if (new RegExp(BODY_RE.source, 'i').test(x) || /\b(?:waist|muscles?|every (?:part|inch|bone) of|my body|his body|her body)\b/i.test(x)) if (x.match(BODY_FILES)) count(talk, 'x', clip(x, 120, BODY_FILES), r); });
     const tb = talk.get('x');
     if (tb) out.push({ label: 'body parts that act like people (a hip that votes or complains, a knee that lets someone know what it thinks); a body part just hurts, stiffens or gives', examples: tb.ex.slice(0, 3), n: 6 });
     const aches = new Map();
     replies.forEach((t, r) => { for (const x of sentences(t.replace(/"[^"]*"/g, ' '))) { if (!PAIN.test(x)) continue;
-        for (const part of new Set((x.match(BODY_RE) ?? []).map(w => w.toLowerCase().replace(/s$/, '')))) if (!['joint', 'joints', 'body', 'head', 'hand', 'feet', 'leg'].includes(part) && (part !== 'back' || /\b(?:my|his|her|their|lower) back\b/i.test(x))) count(aches, part, tidy(x).slice(0, 120), r); } });
+        for (const part of new Set((x.match(BODY_RE) ?? []).map(w => w.toLowerCase().replace(/s$/, '')))) if (!['joint', 'joints', 'body', 'head', 'hand', 'feet', 'leg'].includes(part) && (part !== 'back' || /\b(?:my|his|her|their|lower) back\b/i.test(x))) count(aches, part, clip(x, 120, new RegExp(`\\b${part}`, 'i')), r); } });
     const ache = [...aches.entries()].filter(([k, e]) => k && e.replies.size >= 3).sort((x, y) => y[1].replies.size - x[1].replies.size)[0];
     if (ache) out.push({ label: `the same ${ache[0]} ache coming back in reply after reply; leave it out of this reply unless it changes or stops someone doing something`, examples: ache[1].ex.slice(0, 2), n: 6 });
     // 4c. (3.6.2) Pain written as a sensation travelling through the body ("a slow hot pull runs from the joint into my

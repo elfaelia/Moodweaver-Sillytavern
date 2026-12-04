@@ -238,7 +238,7 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
         ...(bond ? [sidesAsk(n, u, size, sides),
             ...(extra ? [`control: who gained real power, as ${n} +3 or ${u} +3, up to ${size.range}; pull: who gained emotional hold, the same way.`] : []),
             ...(dynamic ? [split ? 'dynamic: only if it has changed (see before the reply).' : `dynamic: only if it's no longer ${dynamic.now}, what it is now${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ' in two or three words'}.`] : []),
-            `thinks: a word or two for what ${n} thinks ${u} is.`,
+            `thinks: a plain word or two for the kind of person ${n} takes ${u} to be.`,
             `sparked: ${n}'s turn-ons, turn-offs or bedroom traits this reply touched, (off) for a turn-off.`,
             ...(notice ? [`noticed: ${u}'s turn-ons or turn-offs ${n} picked up from how ${u} reacted.`] : [])] : []),
         ...(wants || fears || buttons || suggest ? [`${[wants ? 'wants: one this reply moved (+, -, done)' : '', fears ? 'fears: one the scene came near' : '', buttons ? 'pressed: a hot button that went off' : '', suggest ? 'new want: one they clearly started wanting' : ''].filter(Boolean).join('; ')}, in ${n}'s wording from these notes.`] : []),

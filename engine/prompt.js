@@ -315,8 +315,12 @@ const liveWants = (state, done = null) => (state?.wants ?? []).filter(w => !w.do
 const WANT_WORD = { want: 'want', goal: 'goal', fear: 'fear', button: 'hot button' };
 const STATUS_WORD = { '+': 'moved closer last reply', '-': 'blocked last reply', touched: 'touched last reply', pressed: 'pressed hard last reply' };
 // Whether the scene's words touch a turn-on: its name or one of its extra words (whole words, endings allowed).
+// 3.6.8: the generic words in a turn-on's name ("another person's", "(they do it)", "being") don't count: they
+// matched almost any text, so nearly every turn-on went out every reply (28 in one note at a bar).
+const TURN_STOP = new Set(['another', 'person', "person's", 'people', "people's", 'other', 'others', 'their', 'theirs', 'them', 'they', "they're", 'someone', "someone's", 'being', 'having', 'have', 'with', 'from', 'into', 'onto', 'over', 'under', 'done', 'does', 'doing', 'while', 'when', 'then', 'than', 'that', 'this', 'what', 'who', 'whose', 'make', 'makes', 'made', 'very', 'just', 'like', 'some', 'more', 'most', 'past', 'point', 'thing', 'things', 'out', 'all', 'way', 'again', 'against', 'still', 'every', 'each', 'once', 'both', 'around', 'before', 'after', 'always', 'never', 'until', 'about', 'through', 'without', 'within', 'even', 'only', 'much', 'many']);
+const turnWords = t => `${String(t.noun ?? '').replace(/\([^)]*\)/g, ' ')} ${t.keys ?? ''}`.toLowerCase().split(/[^a-z']+/).filter(w => w.length >= 4 && !TURN_STOP.has(w));
 const touchesTurn = (id, scene) => { const t = TURN_BY_ID[id], text = String(scene ?? '').toLowerCase(); if (!t || !text) return false;
-    return `${t.noun} ${t.keys ?? ''}`.toLowerCase().split(/[^a-z']+/).filter(w => w.length >= 4).some(w => new RegExp(`\\b${w.slice(0, Math.max(4, w.length - 2))}`).test(text)); };
+    return turnWords(t).some(w => new RegExp(`\\b${w.slice(0, Math.max(4, w.length - 2)).replace(/'/g, "'?")}`).test(text)); };
 const livePrefs = state => Object.entries(state?.prefs ?? {}).filter(([id, v]) => v && TURN_BY_ID[id] && (!TURNS.strong || Math.abs(v) >= TURN_HEAT_MIN) && (TURNS.mode !== 'heat' || TURNS.intimate)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 // The reminder pick: a random few (Settings \u203a Turn-ons, two by default) of someone's turn-ons, new each reminder reply (seeded by the reply number, so the
 // same reply always picks the same two).
@@ -442,25 +446,31 @@ function composePrompt(state, name, extras = {}) {
     AIMS = extras.aims instanceof Map ? extras.aims : new Map();
     AWAY = (extras.away ?? []).filter(nm => String(nm ?? '').trim().length >= 2);
     const scene = String(extras.scene ?? ''), seed = Number(extras.seed) || 0;
-    TRAITS = { focus: extras.traitFocus !== false, scene, seed };
-    INV = { scene, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0 };
+    // 3.6.8: what decides whether a trait, fact, Mind setting, turn-on, item or profile detail is 'touched' is the
+    // player's newest message and who is in the scene, not the character's own replies. Reading those made every
+    // mention self-renewing: a hip he complained about kept the hip fact in full, which brought more complaints; a
+    // trait he showed stayed in focus, so it showed again. The scene as a whole still sets the mood gates (intimate,
+    // in public, danger).
+    const touch = String(extras.touch ?? scene);
+    TRAITS = { focus: extras.traitFocus !== false, scene: touch, seed };
+    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0 };
     const aroused = st => live(st).some(m => (AROUSED.has(m.id) && st.moods[m.id] >= 41) || (m.category === 'bedroom' && st.moods[m.id] > 0));
     const gate = { on: extras.factsWhenRelevant !== false, refresh: seed < 3 || seed % 6 === 0,
         // Size facts (1.80.1): in an intimate scene they'd go every reply, and Claude then brought them up every
         // reply. Now only when the scene draws attention to size, or one reply in five as a reminder.
-        size: SIZE_SCENE.test(scene) || seed < 2 || seed % 5 === 0,
-        hands: HAND_SCENE.test(scene),
+        size: SIZE_SCENE.test(touch) || seed < 2 || seed % 5 === 0,
+        hands: HAND_SCENE.test(touch),
         intimate: PRIVATE_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
     // 2.3.9: in public (a place fact or the scene's own words) only a plainly sexual scene counts as intimate; arousal
     // alone stays under the surface there.
     const inPublic = [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)) || PUBLIC_WORDS.test(scene);
     if (inPublic && !EXPLICIT_WORDS.test(scene)) gate.intimate = false;
     TURNS = { mode: ['all', 'fit', 'heat'].includes(extras.turnsSend) ? extras.turnsSend : extras.turnsWhenRelevant === false ? 'all' : 'fit', strong: extras.turnsStrong === true,
-        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, intimate: gate.intimate, scene };
+        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, intimate: gate.intimate, scene: touch };
     const cardOf = st => st === state ? String(extras.card ?? '') : st === player?.state ? String(extras.persona ?? '') : '';
     // 2.3.9: the Intimacy tab (bed roles, sexual nature, attraction, psychosexual) goes only in intimate moments: a
     // private or sexual scene, or someone aroused.
-    const shown = st => m => mindOn(st, scene)(m) && factOn(st, scene, gate, cardOf(st))(m) && (sectionOf(m) !== 'intimacy' || gate.intimate);
+    const shown = st => m => mindOn(st, touch)(m) && factOn(st, touch, gate, cardOf(st))(m) && (sectionOf(m) !== 'intimacy' || gate.intimate);
     const mine = live(state).filter(m => m.kind !== 'story').filter(shown(state));
     const theirs = live(player?.state).filter(m => m.kind !== 'story').filter(shown(player?.state));
     // Point of view and tense (Story \u203a Point of view & tense) are their own instruction, not a weighted setting.
@@ -474,7 +484,12 @@ function composePrompt(state, name, extras = {}) {
     const skillBy = extras.skills && !Array.isArray(extras.skills) ? extras.skills : {}, skillDone = new Set();
     const skillsFor = who => { const key = pt(shortName(who)); if (!skillBy[key] || skillDone.has(key)) return []; skillDone.add(key); return skillBy[key].map(pt); };
     const relationships = relationshipSets(state, N, extras);
-    const pairs = (extras.pairs ?? []).map(p => ({ ...p, tags: activeSharedTags(p), memories: (p.memories ?? []).filter(m => m.value >= 41 && m.text) }))
+    // 3.6.8: memories the board or hidden line saved by itself (untouched since) go only when the player's message touches
+    // them, or one reply in five; every reply they kept the story circling back. Ones you wrote or edited always go.
+    const memWords = new Set(String(touch).toLowerCase().match(/[a-z']{4,}/g) ?? []);
+    const memNear = m => new Set((String(m.text).toLowerCase().match(/[a-z']{4,}/g) ?? []).filter(w => memWords.has(w))).size >= 2;
+    const autoMem = m => m.boardText && m.text === m.boardText && m.value === 55;
+    const pairs = (extras.pairs ?? []).map(p => ({ ...p, tags: activeSharedTags(p), memories: (p.memories ?? []).filter(m => m.value >= 41 && m.text && (!autoMem(m) || memNear(m) || seed % 5 === 0)) }))
         .filter(p => p.tags.length || p.memories.length);
     const lit = extras.lit ?? null;
     const signs = extras.signs ?? null, signed = Boolean(signs?.char?.size || signs?.user?.size);
@@ -534,7 +549,7 @@ function composePrompt(state, name, extras = {}) {
     if ([state, player?.state, ...cast.map(p => p.state)].some(hasType)) guide('',
         `Personality types show in what someone notices and chooses, never by name, and belong only to the person they're listed under.`);
     // Profile (age, height, interests) and up to three core traits lead the block; the core traits aren't listed twice.
-    const core = coreOf(state), beliefs = beliefsOf(state), profile = profileLines(state, core, U, people, scene, !gate.on || gate.refresh, beliefs);
+    const core = coreOf(state), beliefs = beliefsOf(state), profile = profileLines(state, core, U, people, touch, !gate.on || gate.refresh, beliefs);
     if (mine.length || mineExtra.length || hasType(state) || profile.core.length || profile.rest.length || skillBy[n]) out.push('', `<character_state name="${pa(N)}">`, ...listLines(state, mine.filter(m => !core.includes(m) && !beliefs.includes(m)), U, people, lit, profile.core), ...personalityLines(state), ...mineExtra, ...skillsFor(N), ...profile.rest, `</character_state>`);
     if (split ? state?.enabled : feelings.length) guide('',
         `Feelings lead and change reply to reply: the strongest set ${n}'s voice, body and choices, equal top ones fuse, weaker ones tint, and a hidden one leaks.${SHOWS === 'off' ? '' : ` Brackets say how one usually shows; ${n}'s own way wins.`} A feeling toward someone is for them alone.`);
@@ -555,7 +570,7 @@ function composePrompt(state, name, extras = {}) {
     if (darkActionPeak) out.push('',
         `Dark settings are things ${castSets.length ? 'people actually do' : `${n} actually does`}, at their strength, calmly and for their own reasons.${darkActionPeak >= 61 ? ` If violence, abduction or worse serves their goal, they choose it and it happens on the page${followOn ? '' : ', with no sudden conscience, cutaway or convenient interruption, and no judging narration'}.` : ''}${darkActionPeak === 100 ? ` At maximum, the darkest one can drive the reply and leave harm that can't be undone.` : ''}`);
     const condition = (player?.condition ?? []).filter(Boolean).slice(0, 6);
-    const theirProfile = player?.state?.enabled ? [...(profileText(player.state) ? [`Profile: ${pt(profileText(player.state))}.`] : []), ...eyeLine(player.state, scene, !gate.on || gate.refresh), ...favLine(player.state, scene, !gate.on || gate.refresh), ...famLine(player.state, scene, !gate.on || gate.refresh), ...voiceLines(player.state, u, n, true)] : [];
+    const theirProfile = player?.state?.enabled ? [...(profileText(player.state) ? [`Profile: ${pt(profileText(player.state))}.`] : []), ...eyeLine(player.state, touch, !gate.on || gate.refresh), ...favLine(player.state, touch, !gate.on || gate.refresh), ...famLine(player.state, touch, !gate.on || gate.refresh), ...voiceLines(player.state, u, n, true)] : [];
     const between = player?.state?.enabled && state?.enabled ? compareProfiles(state, player.state) : '';
     if (theirs.length || theirsExtra.length || hasType(player?.state) || condition.length || theirProfile.length || skillBy[u]) {
         const prefs = sentPrefs(player.state, signs?.user, null, 'player').length, wants = liveWants(player.state).length;
@@ -604,7 +619,8 @@ function composePrompt(state, name, extras = {}) {
                 parts.push(isPlayer ? `${heard[mode]} ${said}` : said);
             }
             if (compare) parts.push(tierSentences([[tierWord(compare.value), pt(compareText(from, shortName(target), { ...compare, with: shortName(compare.with) }))]]));
-            if (note) parts.push(`In ${from}'s own words: \u201c${pt(note)}\u201d`);
+            // 3.6.8: a stray letter typed into the note box (one went out as \u201cR\u201d) isn't sent.
+            if (String(note ?? '').trim().length >= 4) parts.push(`In ${from}'s own words: \u201c${pt(note)}\u201d`);
             out.push(`${from} toward ${to}: ${parts.join(' ')}`);
         }
         if (standing.length && !placed) out.push(`${n} toward ${u}: ${standingText()}`);
@@ -705,7 +721,7 @@ function composePrompt(state, name, extras = {}) {
         .map(m => `${m.label.replace(/ \(.*\)$/, '')}${storyState.authorRole?.[m.id] ? ` for ${storyState.authorRole[m.id]}` : ''}`);
     if (!turn && split && styles.length && (voiceNames.length || !styles.some(m => darkRow(m) && storyState.moods[m.id] >= 41))) out.push('', `Write in the voice set in the guide${voiceNames.length ? ` (${voiceNames.join(', ')})` : ''}, first line to last.`);
     // The highest settings get named again at the end, where they carry the most weight.
-    const top = [[state, mine, n, N], [player?.state, theirs, `${u}, as ${n} reads it`, U], ...castSets.map(([st, list, nm]) => [st, list, pt(shortName(nm)), nm]), [storyState, story.filter(m => m.category !== 'craft' && !darkRow(m)), 'the story', N]]
+    const top = [[state, mine, n, N], [player?.state, theirs, `${u}, as ${n} reads it`, U], ...castSets.map(([st, list, nm]) => [st, list, pt(shortName(nm)), nm]), [storyState, story.filter(m => m.category !== 'craft' && !darkRow(m) && !styles.includes(m)), 'the story', N]]
         .map(([st, list, who, subject]) => [list.filter(m => st.moods[m.id] >= 81).map(m => `${moodName(m, subject === U ? N : U, st.moods[m.id], st, { ...people, subject }).split(':')[0]} (${tierWord(st.moods[m.id])})`), who])
         .filter(([items]) => items.length).map(([items, who]) => `${who}: ${items.join(', ')}`);
     for (const { name: subject, target, relation, tags } of relationships) {
@@ -728,10 +744,7 @@ function composePrompt(state, name, extras = {}) {
         const at = top.findIndex(line => line.startsWith(`${who}: `));
         if (at >= 0) top[at] += `, ${high.join(', ')}`; else top.push(`${who}: ${high.join(', ')}`);
     }
-    for (const pair of pairs) {
-        const high = pair.memories.filter(m => m.value >= 81).map(m => `remembers ${pt(m.text)} (${tierWord(m.value)})`);
-        if (high.length) top.push(`${pt(shortName(pair.names[0]))} and ${pt(shortName(pair.names[1]))}: ${high.join(', ')}`);
-    }
+    // 3.6.8: memories are no longer named again here; they're in the relationships block already.
     // Aftermath and contagion (engine/echoes.js): what a feeling leaves behind, and what rubs off.
     if (extras.echoes?.length) out.push('', ...extras.echoes.map(l => ROT.echoes + l));
     if (extras.swiped) out.push('', extras.swiped);

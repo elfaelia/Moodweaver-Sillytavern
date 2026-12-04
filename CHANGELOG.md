@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.6.8
+
+A health pass for loops, echoes and repeats across the whole extension.
+
+- **Echo loops closed.** Many parts of the note decided what was "in the scene" by reading the character's own recent replies. So anything he mentioned once kept itself alive: a hip he complained about kept the pain fact in full, which brought more complaints; a trait he showed stayed in focus; a skill he used stayed lit. Now these go by your newest message and the people marked in the scene:
+  - traits in focus, facts, Mind settings, turn-ons, items, eye colour, family, tastes, size and hands;
+  - skills the scene calls on, and the mind-reading line;
+  - holds (strings), clocks and the opinions line.
+  The scene as a whole still decides whether it's intimate, public or dangerous.
+- **Turn-ons:** the matcher counted generic words in their names ("another person's", "being", "again"), so nearly every turn-on went out every reply (28 in one bar scene). Now only real words count.
+- **Reminders slowed down:**
+  - Turning points go when one just happened, or one reply in six (they went every reply).
+  - Clocks nobody mentioned come up one reply in eight (was three). Their names go in the hidden-line ask only when your message touches one.
+  - Holds come up in the background one reply in twelve (was four).
+  - The secrets ask names only the secrets your message touches.
+  - Memories saved automatically go when your message touches them, or one reply in five. Memories you wrote or edited always go. Memories are no longer repeated in the "Strongest right now" line, and the authors aren't listed there either.
+  - "Mark thinks Ellie is" keeps the three strongest (was six). The hidden line now asks for a plain description, since phrases like "my blue girl" were coming back as pet names in the prose.
+- **Sameness alarm:**
+  - Its quotes are cut around the part that matters, with "…", instead of stopping mid-word before the point.
+  - A closing quote mark now counts as the end of a sentence.
+  - "That's two, sweetheart, and…" no longer counts as a shop-tag fragment.
+- **Smaller fixes:**
+  - Low comfort reads as "uncomfortable, less patient, temper shorter" instead of "shifting against pain", which kept the hip moving.
+  - Skills with a description in their name aren't described twice, and dice lines use the short name.
+  - A stray letter in a relationship note box (an "R") isn't sent.
+  - Time-skip reading is remembered per message, which was the biggest cost on long chats.
+
 ## 3.6.7
 
 - Chloe stops coming back through three side doors:

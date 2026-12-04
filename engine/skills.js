@@ -222,8 +222,10 @@ export function skillLines(people = [], u = 'the player\u2019s character', seed 
     const by = {};
     people.filter(p => p.lit?.length).forEach((p, i) => {
         const good = p.lit.filter(x => x.level > 0), bad = p.lit.filter(x => x.level < 0), out = [];
-        if (good.length) out.push(`Skills the scene calls on: ${good.map(x => `${pt(x.prompt)}, ${skillWord(x.level)} (${pt(x.cue)})`).join('; ')}.`);
-        if (bad.length) out.push(`Bad at: ${bad.map(x => `${pt(x.prompt)}, ${skillWord(x.level)} (${pt(x.cue)})`).join('; ')}.`);
+        // 3.6.8: a skill whose name already carries its description in brackets isn't described twice.
+        const said = x => /\(/.test(x.prompt) ? `${pt(x.prompt)}, ${skillWord(x.level)}` : `${pt(x.prompt)}, ${skillWord(x.level)} (${pt(x.cue)})`;
+        if (good.length) out.push(`Skills the scene calls on: ${good.map(said).join('; ')}.`);
+        if (bad.length) out.push(`Bad at: ${bad.map(said).join('; ')}.`);
         // One extra line at most: how a feeling or trait colours a skill, or two skills together, taking turns.
         const combo = combos ? comboOf(p, p.name === u ? (n || u) : u, seed + i) : '', colour = colourOf(p, seed + i);
         const extra = combo && colour ? (Math.floor(seed / 2) % 2 ? combo : colour) : combo || colour;

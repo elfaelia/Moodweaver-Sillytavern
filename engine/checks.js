@@ -132,7 +132,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
         }
         const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing);
         rolls.push({ kind: 'check', a: person.name, skill: sk.prompt, level: sk.level, roll: r, total, tier: t,
-            text: `If ${person.name} tries ${sk.prompt}, it ${PLAIN[t][r % PLAIN[t].length]}.` });
+            text: `If ${person.name} tries ${String(sk.prompt).replace(/\s*\([^)]*\)\s*$/, '')}, it ${PLAIN[t][r % PLAIN[t].length]}.` });
     }
     // Contests first (they're the ones between the two of you), then the plain checks, worst and best rolls first.
     const order = rolls.sort((x, y) => (x.kind === 'contest' ? 0 : 1) - (y.kind === 'contest' ? 0 : 1) || Math.abs(y.total - bar(y.a)) - Math.abs(x.total - bar(x.a))).slice(0, max);

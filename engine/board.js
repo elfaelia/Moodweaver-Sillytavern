@@ -111,7 +111,7 @@ const NEEDS = [
     ['energy', 'Energy', 'heavy-lidded, slow and sloppy, dozes if left alone'],
     ['bladder', 'Bladder', 'fidgeting, legs pressed together, cuts things short to find a toilet'],
     ['hygiene', 'Hygiene', 'feels and smells filthy, and others notice'],
-    ['comfort', 'Comfort', 'shifting against pain, cold, cramp or restraint, temper shorter'],
+    ['comfort', 'Comfort', 'uncomfortable, less patient, temper shorter'],
     ['social', 'Social', 'starved for company: clings, lingers, or sulks alone'],
     ['fun', 'Fun', 'bored and restless, needles people, looks for trouble'],
     ['health', 'Health', 'hurt or sick: winces, slows, the body won\u2019t do everything asked of it'],
@@ -238,7 +238,16 @@ const cleanNeedOpts = o => ({ bias: o?.bias && typeof o.bias === 'object' ? o.bi
 // quoted speech is dropped first, so "see you two days later" in dialogue doesn't count. Hours, or 0.
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, few: 3, several: 4, couple: 2, some: 3, many: 5 };
 const UNIT = { hour: 1, day: 24, week: 168, month: 720, year: 8760 };
+// 3.6.8: remembered by text, since every note re-reads the whole chat for skips (it was the top cost on long chats).
+const SKIP_MEMO = new Map();
 export function skipIn(text) {
+    const key = String(text ?? '');
+    if (SKIP_MEMO.has(key)) return SKIP_MEMO.get(key);
+    const v = skipInRaw(key);
+    if (SKIP_MEMO.size > 3000) SKIP_MEMO.delete(SKIP_MEMO.keys().next().value);
+    SKIP_MEMO.set(key, v); return v;
+}
+function skipInRaw(text) {
     const t = String(text ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').toLowerCase().replace(/[\u2019\u2018]/g, "'");
     let best = 0;
     if (/\btime[- ]?skip|\bskip ahead\b|\bfast[- ]forward/.test(t)) best = 12;

@@ -45,7 +45,7 @@ export function secretStates(list, steps = [], set = {}, who = 'n', knows = {}) 
 // Lines Claude reads. n: the character, u: you. mine: the character's secrets, yours: yours. scene: recent text.
 // Hidden secrets go only when the scene comes near them; a secret that's out stops after OUT_FOR messages.
 const OUT_FOR = 16;
-const near = (s, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return s.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, s.words.length); };
+export const near = (s, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return s.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, s.words.length); };
 // present (2.4.0): names of the other people in the scene. Someone else who knows can bring a hidden secret up just by
 // being there; people present who don't know are who it's kept from.
 const listNames = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

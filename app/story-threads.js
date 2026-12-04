@@ -6,7 +6,7 @@ import { dialEffects } from '../engine/dials.js';
 import { settings } from './settings.js';
 import { paceOf } from '../engine/bond.js';
 import { computeSides } from '../engine/sides.js';
-import { crimeLabel } from '../engine/crimes.js';
+import { crimeName } from '../engine/crimes.js';
 import { readStrings, stringLedger, whoOf } from '../engine/strings.js';
 import { SHAPE_CLOCKS, clockKey, cleanClocks, computeClocks } from '../engine/clocks.js';
 import { computeCycle, responseOf } from '../engine/cycle.js';
@@ -27,7 +27,7 @@ export function stringsNow(ch, chat = liveChat()) {
     // 3.2: holds saved to the lorebook come back when their entry fires.
     for (const m of loreMarks()) if (m.kind === 'string') for (const r of readStrings(m.line)) { const holder = whoOf(r.who, n, u); if (holder && r.act === 'hold') derived.push({ holder, text: r.text, from: 'lore', at: -1 }); }
     for (const c of crimesNow(ch, chat)?.crimes ?? []) {
-        const what = `${crimeLabel(c.kind).toLowerCase()}: ${c.what}`;
+        const what = `${crimeName(c).toLowerCase()}: ${c.what}`;
         if (c.her === 'knows') derived.push({ holder: 'u', text: `knows about the ${what}`, from: 'crime', at: c.pos });
         if (c.her === 'helped') { derived.push({ holder: 'u', text: `was there for the ${what}`, from: 'crime', at: c.pos }); derived.push({ holder: 'n', text: `made ${shortFirst(u)} part of the ${what}`, from: 'crime', at: c.pos }); }
     }

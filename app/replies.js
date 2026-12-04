@@ -40,7 +40,7 @@ import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
 import { matchSecret, near as secretNear, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
 import { dialEffects } from '../engine/dials.js';
-import { CRIME_KINDS, cleanCrimeSet, coverOf, crimeHeat, crimeLabel, crimeList, crimeView, parseCrime } from '../engine/crimes.js';
+import { CRIME_KINDS, cleanCrimeSet, coverOf, crimeHeat, crimeLabel, crimeList, crimeView, kindsOf, parseCrime } from '../engine/crimes.js';
 import { TYPE_BY, keepsTrophies, cleanEvidence, cleanEvidenceSet, evidenceList, isLive, raiseHer } from '../engine/evidence.js';
 
 // ---- Needs board: read from the latest info board in the chat, plus the player's edits ----
@@ -104,7 +104,8 @@ export function stressNow(ch, chat = liveChat()) {
     const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st), easy = easyFor(st), easySecrets = easy.secrets;
     // 2.0.65: crimes weigh on them, by who they are (engine/stress.js crimeStrain), and so does real heat.
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
-    const crimeAt = i => crimes.filter(c => c.pos === i && c.by !== 'you').reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy, crimeView(st, c)), 0);
+    // 3.13.0: a step that followed (then murder) weighs when the story logs it, at the reply it happened in.
+    const crimeAt = i => crimes.reduce((t, c) => t + kindsOf(c).filter((k, j) => j ? c.chainAt?.[j - 1] === i : c.pos === i && c.by !== 'you').reduce((u, k) => u + crimeStrain(k, weight[k] ?? 12, st, easy, crimeView(st, c)), 0), 0);
     const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch)).heat).level : 0;
     // 3.11.0: realising the player's character found evidence is strain, and so is the police getting some; going
     // back to a keepsake settles someone it would comfort.
@@ -145,7 +146,7 @@ export function userStressNow(ch, chat = liveChat()) {
     const st = getUserState(); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false || settings().youStress === false) return null;
     const mine = writes(ch), entries = [], easy = easyFor(st), secret = secretSteps(ch, chat).filter(x => x.who === 'u').map(x => ({ ...x, who: 'n' }));
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
-    const crimeAt = i => (cr?.crimes ?? []).filter(c => c.pos === i && ['helped', 'knows'].includes(c.her)).reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy) * (c.her === 'helped' ? 1 : 0.5), 0);
+    const crimeAt = i => (cr?.crimes ?? []).filter(c => ['helped', 'knows'].includes(c.her)).reduce((t, c) => t + kindsOf(c).filter((k, j) => (j ? c.chainAt?.[j - 1] : c.pos) === i).reduce((u, k) => u + crimeStrain(k, weight[k] ?? 12, st, easy), 0) * (c.her === 'helped' ? 1 : 0.5), 0);
     const ids = copesOf(st).ids.map(id => COPE_BY[id]).filter(Boolean);
     // 3.6.1: only plain words for doing it count ("art" had matched inside "heart" and "start", so drawing helped
     // when she wasn't drawing). Ways with no clear words here don't ease it from your text.

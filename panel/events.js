@@ -164,6 +164,13 @@ export async function onPanelChange(e) {
     // The profile card on Facts (and your You tab).
     if (input.dataset.fav) { const k = input.dataset.fav, v = input.value; await changeState(s => { s.favs = cleanFavs({ ...s.favs, [k]: v }); }); return; }
     if (input.hasAttribute('data-crimes')) { const v = input.value; await changeState(s => { s.crimes = cleanCrimes(v); }); return; }
+    // 3.13.0: chained crimes. "\uff0b then\u2026" on a crime adds what followed; on the new-crime form it adds a step to file with it.
+    if (input.dataset.crimeChainAdd && input.value) { const k = input.dataset.crimeChainAdd, chain = [...(input.dataset.chain ? input.dataset.chain.split(',') : []), input.value];
+        await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), chain }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    if (input.hasAttribute('data-crime-then') && input.value) { const box = input.closest('[data-crime-new-chain]'), label = input.closest('.mw-doc-then');
+        if (box && label && box.querySelectorAll('[data-new-step]').length < 5) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mw-doc-step'; b.dataset.newStep = input.value;
+            b.setAttribute('aria-label', `Take ${input.selectedOptions[0]?.textContent ?? ''} off`); b.textContent = `\u2192 ${input.selectedOptions[0]?.textContent ?? input.value} `; const x = document.createElement('i'); x.textContent = '\u2715'; x.setAttribute('aria-hidden', 'true'); b.append(x); box.insertBefore(b, label); }
+        input.value = ''; return; }
     if (input.hasAttribute('data-secrets')) { const v = input.value; await changeState(s => { s.secrets = cleanSecrets(v); }); return; }
     // 2.4.0: one box per secret. Editing one moves its state and who-knows to the new wording.
     if (input.dataset.secretLine) { const i = input.dataset.secretLine, v = input.value.replace(/\s+/g, ' ').trim();
@@ -584,8 +591,8 @@ export async function onPanelClick(e) {
             else { const v = b.pins[key]; b.pins[key] = null; setMeter(b, key, v, list); }
         }); return;
     }
-    if (button.dataset.invOpen !== undefined) { ui.invOpen = ui.invOpen === button.dataset.invOpen ? '' : button.dataset.invOpen; render(); return; }
-    if (button.dataset.invSet !== undefined) { const [id, field, v] = button.dataset.invSet.split(':'); ui.invOpen = '';
+    if (button.dataset.invEdit !== undefined) { ui.invEdit = ui.invEdit === button.dataset.invEdit ? '' : button.dataset.invEdit; render(); return; }
+    if (button.dataset.invSet !== undefined) { const [id, field, v] = button.dataset.invSet.split(':');
         await changeState(s => { const item = (s.inventory ?? []).find(i => i.id === id); if (!item) return;
             if (field === 'where' && v.startsWith('spot=')) { item.where = 'spot'; item.place = v.slice(5); } else { item[field] = v; if (field === 'where') item.place = ''; }
             if (field === 'where') item.at = ''; }); return; }
@@ -805,9 +812,13 @@ export async function onPanelClick(e) {
     if (button.dataset.action === 'crime-add') { const box = button.closest('.mw-crime-add'), at = f => box?.querySelector(`[data-crime-new="${f}"]`);
         const val = f => String(at(f)?.value ?? at(f)?.querySelector('[aria-pressed="true"]')?.dataset.crimePick ?? '').replace(/[\/\n]/g, ' ').trim();
         const what = val('what'), victim = val('victim'); if (!what && !victim) { box?.querySelector('[data-crime-new="what"]')?.focus(); return; }
-        const line = [(val('kind') === 'other' ? what || victim : `${val('kind')} ${what}`).trim(), ...(victim ? [`victims: ${victim}`] : []), ...(val('when') === 'past' ? ['past'] : []), val('look'), val('ends'), val('her')].join(' / ');
+        const then = [...(box?.querySelectorAll('[data-new-step]') ?? [])].map(x => x.dataset.newStep);
+        const line = [(val('kind') === 'other' ? what || victim : `${val('kind')} ${what}`).trim(), ...(victim ? [`victims: ${victim}`] : []), ...(then.length ? [`then: ${then.join(', ')}`] : []), ...(val('when') === 'past' ? ['past'] : []), val('look'), val('ends'), val('her')].join(' / ');
         ui.crimeAddOpen = false; ui.crimeKind = null;
         await changeState(s => { s.crimes = cleanCrimes([String(s.crimes ?? '').trim(), line].filter(Boolean).join('\n')); }); return; }
+    if (button.dataset.newStep) { button.remove(); return; }
+    if (button.dataset.crimeChainDel) { const k = button.dataset.crimeChainDel, i = Number(button.dataset.chainI), chain = (button.dataset.chain ? button.dataset.chain.split(',') : []).filter((_, j) => j !== i);
+        await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), chain }; s.crimeSet = cleanCrimeSet(set); }); return; }
     if (button.dataset.crimeRemove !== undefined) { const i = Number(button.dataset.crimeRemove);
         await changeState(s => { s.crimes = cleanCrimes(String(s.crimes ?? '').split('\n').filter((_, k) => k !== i).join('\n')); }); return; }
     if (button.dataset.crimeSuggest) { ui.crimeKind = button.dataset.crimeSuggest; ui.crimeAddOpen = true; render(); ui.panel.querySelector('[data-crime-new="what"]')?.focus(); return; }

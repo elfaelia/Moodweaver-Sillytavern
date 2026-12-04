@@ -43,6 +43,7 @@ let SHOWS = 'all';
 // stay part of who someone is without crowding out this reply's feelings and dynamic. Off sends every trait in full.
 let TRAITS = { focus: true, scene: '', seed: 0 };
 // The carried-things gate for this note (2.0.30): the scene, whether it is dangerous, and the reminder reply.
+// 3.13.1 (her ask): everyday things on them get the quiet reminder about once every fifteen replies (was three).
 let INV = { scene: '', danger: false, refresh: false };
 // How turn-ons are sent (Settings \u203a What is sent \u203a Turn-ons), the same for everyone (character, player, cast):
 // mode 'fit': in an intimate scene, when the scene's words touch one, when the other person shows one, when it lit last
@@ -419,8 +420,8 @@ function extraLines(state, kinds = ['mood', 'trait', 'state'], owner = '', lit =
     const gate = state === INV.cycleOf ? INV : { ...INV, cycle: '' };
     const all = kinds.includes('state') ? (state.inventory ?? []).filter(i => invSent(i, INV.scene, gate)) : [];
     const moment = all.find(i => i.id === gate.cycle && !owner), items = all.filter(i => i !== moment);
-    if (moment) out.push(`A small thing of theirs that's at hand, for a natural moment only if one comes (otherwise leave it, and don't dwell): ${pt(invLine(moment))}.`);
-    if (items.length) out.push(owner ? `${owner}'s things (the player decides when one gets used; kept elsewhere means not at hand):` : 'Their things (use one only when the moment calls for it; something kept elsewhere is only at hand if they are there or go to get it):',
+    if (moment) out.push(`A small thing of theirs that's at hand, there only for a moment that reaches for it by itself; most replies pass it by: ${pt(invLine(moment))}.`);
+    if (items.length) out.push(owner ? `${owner}'s things (the player decides when one gets used; kept elsewhere means not at hand):` : 'Their things, for reference: one enters the story only where the scene naturally reaches for it, and most replies use none; something kept elsewhere is only at hand if they are there or go to get it:',
         ...items.map(i => `- ${pt(invLine(i))}`));
     return out;
 }
@@ -529,7 +530,7 @@ function composePrompt(state, name, extras = {}) {
     const touch = String(extras.touch ?? scene);
     TRAITS = { focus: extras.traitFocus !== false, scene: touch, seed };
     // 3.12.0: one fitting thing at hand gets a rare natural moment (the Things page sets how often).
-    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0, cycle: state?.enabled ? cyclePick(state.inventory ?? [], touch, seed, state.itemCycle ?? 'rare') : '', cycleOf: state };
+    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: seed % 30 === 0, cycle: state?.enabled ? cyclePick(state.inventory ?? [], touch, seed, state.itemCycle ?? 'rare') : '', cycleOf: state };
     const aroused = st => live(st).some(m => (AROUSED.has(m.id) && st.moods[m.id] >= 41) || (m.category === 'bedroom' && st.moods[m.id] > 0));
     const gate = { on: extras.factsWhenRelevant !== false, refresh: seed < 3 || seed % 6 === 0,
         // Size facts (1.80.1): in an intimate scene they'd go every reply, and Claude then brought them up every

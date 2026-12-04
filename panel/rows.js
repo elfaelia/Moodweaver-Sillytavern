@@ -7,7 +7,7 @@ import { escapeHtml as esc } from '../engine/util.js';
 import { isBelief } from '../engine/state.js';
 import { TIERS, level, tierOf } from '../engine/strength.js';
 import { FACTS } from '../engine/moodpace.js';
-import { INV_KINDS, INV_PLACES, kindOf, placeName, placeOf } from '../engine/inventory.js';
+import { INV_KINDS, kindOf, placeName, placeOf } from '../engine/inventory.js';
 import { ON_PAGE } from '../data/catalogue.js';
 
 // "~3 h left, then hungover": how long a fact that runs its course has left (engine/moodpace.js).
@@ -95,48 +95,52 @@ export function turnRow(t, state) {
         <input id="mw-turn-${t.id}" type="range" min="-100" max="100" step="1" value="${v}" data-turn="${t.id}" style="${turnFill(v)}" aria-valuetext="${turnLevel(v)}">
         <div class="mw-turn-ends"><span>\u2715 Turn-off</span><span>Turn-on \u2661</span></div><small>${esc(t.cue)}</small></div>`;
 }
-// 2.0.30: an item's kind and place as two pills; a tap opens big chips to pick from. Faint = guessed (Auto).
-const PLACE_ICON = { on: '\u270b', car: '\u26df', home: '\u2302', else: '\u2026', spot: '\u2316' };
-function invTags(i) {
-    const kind = kindOf(i), where = placeOf(i), open = ui.invOpen ?? '';
-    const kindLabel = INV_KINDS.find(([k]) => k === kind), placeLabel = where === 'spot' ? ['spot', i.place] : INV_PLACES.find(([k]) => k === where);
-    // 3.12.0: their own places sit between Home and Elsewhere.
-    const placeList = [...INV_PLACES.slice(0, 3), ...(ui.places ?? []).map(p => [`spot=${p}`, p, PLACE_ICON.spot]), INV_PLACES[3]];
-    const cur = where === 'spot' ? `spot=${i.place}` : where;
-    const pill = (field, set, text) => `<button type="button" class="mw-inv-tag ${set ? 'is-set' : 'is-auto'}" data-inv-open="${esc(i.id)}:${field}" aria-expanded="${open === `${i.id}:${field}`}">${text}${set || (field === 'where' && i.at) ? '' : ' <small>auto</small>'}</button>`;
-    const chips = (field, list, cur, set) => open !== `${i.id}:${field}` ? '' : `<div class="mw-size-row mw-inv-chips">${list.map(([k, label, icon]) => `<button type="button" class="mw-size-chip" aria-pressed="${set && cur === k}" data-inv-set="${esc(i.id)}:${field}:${k}">${icon ?? PLACE_ICON[k]} ${esc(label)}</button>`).join('')}<button type="button" class="mw-size-chip" aria-pressed="${!set}" data-inv-set="${esc(i.id)}:${field}:">Auto</button></div>`;
-    return `<div class="mw-inv-tags">${pill('kind', !!i.kind, `${kindLabel[2]} ${esc(kindLabel[1])}`)}${pill('where', !!i.where, `${PLACE_ICON[where]} ${esc(placeLabel[1])}${i.at && !i.where ? ' <small>story</small>' : ''}`)}</div>
-        ${chips('kind', INV_KINDS, kind, !!i.kind)}${chips('where', placeList, cur, !!i.where)}`;
-}
 // 3.12.0 the Things page (her ask): their things grouped by where they are, their own places, and how often one
-// gets a natural moment. Ticked items can be sent; unticked ones stay saved.
-const CYCLES = [['off', 'Never'], ['rare', 'Rarely'], ['some', 'Now and then']];
+// gets a natural moment. In-play items can be sent; put-away ones stay saved.
+// 3.13.1 (her pick, "Pockets"): a grouped list for each place, one line per thing (kind mark, name, details, a dot
+// for in play). A tap on the line opens a small editor under it; nothing else is boxed.
+const CYCLES = [['off', 'Never'], ['rare', 'Rarely'], ['some', 'Often']];
+const KIND_TONE = { weapon: 'w', substance: 's', everyday: 'e', tool: 't', keepsake: 't' };
+const PLACE_MARK = { Carried: '\u270b', Car: '\u26df', Home: '\u2302', Elsewhere: '\u2026' };
 export function inventoryView(state, ch) {
-    const items = state.inventory ?? [], carried = items.filter(i => i.carried).length;
+    const items = state.inventory ?? [], carried = items.filter(i => i.carried).length, mine = ui.who !== 'user';
     ui.places = state.places ?? [];
-    const intro = ui.who === 'user' ? `${esc(ch.name)} only knows what they could see.` : 'Used when the moment fits.';
-    const itemRow = i => `<div class="mw-inv-item ${i.carried ? '' : 'is-stored'}" data-inv-row="${esc(i.id)}">
-            <label class="mw-inv-check" title="${i.carried ? 'In play: can be sent' : 'Put away: not sent'}"><input type="checkbox" data-inv-carried="${esc(i.id)}" ${i.carried ? 'checked' : ''} aria-label="Keep ${esc(i.text)} in play"><span></span></label>
-            <div class="mw-inv-fields"><input type="text" class="mw-inv-name" data-inv-text="${esc(i.id)}" maxlength="60" value="${esc(i.text)}" aria-label="Item">
-            <input type="text" class="mw-inv-note" data-inv-note="${esc(i.id)}" maxlength="80" value="${esc(i.note)}" placeholder="details (optional)" aria-label="Details">
-            ${invTags(i)}</div>
-            <button type="button" class="mw-list" data-inv-remove="${esc(i.id)}" title="Delete" aria-label="Delete ${esc(i.text)}">\u00d7</button></div>`;
-    // Grouped by where they are: on them first, then each place, then elsewhere; put-away ones last.
+    const editing = ui.invEdit ?? '';
+    const pill = (id, field, k, label, on) => `<button type="button" class="mw-pk-pill" aria-pressed="${on}" data-inv-set="${esc(id)}:${field}:${esc(k)}">${esc(label)}</button>`;
+    const editor = i => {
+        const kind = kindOf(i), where = placeOf(i), cur = where === 'spot' ? `spot=${i.place}` : where;
+        const places = [['on', 'On them'], ['car', 'Car'], ['home', 'Home'], ...(state.places ?? []).map(p => [`spot=${p}`, p]), ['else', 'Elsewhere']];
+        return `<div class="mw-pk-edit">
+            <input type="text" class="mw-pk-in mw-pk-name" data-inv-text="${esc(i.id)}" maxlength="60" value="${esc(i.text)}" aria-label="Name">
+            <input type="text" class="mw-pk-in" data-inv-note="${esc(i.id)}" maxlength="80" value="${esc(i.note)}" placeholder="details: what it looks like, where on them" aria-label="Details">
+            <div class="mw-pk-picks"><span>Kind</span>${INV_KINDS.map(([k, l]) => pill(i.id, 'kind', k, l, i.kind === k)).join('')}${pill(i.id, 'kind', '', i.kind ? 'Guess' : `Guess: ${INV_KINDS.find(x => x[0] === kind)[1].toLowerCase()}`, !i.kind)}</div>
+            <div class="mw-pk-picks"><span>Where</span>${places.map(([k, l]) => pill(i.id, 'where', k, l, !!i.where && cur === k)).join('')}${pill(i.id, 'where', '', i.where ? 'Guess' : 'Guess', !i.where)}</div>
+            <div class="mw-pk-foot"><button type="button" class="mw-pk-text" data-inv-edit="${esc(i.id)}">Done</button><button type="button" class="mw-pk-text mw-pk-del" data-inv-remove="${esc(i.id)}">Remove</button></div></div>`;
+    };
+    const row = i => {
+        const kind = kindOf(i), open = editing === i.id;
+        return `<div class="mw-pk-item${open ? ' is-open' : ''}${i.carried ? '' : ' is-away'}" data-inv-row="${esc(i.id)}">
+            <div class="mw-pk-row"><button type="button" class="mw-pk-main" data-inv-edit="${esc(i.id)}" aria-expanded="${open}"><span class="mw-pk-kind mw-pk-${KIND_TONE[kind] ?? 'e'}" aria-hidden="true">${INV_KINDS.find(x => x[0] === kind)?.[2] ?? ''}</span>
+            <span class="mw-pk-tx"><span class="mw-pk-nm">${esc(i.text)}</span>${i.note ? `<span class="mw-pk-dt">${esc(i.note)}</span>` : ''}</span></button>
+            <label class="mw-pk-dot" title="${i.carried ? 'In play: can come up' : 'Put away: never sent'}"><input type="checkbox" data-inv-carried="${esc(i.id)}" ${i.carried ? 'checked' : ''} aria-label="${esc(i.text)} in play"><span></span></label></div>
+            ${open ? editor(i) : ''}</div>`;
+    };
+    // Grouped by where they are: on them first, then car, home, each place, elsewhere; put-away ones last.
     const groups = new Map();
     for (const i of items.filter(x => x.carried)) { const k = placeName(i); groups.set(k, [...(groups.get(k) ?? []), i]); }
     const order = ['Carried', 'Car', 'Home', ...(state.places ?? []), 'Elsewhere'], keys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
-    const stored = items.filter(i => !i.carried);
-    const placesCard = ui.who === 'user' ? '' : `<div class="mw-inv-places"><span class="mw-fact-head">Their places <small>things kept at one come up only when the scene is there</small></span>
-        <div class="mw-secret-chips" role="group">${['Home', 'Car'].map(p => `<span class="mw-chip-btn is-fixed">${p}</span>`).join('')}${(state.places ?? []).map((p, n) => `<button type="button" class="mw-chip-btn" data-place-del="${n}" aria-label="Remove ${esc(p)}">${esc(p)} \u2715</button>`).join('')}</div>
-        <input type="text" data-place-new maxlength="40" enterkeyhint="done" placeholder="Add a place: the academy, his office, the bunker" aria-label="Add a place"></div>
-        <div class="mw-inv-places"><span class="mw-fact-head">A thing of theirs gets a moment <small>one that's at hand, only if it fits</small></span>
-        <div class="mw-secret-chips" role="group">${CYCLES.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-item-cycle="${k}" aria-pressed="${(state.itemCycle ?? 'rare') === k}">${label}</button>`).join('')}</div></div>`;
-    return `<section class="mw-inventory" data-anchor="carrying">
-        <h5 class="mw-fact-head">Things <small>${items.length ? `${carried} in play${items.length > carried ? ` \u00b7 ${items.length - carried} put away` : ''}` : 'a gun, a key, a letter, a favourite mug'}</small></h5>
-        ${placesCard}
-        ${keys.map(k => `<div class="mw-inv-group"><span class="mw-crime-q">${esc(k === 'Carried' ? 'On them' : k)}</span><div class="mw-inv-list">${groups.get(k).map(itemRow).join('')}</div></div>`).join('')}
-        ${stored.length ? `<details class="mw-inv-group"><summary><span class="mw-crime-q">Put away <small>${stored.length}, not sent</small></span></summary><div class="mw-inv-list">${stored.map(itemRow).join('')}</div></details>` : ''}
-        <div class="mw-cast-add mw-inv-add"><input type="text" data-inv-new maxlength="60" enterkeyhint="done" placeholder="Add something of theirs\u2026" aria-label="New item"><button data-action="inv-add">\uff0b Add</button></div>
-        <p class="mw-fine">${intro} Nothing is sent just for being there. Something named in the scene always goes. Weapons go when there\u2019s danger, substances when the scene brings them up, and other things on them now and then as a quiet reminder. Things kept at a place are at hand only while the scene is there, and come up through the rare moment above or when named.</p>
+    const stored = items.filter(i => !i.carried), own = new Set(state.places ?? []);
+    const group = k => `<div class="mw-pk-place"><span aria-hidden="true">${PLACE_MARK[k] ?? '\u2316'}</span>${esc(k === 'Carried' ? 'On them' : k)} <small>${groups.get(k).length}${own.has(k) ? ' \u00b7 only while the scene is there' : ''}</small></div><div class="mw-pk-group">${groups.get(k).map(row).join('')}</div>`;
+    const cycle = !mine ? '' : `<div class="mw-pk-seg"><span>A thing of theirs gets a moment</span><div class="mw-pk-ctl" role="group">${CYCLES.map(([k, l]) => `<button type="button" data-item-cycle="${k}" aria-pressed="${(state.itemCycle ?? 'rare') === k}">${l}</button>`).join('')}</div></div>`;
+    const places = !mine ? '' : `<div class="mw-pk-places"><span class="mw-pk-label">Places</span><span>Home</span><span>Car</span>${(state.places ?? []).map((p, n) => `<button type="button" class="mw-pk-text" data-place-del="${n}" aria-label="Remove ${esc(p)}">${esc(p)} <i aria-hidden="true">\u2715</i></button>`).join('')}
+        <input type="text" class="mw-pk-in mw-pk-newplace" data-place-new maxlength="40" enterkeyhint="done" placeholder="\uff0b place: his office, the bunker" aria-label="Add a place"></div>`;
+    return `<section class="mw-pockets" data-anchor="carrying">
+        <div class="mw-pk-title"><b>Things</b><small>${items.length ? `${carried} in play${stored.length ? ` \u00b7 ${stored.length} put away` : ''}` : 'a gun, a key, a letter, a favourite mug'}</small></div>
+        ${cycle}
+        ${keys.map(group).join('')}
+        ${stored.length ? `<details class="mw-pk-away" data-inv-away="1"><summary>Put away <small>${stored.length} \u00b7 never sent</small></summary><div class="mw-pk-group">${stored.map(row).join('')}</div></details>` : ''}
+        <div class="mw-pk-add"><input type="text" class="mw-pk-in" data-inv-new maxlength="60" enterkeyhint="done" placeholder="Add something of theirs\u2026" aria-label="New thing"><button type="button" data-action="inv-add">\uff0b Add</button></div>
+        ${places}
+        <details class="mw-pk-help" data-inv-help="1"><summary>How things are sent</summary><p class="mw-fine">${mine ? '' : `${esc(ch.name)} only knows what they could see. `}Nothing is sent just for being on the list. A thing named in the scene always goes. Weapons go when there\u2019s danger, substances when the scene brings them up. Everyday things on them get a short reminder about once every fifteen replies. Things kept at a place only count while the scene is there. The gold dot means in play; tap it to put something away so it\u2019s never sent.</p></details>
     </section>`;
 }

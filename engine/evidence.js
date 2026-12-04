@@ -5,7 +5,7 @@
 // Data and pure functions; app/replies.js feeds them.
 import { pt } from './util.js';
 import { secretKey } from './secrets.js';
-import { crimeLabel } from './crimes.js';
+import { crimeName } from './crimes.js';
 
 // [id, label, how much finding it tells: 'suspects' or 'knows', words that name it]
 export const EVIDENCE_TYPES = [
@@ -75,7 +75,7 @@ export function cleanEvidenceSet(v) {
 function crimeFor(text, crimes, pos) {
     // The crime logged in the same reply wins a tie, so a later crime naming the same person doesn't take it over.
     const ws = evWords(text); let best = null, score = 0;
-    for (const c of crimes) { const n = ws.filter(w => c.words.some(y => y === w || (w.length > 4 && y.startsWith(w.slice(0, 5))))).length + (pos >= 0 && c.pos === pos ? 0.5 : 0); if (n > score) { best = c; score = n; } }
+    for (const c of crimes) { const n = ws.filter(w => c.words.some(y => y === w || (w.length > 4 && y.startsWith(w.slice(0, 5))))).length + (pos >= 0 && (c.pos === pos || c.chainAt?.includes(pos)) ? 0.5 : 0); if (n > score) { best = c; score = n; } }
     return best?.key ?? [...crimes].filter(c => c.pos <= pos).sort((a, b) => b.pos - a.pos)[0]?.key ?? '';
 }
 const matchItem = (text, items) => { const ws = evWords(text); let best = null, score = 0;
@@ -139,7 +139,7 @@ const RECENT = 4;
 // just moved, or (rarely) a keeper's keepsakes call under strain. said: the player's newest message.
 export function evidenceLines({ items = [], crimes = [], n, u, said = '', scene = '', now = 0, stressLevel = 0, keeper = false }) {
     const out = [], N = pt(n), U = pt(u), crimeOf = e => crimes.find(c => c.key === e.crime);
-    const what = e => `${pt(e.t)}${e.note ? ` (${pt(e.note)})` : ''}${e.where ? `, ${pt(e.where)}` : ''}${crimeOf(e) ? `, from the ${pt(crimeLabel(crimeOf(e).kind).toLowerCase())} (${pt(crimeOf(e).what)})` : ''}`;
+    const what = e => `${pt(e.t)}${e.note ? ` (${pt(e.note)})` : ''}${e.where ? `, ${pt(e.where)}` : ''}${crimeOf(e) ? `, from the ${pt(crimeName(crimeOf(e)).toLowerCase())} (${pt(crimeOf(e).what)})` : ''}`;
     const hideLine = e => ` It is ${HIDES.find(h => h[0] === e.hide)[2].replace('he goes', `${N} goes`)}.`;
     const seen = new Set(), push = (e, line) => { if (seen.has(e.key) || out.length >= 3) return; seen.add(e.key); out.push(line); };
     for (const e of items) {

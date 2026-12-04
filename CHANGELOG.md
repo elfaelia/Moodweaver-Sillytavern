@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.13.1
+- Things page redone in the "Pockets" look she picked: a grouped list for each place, one line per thing (kind mark, name, details, a gold dot for in play). Tap a line to edit it right there (name, details, kind, where); Done closes it. Places sit in one quiet line at the bottom; "gets a moment" is a small three-way switch at the top. A short "How things are sent" note folds at the end.
+- Everyday things on them now get the quiet reminder about once every fifteen replies (was every third), so there's no need to tick things on and off.
+- Claude is told plainly that things are for reference: one enters the story only where the scene naturally reaches for it, and most replies use none.
+
+## 3.13.0
+- Crime page redone as a case file. Each crime is a folded sheet with a one-line heading (kinds, what, when, where it stands); opened, it's label-and-words rows with the chosen word in gold. No big buttons; taps stay 44px tall. Evidence and the new-crime form use the same look. Suggested kinds now show in the meta line and as a star in the Kind picker.
+- Chained crimes: "then" steps on any crime (kidnapping, then murder, then hiding a body). Add them with "+ then..." on a crime or in the new-crime form (typed lines take "then: murder, disposal"). A crime the story logs against the same victim as one already listed, of a new kind, joins that crime as what followed. Steps add most of their weight to heat, and weigh as strain when they happen.
+- Folded crime and evidence sheets now stay open after a tap.
+
 ## 3.12.1
 
 - Evidence cards have a "What it looks like" box (up to 300 characters), on story-logged items too. Whatever you write there goes with the item whenever it's sent.

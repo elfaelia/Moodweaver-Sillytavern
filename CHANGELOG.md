@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.3
+
+- **Mind plays subtle, the way real people are.** The Mind guide now describes each setting as a clinician's summary that the person never sees in themselves. It shows in what they notice, assume, want and quietly decide, never as a declaration or a speech about their own importance or their claim on someone. Strength means how much of their thinking it drives next to everything else they are: a mild one blends with their other traits and a strong one leads, and either way it comes out in the person's own manner, so a smooth, casual person stays smooth and casual.
+- **The act holds out loud.** With an act set, narration from the character's own point of view shows the real self as what they notice and decide, never as them spelling out what they are, and what they say sounds like the act. Before, first-person narration was told to run on the real traits, which let a hidden narcissism leak onto the page.
+- **Hidden things never "land hard".** Mind settings, and real traits under an act, no longer go in the "Strongest right now, so these land hard" line.
+- **53 Mind entries rewritten from research** (DSM-5-TR summaries, PDM-2, narcissism research by Pincus, Miller and others, autistic masking research, attachment research). The rewrite covers the whole narcissism family (High-functioning narcissist most carefully), every personality disorder, 20 complexes, attachment styles, autism and ADHD masking, high-functioning depression and anxiety, and parts of Jung. Each now describes everyday behaviour and how it hides, instead of a checklist.
+
 ## 3.8.2
 
 - **The Pattern breaker switch now sits on its own** at the top of the Caught lately card on Story, apart from the Cleaner writing rows, so it is easy to spot and turn on. It always shows there, even while it is off.

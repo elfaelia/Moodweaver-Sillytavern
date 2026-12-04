@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.9.0
+
+- Traits, the act, Mind and feelings now blend into one person. Each character with a Mind setting gets a short "how they fit together" line: the Mind setting is what they are after, the real traits are how they go after it, the act is how it looks from outside, and feelings are the weather on top. When two parts pull against each other the stronger decides what they do and the weaker shows in how, so nothing averages out into nothing.
+- Mind strength now reads as a share: clear is one strand among the traits (it sets the aim, the traits decide the manner), strong leads, overwhelming makes the traits its tools.
+- The 18 personality kinds each bring what they are after, one if-then for the moment it matters (admiration on offer, a slight, a threat to their standing), and which way pressure pushes them. Controlled ones get smoother and colder under pressure instead of louder, and the act tightens.
+- Schemers keep scheming under pressure instead of suddenly raging, breaking down or confessing.
+
+## 3.8.5
+
+- **The act shows again.** The act's traits now go with what each one looks like (polite: good manners, please, thank you and holding doors; warm: friendly, open and easy to be around…), and the note says this surface is plain to see in the character's manner, words and gestures every reply. Since 3.6.5 and 3.6.9, the "a trait shows once" and "traits come out sideways" rules were also muting the act, which only ever went as bare labels. Those rules are now for the real traits underneath.
+
+## 3.8.4
+
+- **The act translates and never confesses.** When the real self wants something the act would never say, the act gets it in its own way: a humble act takes credit by waving it off so the other person supplies it, a warm act controls through care and favours, a polite act punishes with distance. The real want is never said out loud. (Mark said "I made you enter that contest… I'd be a jealous man if I didn't build you myself" behind a polite, humble, warm act.)
+- **The act holds even alone with someone close**, at the middle hold setting. It slips only under real stress, anger or drink, and a slip is a glimpse, never a confession.
+
 ## 3.8.3
 
 - **Mind plays subtle, the way real people are.** The Mind guide now describes each setting as a clinician's summary that the person never sees in themselves. It shows in what they notice, assume, want and quietly decide, never as a declaration or a speech about their own importance or their claim on someone. Strength means how much of their thinking it drives next to everything else they are: a mild one blends with their other traits and a strong one leads, and either way it comes out in the person's own manner, so a smooth, casual person stays smooth and casual.

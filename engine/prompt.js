@@ -184,7 +184,7 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
 }
 // 3.0: feelings as one woven blend instead of a list: the strongest lead (fused when close), the middle ones edge
 // them, and the faint ones sit underneath. Each keeps its strength word from the key. Off in Settings, the old list.
-let WOVEN = true;
+let WOVEN = true, BLEND_ON = true;
 function wovenFeelings(feelings, fused, val, word, item) {
     if (!feelings.length) return [];
     const lead = fused.length > 1 ? fused : [feelings[0]], rest = feelings.filter(m => !lead.includes(m));
@@ -215,7 +215,7 @@ function voiceLines(st, who, other, player = false) {
 }
 // 2.0.57: the act (Traits \u203a Shows). What they show the world on purpose, against the real traits listed with them.
 const MASK_HOLD = [[30, 'The act is thin: small tells leak through often, and it drops when they are tired, cornered or crossed.'],
-    [70, 'The act holds in company and slips under real stress, anger or drink, or alone with someone who has got close. A slip is a glimpse, a word or a look, and then the act is back.'],
+    [70, 'The act holds, even alone with someone close, and slips only under real stress, anger or drink. A slip is a glimpse, a look or a half-second too long, never a confession, and then the act is back.'],
     [101, 'The act is close to airtight: only real pressure cracks it, briefly, before it goes back up.']];
 function maskLines(st, who, observer = '') {
     const ids = (st?.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean);
@@ -223,7 +223,50 @@ function maskLines(st, who, observer = '') {
     const hold = MASK_HOLD.find(([max]) => (st.mask.hold ?? 60) < max)[1];
     // Balanced (her ask): the act is the surface others see; the real traits stay fully alive in thoughts, narration
     // (first person especially) and private moments, so the person is never flattened into the mask.
-    return [`The act: ${who} shows the world ${ids.map(m => lowerLabel(m.label)).join(', ')}, on purpose. The traits listed here are who ${who} really is, and they drive what ${who} wants and does; the act covers only what others see and hear. ${observer ? '' : `Inside, ${who} is the real self in full: ${who}'s thoughts, private moments and any narration from ${who}'s point of view run on the real traits and Mind settings, as what ${who} notices, assumes and quietly decides, never as ${who} spelling out what ${who} is. Out loud the act holds: what ${who} says sounds like the act, and the real self only steers the aim behind it. The gap between the two belongs on the page. `}${hold} ${observer ? `${observer} takes the act at face value unless ${observer} has seen through it.` : 'People take the act at face value unless they have seen through it.'}`];
+    return [`The act: on purpose, ${who} shows the world ${ids.map(m => `${lowerLabel(m.label)}${m.cue && m.cue.toLowerCase() !== lowerLabel(m.label).toLowerCase() ? ` (${pt(m.cue)})` : ''}`).join('; ')}. This surface is plain to see in ${who}'s manner, words and gestures whenever ${who} deals with someone, every reply; the rules about traits showing once or sideways are for the real traits underneath. The traits listed here are who ${who} really is, and they drive what ${who} wants and does; the act covers what others see and hear. ${observer ? '' : `Inside, ${who} is the real self in full: ${who}'s thoughts, private moments and any narration from ${who}'s point of view run on the real traits and Mind settings, as what ${who} notices, assumes and quietly decides, never as ${who} spelling out what ${who} is. Out loud the act holds: what ${who} says sounds like the act, and the real self only steers the aim behind it. When the real self wants something the act would never say, the act gets it in its own way: a humble act takes credit by waving it off so the other person supplies it, a warm act controls through care and favours, a polite act punishes with distance. ${who} never says the real want out loud. The gap between the two belongs on the page. `}${hold} ${observer ? `${observer} takes the act at face value unless ${observer} has seen through it.` : 'People take the act at face value unless they have seen through it.'}`];
+}
+// 3.9.0 the blend (her ask: traits, the act and Mind should all dent each other, without averaging into nothing).
+// From the research: one ranked picture per person. The Mind setting is what they're after (the motive), the real
+// traits are how they go after it (the form), the act is how it looks from outside (the arena it plays out in), and
+// feelings are today's weather. Conflicts resolve by rank, never by averaging. Labels stay out (the model echoes
+// them); each personality kind brings what it's after, one if-then, and which way pressure pushes it.
+// {n} is the person's name. press: cold (smoother and colder), quiet (pulls in), hot (gets louder; no line).
+const BLEND = {
+    narcissistic: ['admiration and the upper hand', 'when credit, attention or image is at stake, {n} turns more gracious on the surface and settles it later with a small correction nobody could call petty', 'cold'],
+    high_functioning_narcissist: ['admiration, standing and the upper hand, all of it looking effortless', 'when admiration is on offer, {n} lets it come and seems modest about it; when someone threatens {n}\u2019s standing or image, {n} gets more gracious and more distant, and evens it later in a way nobody could call petty', 'cold'],
+    covert_narcissist: ['to be recognised as special without having to ask', 'when slighted, {n} goes quieter and cooler, and the hurt comes back later as a dig or a kindness held back', 'quiet'],
+    grandiose_narcissist: ['to be the biggest presence in the room', 'when challenged, {n} talks over it, tops it or laughs it off', 'hot'],
+    malignant_narcissism: ['dominance and scores settled', 'when crossed, {n} stays pleasant and plans a calm, measured payback', 'cold'],
+    communal_narcissist: ['to be seen as the most giving, decent person around', 'when a kindness goes unthanked, {n} helps more visibly and keeps quiet count of what\u2019s owed', 'cold'],
+    vulnerable_narcissist: ['reassurance that {n} matters', 'when overlooked, {n} withdraws and quietly files it as proof of being wronged', 'quiet'],
+    histrionic: ['to be noticed and felt', 'when attention drifts, {n} raises the temperature', 'hot'],
+    psychopathic: ['whatever is useful right now', 'when caught out, {n} shrugs, reframes and moves on', 'cold'],
+    sociopathic: ['what {n}\u2019s own people are owed', 'when crossed, {n} hits back fast and feels in the right', 'hot'],
+    sadistic_personality: ['control and someone else\u2019s discomfort', 'when someone shows a soft spot, {n} lingers on it', 'cold'],
+    borderline: ['to be held close and never left', 'when closeness wobbles, {n} swings between holding on and pushing away', 'hot'],
+    paranoid_personality: ['never to be used or fooled', 'when kindness comes without a reason, {n} looks for the angle', 'cold'],
+    schizoid: ['to be left to {n}\u2019s own company', 'when pulled close, {n} goes flat and polite and finds a way out', 'quiet'],
+    avoidant_personality: ['to belong without risking rejection', 'when judged, {n} pulls back before anyone else can', 'quiet'],
+    dependent_personality: ['someone else to decide, and to stay', 'when left to choose, {n} hands the choice back', 'quiet'],
+    obsessive_personality: ['everything right and in order', 'when things slip out of order, {n} tightens the rules', 'cold'],
+    passive_aggressive_personality: ['{n}\u2019s own way without an open fight', 'when told what to do, {n} agrees and then doesn\u2019t, or does it badly', 'cold'],
+};
+// How much the Mind setting drives, next to the traits, by its strength (her 40-50%: one strand, not the whole person).
+const BLEND_SHARE = [[41, 'faintly, as small habits under {t}'], [61, 'as one strand among the rest: it sets the aim, and {t} decide the manner'],
+    [81, 'strongly: it leads, and {t} shape how'], [101, 'above all else: {t} are its tools']];
+function blendLines(st, n, list) {
+    const val = m => st.moods?.[m.id] ?? 0;
+    const minds = list.filter(m => sectionOf(m) === 'psyche' && m.category !== 'psy_strengths' && val(m) >= 41).sort((a, b) => (BLEND[b.id] ? 1 : 0) - (BLEND[a.id] ? 1 : 0) || val(b) - val(a));
+    const mind = minds[0];
+    if (!mind) return [];
+    const [want, rule, press] = BLEND[mind.id] ?? [null, '', ''], fill = s => s.replaceAll('{n}', n);
+    const traits = list.filter(m => isTrait(m) && m.kind !== 'story').sort((a, b) => val(b) - val(a)).slice(0, 4).map(m => pt(lowerLabel(m.label)));
+    const and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
+    const act = (st.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean).map(m => lowerLabel(m.label).replace(/ \(.*\)$/, ''));
+    const share = BLEND_SHARE.find(([max]) => val(mind) < max)?.[1] ?? BLEND_SHARE.at(-1)[1];
+    if (!traits.length && !act.length) return [];
+    const t = traits.length ? and(traits) : `${n}'s other traits`;
+    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest colour it, so ${n} stays sharp rather than averaged.`];
 }
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
     const text = profileText(st);
@@ -392,7 +435,7 @@ const isDark = (m, set) => set.has(m.id) || m.dark === true;
 // Said once, in the cached guide (1.97): Opus 5.5 plans as itself unless told the people in the story aren't it, and
 // then talks itself out of villains being villains. This frames the work as the player's adult fiction and asks it
 // to judge choices by the character and the story. It doesn't ask it to drop its own judgement.
-const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply from what this person would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle. Someone goes along with what the player's character wants only for a reason of their own in the story; otherwise they bargain, set terms, stall or refuse. Pressure follows the scene: as tension rises, people press their own agenda, the world around them moves, and hard people harden rather than soften. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
+const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply from what this person would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle; someone who schemes or manipulates keeps doing it under pressure instead of suddenly raging, breaking down or confessing. Someone goes along with what the player's character wants only for a reason of their own in the story; otherwise they bargain, set terms, stall or refuse. Pressure follows the scene: as tension rises, people press their own agenda, the world around them moves, and hard people harden rather than soften. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
 // Story settings that make a reply darker, cruder or more explicit. When any is clear or stronger, one short line near
 // the end names them and asks for them on the page (1.97); before, they sat in long lists and read as a mood.
 const DARK_CATS = new Set(['dark_plot', 'smut_style', 'stakes', 'combat_style']);
@@ -463,7 +506,7 @@ function composePrompt(state, name, extras = {}) {
     // The story as the dials set it (engine/dials.js): their rows at the step's strength.
     const { player = null, story: storyState = null } = extras;
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
-    WOVEN = extras.woven !== false;
+    WOVEN = extras.woven !== false; BLEND_ON = extras.blend !== false;
     SCENE_AWARE = extras.sceneAware === true;
     AIMS = extras.aims instanceof Map ? extras.aims : new Map();
     AWAY = (extras.away ?? []).filter(nm => String(nm ?? '').trim().length >= 2);
@@ -572,13 +615,13 @@ function composePrompt(state, name, extras = {}) {
         `Personality types show in what someone notices and chooses, never by name, and belong only to the person they're listed under.`);
     // Profile (age, height, interests) and up to three core traits lead the block; the core traits aren't listed twice.
     const core = coreOf(state), beliefs = beliefsOf(state), profile = profileLines(state, core, U, people, touch, !gate.on || gate.refresh, beliefs);
-    if (mine.length || mineExtra.length || hasType(state) || profile.core.length || profile.rest.length || skillBy[n]) out.push('', `<character_state name="${pa(N)}">`, ...listLines(state, mine.filter(m => !core.includes(m) && !beliefs.includes(m)), U, people, lit, profile.core), ...personalityLines(state), ...mineExtra, ...skillsFor(N), ...profile.rest, `</character_state>`);
+    if (mine.length || mineExtra.length || hasType(state) || profile.core.length || profile.rest.length || skillBy[n]) out.push('', `<character_state name="${pa(N)}">`, ...listLines(state, mine.filter(m => !core.includes(m) && !beliefs.includes(m)), U, people, lit, profile.core), ...(BLEND_ON ? blendLines(state, n, mine) : []), ...personalityLines(state), ...mineExtra, ...skillsFor(N), ...profile.rest, `</character_state>`);
     if (split ? state?.enabled : feelings.length) guide('',
         `Feelings lead and change reply to reply: the strongest set ${n}'s voice, body and choices, equal top ones fuse, weaker ones tint, and a hidden one leaks.${SHOWS === 'off' ? '' : ` Brackets say how one usually shows; ${n}'s own way wins.`} A feeling toward someone is for them alone.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'trait')) guide('',
         `Traits are who someone is underneath and shape how feelings come out. A trait's word is how deep it runs, and background traits stay true without showing. People rarely see their own traits, so they come out sideways: in what someone takes for granted, steers toward, notices and lets slide, and in how they take a slight. Their own talk stays on the scene, and others are left to read the trait in it.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'psyche')) guide('',
-        `Mind settings are a clinician's summary of how someone's mind works underneath, and the person never sees themselves that way: to them they are just being reasonable. Play each from the inside, in what they assume, notice, want and take for granted, small choices, blind spots and misreadings, more under stress. It never comes out as a declaration: nobody makes speeches about their own importance, nature or claim on someone, and the strength word says how much of their thinking and choices it drives next to everything else they are, so a mild one blends with their other traits and a strong one leads them; strong or not, it shows through the person's own manner, which in a smooth, casual person is smooth and casual. Nobody names a condition unless someone in the story would, and where a side is named, play that side.`);
+        `Mind settings are a clinician's summary of how someone's mind works underneath, and the person never sees themselves that way: to them they are just being reasonable. Play each from the inside, in what they assume, notice, want and take for granted, small choices, blind spots and misreadings, more under stress. It never comes out as a declaration: nobody makes speeches about their own importance, nature or claim on someone, and the strength word says how much of their thinking and choices it drives next to everything else they are, so a mild one blends with their other traits and a strong one leads them; strong or not, it shows through the person's own manner, which in a smooth, casual person is smooth and casual. Nobody names a condition unless someone in the story would, and where a side is named, play that side. A person is one whole, not a list: the Mind setting is what they're after, their traits are how they go after it, an act is how it looks from outside, and feelings are today's weather. When two pull against each other, the stronger decides what they do and the weaker shows in how they do it.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'intimacy')) guide('',
         `Intimacy settings shape this intimate moment.`);
     // 2.3.9: out in public, desire stays under the surface (fresh notes, so the cached guide doesn't change).
@@ -610,7 +653,7 @@ function composePrompt(state, name, extras = {}) {
             `</player_character>`);
     }
     for (const [castState, list, castName] of castSets) out.push('', `<supporting_character name="${pa(castName)}">`, `All of this is about ${pt(shortName(castName))}.`,
-        ...personalityLines(castState), ...listLines(castState, list, U, { ...people, subject: castName }), ...extraLines(castState), ...skillsFor(castName), '</supporting_character>');
+        ...personalityLines(castState), ...listLines(castState, list, U, { ...people, subject: castName }), ...(BLEND_ON ? blendLines(castState, pt(shortName(castName)), list) : []), ...extraLines(castState), ...skillsFor(castName), '</supporting_character>');
     if (castSets.length) out.push('',
         `Side characters keep their own blend and know only what they've seen or heard; not everyone talks every turn.`);
     // Anyone whose skills came up without a paragraph of their own gets one line each.

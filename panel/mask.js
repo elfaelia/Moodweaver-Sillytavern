@@ -5,6 +5,7 @@ import { CATEGORIES, MOODS, isAuthor, sectionOf } from '../data/catalogue.js';
 import { MASK_MAX, cleanMask } from '../engine/state.js';
 import { escapeHtml as esc } from '../engine/util.js';
 import { ui } from '../app/state.js';
+import { actLimits } from '../engine/act-break.js';
 import { fillLazy } from './render.js';
 
 const TRAITS = MOODS.filter(m => sectionOf(m) === 'trait' && !isAuthor(m));
@@ -31,7 +32,7 @@ export function faceSwitch(state) {
 
 // 2.0.62: laid out like the Is side, so it scrolls and responds the same: the act as chips in the hero card, then
 // one folding group per kind of trait, drawn only when opened. Tapping a row puts it on the act or takes it off.
-export function maskView(state) {
+export function maskView(state, act = null) {
     const mask = cleanMask(state.mask), on = new Set(mask.ids), at = holdAt(mask.hold), full = mask.ids.length >= MASK_MAX;
     const chips = mask.ids.map(id => TRAITS.find(m => m.id === id)).filter(Boolean)
         .map(m => `<span class="mw-chip-wrap"><span class="mw-chip" style="--mw-accent:${m.color}">${esc(m.label)}</span><button type="button" class="mw-chip-x" data-mask-toggle="${m.id}" aria-label="Take ${esc(m.label)} off the act" title="Take ${esc(m.label)} off the act">\u2715</button></span>`).join('');
@@ -45,8 +46,9 @@ export function maskView(state) {
     }).join('');
     return `<div class="mw-summary mw-hero" data-chapter="trait"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">The act<span>${mask.ids.length} of ${MASK_MAX}</span></div>
         <div class="mw-chips">${chips || '<p class="mw-hero-empty">No act yet. Open a group below and tap up to six traits they show the world.</p>'}</div></div>
+    ${act?.mode && act.mode !== '' ? `<p class="mw-act-break is-${act.mode}" role="status">${act.mode === 'drop' ? '\u26a1 Act dropped' : act.mode === 'crack' ? '\u2604 Act cracking' : '\u25d0 Act coming back'}<small>${act.mode === 'back' ? 'patchy for a reply or two' : act.feel ? `${esc(String(MOODS.find(m => m.id === act.feel)?.label ?? '').toLowerCase())} is too strong to hide` : 'the stress is too much'}</small></p>` : ''}
     <p class="mw-explainer">What they show the world on purpose. The real traits stay on Is, underneath, and drive what they want and do; the act is how they hide it.</p>
-    <section class="mw-mask">${hold}</section>
+    <section class="mw-mask">${hold}<p class="mw-fine">${(() => { const l = actLimits(mask.hold); return `It cracks when sadness or anger reaches ${l.crack}% or stress runs very high, and drops when one reaches ${l.drop}% or stress breaks. Settings \u203a Feelings and people can turn this off.`; })()}</p></section>
     <div class="mw-tools"><input class="mw-search" type="search" data-mask-find placeholder="Find a trait (warm, humble, calm\u2026)" aria-label="Find a trait for the act" autocomplete="off"></div>
     <div class="mw-categories mw-mask-list">${groups}</div>`;
 }

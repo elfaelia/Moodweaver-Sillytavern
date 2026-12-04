@@ -38,9 +38,10 @@ import { COPE_BY, computeStress, copesOf, crimeStrain, easyFor, standingStrain }
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
-import { matchSecret, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
+import { matchSecret, near as secretNear, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
 import { dialEffects } from '../engine/dials.js';
-import { CRIME_KINDS, cleanCrimeSet, crimeHeat, crimeList, crimeView, parseCrime } from '../engine/crimes.js';
+import { CRIME_KINDS, cleanCrimeSet, coverOf, crimeHeat, crimeLabel, crimeList, crimeView, parseCrime } from '../engine/crimes.js';
+import { TYPE_BY, keepsTrophies, cleanEvidence, cleanEvidenceSet, evidenceList, isLive, raiseHer } from '../engine/evidence.js';
 
 // ---- Needs board: read from the latest info board in the chat, plus the player's edits ----
 export const boardMeta = () => ctx().chatMetadata?.[KEY]?.board;
@@ -105,10 +106,15 @@ export function stressNow(ch, chat = liveChat()) {
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
     const crimeAt = i => crimes.filter(c => c.pos === i && c.by !== 'you').reduce((t, c) => t + crimeStrain(c.kind, weight[c.kind] ?? 12, st, easy, crimeView(st, c)), 0);
     const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch)).heat).level : 0;
+    // 3.11.0: realising the player's character found evidence is strain, and so is the police getting some; going
+    // back to a keepsake settles someone it would comfort.
+    const ev = cr?.evidence ?? [], keeper = keepsTrophies(st, st.trophyPick);
+    const evAt = i => ev.reduce((t, e) => t + (e.knowsAt === i ? 8 : 0) + (e.state === 'police' && e.at === i ? 6 : 0), 0);
+    const calmAt = i => keeper && ev.some(e => e.trophy && e.visited === i) ? -8 : 0;
     const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
-        entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
-            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + 6 } : {}) }); });
+        entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
+            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: (crimes.length ? crimeAt(i) : 0) + evAt(i), heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + evAt(i) + 6 } : {}) }); });
     const fx = dialEffects(getStoryState(ch));
     const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest });
     const last = (ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).at(-1);
@@ -170,15 +176,36 @@ function crimesLogged(ch, chat) {
     (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; for (const item of weaveOf(m)?.crimes ?? []) out.push({ pos, item }); });
     return out;
 }
+// 3.11.0: evidence rides with crimes. Items are read from the chat (hidden line "evidence"), your boxes and taps;
+// finding them moves what the player's character knows about the crime, and live or police-held items move heat.
+function evidenceLogged(ch, chat) {
+    const mine = writes(ch), out = [];
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; for (const item of weaveOf(m)?.evidence ?? []) out.push({ pos, item }); });
+    return out;
+}
 export function crimesNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || settings().crimes === false) return null;
-    const crimes = crimeList(crimesLogged(ch, chat), st.crimes, cleanCrimeSet(st.crimeSet)), now = Math.max(0, (chat?.length ?? 1) - 1);
-    return { crimes, now, cover: st.crimeCover ?? 'none', heat: crimeHeat(crimes, st, st.crimeCover ?? 'none', now, dialEffects(getStoryState(ch)).heat) };
+    const raw = crimeList(crimesLogged(ch, chat), st.crimes, cleanCrimeSet(st.crimeSet)), now = Math.max(0, (chat?.length ?? 1) - 1);
+    const cover = st.crimeCover ?? 'none', dial = dialEffects(getStoryState(ch)).heat;
+    const heatAt = pos => crimeHeat(raw.filter(c => c.pos <= pos), st, cover, pos, dial).level;
+    const evidence = settings().evidence === false ? [] : evidenceList({ logged: evidenceLogged(ch, chat), typed: cleanEvidence(st.evidence), set: cleanEvidenceSet(st.evidenceSet), crimes: raw, cover: coverOf(st), support: cover, heatAt, now });
+    const crimes = raw.map(c => { const mine = evidence.filter(e => e.crime === c.key);
+        return { ...c, her: raiseHer(c.her, mine), ev: { live: mine.filter(isLive).length, police: mine.filter(e => e.state === 'police').length, items: mine.length } }; });
+    return { crimes, evidence, now, cover, heat: crimeHeat(crimes, st, cover, now, dial) };
 }
 export function secretsNow(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return null;
     const steps = secretSteps(ch, chat);
-    return { mine: secretStates(secretList(st), steps, st.secretSet, 'n', st.secretWho), yours: secretStates(secretList(ust), steps, ust?.secretSet, 'u', ust?.secretWho), now: Math.max(0, (chat?.length ?? 1) - 1) };
+    let mine = secretStates(secretList(st), steps, st.secretSet, 'n', st.secretWho);
+    // 3.11.0: evidence the player's character found moves a matching secret of his up (never down): ambiguous finds
+    // to Suspected, damning ones to Known. A secret matches by the crime's or the item's own words.
+    const found = (crimesNow(ch, chat)?.evidence ?? []).filter(e => ['found', 'taken', 'police'].includes(e.state));
+    if (found.length) { const rank = { hidden: 0, suspected: 1, known: 2, out: 3, used: 3 }, crimes = crimesNow(ch, chat).crimes;
+        mine = mine.map(x => { let y = x;
+            for (const e of found) { const c = crimes.find(k => k.key === e.crime), to = TYPE_BY[e.type]?.[2] === 'knows' ? 'known' : 'suspected';
+                if ((rank[to] > (rank[y.state] ?? 0)) && (secretNear(y, `${e.t} ${c?.what ?? ''} ${c ? crimeLabel(c.kind) : ''}`))) y = { ...y, state: to, at: e.at, by: 'story' }; }
+            return y; }); }
+    return { mine, yours: secretStates(secretList(ust), steps, ust?.secretSet, 'u', ust?.secretWho), now: Math.max(0, (chat?.length ?? 1) - 1) };
 }
 export function opinionsNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().opinions === false) return [];

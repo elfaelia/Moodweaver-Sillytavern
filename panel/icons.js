@@ -2,6 +2,8 @@
 // Used by the dock, the chapter tabs, the page headers and the top bar instead of text symbols, so every icon has
 // the same weight and size on every phone.
 const P = {
+    items: '<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/><path d="M12 12v8"/>',
+    crime: '<circle cx="10" cy="10" r="5.5"/><path d="M14 14l6 6"/><path d="M8 9.5c.6-1.4 2.6-1.6 3.4-.4M7.6 12c1.2.9 3 .9 4.4-.2"/>',
     scene: '<circle cx="10" cy="13" r="4.5"/><path d="M10 5.5v1.3M10 19.2v1.3M2.5 13h1.3M16.2 13h1.3M4.7 7.7l.9.9M4.7 18.3l.9-.9"/><path d="M18.5 3.2a3.6 3.6 0 1 0 2.6 6.3a4.4 4.4 0 0 1-2.6-6.3z"/>',
     planet: '<circle cx="12" cy="12" r="5.6"/><ellipse cx="12" cy="12" rx="10.5" ry="3" transform="rotate(-18 12 12)"/>',
     earth: '<circle cx="11.5" cy="12.5" r="7"/><path d="M7 10.5c1.8.8 2.6-.8 4.4 0s1.8 2.4 3.6 1.6M7.6 15.6c1.6-.8 3.4.8 5 0"/><circle cx="20.5" cy="4.5" r="1.6"/>',

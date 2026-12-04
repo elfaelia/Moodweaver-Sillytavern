@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.12.1
+
+- Evidence cards have a "What it looks like" box (up to 300 characters), on story-logged items too. Whatever you write there goes with the item whenever it's sent.
+
+## 3.12.0
+
+- A Things page on each person (Things chapter), grouped by where things are: on them, Car, Home, each of their own places, Elsewhere, then Put away. Facts keeps a button to it.
+- Their places: add their own (the academy, his office, the bunker). A thing kept at one is at hand only while the scene is there.
+- Nothing is sent just for being there any more. Named in the scene: always. Weapons in danger, substances when the scene brings them up, tools in danger, other things on them as a quiet reminder now and then. Before, everyday things on them went every reply.
+- A thing of theirs gets a moment: Never, Rarely (one reply in ten, the default) or Now and then (one in five). One thing at hand, never weapons or substances, is offered for a natural moment only if one comes.
+- A magazine is no longer guessed to be a gun magazine.
+
+## 3.11.0
+
+- A Crime page on each person (Crime chapter, after Wants), with heat, crimes, past crimes and evidence together. Facts keeps a button to it.
+- Evidence: one card per item (what it is, kind, which crime, where it is, how well hidden, where it stands: Hidden, Found, Taken, Destroyed, With the police). Typed by you or logged by the story on the hidden line, and swipe-safe. Sent only when your words or the newest replies come near it, or it just moved.
+- Finding evidence: photos and remains mean the player's character knows about the crime, the rest make her suspect; a matching secret moves the same way. "Does he know she found it?" changes how he handles her and adds stress. Taken evidence becomes a hold she has over him.
+- Cover-ups: getting rid of or moving evidence goes clean or leaves traces by skills, traits, who has his back and how much heat there is. No dice.
+- Keepsakes: any item can be kept as a keepsake. For someone it would comfort (from who they are, or set by hand) they now and then draw him under strain, and going back to them eases stress. Well hidden means only a deliberate search of that exact place finds it.
+- Accomplices on each crime: pick cast members or type a name, as Loyal, Wavering or Would talk.
+- Traces fade after about twelve replies unless found.
+- Heat review: evidence still out there keeps heat warm and police-held evidence presses hard; several victims count as several; accomplices who might talk add risk; past crimes weigh lightly and stay out of the note unless your words touch one; the page says where the heat comes from.
+- Adding crimes: what kind is now taps, with suggestions from who they are; more kinds (Drugging someone, Stalking, Torture, Trafficking people); several victims in one crime with commas; Now or In the past.
+
+## 3.10.0
+
+- Example lines by mood. Each example line now has its own box (＋ to add, ✕ to remove, up to 12) and a "Used when" picker: Any mood, a mood group, or specific moods. Each reply sends up to two lines that fit how the character feels right now: a specific mood when it's strong or leads, then the strongest feeling's group, then Any mood lines, rotating so the same ones don't repeat. The old single box moves over as Any mood lines. Length is still measured from all lines.
+- The act can crack and drop. When sadness or anger gets very strong, or stress runs very high, the act cracks for that reply: tone and tells get through and the harder traits leak. Stronger still, or at a stress breaking point, it drops: the real person and the feeling run the moment, and anger comes out as an outburst. It comes back over a reply or two. The act's hold moves the lines (thin 75/85, default 80/90, airtight 85/95). A note on Traits › Shows says when it's cracking, dropped or coming back, and Settings › Feelings and people has a switch.
+- While the act holds, example lines follow what he shows (hidden feelings don't pick them); once it cracks, they follow his real mood.
+
 ## 3.9.0
 
 - Traits, the act, Mind and feelings now blend into one person. Each character with a Mind setting gets a short "how they fit together" line: the Mind setting is what they are after, the real traits are how they go after it, the act is how it looks from outside, and feelings are the weather on top. When two parts pull against each other the stronger decides what they do and the weaker shows in how, so nothing averages out into nothing.

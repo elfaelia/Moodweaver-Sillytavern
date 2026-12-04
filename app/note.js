@@ -5,6 +5,8 @@ import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
 import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
 import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
+import { actBreak } from '../engine/act-break.js';
+import { evidenceLines, evidenceNear, keepsTrophies } from '../engine/evidence.js';
 import { copeLabels, easyFor, stressLines, youStressLines } from '../engine/stress.js';
 import { opinionLines } from '../engine/opinions.js';
 import { near as secretNear, secretLines } from '../engine/secrets.js';
@@ -150,7 +152,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             ? ([[n, secNear(sec.mine)], [u, secNear(sec.yours)]].some(([, l]) => l.length) ? `Secrets: ${[[n, secNear(sec.mine)], [u, secNear(sec.yours)]].filter(([, l]) => l.length).map(([who, l]) => `${who}'s: ${l.map(x => x.title).join('; ')}`).join('. ')}.` : 'Name it by a few of its own words.') : null;
         const crimeListed = (crimeNow?.crimes ?? []).filter(c => c.state !== 'caught' && crimeNear(c, saidNow));
         const askNow = settings().weaveOnDemand === false ? null : {
-            crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNew),
+            crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNew) || (crimeNow?.evidence ?? []).some(e => evidenceNear(e, sceneNew)),
             strings: STRING_RX.test(sceneNow) || DANGER_SCENE.test(sceneNow) || seedNow % 4 === 0,
             // 3.6.8: running clocks are named in the ask only when the player's message touches one (or it's full);
             // otherwise the ask comes one reply in four without names, like crimes.
@@ -225,12 +227,16 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const snap = snapNow(ch, state, bd, bond.pace), snapAt = snap ? snapLine(snap, snapRoll((history.length * 7919 + (run.diceSalt ?? 0) + 4099) | 0), n) : '';
         // Restraint giving way (2.0.18): one roll while the Restraint meter is strong.
         const held = restraintNow(ch, state, bond, bondList0), heldAt = held ? restraintLine(held, snapRoll((history.length * 7919 + (run.diceSalt ?? 0) + 7121) | 0), n, u) : '';
+        const stressCur = stressNow(ch, history);
+        const actNow = settings().actBreaks === false ? null : actBreak(state, stressCur, c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []);
+        lastAct.set(ch?.avatar, actNow);
         const echoes = [snapAt, heldAt, ...(settings().aftermath !== false ? aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n) : []),
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
-            ...stressLines(stressNow(ch, history), n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, touchNow),
+            ...stressLines(stressCur, n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, touchNow),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidNow, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
-            ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : [])].filter(Boolean);
+            ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : []),
+            ...(crimeNow?.evidence?.length ? evidenceLines({ items: crimeNow.evidence, crimes: crimeNow.crimes, n, u, said: saidNow, scene: sceneNew, now: crimeNow.now, stressLevel: stressCur?.level ?? 0, keeper: keepsTrophies(state, state.trophyPick) }) : [])].filter(Boolean);
         // 3.0: swipe memory, only while a swipe is being written.
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`]);
@@ -248,7 +254,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mine, markU) : mine;
         aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
-        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
+        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actNow, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
             between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
@@ -312,6 +318,7 @@ export function snapNow(ch, st = getState(ch), bd = null, pace = bondData(ch).pa
     return odds;
 }
 export const lastSnap = new Map();
+export const lastAct = new Map();
 export const lastRestraint = new Map();
 export function restraintNow(ch, st = getState(ch), bond = bondData(ch), list = bondList(ch)) {
     if (settings().snaps === false || !bond?.on || !st?.enabled) return null;

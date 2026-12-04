@@ -1,4 +1,5 @@
 // What happens when you type, tap or change something in the panel.
+import { cleanVoice } from '../engine/voice.js';
 import { currentPeer, ensureRelation, getCast, getKnowledge, getPair, getState, getStoryState, getUserState, keyForTarget, loadCastDefault, members, pairId, peers, persist, personKeyOfSubject, playerName, relationshipList, resolveRelationName, saveCastDefault, selectedCast, selectedRelation, subjectName, swapTarget, target, validRelationName, viewState } from '../app/chat.js';
 import { setLaunch } from '../app/launcher.js';
 import { switchWriter } from '../app/writer.js';
@@ -40,6 +41,7 @@ import { stringKey } from '../engine/strings.js';
 import { shelfKey } from '../engine/milestones.js';
 import { cleanSecrets, secretKey, secretList } from '../engine/secrets.js';
 import { cleanCrimeSet, cleanCrimes } from '../engine/crimes.js';
+import { cleanEvidence, cleanEvidenceSet } from '../engine/evidence.js';
 import { BREAK_MAX, COPE_MAX, copesOf } from '../engine/stress.js';
 import { settingFor } from '../engine/period.js';
 import { browsedSet, periodChoice, periodFor, periodOff, periodWho, storyEra } from './period-tab.js';
@@ -177,6 +179,28 @@ export async function onPanelChange(e) {
         await changeState(s => { const list = s.secretWho?.[k] ?? []; if (!list.includes(v)) s.secretWho = { ...(s.secretWho ?? {}), [k]: [...list, v].slice(0, 6) }; }); return; }
     if (input.dataset.famField) { const [i, part] = input.dataset.famField.split(':'), v = input.value;
         await changeState(s => { const list = familyMembers(s); if (!list[i]) return; list[i][part] = v; s.family = familyString(list); }); return; }
+    if (input.hasAttribute('data-place-new')) { const v = input.value.replace(/[<>\n:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); if (!v) return;
+        await changeState(s => { s.places = [...new Set([...(s.places ?? []), v])].slice(0, 12); }); return; }
+    if (input.dataset.evLine) { const i = input.dataset.evLine, v = input.value.replace(/\s+/g, ' ').trim();
+        if (i === 'new') ui.evDraft = false;
+        await changeState(s => { const list = cleanEvidence(s.evidence);
+            if (i === 'new') { if (v) list.push({ t: v }); } else if (list[Number(i)]) { if (v) list[Number(i)].t = v; else list.splice(Number(i), 1); }
+            s.evidence = cleanEvidence(list); }); return; }
+    if (input.dataset.evField) { const [k, f] = input.dataset.evField.split(':'), v = input.value;
+        await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), [f]: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }
+    if (input.dataset.crimeAccNew) { const k = input.dataset.crimeAccNew, nm = input.value.replace(/[<>\n]/g, '').trim().slice(0, 40); if (!nm) return;
+        await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), acc: { ...(set[k]?.acc ?? {}), [nm]: 'loyal' } }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    if (input.dataset.voiceLine) { const i = input.dataset.voiceLine, v = input.value.replace(/\s+/g, ' ').trim();
+        if (i === 'new') ui.voiceDraft = false;
+        await changeState(s => { const list = cleanVoice(s.voice, s.speechLines);
+            if (i === 'new') { if (v) list.push({ t: v, g: '', m: [] }); } else if (list[Number(i)]) { if (v) list[Number(i)].t = v; else list.splice(Number(i), 1); }
+            s.voice = cleanVoice(list); }); return; }
+    if (input.dataset.voiceWhen) { const i = Number(input.dataset.voiceWhen), v = input.value;
+        ui.voiceSpecific = v === 'm' ? i : null;
+        await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[i]; if (!x) return;
+            if (v === 'm') x.g = ''; else { x.m = []; x.g = v.startsWith('g:') ? v.slice(2) : ''; } s.voice = cleanVoice(list); }); return; }
+    if (input.dataset.voiceMoodAdd) { const i = Number(input.dataset.voiceMoodAdd), id = input.value; if (!id) return;
+        await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[i]; if (!x || x.m.includes(id)) return; x.m.push(id); x.g = ''; s.voice = cleanVoice(list); }); return; }
     if (input.dataset.words) { const k = input.dataset.words, v = input.value; await changeState(s => { s[k] = cleanWords(v, k === 'speech' ? 1200 : k === 'speechLines' ? 800 : 400); }); return; }
     if (input.dataset.profile) { const k = input.dataset.profile, v = input.value; await changeState(s => { s[k] = k === 'adult' ? input.checked : k === 'age' ? cleanAge(v) : k === 'height' ? cleanHeight(v) : k === 'religion' ? cleanReligion(v) : k === 'eyes' ? String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) : cleanInterests(v); }); return; }
     if (input.hasAttribute('data-skill-pace')) { await changeState(s => { s.skillPace = cleanSkillPace(input.value); }); return; }
@@ -562,7 +586,12 @@ export async function onPanelClick(e) {
     }
     if (button.dataset.invOpen !== undefined) { ui.invOpen = ui.invOpen === button.dataset.invOpen ? '' : button.dataset.invOpen; render(); return; }
     if (button.dataset.invSet !== undefined) { const [id, field, v] = button.dataset.invSet.split(':'); ui.invOpen = '';
-        await changeState(s => { const item = (s.inventory ?? []).find(i => i.id === id); if (!item) return; item[field] = v; if (field === 'where') item.at = ''; }); return; }
+        await changeState(s => { const item = (s.inventory ?? []).find(i => i.id === id); if (!item) return;
+            if (field === 'where' && v.startsWith('spot=')) { item.where = 'spot'; item.place = v.slice(5); } else { item[field] = v; if (field === 'where') item.place = ''; }
+            if (field === 'where') item.at = ''; }); return; }
+    if (button.dataset.placeDel !== undefined) { const n = Number(button.dataset.placeDel); await changeState(s => { const gone = (s.places ?? [])[n]; s.places = (s.places ?? []).filter((_, k) => k !== n);
+        for (const i of s.inventory ?? []) if (i.where === 'spot' && i.place === gone) { i.where = ''; i.place = ''; } }); return; }
+    if (button.dataset.itemCycle) { const v = button.dataset.itemCycle; await changeState(s => { s.itemCycle = v; }); return; }
     if (button.dataset.opinionOpen !== undefined) { ui.opinionEdit = ui.opinionEdit === button.dataset.opinionOpen ? '' : button.dataset.opinionOpen; render(); return; }
     if (button.dataset.opinionSet !== undefined) {
         const key = button.dataset.opinionSet, v = button.dataset.v ?? '', name = button.dataset.opinionName ?? '';
@@ -776,10 +805,26 @@ export async function onPanelClick(e) {
     if (button.dataset.action === 'crime-add') { const box = button.closest('.mw-crime-add'), at = f => box?.querySelector(`[data-crime-new="${f}"]`);
         const val = f => String(at(f)?.value ?? at(f)?.querySelector('[aria-pressed="true"]')?.dataset.crimePick ?? '').replace(/[\/\n]/g, ' ').trim();
         const what = val('what'), victim = val('victim'); if (!what && !victim) { box?.querySelector('[data-crime-new="what"]')?.focus(); return; }
-        const line = [(val('kind') === 'other' ? what || victim : `${val('kind')} ${what}`).trim(), ...(victim ? [`victim: ${victim}`] : []), val('look'), val('ends'), val('her')].join(' / ');
+        const line = [(val('kind') === 'other' ? what || victim : `${val('kind')} ${what}`).trim(), ...(victim ? [`victims: ${victim}`] : []), ...(val('when') === 'past' ? ['past'] : []), val('look'), val('ends'), val('her')].join(' / ');
+        ui.crimeAddOpen = false; ui.crimeKind = null;
         await changeState(s => { s.crimes = cleanCrimes([String(s.crimes ?? '').trim(), line].filter(Boolean).join('\n')); }); return; }
     if (button.dataset.crimeRemove !== undefined) { const i = Number(button.dataset.crimeRemove);
         await changeState(s => { s.crimes = cleanCrimes(String(s.crimes ?? '').split('\n').filter((_, k) => k !== i).join('\n')); }); return; }
+    if (button.dataset.crimeSuggest) { ui.crimeKind = button.dataset.crimeSuggest; ui.crimeAddOpen = true; render(); ui.panel.querySelector('[data-crime-new="what"]')?.focus(); return; }
+    if (button.dataset.crimeAcc) { const k = button.dataset.crimeAcc, nm = button.dataset.accName;
+        await changeState(s => { const set = cleanCrimeSet(s.crimeSet), acc = { ...(set[k]?.acc ?? {}) }; if (acc[nm]) delete acc[nm]; else acc[nm] = 'loyal'; set[k] = { ...(set[k] ?? {}), acc }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    if (button.dataset.crimeLoyal) { const k = button.dataset.crimeLoyal, nm = button.dataset.accName, v = button.dataset.loyal;
+        await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), acc: { ...(set[k]?.acc ?? {}), [nm]: v } }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    if (button.dataset.action === 'ev-add') { ui.evDraft = true; render(); ui.panel.querySelector('[data-ev-line="new"]')?.focus(); return; }
+    if (button.dataset.evDel) { const k = button.dataset.evDel, line = button.dataset.evLineDel;
+        await changeState(s => { if (line !== '') { const list = cleanEvidence(s.evidence); list.splice(Number(line), 1); s.evidence = list; } else s.evidenceSet = cleanEvidenceSet({ ...(s.evidenceSet ?? {}), [k]: { ...(s.evidenceSet?.[k] ?? {}), gone: true } }); }); return; }
+    if (button.dataset.evState || button.dataset.evHide || button.dataset.evKnows || button.dataset.evTrophy) {
+        const k = button.dataset.evState || button.dataset.evHide || button.dataset.evKnows || button.dataset.evTrophy, v = button.dataset.evValue, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1);
+        await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet), x = { ...(set[k] ?? {}) };
+            if (button.dataset.evState) { x.state = v; x.pos = at; } else if (button.dataset.evHide) x.hide = v;
+            else if (button.dataset.evKnows) { x.heKnows = v === 'yes'; x.knowsAt = at; } else x.trophy = button.getAttribute('aria-pressed') !== 'true';
+            set[k] = x; s.evidenceSet = cleanEvidenceSet(set); }); return; }
+    if (button.dataset.trophyPick) { const v = button.dataset.trophyPick; await changeState(s => { s.trophyPick = v; }); return; }
     if (button.dataset.crimeView) { const v = button.dataset.crimeView; await changeState(s => { s.crimeView = v; }); return; }
     if (button.dataset.crimeCover) { const v = button.dataset.crimeCover; await changeState(s => { s.crimeCover = v; }); return; }
     if (button.dataset.secretSet) { const k = button.dataset.secretSet, state = button.dataset.secretState, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state, pos: at } }; }); return; }
@@ -810,6 +855,10 @@ export async function onPanelClick(e) {
     if (button.dataset.cardPick) { const i = ui.cardRead?.items?.[Number(button.dataset.cardPick)]; if (i) i.on = !i.on; render(); return; }
     if (button.dataset.action === 'card-cancel') { ui.cardRead = null; render(); return; }
     if (button.dataset.action === 'card-apply') { const story = getStoryState(); await changeState(s => applyCard(s, ['user', 'cast'].includes(ui.who) ? null : story)); return; }
+    if (button.dataset.action === 'voice-add') { ui.voiceDraft = true; render(); ui.panel.querySelector('[data-voice-line="new"]')?.focus(); return; }
+    if (button.dataset.voiceDel) { const i = Number(button.dataset.voiceDel); ui.voiceSpecific = null; await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); list.splice(i, 1); s.voice = list; }); return; }
+    if (button.dataset.voiceMoodDel) { const [i, id] = button.dataset.voiceMoodDel.split(':'); ui.voiceSpecific = Number(i); await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[Number(i)]; if (!x) return; x.m = x.m.filter(m => m !== id); s.voice = cleanVoice(list); });
+        return; }
     if (button.dataset.action === 'secret-add') { ui.secretDraft = true; render(); ui.panel.querySelector('[data-secret-line="new"]')?.focus(); return; }
     if (button.dataset.secretDel) { const i = Number(button.dataset.secretDel); await changeState(s => { const lines = secretList(s).map(x => x.text); lines.splice(i, 1); s.secrets = cleanSecrets(lines.join('\n')); }); return; }
     if (button.dataset.secretWho) { const k = button.dataset.secretWho, nm = button.dataset.secretName;

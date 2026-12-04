@@ -7,8 +7,18 @@ export const INV_KINDS = [
     ['tool', 'Tool', '\u2692'], ['keepsake', 'Keepsake', '\u2709'],
 ];
 export const INV_PLACES = [['on', 'Carried'], ['car', 'Car'], ['home', 'Home'], ['else', 'Elsewhere']];
+// 3.12.0: their own places (the academy, his office, the bunker): an item kept at one is at hand only when the scene
+// is there. Stored per person as names; where: 'spot' with place: the name.
+export const cleanPlaces = list => [...new Set((Array.isArray(list) ? list : []).map(x => String(x ?? '').replace(/[<>\n:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
+const PLACE_STOP = new Set(['the', 'his', 'her', 'their', 'my', 'our', 'room', 'place', 'old', 'new', 'at', 'in', 'of']);
+const placeWords = name => String(name ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !PLACE_STOP.has(w));
+export function placeHere(name, scene) {
+    const t = String(scene ?? ''); if (!t) return false;
+    if (/\b(home|house)\b/i.test(name) && HERE.home.test(t)) return true;
+    return placeWords(name).some(w => new RegExp(`\\b${w}s?\\b`, 'i').test(t));
+}
 const GUESS = [
-    ['weapon', /\b(guns?|pistols?|revolvers?|rifles?|shotguns?|handguns?|glock|colt|beretta|smith|magnum|\.?(22|38|45|357|9mm)|ammo|bullets?|rounds|magazines?|clips?|holster|knife|knives|blade|switchblade|pocketknife|pocket knife|razor|machete|bat|crowbar|brass knuckles|knuckle dusters?|taser|pepper spray|mace|club|baton|axe|hatchet|garrote|sword)\b/i],
+    ['weapon', /\b(guns?|pistols?|revolvers?|rifles?|shotguns?|handguns?|glock|colt|beretta|smith|magnum|\.?(22|38|45|357|9mm)|ammo|bullets?|rounds|ammo clips?|holster|knife|knives|blade|switchblade|pocketknife|pocket knife|razor|machete|bat|crowbar|brass knuckles|knuckle dusters?|taser|pepper spray|mace|club|baton|axe|hatchet|garrote|sword)\b/i],
     ['substance', /\b(cigs?|cigarettes?|smokes?|cigars?|tobacco|pack of|marlboros?|camels?|luckies|newports?|vapes?|weed|pot|joints?|blunts?|spliffs?|grass|reefer|stash|baggies?|bags? of|coke|cocaine|blow|heroin|pills?|xanax|oxy|percs?|tabs|acid|molly|vials?|powder|bottle of|flask|whiske?y|bourbon|vodka|gin|rum|beers?|booze|liquor|wine|lean|syrup|needles?|syringes?|rolling papers|papers|lighter|matches|zippo)\b/i],
     ['tool', /\b(tools?|toolbox|wrench|hammer|screwdriver|pliers|flashlight|torch|rope|duct tape|zip ties?|tape|shovel|jack|jumper cables|lockpicks?|crowbar|camera|radio|walkie|first aid|med kit|binoculars|map|cuffs|handcuffs)\b/i],
     ['keepsake', /\b(photos?|photographs?|pictures?|letters?|notes?|rings?|necklace|locket|chain|bracelet|watch|dog tags?|medals?|journal|diary|teddy|ribbon|charm|rosary|cross|pendant|keepsake|memento)\b/i],
@@ -27,7 +37,16 @@ export function guessPlace(note) {
 }
 export const kindOf = item => INV_KINDS.some(([k]) => k === item?.kind) ? item.kind : guessKind(`${item?.text ?? ''} ${item?.note ?? ''}`);
 // Tapped place first, then where the story last put it, then the note's guess, then on them.
-export const placeOf = item => INV_PLACES.some(([k]) => k === item?.where) ? item.where : item?.at || guessPlace(item?.note) || 'on';
+export const placeOf = item => item?.where === 'spot' && item.place ? 'spot' : INV_PLACES.some(([k]) => k === item?.where) ? item.where : item?.at || guessPlace(item?.note) || 'on';
+export const placeName = item => placeOf(item) === 'spot' ? item.place : (INV_PLACES.find(([k]) => k === placeOf(item))?.[1] ?? 'Carried');
+// Whether it's at hand in this scene: on them, or the scene is where it's kept.
+export function atHand(item, scene) {
+    const where = placeOf(item);
+    if (where === 'on') return true;
+    if (where === 'else') return false;
+    if (where === 'spot') return placeHere(item.place, scene);
+    return HERE[where].test(scene);
+}
 // The scene is somewhere the thing could be reached: in or by the car, or at home.
 const HERE = {
     car: /\b(truck|car|cab|pickup|van|jeep|glove ?box|trunk|passenger seat|back seat|driv(e|es|ing|en)|drove|parked|parking lot|engine|steering wheel|windshield|dashboard|road|highway|motorcycle|bike)\b/i,
@@ -46,23 +65,35 @@ const substKind = item => SUBST_SCENE.smoke.test(item.text) || /\b(marlboro|came
     : /\b(flask|bottle|whiske?y|bourbon|vodka|gin|rum|beer|booze|liquor|wine)\b/i.test(item.text) ? 'drink' : 'drug';
 // Whether one carried item belongs in this reply's note. scene: the recent messages; gate.danger: danger or violence;
 // refresh: the occasional reminder reply. Things named in the scene always go.
+// 3.12.0: nothing is sent just for being there. Named in the scene: always (if it's at hand or on them). Weapons in
+// danger, substances when the scene touches them, tools in danger. Other things on them go only on the occasional
+// reminder reply, and things kept somewhere only through the rare moment (gate.cycle) while the scene is there.
 export function invSent(item, scene, gate = {}) {
     if (!item?.carried || !item.text) return false;
+    if (gate.cycle === item.id) return true;
+    const here = atHand(item, scene);
     if (named(item, scene)) return true;
-    const where = placeOf(item);
-    if (where === 'home' || where === 'car') { if (!HERE[where].test(scene)) return false; }
-    else if (where === 'else') return false;
+    if (!here) return false;
     const kind = kindOf(item);
     if (kind === 'weapon') return !!gate.danger;
     if (kind === 'substance') return SUBST_SCENE[substKind(item)].test(scene);
-    if (kind === 'keepsake' || kind === 'tool') return !!gate.refresh || (kind === 'tool' && !!gate.danger);
-    return true;
+    if (kind === 'tool' && gate.danger) return true;
+    return placeOf(item) === 'on' && !!gate.refresh;
+}
+// The rare moment (her ask): now and then one fitting thing at hand gets a chance to come up naturally. Never weapons
+// or substances, which have their own moments. mode: 'off', 'rare' (one reply in ten), 'some' (one in five).
+// seed: the chat length. Returns the item's id or ''.
+export function cyclePick(items = [], scene = '', seed = 0, mode = 'rare') {
+    const every = mode === 'some' ? 5 : mode === 'rare' ? 10 : 0, reply = Math.floor(seed / 2);
+    if (!every || reply % every !== 0) return '';
+    const ok = items.filter(i => i?.carried && i.text && !['weapon', 'substance'].includes(kindOf(i)) && atHand(i, scene));
+    return ok.length ? ok[Math.floor(reply / every) % ok.length].id : '';
 }
 const PLACE_LINE = { on: 'on them', car: 'kept in the car', home: 'kept at home', else: 'kept elsewhere' };
 // One line per item, saying where it is when that isn't on them. owner: whose things these are, for the wording.
 export function invLine(item) {
     const where = placeOf(item), note = item.note ? item.note : '';
-    const at = where === 'on' ? note : [PLACE_LINE[where], note].filter(Boolean).join(', ');
+    const at = where === 'on' ? note : [where === 'spot' ? `kept at ${item.place}` : PLACE_LINE[where], note].filter(Boolean).join(', ');
     return `${item.text}${at ? ` (${at})` : ''}`;
 }
 // Where the story moves a thing in his own sentences: left in the truck, put in a drawer, pocketed. Returns

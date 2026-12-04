@@ -55,14 +55,14 @@ export function personCard(ch, state) {
 }
 // 2.0: the dock holds places and people, not categories. Tonight is the scene at a glance; each person is one
 // page with chapters (the chips at the top); Us is the relationship from either side; then Story and Music.
-const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['period', '\u2766', 'Setting', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
+const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['period', '\u2766', 'Setting', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'], ['items', '\u2302', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'],
     ['dyn', '\u25c8', 'Dynamics', '#d6a8f0'], ['rel', '\u2665', 'Bonds', '#ef9fbe'], ['turn', '\u21cb', 'Turn-ons', '#e7a6c4'], ['intimacy', '\u2698', 'Intimacy', '#d49bc9'], ['music', '\u266b', 'Music', '#9fd3c9']];
 const US = ['dyn', 'rel', 'turn', 'intimacy'];
 // Which group of the dock a tab lives in: the scene, a person's page, the two of them, or music.
 export const dockOf = tab => tab === 'tonight' ? 'tonight' : tab === 'music' ? 'music' : US.includes(tab) ? 'us' : 'person';
 const musicShown = () => settings().musicTab !== false;
 const SLIM_TABS = new Set(['mood', 'state', 'trait', 'rel']);
-export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)))
+export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)) && !(k === 'items' && !['char', 'user'].includes(who)) && !(k === 'crime' && (!['char', 'user'].includes(who) || settings().crimes === false)))
     .map(row => who === 'user' && row[0] === 'needs' ? ['needs', '\u25d0', 'You', '#9fd3b4'] : row);
 // Where the dock's light sits right now.
 export const dockHere = () => ui.settingsOpen ? '' : ui.tab === 'tonight' ? 'tonight' : ui.who === 'story' ? 'story' : ui.tab === 'music' ? 'music' : US.includes(ui.tab) ? 'us' : ui.who === 'cast' ? '' : ui.who;

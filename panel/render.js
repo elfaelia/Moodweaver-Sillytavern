@@ -26,6 +26,8 @@ import { settingsView } from './settings-sheet.js';
 import { morphChildren } from './morph.js';
 import { filterSkills, skillsView } from './skills-tab.js';
 import { wantsView, youView } from './wants-tab.js';
+import { crimePage } from './crime-tab.js';
+import { inventoryView } from './rows.js';
 import { periodView } from './period-tab.js';
 import { filterPersonality } from './personality-tab.js';
 import { activePersonalities } from '../engine/personality.js';
@@ -120,9 +122,12 @@ function drawPanel() {
     if (ui.tab === 'personality') ui.tab = 'trait';
     if (ui.tab === 'bond') ui.tab = 'rel';
     // Items live on Facts now, and your facts on the You tab; a hidden Wants tab falls back to Moods.
-    if (ui.tab === 'inv' || (ui.tab === 'state' && ui.who === 'user')) ui.tab = ui.who === 'user' ? 'needs' : 'state';
+    if (ui.tab === 'inv') ui.tab = 'items';
+    if (ui.tab === 'state' && ui.who === 'user') ui.tab = 'needs';
+    if (ui.tab === 'items' && !['char', 'user'].includes(ui.who)) ui.tab = 'mood';
     if (ui.tab === 'wants' && settings().wantsTab === false) ui.tab = 'mood';
     if (ui.tab === 'music' && settings().musicTab === false) ui.tab = 'mood';
+    if (ui.tab === 'crime' && (!['char', 'user'].includes(ui.who) || settings().crimes === false)) ui.tab = 'mood';
     const kind = tabKind();
     // The faint "why" lines under rows and on chips (Settings \u203a Show why).
     ui.why = state && charState && settings().whyOn !== false && ['char', 'user'].includes(ui.who) && ['mood', 'trait', 'psyche', 'intimacy', 'state'].includes(kind) ? whyMap(ch, ui.who) : new Map();
@@ -132,7 +137,7 @@ function drawPanel() {
     const counts = { mood: active.filter(m => sectionOf(m) === 'mood').length, trait: active.filter(m => sectionOf(m) === 'trait').length + activePersonalities(state).length, psyche: active.filter(m => sectionOf(m) === 'psyche').length, intimacy: active.filter(m => sectionOf(m) === 'intimacy').length, turn: Object.values(state?.prefs ?? {}).filter(Boolean).length,
         rel: relationshipCount, state: active.filter(m => m.kind === 'state' && sectionOf(m) === 'state').length,
         needs: ui.who === 'user' ? (settings().youTrack && ch ? reactions(ch).condition.length : 0) : live?.needs.filter(n => n.known && n.value <= 35).length ?? 0,
-        inv: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 };
+        items: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 };
     const peer = state && ui.who !== 'story' ? currentPeer() : null;
     const view = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing, ui.tab === 'rel' ? peer?.key : '', ui.tab === 'rel' ? ui.pairView : '']);
     // Clearing the last thing set for someone can drop them from the people list, which used to count as
@@ -160,6 +165,8 @@ function drawPanel() {
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
         : ui.who !== 'story' && ui.tab === 'music' ? musicView()
         : ui.who !== 'story' && ui.tab === 'wants' ? wantsView(state, ch)
+        : ['char', 'user'].includes(ui.who) && ui.tab === 'crime' ? crimePage(state, ch)
+        : ['char', 'user'].includes(ui.who) && ui.tab === 'items' ? inventoryView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynamicsView({ bond: bondData(ch), traits: { n: getState(ch)?.moods ?? {}, u: getUserState()?.enabled ? getUserState().moods ?? {} : {} }, n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch), opposites: bondData(ch).opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0 })

@@ -1857,3 +1857,9 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-caught-list q{display:block;margin:4px 0 0;color:var(--mw-muted);font-style:italic;quotes:"\201c" "\201d"}
 .mw-panel .mw-breaker{border-color:#c9b5ff66;background:linear-gradient(160deg,#c9b5ff1c,#0b0a1d66)}
 .mw-panel .mw-breaker-row{margin:4px 0 8px}
+.mw-act-break{margin:8px 0;padding:10px 12px;border-radius:12px;display:flex;flex-direction:column;gap:2px;font-weight:600;border:1px solid color-mix(in srgb,var(--mw-text,#eee) 18%,transparent)}.mw-act-break small{font-weight:400;opacity:.75}
+.mw-act-break.is-drop{background:color-mix(in srgb,#e0607a 22%,transparent)}.mw-act-break.is-crack{background:color-mix(in srgb,#e0a060 18%,transparent)}.mw-act-break.is-back{background:color-mix(in srgb,#a0a8e0 14%,transparent)}
+.mw-voice .mw-secret-pick select{min-height:44px}.mw-voice-lines{margin-top:8px}
+.mw-crime-page{display:flex;flex-direction:column;gap:10px}.mw-evidence.is-gone{opacity:.6}.mw-evidence .mw-secret-top p{margin:0;font-size:14px}.mw-evidence .mw-secret-top p small{opacity:.65;font-weight:400}
+.mw-evidence .mw-secret-pick input,.mw-evidence .mw-secret-pick select{min-height:44px}.mw-crime-past>summary,.mw-crime-help>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.mw-crime input[data-crime-acc-new]{width:100%;min-height:44px;box-sizing:border-box;margin:6px 0}

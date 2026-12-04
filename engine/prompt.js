@@ -1,4 +1,5 @@
 // The hidden note sent to the model with each reply: every active setting in words, at its strength.
+import { cleanVoice, pickVoice, voiceText } from './voice.js';
 import { houseStyleLines } from './house-style.js';
 import { BY_ID, CATEGORIES, MERGED_PROMPT_CUES, ON_PAGE, PROMPT_NAME, SCALED_MOOD_CUES, STYLE_CATEGORIES, analysed, isAuthor, lowerLabel, sectionOf } from '../data/catalogue.js';
 import { activeMoods, cleanTargets, knowledgeEntry } from './state.js';
@@ -13,7 +14,7 @@ import { activePersonalities, activePersonality, personalityCue } from './person
 import { pronounize } from './pronouns.js';
 import { TWO_ROLE_SHARED, activeSharedTags, compareText, relationshipKey, relationshipSets, relationshipText } from './relationships.js';
 import { TURN_BY_ID, cleanAge, compareProfiles, familyText, favText, isAdult, petNames, profileText, sayings } from './turns.js';
-import { DANGER_SCENE, invLine, invSent } from './inventory.js';
+import { DANGER_SCENE, cyclePick, invLine, invSent } from './inventory.js';
 import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS } from './scene-words.js';
 
 function directedCue(id, value, state, people) {
@@ -184,7 +185,7 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
 }
 // 3.0: feelings as one woven blend instead of a list: the strongest lead (fused when close), the middle ones edge
 // them, and the faint ones sit underneath. Each keeps its strength word from the key. Off in Settings, the old list.
-let WOVEN = true, BLEND_ON = true;
+let WOVEN = true, BLEND_ON = true, ACT = { mode: '' }, ACT_OF = null;
 function wovenFeelings(feelings, fused, val, word, item) {
     if (!feelings.length) return [];
     const lead = fused.length > 1 ? fused : [feelings[0]], rest = feelings.filter(m => !lead.includes(m));
@@ -221,9 +222,14 @@ function maskLines(st, who, observer = '') {
     const ids = (st?.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean);
     if (!ids.length) return [];
     const hold = MASK_HOLD.find(([max]) => (st.mask.hold ?? 60) < max)[1];
+    const act = st === ACT_OF ? ACT : { mode: '' }, shows = ids.map(m => lowerLabel(m.label).replace(/ \(.*\)$/, ''));
+    const fl = act.feel ? lowerLabel(BY_ID[act.feel]?.label ?? '') : '', angry = BY_ID[act.feel]?.category === 'angry';
+    const cause = act.feel ? `${fl} has got too strong to hide` : 'the stress has got too much';
+    // 3.10.0: past her lines the act breaks. Dropped: the real person and the feeling run the moment.
+    if (act.mode === 'drop') return [`The act ${who} usually keeps up (${shows.join(', ')}) is gone right now: ${cause}, and ${who} can't hold the surface. The real traits underneath, the hardest sides included, run this moment, and the feeling comes out in full in what ${who} says and does${angry ? `: anger like this comes out as an outburst, sudden and out of proportion, shouting, breaking something or lashing out, the way ${who} would` : act.feel ? `: it breaks through openly, in ${who}'s voice, face and choices` : `: ${who} snaps, in ${who}'s own way`}. It comes back later, over a reply or two, and what got out stays said and seen. ${observer ? `${observer} sees it.` : 'Anyone there sees it.'}`];
     // Balanced (her ask): the act is the surface others see; the real traits stay fully alive in thoughts, narration
     // (first person especially) and private moments, so the person is never flattened into the mask.
-    return [`The act: on purpose, ${who} shows the world ${ids.map(m => `${lowerLabel(m.label)}${m.cue && m.cue.toLowerCase() !== lowerLabel(m.label).toLowerCase() ? ` (${pt(m.cue)})` : ''}`).join('; ')}. This surface is plain to see in ${who}'s manner, words and gestures whenever ${who} deals with someone, every reply; the rules about traits showing once or sideways are for the real traits underneath. The traits listed here are who ${who} really is, and they drive what ${who} wants and does; the act covers what others see and hear. ${observer ? '' : `Inside, ${who} is the real self in full: ${who}'s thoughts, private moments and any narration from ${who}'s point of view run on the real traits and Mind settings, as what ${who} notices, assumes and quietly decides, never as ${who} spelling out what ${who} is. Out loud the act holds: what ${who} says sounds like the act, and the real self only steers the aim behind it. When the real self wants something the act would never say, the act gets it in its own way: a humble act takes credit by waving it off so the other person supplies it, a warm act controls through care and favours, a polite act punishes with distance. ${who} never says the real want out loud. The gap between the two belongs on the page. `}${hold} ${observer ? `${observer} takes the act at face value unless ${observer} has seen through it.` : 'People take the act at face value unless they have seen through it.'}`];
+    return [`The act: on purpose, ${who} shows the world ${ids.map(m => `${lowerLabel(m.label)}${m.cue && m.cue.toLowerCase() !== lowerLabel(m.label).toLowerCase() ? ` (${pt(m.cue)})` : ''}`).join('; ')}. This surface is plain to see in ${who}'s manner, words and gestures whenever ${who} deals with someone, every reply; the rules about traits showing once or sideways are for the real traits underneath. The traits listed here are who ${who} really is, and they drive what ${who} wants and does; the act covers what others see and hear. ${observer ? '' : `Inside, ${who} is the real self in full: ${who}'s thoughts, private moments and any narration from ${who}'s point of view run on the real traits and Mind settings, as what ${who} notices, assumes and quietly decides, never as ${who} spelling out what ${who} is. Out loud the act holds: what ${who} says sounds like the act, and the real self only steers the aim behind it. When the real self wants something the act would never say, the act gets it in its own way: a humble act takes credit by waving it off so the other person supplies it, a warm act controls through care and favours, a polite act punishes with distance. ${who} never says the real want out loud. The gap between the two belongs on the page. `}${act.mode === 'crack' ? `Right now the act is cracking, because ${cause}: it thins this reply. ${who} still tries to keep it up, but tone and tells get through, the harder traits underneath leak into what ${who} says and does, and the feeling shows strongly; someone who knows ${who} would notice.` : act.mode === 'back' ? `The act broke a moment ago and is coming back: it is patchy for now, ${who} is rebuilding the surface, and what got out still sits between them.` : hold} ${observer ? `${observer} takes the act at face value unless ${observer} has seen through it.` : 'People take the act at face value unless they have seen through it.'}`];
 }
 // 3.9.0 the blend (her ask: traits, the act and Mind should all dent each other, without averaging into nothing).
 // From the research: one ranked picture per person. The Mind setting is what they're after (the motive), the real
@@ -262,11 +268,12 @@ function blendLines(st, n, list) {
     const [want, rule, press] = BLEND[mind.id] ?? [null, '', ''], fill = s => s.replaceAll('{n}', n);
     const traits = list.filter(m => isTrait(m) && m.kind !== 'story').sort((a, b) => val(b) - val(a)).slice(0, 4).map(m => pt(lowerLabel(m.label)));
     const and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
-    const act = (st.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean).map(m => lowerLabel(m.label).replace(/ \(.*\)$/, ''));
+    const broke = st === ACT_OF && ['crack', 'drop'].includes(ACT.mode);
+    const act = broke ? [] : (st.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean).map(m => lowerLabel(m.label).replace(/ \(.*\)$/, ''));
     const share = BLEND_SHARE.find(([max]) => val(mind) < max)?.[1] ?? BLEND_SHARE.at(-1)[1];
     if (!traits.length && !act.length) return [];
     const t = traits.length ? and(traits) : `${n}'s other traits`;
-    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest colour it, so ${n} stays sharp rather than averaged.`];
+    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ACT.mode === 'drop') ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest colour it, so ${n} stays sharp rather than averaged.`];
 }
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
     const text = profileText(st);
@@ -409,7 +416,10 @@ function extraLines(state, kinds = ['mood', 'trait', 'state'], owner = '', lit =
     if (cameTrue.length) out.push(`Just came true: ${cameTrue.map(w => pt(w.text)).join('; ')}. Let it land in what they feel and do next.`);
     // 2.0.30: only what fits the moment: weapons in danger, substances when the scene touches them, things kept in the
     // car or at home only when the scene is there. Where it's kept is said, so nothing turns up where it couldn't be.
-    const items = kinds.includes('state') ? (state.inventory ?? []).filter(i => invSent(i, INV.scene, INV)) : [];
+    const gate = state === INV.cycleOf ? INV : { ...INV, cycle: '' };
+    const all = kinds.includes('state') ? (state.inventory ?? []).filter(i => invSent(i, INV.scene, gate)) : [];
+    const moment = all.find(i => i.id === gate.cycle && !owner), items = all.filter(i => i !== moment);
+    if (moment) out.push(`A small thing of theirs that's at hand, for a natural moment only if one comes (otherwise leave it, and don't dwell): ${pt(invLine(moment))}.`);
     if (items.length) out.push(owner ? `${owner}'s things (the player decides when one gets used; kept elsewhere means not at hand):` : 'Their things (use one only when the moment calls for it; something kept elsewhere is only at hand if they are there or go to get it):',
         ...items.map(i => `- ${pt(invLine(i))}`));
     return out;
@@ -506,7 +516,7 @@ function composePrompt(state, name, extras = {}) {
     // The story as the dials set it (engine/dials.js): their rows at the step's strength.
     const { player = null, story: storyState = null } = extras;
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
-    WOVEN = extras.woven !== false; BLEND_ON = extras.blend !== false;
+    WOVEN = extras.woven !== false; BLEND_ON = extras.blend !== false; ACT = extras.act ?? { mode: '' }; ACT_OF = state;
     SCENE_AWARE = extras.sceneAware === true;
     AIMS = extras.aims instanceof Map ? extras.aims : new Map();
     AWAY = (extras.away ?? []).filter(nm => String(nm ?? '').trim().length >= 2);
@@ -518,7 +528,8 @@ function composePrompt(state, name, extras = {}) {
     // in public, danger).
     const touch = String(extras.touch ?? scene);
     TRAITS = { focus: extras.traitFocus !== false, scene: touch, seed };
-    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0 };
+    // 3.12.0: one fitting thing at hand gets a rare natural moment (the Things page sets how often).
+    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: seed % 6 === 0, cycle: state?.enabled ? cyclePick(state.inventory ?? [], touch, seed, state.itemCycle ?? 'rare') : '', cycleOf: state };
     const aroused = st => live(st).some(m => (AROUSED.has(m.id) && st.moods[m.id] >= 41) || (m.category === 'bedroom' && st.moods[m.id] > 0));
     const gate = { on: extras.factsWhenRelevant !== false, refresh: seed < 3 || seed % 6 === 0,
         // Size facts (1.80.1): in an intimate scene they'd go every reply, and Claude then brought them up every
@@ -828,7 +839,8 @@ function composePrompt(state, name, extras = {}) {
     if (darkOn.length) out.push('', `On the page wherever the scene allows: ${darkOn.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);
     // The lead author, close to the reply where it weighs most. Earlier replies in another voice pull hardest in a
     // long chat, so a change of lead says to drop them.
-    const talksSet = Boolean(String(state?.speech ?? '').trim() || String(state?.speechLines ?? '').trim());
+    const voiceAll = cleanVoice(state?.voice, state?.speechLines);
+    const talksSet = Boolean(String(state?.speech ?? '').trim() || voiceAll.length);
     if (turn) { const nm = m => m.label.replace(/ \(.*\)$/, ''), role = m => storyState.authorRole?.[m.id] ? ` (${storyState.authorRole[m.id]})` : '';
         out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
     const rulesAt = out.length;
@@ -837,12 +849,18 @@ function composePrompt(state, name, extras = {}) {
     const firm = rules.filter(m => storyState.moods[m.id] >= 61), light = rules.filter(m => storyState.moods[m.id] < 61), house = extras.houseStyle !== false;
     // 2.0.44: how the character talks (profile box), close to the reply: example dialogue sits at the top of a long
     // chat and fades, so this keeps the voice in force. It's a voice to write from, never lines to repeat.
-    const speech = String(state?.speech ?? '').trim(), lines = String(state?.speechLines ?? '').trim();
+    const speech = String(state?.speech ?? '').trim();
     // 2.3.0: the player's own description outranks any author for this person's dialogue, and the example lines set
-    // the length too (Opus 5.5 kept the vocabulary but wrote paragraph-long speeches), measured from the lines given.
-    const sample = lines.split(/\n+/).map(l => l.trim().replace(/^["\u201c]+|["\u201d]+$/g, '')).filter(Boolean);
-    const words = sample.length ? Math.round(sample.reduce((t, l) => t + l.split(/\s+/).length, 0) / sample.length) : 0;
-    if (speech || lines) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` Lines in this voice, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` ${n}'s lines run about ${words} words at a time, like these; go longer only when ${n} truly has a lot to say, and break it up with action and the other person's answers.` : ''} Every line ${n} says is new wording in this voice.`);
+    // the length too (Opus 5.5 kept the vocabulary but wrote paragraph-long speeches), measured from all the lines.
+    // 3.10.0: each line can belong to a mood, a mood group or any mood; up to two that fit how they feel now go out.
+    // Under an act, feelings kept hidden don't pick lines, and the Hiding & showing feelings (the face put on) lead.
+    const masked = (state?.mask?.ids ?? []).length > 0 && !['crack', 'drop'].includes(ACT.mode), aim = AIMS.get(state) ?? {};
+    const shownNow = Object.entries(state?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && analysed(BY_ID[id]) && BY_ID[id].kind === 'mood' && (aim[id] !== 'hidden' || !masked))
+        .sort((a, b) => (masked ? (BY_ID[b[0]].category === 'masks') - (BY_ID[a[0]].category === 'masks') : 0) || b[1] - a[1]);
+    const voicePick = pickVoice(voiceAll, shownNow, Number(extras.seed) || 0), sample = voicePick.picked.map(voiceText);
+    const allText = voiceAll.map(voiceText).filter(Boolean);
+    const words = allText.length ? Math.round(allText.reduce((t, l) => t + l.split(/\s+/).length, 0) / allText.length) : 0;
+    if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` ${n}'s lines run about ${words} words at a time, like these; go longer only when ${n} truly has a lot to say, and break it up with action and the other person's answers.` : ''} Every line ${n} says is new wording in this voice.`);
     const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only

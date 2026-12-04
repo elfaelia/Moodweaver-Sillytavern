@@ -91,7 +91,7 @@ import { readSides } from './sides.js';
 import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
@@ -123,6 +123,7 @@ function readLine(body) {
         // 1.79: secrets that moved this reply ("affair suspected, debts known"), engine/secrets.js.
         secrets: list(f.secrets, 4, 80).map(secretStep).filter(Boolean),
         // 2.0.64: crimes committed or moved this reply, raw (engine/crimes.js parses them).
+        evidence: NONE.test(String(f.evidence ?? '').trim()) ? [] : String(f.evidence ?? '').split(';').map(s => s.trim()).filter(s => s && !NONE.test(s)).slice(0, 3).map(s => s.slice(0, 160)),
         crimes: NONE.test(String(f.crimes ?? f.crime ?? '').trim()) ? [] : String(f.crimes ?? f.crime ?? '').split(';').map(s => s.trim()).filter(s => s && !NONE.test(s)).slice(0, 3).map(s => s.slice(0, 160)),
         // 1.78: facts about the character the story made or ended this reply ("fired, in uniform, engaged off").
         facts: NONE.test(String(f.facts ?? '').trim()) ? [] : list(f.facts, 6, 60).map(x => ({ name: x.replace(/\s+(off|gone|ended|over)\.?$/i, '').trim(), off: /\s(off|gone|ended|over)\.?$/i.test(x) })).filter(x => x.name),
@@ -232,6 +233,7 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
             `facts: what started or stopped being true of ${n}: lasting things, and anything ${n} drank, smoked or took this reply, by its plain name; off when it ends.`,
             ...(secrets ? [`secrets: one that moved, as suspected, known, out or used. ${secrets}`] : []),
             ...(crimes ? [`crimes: only for a crime ${n} commits this reply, as kind and what / who would come looking for the victim (nobody, someone or many, by who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped.${crimes === true ? '' : ' Or a listed one with suspected, known or caught, once the story plainly shows it.'} Two go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
+            ...(crimes ? [`evidence: only when this reply leaves, moves or gets rid of evidence of a crime (photos, a weapon, a keepsake, remains, papers, tools, traces), or ${u} finds or takes some, as left, found, taken, moved, destroyed or police and what it is / where; add "${n} knows" when ${n} realises ${u} found it; visited when ${n} goes back to a keepsake.`] : []),
             ...(stress ? [`stress: +5 to +20 for strain or for acting against what ${n} believes, wants or feels about someone (the dynamic included); a minus for release or comfort. Add chose for restraint ${n} chose for a reason ${n} believes in; coped and the way when ${n} leans on one of ${n}'s own ways through strain, not everyday habit${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; harmful when it was turned on someone without their say, to control them or in anger' : ''}${stress.escalate ? '; further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` No strain for ${n}: ${stress.easy.join('; ')}.` : ''}`] : []),
             bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; desire, attachment, regard, trust and fear go in sides instead.`
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
@@ -262,7 +264,7 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
     // asked for only while the scene can use them. Everything already stored stays stored, and a field comes back
     // the reply the scene turns its way. With the split note they go in the fresh part, so the cached guide holds.
     if (now) {
-        const SITU = [['crimes:', 'crimes'], ['used:', 'skills'], ['strings:', 'strings'], ['clock:', 'clocks'], ['planted:', 'shelf'], ['arc: only if', 'arcOffer']];
+        const SITU = [['crimes:', 'crimes'], ['evidence:', 'crimes'], ['used:', 'skills'], ['strings:', 'strings'], ['clock:', 'clocks'], ['planted:', 'shelf'], ['arc: only if', 'arcOffer']];
         const kindOf = l => SITU.find(([pre]) => String(l).startsWith(pre))?.[1];
         const keep = lines.filter(l => !kindOf(l)), situ = lines.filter(l => kindOf(l) && now[kindOf(l)]);
         if (split) { if (situ.length) live.push(`Also in the hidden line this reply, when it happens:\n${situ.join('\n')}`); keep.live = live; return keep; }

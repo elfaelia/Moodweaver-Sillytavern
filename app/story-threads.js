@@ -31,6 +31,8 @@ export function stringsNow(ch, chat = liveChat()) {
         if (c.her === 'knows') derived.push({ holder: 'u', text: `knows about the ${what}`, from: 'crime', at: c.pos });
         if (c.her === 'helped') { derived.push({ holder: 'u', text: `was there for the ${what}`, from: 'crime', at: c.pos }); derived.push({ holder: 'n', text: `made ${shortFirst(u)} part of the ${what}`, from: 'crime', at: c.pos }); }
     }
+    // 3.11.0: evidence the player's character took is a hold in her hands.
+    for (const e of crimesNow(ch, chat)?.evidence ?? []) if (e.state === 'taken') derived.push({ holder: 'u', text: `has ${e.t}`, from: 'evidence', at: e.at });
     // Marked spent by hand: holds only while the chat still reaches that point (a rewind takes it back).
     const spent = bond.stringsSpent ?? {}, len = chat?.length ?? 0;
     return stringLedger({ steps, derived, own: bond.strings ?? [], gone: new Set(bond.stringsGone ?? []) }).map(x => x.spent === null && Number.isFinite(spent[x.key]) && spent[x.key] < len ? { ...x, spent: spent[x.key] } : x);

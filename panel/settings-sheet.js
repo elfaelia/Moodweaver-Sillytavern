@@ -28,7 +28,7 @@ export function settingsView(state) {
     const n = pinCounts(), words = n ? pinWords(n) : '';
     const combosOn = ['natureFit', 'typeFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
     const threadsOn = ['clocks', 'strings', 'traumaBonds', 'turningPoints', 'echoes', 'shelf', 'web'].filter(on).length;
-    const feelingsOn = ['aftermath', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
+    const feelingsOn = ['aftermath', 'actBreaks', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
     return `<section class="mw-settings">
         ${card('sent', '\u25f7', '#efd59c', 'Tokens and the note', 'What goes to Claude each reply, and where', `
             <div data-token-count class="mw-token-count"></div><p data-budget-warning class="mw-fine" hidden></p>
@@ -59,11 +59,12 @@ export function settingsView(state) {
             ${choice('fillInWriter', 'Writes a missing hidden line', [['', 'Whoever is writing'], ...writerChoices()], 'When you tap to add a hidden line a reply forgot, this model writes it, with the same chat and notes. Moodweaver switches to it for that one line and back again straight after.')}
             <p class="mw-fine">These are SillyTavern Connection Profiles. Make one for each model in SillyTavern first (the plug icon \u203a Connection Profiles), then pick them here.</p>`
             : '<p class="mw-fine">Make a Connection Profile for each model in SillyTavern first (the plug icon \u203a Connection Profiles), then pick them here.</p>'}`)}
-        ${card('feelings', '\u263e', '#c9b8f0', 'Feelings and people', `${feelingsOn} of 6 extras on`, `
+        ${card('feelings', '\u263e', '#c9b8f0', 'Feelings and people', `${feelingsOn} of 7 extras on`, `
             ${choice('showsMode', 'How feelings show', [['all', 'Default + yours'], ['mine', 'Only yours'], ['off', 'Names only']])}
             ${choice('contagion', 'Your feelings rubbing off', [['scene', 'When it fits'], ['off', 'Off']])}
             <p class="mw-fine">When the story reads a feeling in you, a character with the empathy for it now and then feels a faint echo of it. Warm traits make it likelier; cold-blooded, psychopathic, narcissistic or cruel ones stop it.</p>
             ${sw('data-setting-bool="aftermath"', on('aftermath'), 'Strong feelings leave an aftermath', 'Shaking hands after terror, a short fuse after rage.')}
+            ${sw('data-setting-bool="actBreaks"', on('actBreaks'), 'The act can crack or drop', 'Very strong sadness or anger, or extreme stress, wears through what they show the world: it cracks, then drops, then comes back over a reply or two.')}
             ${sw('data-setting-bool="snaps"', on('snaps'), 'A shock can break a feeling at once', 'Strong anger, coldness, cruelty, cockiness, desire or joy get a roll each reply. If the moment really hits them, it breaks and something else takes its place, or it holds this time. Strong Restraint gets the same roll for giving way. Their personality, the dynamic, drink, desire and how close you are set the odds, shown on Moods.')}
             ${sw('data-setting-bool="stress"', on('stress'), 'Stress and breaking points', 'Builds against their beliefs and nature, eases with rest.')}
             ${on('stress') ? sw('data-setting-bool="youStress"', on('youStress'), 'Your stress too', 'Your character gets a Stress card on your Mind tab. It builds from what the story reads in what you write, crimes you helped with or know about, and your secrets coming out. The others see it and react; your character never breaks unless you write it.') : ''}
@@ -74,7 +75,8 @@ export function settingsView(state) {
             ${choice('consequences', 'Consequences for me', [['off', 'Off'], ['body', 'Body only'], ['impulses', 'Body and impulses']], 'What the story may write in your character when things hurt or a trauma bond forms: Body only is a flinch, shock, pain, the pull to look; Body and impulses adds small urges, like going back or defending them. Your words and choices always stay yours.')}
             ${sw('data-setting-bool="secrets"', on('secrets'), 'Secrets and leverage', 'Hidden, suspected, known, out.')}
             ${sw('data-setting-bool="crimes"', on('crimes'), 'Crimes and heat', 'The story logs crimes on the character\u2019s profile; heat makes them careful. Nothing is sent while it\u2019s quiet. No dice, and nobody is caught unless the story writes it or you tap Caught.')}
-            ${sw('data-setting-bool="crimeStress"', on('crimeStress'), 'Crimes add stress', 'Only for someone who\u2019d feel it: what comes easy to them and how they see it (on the Crimes section) take most or all of it away.')}
+            ${sw('data-setting-bool="evidence"', on('evidence'), 'Evidence', 'The things crimes leave behind, on the Crime page: found, taken, destroyed or with the police, and sent only when the scene comes near them.')}
+            ${sw('data-setting-bool="crimeStress"', on('crimeStress'), 'Crimes add stress', 'Only for someone who\u2019d feel it: what comes easy to them and how they see it (on the Crime page) take most or all of it away.')}
             ${choice('crimePressure', 'Pressure from outside', [['story', 'Follows the story'], ['never', 'Never'], ['fit', 'When it fits'], ['more', 'More often']], 'When the heat is high (or any heat, on More often), the story may let the world press in when it fits the scene. Follows the story goes by How much people notice: only red hot on Easy to fool, high heat on As it comes, any heat on Sharp or Nothing gets past. It never ends anything on its own.')}
             ${sw('data-setting-bool="rewindOn"', on('rewindOn'), 'Deleting messages undoes them', 'Delete messages from the end and everything they changed goes back: moods, meters, the dynamic, facts, skills and the scene. Anything you changed by hand since stays as you set it.')}
             ${sw('data-setting-bool="factOpposites"', on('factOpposites'), 'Opposite facts switch each other off', 'Hot takes off Cold, Drunk takes off Tipsy. Pinned ones stay.')}

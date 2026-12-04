@@ -7,7 +7,7 @@ import { escapeHtml as esc } from '../engine/util.js';
 import { isBelief } from '../engine/state.js';
 import { TIERS, level, tierOf } from '../engine/strength.js';
 import { FACTS } from '../engine/moodpace.js';
-import { INV_KINDS, INV_PLACES, kindOf, placeOf } from '../engine/inventory.js';
+import { INV_KINDS, INV_PLACES, kindOf, placeName, placeOf } from '../engine/inventory.js';
 import { ON_PAGE } from '../data/catalogue.js';
 
 // "~3 h left, then hungover": how long a fact that runs its course has left (engine/moodpace.js).
@@ -96,28 +96,47 @@ export function turnRow(t, state) {
         <div class="mw-turn-ends"><span>\u2715 Turn-off</span><span>Turn-on \u2661</span></div><small>${esc(t.cue)}</small></div>`;
 }
 // 2.0.30: an item's kind and place as two pills; a tap opens big chips to pick from. Faint = guessed (Auto).
-const PLACE_ICON = { on: '\u270b', car: '\u26df', home: '\u2302', else: '\u2026' };
+const PLACE_ICON = { on: '\u270b', car: '\u26df', home: '\u2302', else: '\u2026', spot: '\u2316' };
 function invTags(i) {
     const kind = kindOf(i), where = placeOf(i), open = ui.invOpen ?? '';
-    const kindLabel = INV_KINDS.find(([k]) => k === kind), placeLabel = INV_PLACES.find(([k]) => k === where);
+    const kindLabel = INV_KINDS.find(([k]) => k === kind), placeLabel = where === 'spot' ? ['spot', i.place] : INV_PLACES.find(([k]) => k === where);
+    // 3.12.0: their own places sit between Home and Elsewhere.
+    const placeList = [...INV_PLACES.slice(0, 3), ...(ui.places ?? []).map(p => [`spot=${p}`, p, PLACE_ICON.spot]), INV_PLACES[3]];
+    const cur = where === 'spot' ? `spot=${i.place}` : where;
     const pill = (field, set, text) => `<button type="button" class="mw-inv-tag ${set ? 'is-set' : 'is-auto'}" data-inv-open="${esc(i.id)}:${field}" aria-expanded="${open === `${i.id}:${field}`}">${text}${set || (field === 'where' && i.at) ? '' : ' <small>auto</small>'}</button>`;
     const chips = (field, list, cur, set) => open !== `${i.id}:${field}` ? '' : `<div class="mw-size-row mw-inv-chips">${list.map(([k, label, icon]) => `<button type="button" class="mw-size-chip" aria-pressed="${set && cur === k}" data-inv-set="${esc(i.id)}:${field}:${k}">${icon ?? PLACE_ICON[k]} ${esc(label)}</button>`).join('')}<button type="button" class="mw-size-chip" aria-pressed="${!set}" data-inv-set="${esc(i.id)}:${field}:">Auto</button></div>`;
     return `<div class="mw-inv-tags">${pill('kind', !!i.kind, `${kindLabel[2]} ${esc(kindLabel[1])}`)}${pill('where', !!i.where, `${PLACE_ICON[where]} ${esc(placeLabel[1])}${i.at && !i.where ? ' <small>story</small>' : ''}`)}</div>
-        ${chips('kind', INV_KINDS, kind, !!i.kind)}${chips('where', INV_PLACES, where, !!i.where)}`;
+        ${chips('kind', INV_KINDS, kind, !!i.kind)}${chips('where', placeList, cur, !!i.where)}`;
 }
-// What they carry, at the bottom of Facts (and your You tab). Ticked items are sent; unticked ones stay saved.
+// 3.12.0 the Things page (her ask): their things grouped by where they are, their own places, and how often one
+// gets a natural moment. Ticked items can be sent; unticked ones stay saved.
+const CYCLES = [['off', 'Never'], ['rare', 'Rarely'], ['some', 'Now and then']];
 export function inventoryView(state, ch) {
     const items = state.inventory ?? [], carried = items.filter(i => i.carried).length;
+    ui.places = state.places ?? [];
     const intro = ui.who === 'user' ? `${esc(ch.name)} only knows what they could see.` : 'Used when the moment fits.';
-    return `<section class="mw-inventory" data-anchor="carrying">
-        <h5 class="mw-fact-head">Carrying <small>${items.length ? `${carried} sent${items.length > carried ? ` \u00b7 ${items.length - carried} put away` : ''}` : 'a gun, a key, a letter'}</small></h5>
-        ${items.length ? `<div class="mw-inv-list">${items.map(i => `<div class="mw-inv-item ${i.carried ? '' : 'is-stored'}" data-inv-row="${esc(i.id)}">
-            <label class="mw-inv-check" title="${i.carried ? 'Carried: sent' : 'Put away: not sent'}"><input type="checkbox" data-inv-carried="${esc(i.id)}" ${i.carried ? 'checked' : ''} aria-label="Carry ${esc(i.text)}"><span></span></label>
+    const itemRow = i => `<div class="mw-inv-item ${i.carried ? '' : 'is-stored'}" data-inv-row="${esc(i.id)}">
+            <label class="mw-inv-check" title="${i.carried ? 'In play: can be sent' : 'Put away: not sent'}"><input type="checkbox" data-inv-carried="${esc(i.id)}" ${i.carried ? 'checked' : ''} aria-label="Keep ${esc(i.text)} in play"><span></span></label>
             <div class="mw-inv-fields"><input type="text" class="mw-inv-name" data-inv-text="${esc(i.id)}" maxlength="60" value="${esc(i.text)}" aria-label="Item">
-            <input type="text" class="mw-inv-note" data-inv-note="${esc(i.id)}" maxlength="80" value="${esc(i.note)}" placeholder="where / details (optional)" aria-label="Where or details">
+            <input type="text" class="mw-inv-note" data-inv-note="${esc(i.id)}" maxlength="80" value="${esc(i.note)}" placeholder="details (optional)" aria-label="Details">
             ${invTags(i)}</div>
-            <button type="button" class="mw-list" data-inv-remove="${esc(i.id)}" title="Delete" aria-label="Delete ${esc(i.text)}">\u00d7</button></div>`).join('')}</div>` : ''}
-        <div class="mw-cast-add mw-inv-add"><input type="text" data-inv-new maxlength="60" enterkeyhint="done" placeholder="Add something they carry\u2026" aria-label="New item"><button data-action="inv-add">\uff0b Add</button></div>
-        <p class="mw-fine">${intro} Untick to put something away. Weapons go only when there's danger, substances only when the scene brings them up, and things kept in the car or at home only when the scene is there.</p>
+            <button type="button" class="mw-list" data-inv-remove="${esc(i.id)}" title="Delete" aria-label="Delete ${esc(i.text)}">\u00d7</button></div>`;
+    // Grouped by where they are: on them first, then each place, then elsewhere; put-away ones last.
+    const groups = new Map();
+    for (const i of items.filter(x => x.carried)) { const k = placeName(i); groups.set(k, [...(groups.get(k) ?? []), i]); }
+    const order = ['Carried', 'Car', 'Home', ...(state.places ?? []), 'Elsewhere'], keys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
+    const stored = items.filter(i => !i.carried);
+    const placesCard = ui.who === 'user' ? '' : `<div class="mw-inv-places"><span class="mw-fact-head">Their places <small>things kept at one come up only when the scene is there</small></span>
+        <div class="mw-secret-chips" role="group">${['Home', 'Car'].map(p => `<span class="mw-chip-btn is-fixed">${p}</span>`).join('')}${(state.places ?? []).map((p, n) => `<button type="button" class="mw-chip-btn" data-place-del="${n}" aria-label="Remove ${esc(p)}">${esc(p)} \u2715</button>`).join('')}</div>
+        <input type="text" data-place-new maxlength="40" enterkeyhint="done" placeholder="Add a place: the academy, his office, the bunker" aria-label="Add a place"></div>
+        <div class="mw-inv-places"><span class="mw-fact-head">A thing of theirs gets a moment <small>one that's at hand, only if it fits</small></span>
+        <div class="mw-secret-chips" role="group">${CYCLES.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-item-cycle="${k}" aria-pressed="${(state.itemCycle ?? 'rare') === k}">${label}</button>`).join('')}</div></div>`;
+    return `<section class="mw-inventory" data-anchor="carrying">
+        <h5 class="mw-fact-head">Things <small>${items.length ? `${carried} in play${items.length > carried ? ` \u00b7 ${items.length - carried} put away` : ''}` : 'a gun, a key, a letter, a favourite mug'}</small></h5>
+        ${placesCard}
+        ${keys.map(k => `<div class="mw-inv-group"><span class="mw-crime-q">${esc(k === 'Carried' ? 'On them' : k)}</span><div class="mw-inv-list">${groups.get(k).map(itemRow).join('')}</div></div>`).join('')}
+        ${stored.length ? `<details class="mw-inv-group"><summary><span class="mw-crime-q">Put away <small>${stored.length}, not sent</small></span></summary><div class="mw-inv-list">${stored.map(itemRow).join('')}</div></details>` : ''}
+        <div class="mw-cast-add mw-inv-add"><input type="text" data-inv-new maxlength="60" enterkeyhint="done" placeholder="Add something of theirs\u2026" aria-label="New item"><button data-action="inv-add">\uff0b Add</button></div>
+        <p class="mw-fine">${intro} Nothing is sent just for being there. Something named in the scene always goes. Weapons go when there\u2019s danger, substances when the scene brings them up, and other things on them now and then as a quiet reminder. Things kept at a place are at hand only while the scene is there, and come up through the rare moment above or when named.</p>
     </section>`;
 }

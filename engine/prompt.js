@@ -417,11 +417,32 @@ export function authorTurn(authors, moods, seed) {
     for (let i = 1; touches.length < 2 && i < order.length; i++) { const m = at(block + i); if (m !== lead && !touches.includes(m)) touches.push(m); }
     return { lead, touches, changed: seed >= LEAD_SPAN && (Number(seed) || 0) % LEAD_SPAN < 2 && at(block - 1) !== lead };
 }
-function authorLines(authors, moods, roles = {}, locale = '', turn = null) {
+// 3.8.2: with No similes (or Unmannered) on, an author's "daring metaphors" or "sharp similes" is cut from the note
+// so the author can't pull comparisons back in; "little metaphor" and the like stay.
+export function plainAuthor(text) {
+    // Each part between commas or semicolons that is just a figure ("daring metaphors", "sharp similes for faces")
+    // goes; a "full of metaphor" tail goes; anything that limits figures ("little metaphor") stays.
+    const FIG = /\b(?:similes?|metaphors?|figurative)\b/i, LIMIT = /\b(?:no|little|without|few|rare|almost no)\s+(?:\w+\s+)?(?:similes?|metaphors?)/i;
+    return String(text ?? '').split(/(?<=[.:])\s+/).map(sentence => {
+        const end = sentence.match(/[.:;!?]$/)?.[0] ?? '', parts = sentence.slice(0, sentence.length - end.length).split(/(\s*[,;]\s*)/);
+        const kept = [];
+        for (let k = 0; k < parts.length; k += 2) {
+            let part = parts[k];
+            if (FIG.test(part) && !LIMIT.test(part)) {
+                part = part.replace(/\s+(?:full of|packed with|piling up|thick with|rich in)\s+[^,;.]*$/i, '');
+                if (FIG.test(part) && part.replace(/^(?:and|or)\s+/i, '').split(/\s+/).length <= 6) part = '';
+            }
+            if (part.trim()) kept.push([kept.length ? parts[k - 1] : '', part]);
+        }
+        const out = kept.map(([sep, p]) => sep + p).join('').replace(/,\s*and\s*$/, '');
+        return out ? out + end : '';
+    }).filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+function authorLines(authors, moods, roles = {}, locale = '', turn = null, plain = false) {
     if (!authors.length) return [];
     const sorted = [...authors].sort((a, b) => moods[b.id] - moods[a.id]), sum = sorted.reduce((t, m) => t + moods[m.id], 0);
     const share = m => turn ? '' : sorted.length > 1 ? `, ${Math.max(5, Math.round(moods[m.id] / sum * 20) * 5)}%` : `, ${tierWord(moods[m.id])}`;
-    const line = m => `- ${m.label}${share(m)}: ${briefFor(m.style ?? m.cue, roles[m.id])}`;
+    const line = m => `- ${m.label}${share(m)}: ${(t => plain ? plainAuthor(t) : t)(briefFor(m.style ?? m.cue, roles[m.id]))}`;
     const groups = [['', 'Narration and dialogue:'], ['narration', 'Narration only:'], ['dialogue', 'Dialogue only:']]
         .map(([role, head]) => [head, sorted.filter(m => (roles[m.id] ?? '') === role)]).filter(([, list]) => list.length);
     const out = [turn ? 'The authors for this story and how each writes. One leads at a time and the lead changes every few replies, so the voice shifts from one stretch of the story to the next; the note near the end names who leads now:'
@@ -716,8 +737,8 @@ function composePrompt(state, name, extras = {}) {
     const plainStyles = styles.filter(m => !isAuthor(m)), authors = styles.filter(isAuthor);
     if (plainStyles.length) guide('', `How it's written:`, ...listLines(storyState, plainStyles, U), `These set the voice of the whole reply, first line to last.${stylePeak >= 91 ? ' An overwhelming one shapes every sentence.' : ''}`);
     const turn = authorTurn(authors, storyState?.moods ?? {}, seed);
-    if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0], turn),
-        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: nothing from their plots, characters or settings. Nobody in the story names them or their books unless that person would really know them in their time and place.${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while their era and class stay their own.' : ''}`);
+    if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0], turn, story.some(m => ['prose_no_similes', 'prose_unmannered'].includes(m.id))),
+        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: nothing from their plots, characters or settings. Nobody in the story names them or their books unless that person would really know them in their time and place.${story.some(m => m.id === 'prose_no_similes') ? ' The player turned comparisons off, so take each author\u2019s rhythm, eye and attitude and write every image as the literal thing, with no like, as if or as though.' : ''}${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while their era and class stay their own.' : ''}`);
     if (styles.length) guide('', `Use contractions the way people talk, in narration and dialogue.`);
     // With the guide split off, a short line here keeps the voice in force right before the reply.
     const voiceNames = styles.filter(m => storyState.moods[m.id] >= 41 && !darkRow(m)).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 4)
@@ -782,7 +803,7 @@ function composePrompt(state, name, extras = {}) {
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only
     // when its habit turned up in the last replies (quoted) or, for rows text can't show, by rotation.
-    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), Number(extras.seed) || 0, cueOf).flatMap((l, i) => i ? ['', l] : [l]));
+    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), Number(extras.seed) || 0, cueOf, m => storyState.moods[m.id] ?? 0).flatMap((l, i) => i ? ['', l] : [l]));
     else {
         if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
         if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);
@@ -839,7 +860,7 @@ export function viewpointLines(views, n, u, moods = {}, coarse = '') {
         pov_close_third_coloured: `Close third on ${n} throughout: only what ${n} perceives and knows, in standard grammar and never ${n}'s accent, with ${n}'s attitude showing a touch or two a paragraph in word choice and in what ${n} judges or lingers on. ${closed}`,
         pov_first: `First person as ${n} throughout, in ${n}'s own voice: only what ${n} perceives and believes, biased where ${n} is, with no tidy self-analysis.`,
         pov_omniscient: `Omniscient third: the narration can enter any mind, switching only at a paragraph break, except ${u}'s, which is the player's.`,
-        pov_outside: `Third person from outside, like a camera: only what's seen and heard, nobody's thoughts.`,
+        pov_outside: `Third person from outside, camera-eye: only what's seen and heard, nobody's thoughts.`,
     };
     const inside = ['pov_close_third', 'pov_close_third_coloured', 'pov_first'].includes(narrator) || !narrator;
     const eye = inside ? `${n}'s eye` : `The narration's eye (${n}'s when the scene is with ${n})`;

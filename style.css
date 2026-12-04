@@ -1855,3 +1855,5 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-caught-list li{padding:8px 0;border-top:1px solid var(--mw-line);font-size:13.5px;line-height:1.45}
 .mw-panel .mw-caught-list small{color:#a9c7b5}
 .mw-panel .mw-caught-list q{display:block;margin:4px 0 0;color:var(--mw-muted);font-style:italic;quotes:"\201c" "\201d"}
+.mw-panel .mw-breaker{border-color:#c9b5ff66;background:linear-gradient(160deg,#c9b5ff1c,#0b0a1d66)}
+.mw-panel .mw-breaker-row{margin:4px 0 8px}

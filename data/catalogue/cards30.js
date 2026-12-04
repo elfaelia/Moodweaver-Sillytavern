@@ -109,7 +109,7 @@ export const CARDS_30 = [
         (n, u) => `${n} keeps ${u} unwell on purpose so ${u} needs ${n} to nurse ${u}`,
         "clinic", "poison sick nurse munchausen tea needs me ill keep close", []],
     ["Consumed", d => v(d, 'ob') >= 55 && (v(d, 'fa') >= 50 || v(d, 'pe') >= 40),
-        (n, u) => `${n} wants to be ${u} so badly that the want turns hungry, as if ${n} could take ${u}'s place by swallowing ${u} whole`,
+        (n, u) => `${n} wants to be ${u} so badly that the want turns hungry, wanting to take ${u}'s place entirely`,
         "obsess", "consume become eat take their place envy identity swallow", []],
     ["The dinner date", d => v(d, 'hu') >= 40 && v(d, 'fa') >= 40 && d.r >= 15,
         (n, u) => `${n} is a charming date who sees ${u} as a meal, or a product`,

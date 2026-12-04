@@ -11,7 +11,7 @@ export const CRAFT_SHORT = {
     prose_no_signposts: 'people saying the thing itself, with details worked into full sentences',
     prose_no_sass: 'plain, meant observations, with humour only from the people in the scene',
     prose_unmannered: 'plain, literal prose in concrete nouns and verbs',
-    prose_no_similes: 'everything described as literally what it is',
+    prose_no_similes: 'everything described as literally what it is, with no like, as if or as though comparisons, even where an author or these notes use one',
     prose_no_pointing_out: 'a visible reaction answered with action',
     prose_no_narrating_player: 'the player\u2019s character exactly as written',
     prose_no_empty_threats: 'threats and promises carried out',
@@ -68,7 +68,7 @@ const HOUSE_GROUPS = [
 ];
 // rules: the Cleaner writing rows on, strongest first. hits: craftHits(). seed: the reply number. cueOf: a row's full
 // rule. Returns the paragraphs, in order: the house style, then the rules caught or due this reply.
-export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue) {
+export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue, strength = () => 0) {
     if (!rules.length) return [];
     const on = new Set(rules.map(m => m.id).filter(id => CRAFT_SHORT[id]));
     const parts = [];
@@ -86,9 +86,14 @@ export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = 
     const again = hit.filter(([, h]) => h.n >= 3).map(([m, h]) => said(m, h)), caught = hit.filter(([, h]) => h.n < 3).map(([m, h]) => said(m, h));
     // Rows that can't be read from the text come up in full about one reply in four each, on their own beat.
     const blind = rules.filter(m => CRAFT_SHORT[m.id] && !CRAFT_CHECKS[m.id]);
-    const due = blind.filter((m, i) => (seed + i) % 4 === 0).map(cueOf);
+    const due = blind.filter((m, i) => (seed + i) % 4 === 0 || strength(m) >= 91).map(cueOf);
+    // 3.8.2: a row at maximum strength sends its full rule every reply, caught or not (similes slipped through
+    // "No similes" at full strength while the detector missed them).
+    const caughtIds = new Set(hit.map(([m]) => m.id));
+    const maxed = rules.filter(m => CRAFT_SHORT[m.id] && CRAFT_CHECKS[m.id] && !caughtIds.has(m.id) && strength(m) >= 91).map(cueOf);
     if (again.length) out.push(`These keep coming back in the last replies, so rewrite every sentence of this kind before it goes out: ${again.join(' ')}`);
     if (caught.length) out.push(`Caught in the last replies, so these apply in full this reply: ${caught.join(' ')}`);
+    if (maxed.length) out.push(`At full strength, so these apply in full every reply: ${maxed.join(' ')}`);
     if (full.length || due.length) out.push(`Also this reply: ${[...full, ...due].join(' ')}`);
     return out;
 }

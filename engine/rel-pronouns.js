@@ -34,7 +34,7 @@ export const REL_PRONOUN_PROMPTS = {
     wants_to_break: 'wants to break {other} down until {o.they:give|gives} in',
     watches_over: 'watches over {other} constantly, even while {o.they:sleep|sleeps}, and calls it care',
     covers_for: 'covers for {other}, hiding and cleaning up after what {o.they:do|does}',
-    studies: 'studies {other} like a subject, testing and recording {o.them}',
+    studies: 'studies {other} as a subject, testing and recording {o.them}',
     cant_hurt: 'can\u2019t bring {s.themselves} to hurt {other}, and it confuses {s.them}',
     walks_on_eggshells: 'walks on eggshells around {other}, careful not to set {o.them} off',
     indulges: 'indulges {other}: gives in to {o.their} demands, whims and sulks, even unreasonable ones',

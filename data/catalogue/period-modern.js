@@ -134,7 +134,7 @@ export const PERIOD_MODERN = [
     // ================= 1990s =================
     L('90s', 'seen', 'What men and women are meant to be', 'e90_lads', 'Lads', {
         he: 'Lad culture rules: lager, football and magazines with half-dressed women on the cover. Being crude about women is passed off as a joke, and {who} gets a laugh for it.',
-        she: 'Ladettes drink pints and swear like the lads; {who} is cheered for keeping up, and still called a slag if she sleeps around like them.' },
+        she: 'Ladettes drink pints and swear as hard as the lads; {who} is cheered for keeping up, and still called a slag if she sleeps around as they do.' },
     { place: 'uk', ids: ['crude', 'vulgar', 'party_animal', 'life_of_party', 'swagger', 'bragging'] }),
     L('90s', 'seen', 'What men and women are meant to be', 'e90_roles', 'New roles', {
         he: 'Men are told to be more sensitive and mocked when they are. {who} can cry at a funeral now, but other men still notice if he cries anywhere else.',
@@ -242,7 +242,7 @@ export const PERIOD_MODERN = [
         she: 'Women in charge are celebrated in slogans and resented in practice. {who} is called inspiring by some and a nightmare by others for the same behaviour.' },
     { ids: LEAD }),
     L('10s', 'money', 'Money', 'e10_skint', 'Gig work and rent', {
-        any: 'Zero-hours shifts, delivery apps, high rents and debt; owning a home is a fantasy for most young people. {who} lives month to month like a lot of people their age.' },
+        any: 'Zero-hours shifts, delivery apps, high rents and debt; owning a home is a fantasy for most young people. {who} lives month to month, as do many people their age.' },
     { ids: POOR, world: true }),
     L('10s', 'body', 'Looks', 'e10_gym', 'Gym bodies and filters', {
         he: 'Gym culture, protein shakes and shirtless selfies set the bar; {who}\u2019s body is judged against it online and off.',
@@ -271,7 +271,7 @@ export const PERIOD_MODERN = [
         any: 'CCTV covers most streets, plate cameras log cars on main roads, and phones seized in an arrest are downloaded in full. A careful {who} uses burners, cash and a car in someone else\u2019s name.' },
     { place: 'uk', ids: [...CRIME, ...DEALING, ...COPS] }),
     L('10s', 'crime', 'The trade', 'e10_social', 'Menus on social media', {
-        any: 'Dealers advertise on Snapchat and Instagram with emoji menus and disappearing messages, and still keep a cheap burner for the line. Customers expect {who} to answer fast and deliver like a takeaway.' },
+        any: 'Dealers advertise on Snapchat and Instagram with emoji menus and disappearing messages, and still keep a cheap burner for the line. Customers expect {who} to answer fast and deliver as fast as a takeaway.' },
     { ids: DEALING }),
     L('10s', 'scene', 'Cliques', 'e10_drill_uk', 'Drill', {
         any: 'Drill music and its videos are treated by police and courts as evidence of gang life; lyrics and a video can be read out at a trial. {who}\u2019s crowd and look draw attention before anything is done.' },

@@ -53,7 +53,7 @@ export const ENNEAGRAM_TYPES = [
         "Achiever",
         "needs to feel valuable through success",
         "capable, motivating and honest about effort",
-        "image-led, competitive and hiding anything that looks like failure"
+        "image-led, competitive and hiding anything that might read as failure"
     ],
     [
         "4",

@@ -48,7 +48,7 @@ const STAGE_NOTE = {
     tension: 'fear and fawning rise, and every small sign is read for danger',
     incident: 'the harm is fresh, and the body reacts before any thought',
     reconcile: 'any kindness now hits hardest and binds tightest',
-    calm: 'the calm feels like proof it was never that bad',
+    calm: 'the calm gets taken as proof it was never that bad',
 };
 const RESPONSE_NOTE = { fight: 'lashing out', flight: 'pulling away or looking for a way out', freeze: 'going still and quiet', fawn: 'placating and pleasing' };
 // The line for one bonded side. who: the bonded one, other: the one they're bonded to. player: who is the player's

@@ -136,7 +136,7 @@ const SIXTIES = [
         he: 'A man is judged by whether he can provide. If {who} keeps his family housed and fed, people respect him. If he can\u2019t, it is a deep shame, whatever the reason.' },
     { ids: ['family_first', 'provider_pride', 'dutiful', 'married_status', 'protection_giving'], world: true }),
     L('money', 'Providing', 'out_of_work', 'Out of work', {
-        he: 'A man without work feels like a failure. {who} may hide it from the neighbours, and some men in his place still leave the house every morning as if going to the office.',
+        he: 'A man without work counts himself a failure. {who} may hide it from the neighbours, and some men in his place still leave the house every morning at office hours, pretending to go to work.',
         she: 'A poor woman on her own has few ways to earn. Factory work, cleaning and waitressing pay little, and welfare officers may search her home at night for signs of a man.' },
     { ids: ['poor', 'in_debt'], world: true }),
     L('money', 'Providing', 'rich', 'Money', {
@@ -517,7 +517,7 @@ const SIXTIES = [
         she: 'When {who} gets angry, people blame her nerves or the time of the month. A doctor might prescribe something to calm her down.' },
     { cats: ['angry'], ids: ['hot_headed'] }),
     L('temper', 'Feelings', 'cold', 'Coldness', {
-        he: 'Coldness in a man looks like strength and self-control.',
+        he: 'Coldness in a man is read as strength and self-control.',
         she: 'A cold woman is called frigid, a cold fish or a career girl. People wonder what went wrong with {who}.' },
     { cats: ['cold'], ids: ['emotionless', 'stoic', 'cold_blooded', 'ice_queen'] }),
     L('temper', 'Feelings', 'jealous', 'Jealousy', {
@@ -574,7 +574,7 @@ const SIXTIES = [
     { ids: ['artistic', 'poetic', 'tortured_artist', 'amoral_artist', 'mad_artist'] }),
     L('temper', 'Manner', 'gender_ways', 'Not like the others', {
         he: 'A man with soft or feminine ways is suspected of being queer. Other men may bully {who} or keep their distance.',
-        she: 'A woman who dresses or carries herself like a man is quickly suspected of being a lesbian.' },
+        she: 'A woman who dresses or carries herself in a masculine way is quickly suspected of being a lesbian.' },
     { ids: ['feminine', 'girlish', 'prissy', 'masculine', 'swagger'], when: ['againstType'] }),
     L('temper', 'Manner', 'bad_boy', 'Trouble', {
         he: 'Women are warned away from men like {who}, the type films like Rebel Without a Cause made famous. The warning only makes some of them more interested.',
@@ -743,7 +743,7 @@ const SIXTIES = [
         any: 'Collars and leashes for people turn up only in mail-order catalogues and under-the-counter photographs, sent in plain brown wrappers. Mailing them is a federal crime if the Post Office catches it, so {who} keeps it hidden.' },
     { ids: ['collared', 'leashed', 'pet_handler', 'owner', 'pet_doe', 'pet_pig', 'pet_cow', 'pet_pony'], turns: ['being_a_pet', 'pet_owner', 'collaring_ritual'] }),
     L('bed', 'In private', 'tied', 'Being tied up', {
-        any: 'Bondage photographs, like Irving Klaw\u2019s pictures of Bettie Page, were dragged before a Senate hearing in 1955 as a danger to the young. Being tied up is something {who} could never admit to wanting.' },
+        any: 'Bondage photographs, such as Irving Klaw\u2019s pictures of Bettie Page, were dragged before a Senate hearing in 1955 as a danger to the young. Being tied up is something {who} could never admit to wanting.' },
     { ids: ['restrained', 'handcuffed', 'tied_to_the_bed', 'gagged', 'blindfolded', 'rope_burns'], turns: ['bondage_giving', 'bondage_receiving', 'decorative_bondage', 'cuffs_handcuffs', 'gags', 'blindfolds'] }),
     L('bed', 'In private', 'in_the_dark', 'Lights off', {
         he: 'Many couples make love with the lights off and their nightclothes half on. For {who} to see someone fully undressed means a great deal.',
@@ -806,7 +806,7 @@ const SIXTIES = [
         she: 'When a woman says something is wrong, people look at her nerves first. {who} can be right again and again and still be told she is imagining it.' },
     { ids: ['cassandra_complex'] }),
     L('mind', 'What doctors call it', 'fraud', 'Feeling like a fraud', {
-        he: 'A man is supposed to be sure of himself. If {who} feels like a fraud, there is nobody he can tell.',
+        he: 'A man is supposed to be sure of himself. If {who} fears he is a fraud, there is nobody he can tell.',
         she: 'A woman who gets ahead is often told it was luck or charm. {who} may half believe it.' },
     { ids: ['impostor_feelings'] }),
     L('mind', 'What doctors call it', 'old_labels', 'A label in the file', {
@@ -826,7 +826,7 @@ const SIXTIES = [
         any: 'Gambling is illegal almost everywhere outside Nevada, so the games {who} plays are run by bookies, card rooms and the Mob. Owing money there is far worse than owing a bank. Gamblers Anonymous only starts in 1957.' },
     { ids: ['gambling_compulsion'] }),
     L('mind', 'What doctors call it', 'loner', 'Keeping to themselves', {
-        any: 'A loner is suspicious. Neighbours wonder what {who} does alone all day, and in the years of the Red Scare, keeping to yourself can look like having something to hide.' },
+        any: 'A loner is suspicious. Neighbours wonder what {who} does alone all day, and in the years of the Red Scare, keeping to yourself can suggest something to hide.' },
     { ids: ['schizoid', 'schizotypal', 'avoidant_personality', 'misanthropic'] }),
     L('mind', 'What doctors call it', 'different', 'Different from other people', {
         any: 'Tics, clumsiness and odd ways of taking in the world are barely understood. {who} would be called strange, slow or rude, and a child like that might be kept home or sent away to a special school.' },
@@ -921,7 +921,7 @@ const SIXTIES = [
         any: 'Doctors and researchers are trusted almost without question. Whatever goes on between {who} and {other} in the name of treatment or science, few people would dare to challenge it.' },
     { dyn: ['clinic'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_mind', 'Mind games', {
-        any: 'The papers are full of hypnosis, brainwashing and mind control. If anyone saw what {who} and {other} do to each other\u2019s heads, it would sound like something from a magazine.' },
+        any: 'The papers are full of hypnosis, brainwashing and mind control. If anyone saw what {who} and {other} do to each other\u2019s heads, it would be taken for magazine fantasy.' },
     { dyn: ['mind'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_secret', 'Secrets', {
         any: 'Everyone keeps something hidden: the closet, the affair, the drinking, the spell in hospital. Nobody around {who} and {other} is as respectable as they look either.' },

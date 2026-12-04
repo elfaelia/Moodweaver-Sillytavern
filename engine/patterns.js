@@ -8,6 +8,8 @@
 function proseOf(mes) {
     return String(mes ?? '')
         .replace(/<!--[\s\S]*?-->/g, ' ')
+        // 3.8.1: a group-chat or "add character names" tag ([Mark Jefferson]: or Mark Jefferson: at the start) isn't prose.
+        .replace(/^\s*\[[^\]\n]{1,60}\]:?\s*/gm, '').replace(/^\s*[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,3}:(?=\s|$)\s*/, '')
         .replace(/<div[^>]*ihyll-style[\s\S]*?<\/div>/gi, ' ')
         .replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, ' ')
         .replace(/^[^\n<]{0,6}<b>[^<:]{1,60}:\s*<\/b>.*$/gm, ' ')
@@ -86,12 +88,17 @@ const PAIN = /\b(?:ache\w*|aching|twinge\w*|throb\w*|pull(?:s|ed)? (?:at|in|from
 const SUBJ = "(?:it|this|that|these|those|he|she|they|you|i|we|there|what|which|who)";
 const BE = "(?:'s|'re|'m| is| are| am| was| were)";
 const NEG = `(?:${BE}\\s+not|n't|\\s+isn't|\\s+aren't|\\s+wasn't|\\s+weren't|\\s+ain't|\\s+don't|\\s+doesn't|\\s+didn't|\\s+won't|\\s+can't|\\s+never)`;
+const NEG_BE = `(?:${BE}\\s+not|\\s+isn't|\\s+aren't|\\s+wasn't|\\s+weren't|\\s+ain't)`;
 const SOFT = "(?:(?:just|only|simply|merely|even|really|about|so much|exactly|quite|because|that)\\s+)*";
 export const CONTRAST_RES = [
     // it's not (even/just) X, it's Y / you're not X, you're Y / these aren't X, they're Y / he didn't X, he Y-ed / not X but Y
-    new RegExp(`\\b${SUBJ}${NEG}\\s+${SOFT}[^.?!;\\n]{1,60}?[,;:\\u2014\\u2013-]+\\s*(?:but\\s+)?(?:${SUBJ}\\b|but\\b|just\\b|only\\b|rather\\b|more\\b)`, 'gi'),
+    // 3.8.1: with be-verbs (it isn't X, it's Y) the gap can run long; with do/can/won't the shape is only the tic when
+    // X is short and parallel (he doesn't walk, he prowls), and not inside reported speech (tells him he doesn't need
+    // help looking old, he manages it fine), which Ellie's screenshot caught as a false hit.
+    new RegExp(`\\b${SUBJ}${NEG_BE}\\s+${SOFT}[^.?!;\\n]{1,60}?[,;:\\u2014\\u2013-]+\\s*(?:but\\s+)?(?:${SUBJ}\\b|but\\b|just\\b|only\\b|rather\\b|more\\b)`, 'gi'),
+    new RegExp(`(?<!\\b(?:tells?|told|telling|says?|said|saying|asks?|asked|reminds?|reminded|promises?|promised|swears?|swore|thinks?|thought|knows?|knew)(?: \\w+)? )\\b${SUBJ}${NEG}\\s+${SOFT}[a-z']+(?: [a-z']+){0,2}\\s*[,;:\\u2014\\u2013-]+\\s*(?:but\\s+)?(?:${SUBJ}\\b|but\\b|just\\b|only\\b|rather\\b)`, 'gi'),
     // across two sentences: It wasn't fear. It was hunger. / I'm not angry. I'm done.
-    new RegExp(`\\b${SUBJ}${NEG}\\s+${SOFT}[^.?!\\n]{1,60}[.!]["\\s]+(?:["\\u201c])?(?:${SUBJ}${BE}|${SUBJ}\\s+(?:just|only)\\b|but\\b|just\\b|only\\b)`, 'gi'),
+    new RegExp(`\\b${SUBJ}${NEG_BE}\\s+${SOFT}[^.?!\\n]{1,60}[.!]["\\s]+(?:["\\u201c])?(?:${SUBJ}${BE}|${SUBJ}\\s+(?:just|only)\\b|but\\b|just\\b|only\\b)`, 'gi'),
     // not X, but Y / not X, Y / not because X, but because Y / not that X, but Y
     /\bnot\s+(?:just |only |even |because |that |out of |for |from |with |about |a |an |the )*[a-z']+(?: [a-z']+){0,4}\s*[,;\u2014\u2013-]+\s*(?:but\s+)?(?:just |only |because |out of |for |a |an |the )*[a-z']+/gi,
     /\bnot\s+(?:just |only |even |merely |a |an |the )*[a-z']+(?: [a-z']+){0,3}\s+but\s+(?:a |an |the |rather )?[a-z']+/gi,
@@ -268,7 +275,10 @@ const outside = t => t.replace(/"[^"\n]*"/g, ' ');
 const quotesIn = t => [...t.matchAll(/"([^"\n]{1,600})"/g)].map(m => m[1]);
 const paras = t => t.split(/\n\s*\n|\n/).map(x => x.trim()).filter(x => x.length > 2);
 const sentHits = (t, re, max = 2) => { const out = []; for (const s of sentences(t)) { const m = s.match(re); if (m) { out.push(clip(s, 120, new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'))); if (out.length >= max) break; } } return out; };
-const SIMILE = /\b(?:like (?:a|an|the|some|someone|something)\b|as if\b|as though\b|as \w+ as (?:a|an|the)\b)/i;
+// 3.8.2: "like she's hopping on a bus", "like I'm made of glass", "looks like rain" were slipping through: like + a
+// whole clause, and like after a seeming verb. "I like her", "would like to" and "like that" stay out.
+const LIKE_VERB = "(?<!\\b(?:i|you|we|they|he|she|it|would|'d|don't|didn't|doesn't|do|does|did|not|to|really|also|just)\\s)like";
+const SIMILE = new RegExp(`\\b(?:${LIKE_VERB} (?:a|an|the|some|someone|something|somebody|anyone|anything|nothing|everyone|everything)\\b|${LIKE_VERB} (?:i|you|he|she|it|we|they|someone|somebody|nobody|everyone|this|that|there)(?:'s|'re|'m|'d|'ve|'ll| is| was| were| are| am| had| has| have| did| does| would| could| might| just| only| never| always| owns?| owned| wants?| wanted| knows?| knew| means?| meant| needs?| needed| belongs?| belonged)\\b|(?:looks?|looked|looking|feels?|felt|feeling|sounds?|sounded|smells?|smelled|smelt|tastes?|tasted|seems?|seemed) like (?!that\\b|this\\b|it\\b)\\w+|${LIKE_VERB} (?:his|her|their|my|your|its|our) (?:\\w+ ){0,2}(?:depends?|depended|life|lives|own|whole)\\b|${LIKE_VERB} (?:\\w+ing)\\b|as if\\b|as though\\b|as \\w+ as (?:a|an|the)\\b)`, 'i');
 const ASSISTANT = /\b(?:here'?s the thing|let me (?:explain|tell you something|be clear)|does that make sense|you know what i mean|to be (?:clear|honest with you)|what i'?m saying is|the point is|i want you to know|because you'?re (?:\w+ing|\w+ and)|which means you|so don'?t you dare)\b/i;
 const POINTING = /\byou'?re (?:shaking|shivering|trembling|blushing|crying|smiling|grinning|red|flushed|pale|staring|nervous|scared|cold|crunching|swaying|giggling|laughing|yawning|fading|drunk|tipsy|falling asleep)\b/i;
 const THERAPY = /\b(?:boundar(?:y|ies)|validat(?:e|ed|ing|ion)|your feelings are valid|unpack(?:ing)? (?:this|that|it)|process(?:ing)? (?:this|that|it|what)|trauma(?:tic)?|triggered|healing journey|toxic|safe space|hold space|emotionally (?:available|unavailable)|self-care|i hear you|that'?s valid)\b/i;
@@ -281,6 +291,9 @@ const WAITING = /\b(?:waits?|waiting|watch(?:es|ing) (?:her|him|them) for|for (?
 const WRAP_UP = /\b(?:putting you in the car|take you home|get you home|call it a night|one more (?:and|after this)|time to go|before we (?:go|leave|head out)|end of the night)\b/i;
 // 3.7.1: Opus 5.5 lands a scene, then closes on a line that names the feeling (NovelMage, Arize 2026).
 const NAMED_END = /\b(?:(?:he|she|they|i) (?:realizes?|realised?|realized|understands?|understood|knows?|knew) (?:then |now )?(?:that|how|what)|something (?:like|close to|almost like) (?:relief|hope|peace|fear|guilt|tenderness|want|grief|love|contentment)|(?:felt|feels) (?:like|something like) (?:home|relief|peace|a promise|safety))\b/i;
+// 3.8.1: list items are plain words (slow, rolling, heavy); an item with a function word or a pronoun is a clause
+// running on, not a list of three ("my shoes, forward and then off").
+const TRIAD_STOP = new Set(['now', 'then', 'back', 'off', 'away', 'again', 'here', 'forward', 'around', 'mine', 'yours', 'myself', 'himself', 'herself']);
 const TRIAD = /\b([a-z]+(?: [a-z]+)?), ([a-z]+(?: [a-z]+)?),? and ([a-z]+(?: [a-z]+)?)\b/gi;
 const REFLECT = /\b(?:it occurs to me|i (?:think about|wonder (?:if|whether|what)|realize|realise)|part of me|somewhere in the back of my|i file (?:that|it) away|i make a note)\b/i;
 export const CRAFT_CHECKS = {
@@ -308,7 +321,7 @@ export const CRAFT_CHECKS = {
     prose_no_flourish_words: t => { const n = [...outside(t).matchAll(FLOURISH)].length; return n >= 2 ? sentHits(outside(t), new RegExp(FLOURISH.source, 'i')) : []; },
     prose_no_waiting_end: t => { const last = sentences(t).slice(-2).join(' '); return WAITING.test(last) || WRAP_UP.test(last) || NAMED_END.test(last) ? [clip(last, 120)] : sentHits(t.slice(-600), WRAP_UP, 1); },
     prose_no_kickers: t => { const last = sentences(t).at(-1) ?? ''; return words(last).length && words(last).length <= 6 && (sentences(t).at(-2) ?? '').length > 40 ? [tidy(last)] : []; },
-    prose_one_detail: t => { const hits = [...outside(t).matchAll(TRIAD)].filter(m => ![m[1], m[2], m[3]].some(x => STOP.has(x.toLowerCase()))); return hits.length >= 2 ? hits.slice(0, 2).map(m => tidy(m[0])) : []; },
+    prose_one_detail: t => { const hits = [...outside(t).matchAll(TRIAD)].filter(m => ![m[1], m[2], m[3]].some(x => x.toLowerCase().split(' ').some(w => STOP.has(w) || TRIAD_STOP.has(w)))); return hits.length >= 2 ? hits.slice(0, 2).map(m => tidy(m[0])) : []; },
     prose_no_reflection_breaks: t => { const h = sentHits(outside(t), REFLECT, 3); return h.length >= 2 ? h.slice(0, 2) : []; },
 };
 // texts: the character's replies, oldest first. said: the player's recent messages, so a quote of the player's own

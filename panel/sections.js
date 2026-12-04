@@ -70,9 +70,9 @@ function catalogueBlock(state, kind, ch, whose) { // kind is the tab's section: 
     const halfHead = id => { if (kind !== 'state') return ''; const now = NOW_CATEGORIES.has(id) ? 'now' : 'who'; if (now === half) return ''; half = now; return `<h5 class="mw-fact-head">${now === 'now' ? 'Right now <small>wears off or changes as the story goes</small>' : 'Who they are <small>stays put</small>'}</h5>`; };
     const cats = kind === 'turn' ? '' : CATEGORIES.filter(([id, , , , , k = 'mood']) => sectionOf({ category: id, kind: k }) === kind).map(([id, name, icon, color]) => {
         if (kind === 'story' && hiddenGroups.has(id)) return '';
-        const list = MOODS.filter(m => m.category === id && show(m.id) && !m.size && !(hideBody && id === 'body' && !state.moods[m.id])), n = list.filter(m => state.moods[m.id]).length;
+        const list = MOODS.filter(m => m.category === id && show(m.id) && !m.size && m.id !== 'pattern_breaker' && !(hideBody && id === 'body' && !state.moods[m.id])), n = list.filter(m => state.moods[m.id]).length;
         if (!list.length) return '';
-        return `${kind === 'story' && id === 'craft' ? caughtCard(state) : ''}${halfHead(id)}<details data-category="${id}" data-kind="${kind}" style="--mw-accent:${color}"><summary><span class="mw-category-icon">${icon}</span><span>${name}</span><small>${n ? `${n} on` : list.length}</small></summary>${body(id, list.length, () => list.map(m => row(m, state)).join(''))}</details>`;
+        return `${kind === 'story' && id === 'craft' && !ui.search ? breakerSection(state) : ''}${halfHead(id)}<details data-category="${id}" data-kind="${kind}" style="--mw-accent:${color}"><summary><span class="mw-category-icon">${icon}</span><span>${name}</span><small>${n ? `${n} on` : list.length}</small></summary>${body(id, list.length, () => list.map(m => row(m, state)).join(''))}</details>`;
     }).join('');
     const turns = kind !== 'turn' ? '' : TURN_CATEGORIES.map(([group, icon, color, rows]) => {
         const list = rows.filter(([id]) => show(`turn:${id}`) && TURN_BY_ID[id]), key = turnGroupKey(group);
@@ -465,18 +465,22 @@ function storyMoodBlock(state, ch) {
         ${snapNote(ch, lastSnap.get(ch.avatar))}${(r => r && settings().snaps !== false ? `<p class="mw-fine mw-snap-odds">\u26a1 If a moment breaks through, ${esc(ch.name)}\u2019s restraint would give way about ${r.chance}% of the time.</p>` : '')(lastRestraint.get(ch.avatar))}
         ${moved.length ? `<div class="mw-moodlast"><small>Last reply</small><div>${moved.map(step).join('')}</div><button type="button" data-action="mood-undo-last">\u21b6 Undo</button></div>` : rec?.undone ? '<p class="mw-fine">Last reply\u2019s changes were undone.</p>' : ''}` : ''}</details>`;
 }
-// 3.7.0: \u201cCaught lately\u201d, above Cleaner writing: what the house style's guard and the pattern breaker found in the
-// character's last replies, read from the note as it was last built (app/note.js run.caught). A habit still showing in
-// the last three replies is \u201cstill showing\u201d; one only in older replies is fading.
-function caughtCard(state) {
+// 3.8.1: the pattern breaker has its own section at the top of Story, apart from Cleaner writing (her ask): what the
+// house style's guard and the pattern breaker found in the character's last replies (app/note.js run.caught), the
+// Pattern breaker row itself, and the two switches that decide how caught habits are sent. A habit still showing in
+// the last three replies is "still showing"; one only in older replies is fading.
+function breakerSection(state) {
     const c = run.caught, on = id => (state?.moods?.[id] ?? 0) > 0;
-    if (!c || !state?.enabled) return '';
-    const rows = (c.rows ?? []).filter(r => on(r.id) && BY_ID[r.id]).sort((a, b) => b.n - a.n);
-    const habits = c.habits ?? [];
-    if (!rows.length && !habits.length) return `<div class="mw-caught"><b>\u2713 Caught lately</b><p class="mw-fine">Nothing from your Cleaner writing rows or the pattern breaker in the last five replies.</p></div>`;
+    const pb = BY_ID.pattern_breaker;
+    const rows = (c?.rows ?? []).filter(r => on(r.id) && BY_ID[r.id]).sort((a, b) => b.n - a.n);
+    const habits = c?.habits ?? [];
     const q = list => list.slice(0, 2).map(x => `<q>${esc(x.replace(/^"+|"+$/g, ''))}</q>`).join(' ');
     const rowHtml = rows.map(r => `<li><b>${esc(BY_ID[r.id].label)}</b> <small>${r.recent ? (r.n >= 3 ? `keeps coming back \u00b7 ${r.n} of 5 replies` : `still showing \u00b7 ${r.n} of 5`) : 'fading'}</small>${r.quotes?.length ? `<br>${q(r.quotes)}` : ''}</li>`).join('');
-    const habitHtml = habits.map(h => `<li><b>${esc(h.label.split(';')[0])}</b>${h.examples?.length ? `<br>${q(h.examples)}` : ''}</li>`).join('');
-    return `<details class="mw-caught" data-caught="lately" open><summary><b>\u2702 Caught lately</b> <small>${rows.length + habits.length} habit${rows.length + habits.length === 1 ? '' : 's'} in the last replies</small></summary>
-        <p class="mw-fine">Moodweaver reads the last five replies. A caught habit gets its full rule and these quotes sent with the next reply until it stops.</p><ul class="mw-caught-list">${rowHtml}${habitHtml}</ul></details>`;
+    const habitHtml = habits.map(h => `<li><b>${esc(h.label.split(';')[0])}</b> <small>repeated</small>${h.examples?.length ? `<br>${q(h.examples)}` : ''}</li>`).join('');
+    const n = rows.length + habits.length;
+    const list = !c || !state?.enabled ? '<p class="mw-fine">Nothing read yet: this fills in once the character has replied.</p>'
+        : n ? `<ul class="mw-caught-list">${rowHtml}${habitHtml}</ul>` : '<p class="mw-fine">\u2713 Nothing caught in the last five replies.</p>';
+    return `<details class="mw-caught mw-breaker" data-caught="lately" open><summary><b>\u2702 Caught lately</b> <small>${n ? `${n} habit${n === 1 ? '' : 's'} in the last replies` : 'nothing caught'}</small></summary>
+        <p class="mw-fine">Moodweaver reads the last five replies. A caught habit gets its full rule and these quotes sent with the next reply until it stops.</p>
+        ${pb && state?.moods ? `<div class="mw-breaker-row">${row(pb, { ...state, pins: state.pins ?? {}, moods: { ...state.moods, pattern_breaker: state.moods.pattern_breaker ?? 0 } })}</div>` : ''}${list}</details>`;
 }

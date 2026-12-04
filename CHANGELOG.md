@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.8.2
+
+- **The Pattern breaker switch now sits on its own** at the top of the Caught lately card on Story, apart from the Cleaner writing rows, so it is easy to spot and turn on. It always shows there, even while it is off.
+- **Similes caught properly.** The catcher missed "like" followed by a whole clause (like she's hopping on a bus, like I'm made of glass, like he owns the place), "looks like", "feels like" and "sounds like" comparisons, and "like nothing happened". Because it missed them, the full No similes rule never went out. All of these are caught now, while "I like her", "would like to" and "like that" still don't count.
+- **Full strength means every reply.** A Cleaner writing row at maximum strength now sends its full rule every reply, whether or not it was caught.
+- **Authors can't bring similes back.** With No similes or Unmannered on, author notes lose their "sharp similes" and "daring metaphors" parts (lines like "little metaphor" stay), and the author line says to take each author's rhythm and eye but write every image literally.
+- **Moodweaver's own notes stop using similes.** About 160 lines in dynamics, moods, relationships, Mind, period lines, skills, traits and turn-ons were rewritten from comparisons to plain statements (plays with them for sport, not like a cat with a mouse), because Opus copies the phrasing of what it's sent. Saved names, labels and keyword lists were left as they are.
+
+## 3.8.1
+
+- **Fewer false catches in Caught lately** (from her screenshot).
+  - A name tag at the start of a reply, like "[Mark Jefferson]:" from SillyTavern's add-character-names setting, is no longer read as a one-liner paragraph or as prose at all.
+  - "Not X, but Y" with do, can or won't now counts only short, parallel shapes (he doesn't walk, he prowls) and skips reported speech (tells him he doesn't need help looking old, he manages it fine). The two-sentence shape (It wasn't fear. It was hunger.) counts only with is, was or are, so "she can't knock it over. She's got…" no longer counts. The 3.6.4 "I don't X. I Y." catch is unchanged.
+  - "One telling detail" counts only real lists of plain words. Clauses running on ("my shoes, forward and then off", "slow, rolling chords, and I can") no longer count.
+
 ## 3.8.0
 
 Built from the deep research on prompting Opus 5.5 for roleplay (2026-12-04): give it a situation, not a style.

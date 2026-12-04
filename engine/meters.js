@@ -88,11 +88,11 @@ export const MORE_METERS = [
     // Now it starts at "thinks it's one-sided" and the story moves it up as they come to believe it's returned.
     // Old hidden lines that said "unrequited +5" still count, the other way round (metersOf).
     ['os', 'Thinks it\u2019s mutual', false, 0, 'mutual', [[81, 'knows it\u2019s mutual'], [61, 'believes it\u2019s returned'], [41, 'starting to hope'], [21, 'not sure where they stand'], [1, 'doubts it\u2019s returned'], [0, 'thinks it\u2019s one-sided']],
-        (n, u) => `${n} has stopped doubting it: ${u} feels the same, and ${n} has started to act like someone who knows it`,
+        (n, u) => `${n} has stopped doubting it: ${u} feels the same, and ${n} has started acting sure of it`,
         (n, u) => `${n} is sure ${n} feels more for ${u} than ${u} does back, hides it to save face, and misreads every sign ${u} gives`, 'How sure they are that what they feel for you is returned. It starts one-sided and grows as they come to believe it.'],
     ['cr', 'Crudeness', false, 0, 'crude', [[81, 'filthy and leering'], [61, 'crude with them'], [41, 'off-colour'], [21, 'a dirty joke or two'], [1, 'the odd crude word'], [0, 'clean-mouthed']],
         (n, u) => `${n} is crude with ${u}: leering, handsy, saying the filthy thing out loud, worse with drink, whatever else ${n} feels`, null, 'How crude, leering or handsy they get with you, drunk or sober.'],
-    ['pt', 'Paternalism', false, 0, 'paternal', [[81, 'decides everything for them'], [61, 'treats them like a child'], [41, 'knows best'], [21, 'a little patronising'], [1, 'a touch fatherly'], [0, 'treats them as an adult']],
+    ['pt', 'Paternalism', false, 0, 'paternal', [[81, 'decides everything for them'], [61, 'treats them as a child'], [41, 'knows best'], [21, 'a little patronising'], [1, 'a touch fatherly'], [0, 'treats them as an adult']],
         (n, u) => `${n} decides what's best for ${u} and does it without asking, kindly and firmly: what ${u} knows, wears, takes and does, for ${u}'s own good`, null, 'How much they decide for you \u201cfor your own good\u201d.'],
     ['gr', 'Grooming', false, 0, 'grooming', [[81, 'has them where they want them'], [61, 'grooming them'], [41, 'building them up'], [21, 'singling them out'], [1, 'paying them special notice'], [0, 'no agenda']],
         (n, u) => `${n} is building ${u} up for ${n}'s own ends, step by step: praise, gifts, private time and shared secrets, each one tying ${u} closer and cutting ${u} off a little more`, null, 'How far they\u2019re building trust and dependence to use later.'],

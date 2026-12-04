@@ -30,7 +30,7 @@ export const ARCS = [
         'reward for compliance and cold or pain for resistance',
         'doubt in their own memory and judgement, encouraged',
         'they start answering the way they were taught before they think',
-        'the new beliefs feel like their own',
+        'the new beliefs seem to be their own',
     ], end: 'someone was remade into what they were trained to be' },
     { id: 'breaking_point', label: 'Breaking point', stages: [
         'pressure building in small ways that keep being swallowed',

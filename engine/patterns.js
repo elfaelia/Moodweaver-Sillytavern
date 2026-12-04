@@ -248,7 +248,9 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     if (many(endTalk)) out.push({ label: 'ending every reply on a line of dialogue; end this one on an action', examples: [], n: 4 });
     if (endAsk >= 3) out.push({ label: 'ending replies on a question; end this one on an action or a statement', examples: [], n: 4 });
     const triads = replies.map(t => (t.match(/\b[a-z]+, (?:[a-z]+ ){0,2}[a-z]+,? and [a-z]+\b/gi) ?? []).length);
-    if (many(triads.filter(k => k >= 2).length)) out.push({ label: 'lists of three (this, that, and the other); use pairs or single details this reply', examples: [], n: 4, row: 'prose_one_detail' });
+    if (many(triads.filter(k => k >= 2).length)) out.push({ label: 'lists of three (this, that, and the other); use one exact detail this reply', examples: [], n: 4, row: 'prose_one_detail' });
+    const pairs = replies.map(t => pairsIn(t));
+    if (many(pairs.filter(x => x.length >= 1).length) && pairs.flat().length >= 4) out.push({ label: 'two describing words joined by and, tacked on after a comma; use one exact word this reply', examples: pairs.flat().slice(-3), n: 4, row: 'prose_no_tacked_pairs' });
     const ingOpen = replies.map(t => sentences(t).filter(x => /^[A-Z][a-z]+ing\b[^,.]{0,40},/.test(x)).length);
     if (many(ingOpen.filter(k => k >= 2).length)) out.push({ label: 'sentences opening on an -ing clause (Leaning in, he\u2026); open sentences on the subject or the action this reply', examples: [], n: 4 });
     const pro = replies.flatMap(t => sentences(t).filter(x => !x.startsWith('"'))), proStart = pro.filter(x => /^(he|she|they|his|her|their)\b/i.test(x) || ignore.has(words(x)[0] ?? '')).length;
@@ -294,6 +296,11 @@ const NAMED_END = /\b(?:(?:he|she|they|i) (?:realizes?|realised?|realized|unders
 // 3.8.1: list items are plain words (slow, rolling, heavy); an item with a function word or a pronoun is a clause
 // running on, not a list of three ("my shoes, forward and then off").
 const TRIAD_STOP = new Set(['now', 'then', 'back', 'off', 'away', 'again', 'here', 'forward', 'around', 'mine', 'yours', 'myself', 'himself', 'herself']);
+// 3.13.2 (her screenshots): a describing pair joined by and, hung on after a comma or a verb and closed by a comma
+// or full stop. Nouns after a/the/his are left alone, so bread and butter isn't caught.
+const PAIR = /(?:^|[,\n] *|\b[a-z]+(?:s|ed|ing) )([a-z]{3,}) and ([a-z]{3,})(?=[,.;])/gim;
+const PAIR_STOP = new Set(['then', 'now', 'there', 'here', 'back', 'forth', 'out', 'over', 'again', 'more', 'less', 'him', 'her', 'them', 'you', 'me', 'his', 'hers', 'theirs', 'yours', 'mine', 'this', 'that', 'those', 'these', 'pepper', 'butter', 'white', 'black']);
+export const pairsIn = t => [...outside(t).matchAll(PAIR)].filter(m => ![m[1], m[2]].some(w => STOP.has(w.toLowerCase()) || PAIR_STOP.has(w.toLowerCase())) && m[1].toLowerCase() !== m[2].toLowerCase() && /^[a-z]/.test(m[1]) && /^[a-z]/.test(m[2])).map(m => `${m[1]} and ${m[2]}`);
 const TRIAD = /\b([a-z]+(?: [a-z]+)?), ([a-z]+(?: [a-z]+)?),? and ([a-z]+(?: [a-z]+)?)\b/gi;
 const REFLECT = /\b(?:it occurs to me|i (?:think about|wonder (?:if|whether|what)|realize|realise)|part of me|somewhere in the back of my|i file (?:that|it) away|i make a note)\b/i;
 export const CRAFT_CHECKS = {
@@ -321,6 +328,7 @@ export const CRAFT_CHECKS = {
     prose_no_flourish_words: t => { const n = [...outside(t).matchAll(FLOURISH)].length; return n >= 2 ? sentHits(outside(t), new RegExp(FLOURISH.source, 'i')) : []; },
     prose_no_waiting_end: t => { const last = sentences(t).slice(-2).join(' '); return WAITING.test(last) || WRAP_UP.test(last) || NAMED_END.test(last) ? [clip(last, 120)] : sentHits(t.slice(-600), WRAP_UP, 1); },
     prose_no_kickers: t => { const last = sentences(t).at(-1) ?? ''; return words(last).length && words(last).length <= 6 && (sentences(t).at(-2) ?? '').length > 40 ? [tidy(last)] : []; },
+    prose_no_tacked_pairs: t => { const hits = pairsIn(t); return hits.length >= 2 ? hits.slice(0, 2) : []; },
     prose_one_detail: t => { const hits = [...outside(t).matchAll(TRIAD)].filter(m => ![m[1], m[2], m[3]].some(x => x.toLowerCase().split(' ').some(w => STOP.has(w) || TRIAD_STOP.has(w)))); return hits.length >= 2 ? hits.slice(0, 2).map(m => tidy(m[0])) : []; },
     prose_no_reflection_breaks: t => { const h = sentHits(outside(t), REFLECT, 3); return h.length >= 2 ? h.slice(0, 2) : []; },
 };

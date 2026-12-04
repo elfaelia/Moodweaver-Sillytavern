@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.13.2
+- New Cleaner writing row, No tacked-on pairs (Narration group): one exact describing word built into the sentence, in place of two joined by and hung on after a comma. Its full rule goes when the habit shows up in his replies, like the other rows.
+- Pattern breaker catches the same habit across recent replies and quotes it back. The lists-of-three check no longer suggests pairs instead.
+
 ## 3.13.1
 - Things page redone in the "Pockets" look she picked: a grouped list for each place, one line per thing (kind mark, name, details, a gold dot for in play). Tap a line to edit it right there (name, details, kind, where); Done closes it. Places sit in one quiet line at the bottom; "gets a moment" is a small three-way switch at the top. A short "How things are sent" note folds at the end.
 - Everyday things on them now get the quiet reminder about once every fifteen replies (was every third), so there's no need to tick things on and off.

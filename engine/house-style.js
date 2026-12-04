@@ -48,6 +48,7 @@ export const CRAFT_SHORT = {
     prose_no_waiting_end: 'replies that stop mid-moment on a plain beat, with the scene left open',
     prose_say_less: 'only as much speech as the speaker would bother with',
     prose_one_detail: 'the one detail that matters',
+    prose_no_tacked_pairs: 'one exact describing word, built into the sentence',
     prose_easy_flirt: 'offhand flirting that leaves room for an answer',
     prose_people_misread: 'people who guess and sometimes misread',
     prose_ordinary: 'ordinary life where it would really come up',
@@ -58,7 +59,7 @@ export const CRAFT_SHORT = {
 // 3.7.1: the short forms go out grouped, each group with one reason, so the paragraph reads as a few principles
 // rather than fifty separate rules (instruction-following drops as rule counts climb). Research 2026-12-04.
 const HOUSE_GROUPS = [
-    ['Narration', ['prose_unmannered', 'prose_no_ai_tells', 'prose_no_not_but', 'prose_no_similes', 'prose_no_flourish_words', 'prose_one_detail', 'prose_no_stock_senses', 'prose_no_em_dashes', 'prose_own_words', 'prose_dark_plain', 'prose_no_sass'], 'the people should carry the colour, not the prose'],
+    ['Narration', ['prose_unmannered', 'prose_no_ai_tells', 'prose_no_not_but', 'prose_no_similes', 'prose_no_flourish_words', 'prose_one_detail', 'prose_no_tacked_pairs', 'prose_no_stock_senses', 'prose_no_em_dashes', 'prose_own_words', 'prose_dark_plain', 'prose_no_sass'], 'the people should carry the colour, not the prose'],
     ['Speech', ['prose_real_dialogue', 'prose_no_assistant_voice', 'prose_say_less', 'prose_no_therapy_speak', 'prose_no_parroting', 'prose_no_signposts', 'prose_easy_flirt', 'prose_no_forced_jokes', 'prose_bed_talk'], null],
     ['Feeling', ['prose_feeling_in_action', 'prose_trust_reader', 'prose_no_pointing_out', 'prose_no_applause', 'prose_no_reflection_breaks'], 'the player reads it from what happens'],
     ['Bodies', ['prose_no_stock_gestures', 'prose_no_talking_body'], 'stock moves could belong to anyone'],

@@ -8,7 +8,7 @@ import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chat
 import { copeLabels, easyFor, stressLines, youStressLines } from '../engine/stress.js';
 import { opinionLines } from '../engine/opinions.js';
 import { secretLines } from '../engine/secrets.js';
-import { crimeLabel, crimeLines } from '../engine/crimes.js';
+import { crimeLabel, crimeLines, near as crimeNear } from '../engine/crimes.js';
 import { settings } from './settings.js';
 import { GUIDE_KEY, KEY, PROMPT_KEY, TAIL_KEY, clearNotes, ctx, run, tintLauncher } from './state.js';
 import { moodTone } from '../engine/tone.js';
@@ -142,6 +142,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 3.4.1: crimes are asked for when the player's message or the newest reply raises one (not older replies, so a
         // callback doesn't keep the field coming back).
         const sceneNew = (history ?? []).filter(m => m && !m.is_system).slice(-2).map(m => stripWeave(m.mes)).join('\n');
+        // 3.6.7: the ask names a stored crime only when the player's message touches it. Listing them all (Kidnapped
+        // Chloe Price...) every time a fight or a knife came up kept her in mind through a dance and a blanket scene.
+        const crimeListed = (crimeNow?.crimes ?? []).filter(c => c.state !== 'caught' && crimeNear(c, saidNow));
         const askNow = settings().weaveOnDemand === false ? null : {
             crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNew),
             strings: STRING_RX.test(sceneNow) || DANGER_SCENE.test(sceneNow) || seedNow % 4 === 0,
@@ -151,7 +154,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             shelf: seedNow % 3 === 0 || DANGER_SCENE.test(sceneNow),
             skills: true, arcOffer: seedNow % 3 === 0 };
         const weave = bond.on ? weavePrompt({ now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
-            fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeNow.crimes.length ? `Listed: ${crimeNow.crimes.slice(-6).map(c => `${crimeLabel(c.kind).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
+            fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeListed.length ? `Listed: ${crimeListed.slice(-6).map(c => `${crimeLabel(c.kind).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
             web: settings().web !== false && getCast(ch).some(p => p.inScene), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
         if (!forGeneration) run.weaveAsk = { avatar: ch.avatar, lines: [...weave, ...(weave.live ?? [])], n, u, feelings: Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 21 && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1]).slice(0, 14).map(([id, v]) => `${BY_ID[id].label.split('/')[0].trim().toLowerCase()} ${v}`) };
@@ -207,7 +210,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const echoes = [snapAt, heldAt, ...(settings().aftermath !== false ? aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n) : []),
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
-            ...stressLines(stressNow(ch, history), n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, skillScene0.scene),
+            ...stressLines(stressNow(ch, history), n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, [saidNow, ...getCast(ch).filter(p => p.inScene && p.name).map(p => p.name)].join(' ')),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidNow || skillScene0.scene, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : [])].filter(Boolean);
         // 3.0: swipe memory, only while a swipe is being written.

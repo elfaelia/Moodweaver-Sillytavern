@@ -35,7 +35,9 @@ export function restorePanelFields(panel, snapshot) {
     if (!snapshot) return;
     for (const [selector, value] of Object.entries(snapshot.searches)) { const el = panel.querySelector(selector); if (el) el.value = value; }
     // Music drawers remember themselves (so \u270e Tags can open Songs), so they are left as drawn.
-    for (const [selector, open] of Object.entries(snapshot.details)) { const el = panel.querySelector(selector); if (el && !el.matches('[data-music-fold]')) el.open = open; }
+    // 3.6.7: only the fold the key was made from: a plain inner fold (details.mw-advanced) used to match the first
+    // settings card too, which shares that class, and shut it on every change.
+    for (const [selector, open] of Object.entries(snapshot.details)) { const el = [...panel.querySelectorAll(selector)].find(d => keyOf(d) === selector); if (el && !el.matches('[data-music-fold]')) el.open = open; }
 }
 export function restorePanelPosition(panel, snapshot, sameView) {
     if (!snapshot) { panel.scrollTop = 0; return; }

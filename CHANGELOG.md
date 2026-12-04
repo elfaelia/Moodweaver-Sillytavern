@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.7
+
+- Chloe stops coming back through three side doors:
+  - The hidden-line ask for crimes used to list every stored crime by name ("Kidnapped Chloe Price to keep her quiet") whenever a scene had a fight, a knife or crime words in it. Now it names a stored crime only when your own message touches it; otherwise it just asks about anything done this reply.
+  - "How Mark has come to feel about others the scene brings up" used to read his own recent replies, so one mention of Chloe kept her on the list. Now only your message and the people marked in the scene count.
+  - The craving line now says he steers toward a craving with whoever is in the scene, played out with them, rather than in thoughts of someone elsewhere.
+- Settings cards stay open when you flip a switch. A small fold inside one card (like "Shapes the web finds") was being remembered under a name the first card also matched, so every change shut the top card.
+
 ## 3.6.6
 
 - Old promises stop being pulled back in. The hidden line asks now and then for anything a reply planted (an object, a threat, a promise) and anything it paid off. That ask sat at the end of the note and read as a request to pay something off, so his promise of leftover cake for Chloe kept coming back as a "loose end". Now:

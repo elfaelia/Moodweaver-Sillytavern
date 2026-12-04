@@ -622,7 +622,7 @@ function composePrompt(state, name, extras = {}) {
         out.push(`Anything lit last reply counts one step stronger now and keeps pulling at ${n}.${heat ? ` ${n} is ${pt(lowerLabel(heat.label))} right now, so a lit turn-on hits harder still.` : ''}${temper ? ` ${n} is ${pt(lowerLabel(temper.label))} right now, so a lit turn-off bites harder and is slow to let go.` : ''}`);
     }
     // Cravings and combos.
-    if (lit?.craving?.size) out.push(ROT.craving + `A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations.`);
+    if (lit?.craving?.size) out.push(ROT.craving + `A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations, aimed at whoever is in the scene now and played out with them, rather than in thoughts of someone elsewhere.`);
     for (const c of lit?.combos ?? []) out.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
     if ([...mine, ...theirs].some(m => COMPARISONS.has(m.id)) || relationships.some(r => r.tags.some(t => COMPARISONS.has(t.id) || t.id === 'richer')) || pairs.some(p => p.moods.size_difference > 0) || between) out.push('',
         ROT.noticed + `Differences in height, size and age are noticed, felt and used at their strength.`);

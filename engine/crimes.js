@@ -127,7 +127,7 @@ export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0, dial 
 
 // The lines Claude reads, for the character. Nothing while it's quiet and the scene isn't near a crime.
 const CAUGHT_FOR = 16;
-const near = (c, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return c.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, c.words.length) || KIND_BY[c.kind]?.[3].test(scene); };
+export const near = (c, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return c.words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, c.words.length) || KIND_BY[c.kind]?.[3].test(scene); };
 const herWord = (c, u) => c.her === 'helped' ? `${u} helped` : c.her === 'knows' ? `${u} knows` : c.her === 'suspects' ? `${u} suspects` : '';
 export function crimeLines({ crimes = [], heat, n, u, scene = '', said = null, now = 0, pressure = 'fit', st = {} }) {
     const out = [], caught = crimes.filter(c => c.state === 'caught' && now - c.stateAt <= CAUGHT_FOR);

@@ -214,7 +214,7 @@ function voiceLines(st, who, other, player = false) {
 }
 // 2.0.57: the act (Traits \u203a Shows). What they show the world on purpose, against the real traits listed with them.
 const MASK_HOLD = [[30, 'The act is thin: small tells leak through often, and it drops when they are tired, cornered or crossed.'],
-    [70, 'The act holds in company and slips under real stress, anger or drink, or alone with someone who has got close.'],
+    [70, 'The act holds in company and slips under real stress, anger or drink, or alone with someone who has got close. A slip is a glimpse, a word or a look, and then the act is back.'],
     [101, 'The act is close to airtight: only real pressure cracks it, briefly, before it goes back up.']];
 function maskLines(st, who, observer = '') {
     const ids = (st?.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean);
@@ -554,7 +554,7 @@ function composePrompt(state, name, extras = {}) {
     if (split ? state?.enabled : feelings.length) guide('',
         `Feelings lead and change reply to reply: the strongest set ${n}'s voice, body and choices, equal top ones fuse, weaker ones tint, and a hidden one leaks.${SHOWS === 'off' ? '' : ` Brackets say how one usually shows; ${n}'s own way wins.`} A feeling toward someone is for them alone.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'trait')) guide('',
-        `Traits are who someone is underneath and shape how feelings come out. A trait's word is how deep it runs, and background traits stay true without showing.`);
+        `Traits are who someone is underneath and shape how feelings come out. A trait's word is how deep it runs, and background traits stay true without showing. People rarely see their own traits, so they come out sideways: in what someone takes for granted, steers toward, notices and lets slide, and in how they take a slight. Their own talk stays on the scene, and others are left to read the trait in it.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'psyche')) guide('',
         `Mind settings are played from the inside, where their logic makes sense to them: small choices, blind spots and misreadings, more under stress. Nobody names a condition unless someone in the story would, and where a side is named, play that side.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'intimacy')) guide('',
@@ -756,7 +756,7 @@ function composePrompt(state, name, extras = {}) {
         + relationships.reduce((sum, r) => sum + r.tags.filter(t => r.relation.moods[t.id] >= 61).length, 0) + pairs.reduce((sum, p) => sum + p.tags.filter(t => p.moods[t.id] >= 61).length, 0);
     if (extras.blendPlan !== false && (top.length || strongCount >= 3)) out.push('',
         ROT.plan + `Before writing, settle how the strongest settings combine in this moment and which actions and lines carry several at once.`);
-    out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? ' Keep the scene moving.' : ''} End the story on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, not a summary of feelings, and never mention these notes in it.`);
+    out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? ' Keep the scene moving, and leave it open: it ends when something in the story ends it.' : ''} End the story mid-moment on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, as plain as the lines before it, not a summary of feelings or a closing zinger, and never mention these notes in it.`);
     // Dark, crude and explicit settings, named once more near the end so they land as instructions (1.97).
     const darkOn = story.filter(m => darkRow(m) && storyState.moods[m.id] >= 41).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 8);
     if (darkOn.length) out.push('', `On the page wherever the scene allows: ${darkOn.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);

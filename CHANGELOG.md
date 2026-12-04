@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.9
+
+- **No more "last word" endings.** Three places asked for a strong final line: the *No waiting endings* row, the story's "who leads" line and the closing guide line. Together they made every reply finish on a zinger and start wrapping up the night. Now a reply stops mid-moment on a beat as plain as the lines before it, and the scene stays open. Nobody plans how the night ends unless the story is ending it.
+- **Traits come out sideways.** The guide now says people rarely see their own traits, so traits show in what someone takes for granted, steers toward, notices and lets slide, and in how they take a slight. Their own talk stays on the scene. Mark was announcing his narcissism ("Don't you forget who stood over the sink with you").
+- **A slipping act is a glimpse.** With his act set to hold "in company", it was slipping every time he was alone with Ellie (someone who has got close), and then it stayed down. A slip is now a word or a look, and then the act is back.
+- **Cleaner writing rows that were working against each other:**
+  - *Full paragraphs* asked for "action, speech, sensation and thought" in every paragraph, and *Speech inside paragraphs* asked for "what they notice or what they think" with every line. Together they packed each paragraph with observations. Now paragraphs are carried by what people do and say, with a sensation or thought where it changes what happens next, and speech only needs something the speaker does.
+  - *No assistant voice* now covers the AI-sounding talk too: people speak short, sideways and in their own voice, and leave most reasons unsaid. Nobody narrates what the other person is plainly doing, recaps, lays out the plan with its reasons, or tells the other person how they'll feel.
+
 ## 3.6.8
 
 A health pass for loops, echoes and repeats across the whole extension.

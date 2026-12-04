@@ -34,6 +34,7 @@ import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
+import { pressureFrom } from '../engine/pressure.js';
 import { COPE_BY, computeStress, copesOf, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
@@ -106,18 +107,19 @@ export function stressNow(ch, chat = liveChat()) {
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
     // 3.13.0: a step that followed (then murder) weighs when the story logs it, at the reply it happened in.
     const crimeAt = i => crimes.reduce((t, c) => t + kindsOf(c).filter((k, j) => j ? c.chainAt?.[j - 1] === i : c.pos === i && c.by !== 'you').reduce((u, k) => u + crimeStrain(k, weight[k] ?? 12, st, easy, crimeView(st, c)), 0), 0);
-    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch)).heat).level : 0;
+    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch)).heatStress).level : 0;
     // 3.11.0: realising the player's character found evidence is strain, and so is the police getting some; going
     // back to a keepsake settles someone it would comfort.
     const ev = cr?.evidence ?? [], keeper = keepsTrophies(st, st.trophyPick);
     const evAt = i => ev.reduce((t, e) => t + (e.knowsAt === i ? 8 : 0) + (e.state === 'police' && e.at === i ? 6 : 0), 0);
     const calmAt = i => keeper && ev.some(e => e.trophy && e.visited === i) ? -8 : 0;
     const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
+    const pressed = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ps).map(r => [r.k, { v: r.ps, why: r.pw ?? [] }]));
     (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
-        entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
+        entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, press: pressed.get(readOf(m).wkey), cleared: w.cleared ?? [], coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
             needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: (crimes.length ? crimeAt(i) : 0) + evAt(i), heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + evAt(i) + 6 } : {}) }); });
     const fx = dialEffects(getStoryState(ch));
-    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest });
+    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest, ease: settings().stressEase, cleared: st.condCleared ?? {} });
     const last = (ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).at(-1);
     return { ...out, weighing: last?.sw ?? [] };
 }
@@ -1032,7 +1034,9 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     for (const [who, r] of [[shortName(writer.name), rec.sk], [playerName(), rec.su]]) for (const [id, [a, z]] of Object.entries(r?.levels ?? {})) notes.push(`${who}'s ${SKILL_BY_ID[id].label.toLowerCase()} ${z > a ? 'up' : 'down'} to ${z}`);
     if (Object.keys(rec.m).length || Object.keys(rec.r).length || rec.mem) st.revision = (st.revision || 0) + 1;
     // 2.3.3: what weighs on them as things stand this reply, kept with the reply for stress (engine/stress.js).
-    if (settings().stress !== false) { const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${asked?.mes ?? ''}`, group: lastDynamic.get(writer.avatar) ?? '', needs: liveFor(writer)?.needs ?? [] }); if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); } }
+    if (settings().stress !== false) { const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${asked?.mes ?? ''}`, group: lastDynamic.get(writer.avatar) ?? '', needs: liveFor(writer)?.needs ?? [] }); if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }
+        // 3.13.9: what in your message got to them (their fears) and seeing you hurt (you as their touchstone).
+        const ps = pressureFrom(st, asked?.mes ?? '', (w?.seems ?? []).map(feelingId).filter(Boolean)); if (ps.v) { rec.ps = ps.v; rec.pw = ps.why; } }
     return { rec, notes: [...new Set(notes)] };
 }
 function undoReply(meta, writer, st, rec) {

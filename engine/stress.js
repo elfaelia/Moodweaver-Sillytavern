@@ -253,12 +253,38 @@ function breakOf(st, families, seed) {
 // ("Let it go" on the panel). Returns where stress stands now and whether a break is happening.
 // opts: { slip, escalate } (Settings \u203a Feelings). Entries may carry harm and further (from "coped"), crime (strain from
 // a crime this reply, crimeStrain above) and heat (the crime heat level then).
+// 3.13.9: conditions, after Masks: A New Generation. A hard hit leaves one of five; each stays until the story shows
+// the thing that clears it (the hidden line's "cleared angry", or coping one of the matching ways), or you tap it off.
+// Each one held keeps some stress from easing, and all five at once is a breaking point.
+// [id, label, what clears it, coping ways that clear it].
+export const CONDITIONS = [
+    ['afraid', 'Afraid', 'gets away from what\u2019s frightening', ['avoidance', 'alone', 'numbing', 'driving', 'reckless']],
+    ['angry', 'Angry', 'lashes out, breaks something or hurts someone', ['fight', 'lashing', 'cruelty', 'revenge', 'exercise']],
+    ['guilty', 'Guilty', 'makes amends or gives something up for someone', ['penance', 'caring', 'crying', 'talk', 'faith']],
+    ['hopeless', 'Hopeless', 'grabs some easy comfort or escape', ['drink', 'drugs', 'smoke', 'comfort_food', 'sleep', 'distraction', 'partying', 'spending', 'bingeing', 'sex']],
+    ['insecure', 'Insecure', 'does something reckless to prove something', ['reckless', 'throw_self', 'flirting', 'gambling', 'driving', 'stealing']],
+];
+export const COND_BY = Object.fromEntries(CONDITIONS.map(c => [c[0], c]));
+const COND_OF_FAMILY = { scared: 'afraid', angry: 'angry', sad: 'hopeless' };
+const COND_OF_FEEL = { guilty: 'guilty', guilt_sick: 'guilty', ashamed: 'guilty', humiliated_rage: 'insecure', status_panic: 'insecure', wounded_pride: 'insecure', insecure: 'insecure',
+    helpless: 'hopeless', despairing: 'hopeless', quietly_breaking: 'hopeless', trapped: 'afraid', cornered: 'afraid', fear_of_being_found_out: 'afraid', overwhelmed: 'afraid', self_directed_rage: 'guilty' };
+const COND_OF_PRESS = { 'another man in the picture': 'insecure', 'being told no': 'angry', 'her pulling away': 'hopeless', 'closeness pressed on him': 'afraid',
+    'the risk of being seen': 'afraid', 'his pride poked': 'insecure', 'crowds and company': 'afraid', 'seeing her hurting': 'afraid' };
+const COND_HOLD = 4, COND_HIT = 5;
+// How stress lets go (3.13.9, after Blades in the Dark, where only indulging a vice clears it). self: warm moments and
+// time ease it (as before); slow (default): warm moments ease it a little and time not at all; cope: only coping,
+// release and rest (a minus on the hidden line) bring it down.
+export const EASE_MODES = [['self', 'By itself'], ['slow', 'Slowly'], ['cope', 'Only when they cope']];
+// Lingering stressors, after The Sims' moodlets: what got to them stays for a few replies and stacks, and easing can't
+// take stress under what they still carry. [life in replies] by source.
+const LIFE = { moment: 3, press: 4, crime: 8 };
 const CRUEL_WAYS = new Set(['cruelty', 'fight', 'lashing', 'revenge', 'stealing', 'reckless']);
 export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
     const rate = stressRate(st), families = {}, easy = easyFor(st), slip = opts.slip !== false, escalate = opts.escalate !== false, recover = opts.recover !== false;
     // 3.5.6: the story's dials: How much can go wrong builds it faster, How feelings come out lets it out slower.
     const build = Number(opts.build) || 1, letOut = Number(opts.rest) || 1;
     let v = 0, lastBreak = null, cooldown = 0, streak = 0, lastWay = null, seen = new Set(), lastU = null;
+    const ease = EASE_MODES.some(([k]) => k === opts.ease) ? opts.ease : 'slow', lets = [], held = new Map(), cleared = opts.cleared ?? {};
     const trail = [], helped = [], ways = {}, recent = [];
     const way = base => ways[base] ??= { slide: 0, slipped: false, tol: 0, last: -99, rec: 0, up: false };
     const climbs = recover ? copesOf(st).ids.map(id => COPE_BY[id]).filter(c => c && upFrom(c)) : [];
@@ -268,13 +294,15 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         const t = trail.length;
         if (lastBreak && lastBreak.at === t - 1) v = Math.min(v, AFTER_BREAK);
         for (const w of Object.values(ways)) { w.slide = Math.max(0, w.slide - SLIP.decay); w.tol = Math.max(0, w.tol - TOL.decay); if (w.slipped && w.slide < SLIP.back) w.slipped = false; }
-        let feel = 0, ease = 0;
+        let feel = 0, ease_ = 0;
         for (const [id, step] of e.rose ?? []) {
             const m = BY_ID[id]; if (!m || easy.feelings.has(id)) continue;
             if (STRAIN_HARD.has(id)) feel += 2; else if (STRAIN_FAMILIES.has(m.category) && step >= 5) feel += 1;
-            if (RELIEF_HARD.has(id)) ease += 2; else if (RELIEF_FAMILIES.has(m.category) && step >= 5) ease += 1;
+            if (RELIEF_HARD.has(id)) ease_ += 2; else if (RELIEF_FAMILIES.has(m.category) && step >= 5) ease_ += 1;
             if (STRAIN_FAMILIES.has(m.category)) families[m.category] = (families[m.category] ?? 0) * 0.8 + step;
         }
+        // Exhaustion (after D&D): tired or starving, everything lands harder.
+        const worn = ['energy', 'hunger'].some(k => Number.isFinite(e.needs?.[k]) && e.needs[k] <= 30) ? 1.25 : 1;
         const crit = Object.entries(e.needs ?? {}).filter(([k, x]) => ['hunger', 'energy', 'health', 'comfort', 'hygiene'].includes(k) && x <= 10).length;
         const low = Object.entries(e.needs ?? {}).filter(([k, x]) => ['hunger', 'energy', 'health', 'comfort'].includes(k) && x > 10 && x <= 30).length;
         const line = clamp(Number(e.stress) || 0, -20, 20);
@@ -310,10 +338,32 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         // Going without what they've come to need: a small strain each reply, the strongest one only.
         const without = escalate ? Object.values(ways).filter(x => x.tol >= TOL.needs && t - x.last >= TOL.without).length : 0;
         const crime = e.coped && CRUEL_WAYS.has(used?.base) ? 0 : (Number(e.crime) || 0) + heatStrain(e.heat ?? 0, easy);
-        const up = (Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0) + (Number(e.standing) || 0), down = Math.min(4, ease) + Math.max(0, -line) + (e.release ? 8 : 0) + cope + REST;
+        const press = Number(e.press?.v) || 0;
+        const up = ((Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0) + (Number(e.standing) || 0) + press) * worn;
+        const warm = ease === 'self' ? Math.min(4, ease_) : ease === 'slow' ? Math.min(2, ease_ / 2) : 0;
+        const down = warm + Math.max(0, -line) * (ease === 'cope' && !e.coped ? 0.5 : 1) + (e.release ? 8 : 0) + cope + (ease === 'self' ? REST : 0);
         // What coping did this reply, for Mind's quiet "helping" line (2.0.25).
         if (e.coped && used) helped.push({ id: used.id, label: used.label, kind, eased: Math.round(cope), streak, at: t });
+        // Moodlets: this reply's stressors join the ones still running; coping wears them down faster, release halves them.
+        for (const l of lets) l.left -= 1 + (cope > 0 ? 1 : 0);
+        if (e.release) for (const l of lets) l.left = Math.floor(l.left / 2);
+        const topFeel = (e.rose ?? []).filter(([id]) => BY_ID[id] && !easy.feelings.has(id) && (STRAIN_HARD.has(id) || STRAIN_FAMILIES.has(BY_ID[id].category))).sort((a, b) => b[1] - a[1])[0]?.[0];
+        const moment = (Math.min(6, feel) + pushed) * worn;
+        if (moment > 0) lets.push({ label: topFeel ? BY_ID[topFeel].label.split('/')[0].trim().toLowerCase() : 'what just happened', amt: moment, life: LIFE.moment, left: LIFE.moment });
+        const why = e.press?.why ?? [];
+        for (const w of why) lets.push({ label: w, amt: press * worn / why.length, life: LIFE.press, left: LIFE.press });
+        if (crime > 0) lets.push({ label: 'what they did', amt: crime, life: LIFE.crime, left: LIFE.crime });
+        for (let i = lets.length - 1; i >= 0; i--) if (lets[i].left <= 0) lets.splice(i, 1);
+        // Conditions: cleared by the hidden line, by coping one of the matching ways, or by your tap; a hard hit adds one.
+        for (const id of [...held.keys()]) if ((e.cleared ?? []).includes(id) || (used && COND_BY[id][3].includes(used.base)) || (cleared[id] ?? -1) >= e.pos) held.delete(id);
+        if (up * rate * build >= COND_HIT) {
+            const cond = COND_OF_PRESS[why[0]] ?? (topFeel && (COND_OF_FEEL[topFeel] ?? COND_OF_FAMILY[BY_ID[topFeel].category])) ?? (crime > 0 ? 'guilty' : null);
+            if (cond && !held.has(cond) && (cleared[cond] ?? -1) < e.pos) held.set(cond, { at: e.pos, t });
+        }
+        const floor = Math.min(85, lets.reduce((a, l) => a + l.amt * rate * build * l.left / l.life, 0) + COND_HOLD * held.size);
         v = clamp(v + up * rate * build - down * letOut, 0, 100);
+        if (v < floor) v = Math.max(v, Math.min(floor, v + down * letOut));
+        if (held.size >= CONDITIONS.length) v = Math.max(v, 90);
         cooldown = Math.max(0, cooldown - 1);
         const edge = crit >= 2 ? 75 : 90;
         if (v >= edge && !cooldown) { lastBreak = { at: t, how: breakOf(st, families, e.pos) }; cooldown = BREAK_REST; }
@@ -327,6 +377,9 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
     const slipping = Object.entries(ways).filter(([, w]) => w.slide > 0 || w.slipped).map(([base, w]) => ({ base, label: COPE_BY[base]?.label ?? base, slide: Math.round(w.slide), slipped: w.slipped }));
     const needs = escalate ? Object.entries(ways).filter(([, w]) => w.tol >= TOL.needs).sort((x, y) => y[1].tol - x[1].tol).map(([base, w]) => ({ base, label: label(base), tol: Math.round(w.tol), without: end - w.last >= TOL.without })) : [];
     return { value: Math.round(v), level: stressLevel(v)[1], word: stressLevel(v)[2], rate, coping: copingOf(st, lastWay ?? '', entries.length, swap), copes: copesOf(st), trail: trail.slice(-12),
+        conditions: [...held].map(([id, h]) => ({ id, label: COND_BY[id][1], clear: COND_BY[id][2], at: h.at, ago: end - h.t })),
+        lingering: lets.slice().sort((a, b) => b.amt * b.left / b.life - a.amt * a.left / a.life).slice(0, 4).map(l => ({ label: l.label, left: l.left })),
+        quiet: (() => { let k = 0; for (let i = trail.length - 1; i >= 0 && trail[i] < 15; i--) k++; return k; })(), ease,
         breaking: since === 0 ? lastBreak.how : '', after: since === 1 ? lastBreak.how : '', swap, slipping, needs, recovering, breaks: breaksOf(st),
         costOf: lastU && end - lastU.at <= 1 ? lastU.label.toLowerCase() : '',
         helped: helped.filter(h => end - h.at < 8).map(h => ({ ...h, ago: end - h.at })).reverse().slice(0, 4) };
@@ -350,9 +403,11 @@ export function stressLines(s, n) {
     const need = s.needs?.[0], extra = need?.without ? `Going without: it\u2019s been a while since ${pt(n)}\u2019s ${need.label}, and ${pt(n)} feels the lack: restless, short-tempered and thinking about it more than ${pt(n)} would admit.`
         : s.costOf ? `After the ${s.costOf}: the cost shows over the next reply or so, in ${pt(n)}\u2019s body, mood or choices, the way it would for ${pt(n)}.`
         : need && s.level >= 1 ? `The ${need.label} takes more now: when ${pt(n)} reaches for it, it goes a step further than last time, or somewhere new, to feel the same. Not more often, just further.` : '';
-    if (s.level < 1) return extra ? [extra] : [];
+    // 3.13.9: conditions held, each with what clears it, so the story can carry them and let one go when it fits.
+    const conds = (s.conditions ?? []).length ? `${pt(n)} is carrying ${s.conditions.map(c => `${c.label.toLowerCase()} (until ${pt(n)} ${c.clear})`).join(' and ')}: it colours what ${pt(n)} does and how ${pt(n)} takes things, without being named.` : '';
+    if (s.level < 1) return [conds, extra].filter(Boolean);
     const how = s.level >= 2 ? 'It shows more than they want: in their temper, hands and choices.' : 'It leaks into small things and doesn\u2019t need naming.';
-    return [`Stress: ${pt(n)} is ${s.word}. ${pt(n)} copes the way ${pt(n)} does: ${s.coping}. One of these at a time, not several together. ${how}`, ...(extra ? [extra] : [])];
+    return [...(conds ? [conds] : []), `Stress: ${pt(n)} is ${s.word}. ${pt(n)} copes the way ${pt(n)} does: ${s.coping}. One of these at a time, not several together. ${how}`, ...(extra ? [extra] : [])];
 }
 
 // 2.3.3: standing strain. Each reply also weighs what's true right then, not only what the hidden line moved: bad

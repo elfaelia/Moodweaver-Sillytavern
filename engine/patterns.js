@@ -54,7 +54,7 @@ const clip = (s, max = 120, near = null) => {
     return `${a > 0 ? '\u2026' : ''}${t.slice(a, b)}${b < t.length ? '\u2026' : ''}`;
 };
 const BODY = '(?:hip|hips|knee|knees|back|spine|shoulder|shoulders|neck|stomach|gut|head|skull|heart|lungs|ribs|joints?|bones|body|legs?|feet|ankle|wrist|hands?|bladder|liver|kidneys?|thighs?|arms?|elbows?|jaw|chest|calf|calves|shins?|groin|tailbone|pelvis|collarbone|temples?|teeth|lower back|sciatic nerve|nerves?)';
-const TALKING_BODY = new RegExp(`\\b(?:my|his|her|their|the)\\s+(?:left |right |bad |old |good |stiff |lower |upper )?${BODY}\\s+(?:(?:is|are|has|have|had|was|were|been|keeps?|kept|starts?|started|immediately|promptly|already|still|now|loudly|formally|finally|also|begins?|began)\\s+){0,3}(?:votes?|voted|protests?|protested|complains?|complained|objects?|objected|argues?|argued|disagrees?|grumbles?|grumbled|registers? (?:a|its)|fil(?:e|es|ed|ing) |lodg(?:e|es|ed|ing) |submit(?:s|ted|ting)? |register(?:s|ed|ing)? |has (?:an |its )?opinions?|has (?:something|a few things|plenty) to say|reminds? (?:me|him|her|them)|informs? (?:me|him|her|them)|lets? (?:me|him|her|them) know|tells? (?:me|him|her|them)|weighs? in|has (?:other|its own) ideas|disapproves?|is not (?:happy|pleased|impressed)|isn'?t (?:happy|pleased|impressed)|is having none of it|sends? (?:up )?(?:a|its) (?:complaint|protest|memo|message|report|warning)|issues? (?:a|its))`, 'gi');
+const TALKING_BODY = new RegExp(`\\b(?:my|his|her|their|the)\\s+(?:left |right |bad |old |good |stiff |lower |upper )?${BODY}(?:'s|'ll)?\\s+(?:(?:is|are|has|have|had|was|were|been|keeps?|kept|starts?|started|immediately|promptly|already|still|now|loudly|formally|finally|also|begins?|began)\\s+){0,3}(?:votes?|voted|protests?|protested|complains?|complained|objects?|objected|argues?|argued|disagrees?|grumbles?|grumbled|registers? (?:a|its)|fil(?:e|es|ed|ing) |lodg(?:e|es|ed|ing) |submit(?:s|ted|ting)? |register(?:s|ed|ing)? |(?:has|have|had|will have|'ll have|is going to have|'s going to have|gonna have|gets?|got) (?:an |its |their |some |strong |a few |plenty of |many )?(?:opinions?|thoughts|views|feelings)(?: on| about)?|(?:will have|'ll have|gets?|got|wants?) (?:a|its|the last) (?:say|word|vote)|(?:has|have|will have|'ll have|'s gonna have|is gonna have|'s going to have|is going to have|gonna have|going to have) (?:something|a few things|plenty|a lot|words) to say|reminds? (?:me|him|her|them)|informs? (?:me|him|her|them)|lets? (?:me|him|her|them) know|tells? (?:me|him|her|them)|weighs? in|has (?:other|its own) ideas|disapproves?|is not (?:happy|pleased|impressed)|isn'?t (?:happy|pleased|impressed)|is having none of it|sends? (?:up )?(?:a|its) (?:complaint|protest|memo|message|report|warning)|issues? (?:a|its))`, 'gi');
 // 3.6.3: a complaint, grievance or protest filed anywhere in a sentence about the body ("everything below the waist is
 // filing complaints"), outside speech.
 const BODY_FILES = /\b(?:fil(?:e|es|ed|ing)|lodg(?:e|es|ed|ing)|submit(?:s|ted|ting)?|register(?:s|ed|ing)?|send(?:s|ing)?|sent|issu(?:e|es|ed|ing))\s+(?:(?:a|an|its|their|his|her|my|formal|official|several|multiple|fresh|new|another|strongly[- ]worded|written|noise)\s+){0,3}(?:complaints?|grievances?|protests?|objections?|petitions?|memos?|appeals?|notices?)\b/gi;
@@ -115,7 +115,9 @@ export const CONTRAST_RES = [
     /\bnever\s+[^.?!;\n]{1,40}[,;\u2014\u2013-]+\s*always\b/gi,
     // 3.6.4: what someone doesn't do, then what they do, same person, next sentence or after a comma, semicolon or
     // dash: "I don't let Ellie step down. I tighten my arms around her." / "He doesn't answer; he pours another."
-    /(?:^|[.!?"\u201c\u201d\u2014]\s*)(I|he|she|they|we|[A-Z][a-z]+)\s+(?:don't|doesn't|didn't|won't|can't|do not|does not|did not|will not|never|refuse to|refuses to|refused to)\s+[^.?!;\n]{1,80}(?:[.!;\u2014]|,\s*(?:and\s+)?)["\u201d]?\s*(?:(?:instead|so|and|then|just|but),?\s+)?\1\s+(?!(?:don't|doesn't|didn't|won't|can't|do|does|did|will|never)\b)[a-z']+/gi,
+    /(?:^|[.!?"\u201c\u201d\u2014]\s*)(I|he|she|they|we|[A-Z][a-z]+)\s+(?:don't|doesn't|didn't|won't|can't|do not|does not|did not|will not|never|refuse to|refuses to|refused to)\s+[^.?!;\n]{1,80}(?:[.!;\u2014]|,\s*(?:and\s+)?)["\u201d]?\s*["\u201c]?(?:(?:instead|so|and|then|just|but),?\s+)?\1(?:'[a-z]{1,2})?\s+(?!(?:don't|doesn't|didn't|won't|can't|(?:do|does|did|will) not|never|not)\b)[a-z']+/gi,
+    // 3.13.8: the same with the doer left off the second half: "He doesn't apologise. Just pours another."
+    /(?:^|[.!?"\u201c\u201d\u2014]\s*)(?:I|[Hh]e|[Ss]he|[Tt]hey|[Ww]e|[A-Z][a-z]+)\s+(?:don't|doesn't|didn't|won't|can't|never)\s+[^.?!;\n]{1,60}[.!]["\u201d]?\s+["\u201c]?(?:Just|Only|Instead)\s+[a-z']+/g,
     // "Instead, I ..." / "Instead he ..." right after a denial in the sentence before.
     /\b(?:n't|not|never)\b[^.?!\n]{1,80}[.!]\s+Instead\b/gi,
 ];
@@ -308,6 +310,11 @@ const TRIAD_STOP = new Set(['now', 'then', 'back', 'off', 'away', 'again', 'here
 const PAIR = /(?:^|[,\n] *|\b[a-z]+(?:s|ed|ing) )([a-z]{3,}) and ([a-z]{3,})(?=[,.;])/gim;
 const PAIR_STOP = new Set(['then', 'now', 'there', 'here', 'back', 'forth', 'out', 'over', 'again', 'more', 'less', 'him', 'her', 'them', 'you', 'me', 'his', 'hers', 'theirs', 'yours', 'mine', 'this', 'that', 'those', 'these', 'pepper', 'butter', 'white', 'black']);
 export const pairsIn = t => [...outside(t).matchAll(PAIR)].filter(m => ![m[1], m[2]].some(w => STOP.has(w.toLowerCase()) || PAIR_STOP.has(w.toLowerCase())) && m[1].toLowerCase() !== m[2].toLowerCase() && /^[a-z]/.test(m[1]) && /^[a-z]/.test(m[2])).map(m => `${m[1]} and ${m[2]}`);
+// 3.13.8 (her "warm and cozy"): two stock comfort or heat words joined by and are caught once, anywhere, in
+// narration or speech, whatever comes before them.
+const STOCK_WORDS = 'warm|cozy|cosy|soft|slow|safe|sweet|hot|heavy|deep|low|rough|quiet|still|dark|slick|wet|tight|solid|easy|steady|gentle|tender|long|sharp|clean|cool|thick|sticky|sugary|lazy|golden|lush|languid|hard|fast|dirty|filthy|messy|sloppy|perfect';
+const STOCK_PAIR = new RegExp(`\\b(${STOCK_WORDS}) and (${STOCK_WORDS})\\b`, 'gi');
+export const stockPairsIn = t => [...String(t).matchAll(STOCK_PAIR)].filter(m => m[1].toLowerCase() !== m[2].toLowerCase()).map(m => `${m[1]} and ${m[2]}`);
 const TRIAD = /\b([a-z]+(?: [a-z]+)?), ([a-z]+(?: [a-z]+)?),? and ([a-z]+(?: [a-z]+)?)\b/gi;
 const REFLECT = /\b(?:it occurs to me|i (?:think about|wonder (?:if|whether|what)|realize|realise)|part of me|somewhere in the back of my|i file (?:that|it) away|i make a note)\b/i;
 export const CRAFT_CHECKS = {
@@ -316,8 +323,9 @@ export const CRAFT_CHECKS = {
     prose_no_similes: t => sentHits(outside(t), SIMILE),
     prose_unmannered: t => { const h = sentHits(outside(t), SIMILE, 3); return h.length >= 2 ? h.slice(0, 2) : []; },
     prose_no_em_dashes: t => sentHits(t, /\u2014|\u2013|\s-\s|--/),
+    // 3.13.8: the body-has-opinions joke is caught in speech too ("My hip will have an opinion on that").
     prose_no_talking_body: t => { const said = outside(t), out = [];
-        for (const m of said.matchAll(TALKING_BODY)) out.push(tidy(m[0]));
+        for (const m of t.matchAll(TALKING_BODY)) out.push(tidy(m[0]));
         for (const x of sentences(said)) { if (PAIN_CTX.test(x)) for (const m of x.matchAll(PAIN_TOUR)) out.push(clip(x, 120, new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'))); if (BODY_FILES.test(x)) out.push(clip(x, 120, BODY_FILES)); }
         return [...new Set(out)].slice(0, 2); },
     prose_no_fragments: t => paras(t).filter(p => !/^"[^"]*"$/.test(p) && sentences(p).length < 3 && words(p).length < 40).map(p => clip(p, 100)).slice(0, 2),
@@ -335,21 +343,23 @@ export const CRAFT_CHECKS = {
     prose_no_flourish_words: t => { const n = [...outside(t).matchAll(FLOURISH)].length; return n >= 2 ? sentHits(outside(t), new RegExp(FLOURISH.source, 'i')) : []; },
     prose_no_waiting_end: t => { const last = sentences(t).slice(-2).join(' '); return WAITING.test(last) || WRAP_UP.test(last) || NAMED_END.test(last) ? [clip(last, 120)] : sentHits(t.slice(-600), WRAP_UP, 1); },
     prose_no_kickers: t => { const last = sentences(t).at(-1) ?? ''; return words(last).length && words(last).length <= 6 && (sentences(t).at(-2) ?? '').length > 40 ? [tidy(last)] : []; },
-    prose_no_tacked_pairs: t => { const hits = pairsIn(t); return hits.length >= 2 ? hits.slice(0, 2) : []; },
+    prose_no_tacked_pairs: t => { const stock = stockPairsIn(t), hits = pairsIn(t); return stock.length ? [...new Set([...stock, ...hits])].slice(0, 2) : hits.length >= 2 ? hits.slice(0, 2) : []; },
     prose_one_detail: t => { const hits = [...outside(t).matchAll(TRIAD)].filter(m => ![m[1], m[2], m[3]].some(x => x.toLowerCase().split(' ').some(w => STOP.has(w) || TRIAD_STOP.has(w)))); return hits.length >= 2 ? hits.slice(0, 2).map(m => tidy(m[0])) : []; },
     prose_no_reflection_breaks: t => { const h = sentHits(outside(t), REFLECT, 3); return h.length >= 2 ? h.slice(0, 2) : []; },
 };
 // texts: the character's replies, oldest first. said: the player's recent messages, so a quote of the player's own
 // words never counts against the character. Returns Map(row id \u2192 { quotes, n: replies of the last 5 with it, recent }).
+// 3.13.8: up to fifteen replies can be passed. n and recent still read the last five and three; a row seen anywhere
+// in the fifteen comes back with lingering, so the end check keeps it in view after it drops out of the last five.
 export function craftHits(texts, said = '') {
-    const replies = (texts ?? []).map(proseOf).slice(-5), hers = String(said ?? '').toLowerCase().replace(/[\u2019\u2018]/g, "'").replace(/[\u201c\u201d]/g, '"');
+    const all = (texts ?? []).map(proseOf).slice(-15), hers = String(said ?? '').toLowerCase().replace(/[\u2019\u2018]/g, "'").replace(/[\u201c\u201d]/g, '"');
     const mine = q => { const core = q.replace(/\u2026/g, '').toLowerCase().trim().slice(0, 40); return core.length >= 12 && hers.includes(core); };
     const out = new Map();
     for (const [id, check] of Object.entries(CRAFT_CHECKS)) {
-        const per = replies.map(t => { try { return check(t).filter(q => q && !mine(q)); } catch { return []; } });
-        const n = per.filter(l => l.length).length; if (!n) continue;
+        const perAll = all.map(t => { try { return check(t).filter(q => q && !mine(q)); } catch { return []; } }), per = perAll.slice(-5);
+        const n = per.filter(l => l.length).length, lingering = perAll.some(l => l.length); if (!lingering) continue;
         const recent = per.slice(-3).some(l => l.length);
-        out.set(id, { quotes: [...new Set(per.slice().reverse().flat())].slice(0, 2), n, recent });
+        out.set(id, { quotes: [...new Set((n ? per : perAll).slice().reverse().flat())].slice(0, 2), n, recent, lingering });
     }
     return out;
 }

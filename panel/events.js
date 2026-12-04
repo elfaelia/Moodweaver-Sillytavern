@@ -196,6 +196,8 @@ export async function onPanelChange(e) {
         await changeState(s => { const list = cleanEvidence(s.evidence);
             if (i === 'new') { if (v) list.push({ t: v }); } else if (list[Number(i)]) { if (v) list[Number(i)].t = v; else list.splice(Number(i), 1); }
             s.evidence = cleanEvidence(list); }); return; }
+    if (input.dataset.evPlaceNew) { const k = input.dataset.evPlaceNew, v = input.value.replace(/[<>\n:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); if (!v) return;
+        await changeState(s => { s.places = [...new Set([...(s.places ?? []), v])].slice(0, 12); const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), where: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }
     if (input.dataset.evField) { const [k, f] = input.dataset.evField.split(':'), v = input.value;
         await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), [f]: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }
     if (input.dataset.crimeAccNew) { const k = input.dataset.crimeAccNew, nm = input.value.replace(/[<>\n]/g, '').trim().slice(0, 40); if (!nm) return;
@@ -832,6 +834,9 @@ export async function onPanelClick(e) {
     if (button.dataset.action === 'ev-add') { ui.evDraft = true; render(); ui.panel.querySelector('[data-ev-line="new"]')?.focus(); return; }
     if (button.dataset.evDel) { const k = button.dataset.evDel, line = button.dataset.evLineDel;
         await changeState(s => { if (line !== '') { const list = cleanEvidence(s.evidence); list.splice(Number(line), 1); s.evidence = list; } else s.evidenceSet = cleanEvidenceSet({ ...(s.evidenceSet ?? {}), [k]: { ...(s.evidenceSet?.[k] ?? {}), gone: true } }); }); return; }
+    if (button.dataset.condClear) { const id = button.dataset.condClear, at = Math.max(0, (ctx().chat?.length ?? 1) - 1); await changeState(s => { s.condCleared = { ...(s.condCleared ?? {}), [id]: at }; }); return; }
+    if (button.dataset.evWhere) { const k = button.dataset.evWhere, v = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.evValue;
+        await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), where: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }
     if (button.dataset.evState || button.dataset.evHide || button.dataset.evKnows || button.dataset.evTrophy) {
         const k = button.dataset.evState || button.dataset.evHide || button.dataset.evKnows || button.dataset.evTrophy, v = button.dataset.evValue, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1);
         await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet), x = { ...(set[k] ?? {}) };

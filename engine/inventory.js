@@ -47,6 +47,16 @@ export function atHand(item, scene) {
     if (where === 'spot') return placeHere(item.place, scene);
     return HERE[where].test(scene);
 }
+// 3.13.9 (her ask): Things and Evidence share one list of places: on them, the car, home and the person's own places
+// (Things \u203a Places). Evidence keeps the words it is sent with; spotHere reads either kind against the scene.
+export const SHARED_SPOTS = [['carried', 'On them'], ['in the car', 'Car'], ['at home', 'Home']];
+export function spotHere(where, scene) {
+    const w = String(where ?? '').toLowerCase(), t = String(scene ?? '');
+    if (!w || !t || w === 'carried') return false;
+    if (/\b(?:car|truck|van)\b/.test(w) && HERE.car.test(t)) return true;
+    if (/\b(?:home|house|apartment)\b/.test(w) && HERE.home.test(t)) return true;
+    return placeHere(where, t);
+}
 // The scene is somewhere the thing could be reached: in or by the car, or at home.
 const HERE = {
     car: /\b(truck|car|cab|pickup|van|jeep|glove ?box|trunk|passenger seat|back seat|driv(e|es|ing|en)|drove|parked|parking lot|engine|steering wheel|windshield|dashboard|road|highway|motorcycle|bike)\b/i,

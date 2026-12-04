@@ -117,7 +117,7 @@ function readLine(body) {
         // 1.79: stress this reply, "+10" or "-5" (engine/stress.js).
         stress: (() => { const m = String(f.stress ?? '').replace(/[\u2212\u2013]/g, '-').match(/([+-]?)\s*(\d{1,2})/); return m ? Math.max(-20, Math.min(20, Number((m[1] || '+') + m[2]))) : 0; })(),
         // 2.0.3: "coped" (they used their own way of coping) and "chose" (restraint they chose for a reason).
-        coped: String(f.stress ?? '').match(/\bcoped\b\s*([a-z ]{0,30})/i)?.[0] ?? '', chose: /\bchose\b/i.test(String(f.stress ?? '')),
+        coped: String(f.stress ?? '').match(/\bcoped\b\s*([a-z ]{0,30})/i)?.[0] ?? '', chose: /\bchose\b/i.test(String(f.stress ?? '')), cleared: [...String(f.stress ?? '').matchAll(/\bcleared\s+(afraid|angry|guilty|hopeless|insecure)\b/gi)].map(m => m[1].toLowerCase()),
         // 2.0.65: "harmful" (the way was turned on someone) and "further" (it went further or somewhere new).
         harm: /\bcoped\b[^|]*\b(?:harmful|harmfully|badly)\b/i.test(String(f.stress ?? '')), further: /\bcoped\b[^|]*\b(?:further|new)\b/i.test(String(f.stress ?? '')),
         // 1.79: secrets that moved this reply ("affair suspected, debts known"), engine/secrets.js.
@@ -169,7 +169,7 @@ export function parseWeave(mes) {
         out.secrets = [...(out.secrets ?? []), ...(x.secrets ?? [])].slice(0, 6);
         out.crimes = [...(out.crimes ?? []), ...(x.crimes ?? [])].slice(0, 4);
         for (const k of ['sides', 'strings', 'clock', 'planted', 'paid', 'web']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 6);
-        out.stress = Math.max(-20, Math.min(20, (out.stress ?? 0) + (x.stress ?? 0))); out.coped = out.coped || x.coped || ''; out.chose = Boolean(out.chose || x.chose); out.harm = Boolean(out.harm || x.harm); out.further = Boolean(out.further || x.further);
+        out.stress = Math.max(-20, Math.min(20, (out.stress ?? 0) + (x.stress ?? 0))); out.coped = out.coped || x.coped || ''; out.chose = Boolean(out.chose || x.chose); out.cleared = [...new Set([...(out.cleared ?? []), ...(x.cleared ?? [])])]; out.harm = Boolean(out.harm || x.harm); out.further = Boolean(out.further || x.further);
         out.cast = [...(out.cast ?? []), ...(x.cast ?? [])].slice(0, 8);
         if (x.you) out.you = x.you;
         if (x.seems) out.seems = x.seems;
@@ -234,7 +234,7 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
             ...(secrets ? [`secrets: one that moved, as suspected, known, out or used. ${secrets}`] : []),
             ...(crimes ? [`crimes: only for a crime ${n} commits this reply, as kind and what / who would come looking for the victim (nobody, someone or many, by who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped.${crimes === true ? '' : ' Or a listed one with suspected, known or caught, once the story plainly shows it.'} Two go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
             ...(crimes ? [`evidence: only when this reply leaves, moves or gets rid of evidence of a crime (photos, a weapon, a keepsake, remains, papers, tools, traces), or ${u} finds or takes some, as left, found, taken, moved, destroyed or police and what it is / where; add "${n} knows" when ${n} realises ${u} found it; visited when ${n} goes back to a keepsake.`] : []),
-            ...(stress ? [`stress: +5 to +20 for strain or for acting against what ${n} believes, wants or feels about someone (the dynamic included); a minus for release or comfort. Add chose for restraint ${n} chose for a reason ${n} believes in; coped and the way when ${n} leans on one of ${n}'s own ways through strain, not everyday habit${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; harmful when it was turned on someone without their say, to control them or in anger' : ''}${stress.escalate ? '; further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` No strain for ${n}: ${stress.easy.join('; ')}.` : ''}`] : []),
+            ...(stress ? [`stress: +2 to +4 for everyday friction, +5 to +20 for real strain or for acting against what ${n} believes, wants or feels about someone (the dynamic included); a minus for release or comfort.${stress.conds?.length ? ` Add cleared and the condition (${stress.conds.join(', ')}) when ${n} does what clears it.` : ''} Add chose for restraint ${n} chose for a reason ${n} believes in; coped and the way when ${n} leans on one of ${n}'s own ways through strain, not everyday habit${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; harmful when it was turned on someone without their say, to control them or in anger' : ''}${stress.escalate ? '; further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` No strain for ${n}: ${stress.easy.join('; ')}.` : ''}`] : []),
             bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; desire, attachment, regard, trust and fear go in sides instead.`
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
         ...(bond ? [sidesAsk(n, u, size, sides),

@@ -32,6 +32,9 @@ import { MOOD_PACE, RESTRAINT_BREAK, SHORT_FUSE, SNAP_COOL, restraintLine, restr
 import { droppedIds } from '../engine/overlap.js';
 import { renderPreview, renderStatus } from '../panel/render.js';
 import { TIC_RES, craftHits, findContrasts, findPatterns } from '../engine/patterns.js';
+import { britishIn } from '../engine/locale.js';
+import { offstage, offstageLine } from '../engine/offstage.js';
+import { compulsionLine, outsideLine, outsidePressure } from '../engine/pressure.js';
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine/skills.js';
 import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks.js';
@@ -161,8 +164,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             // nearly every reply for a photographer, and the ask itself pulled old promises (the cake for Chloe) back in.
             shelf: seedNow % 3 === 0 || DANGER_SCENE.test(sceneNow),
             skills: true, arcOffer: seedNow % 3 === 0 };
+        const stressCur = stressNow(ch, history);
         const weave = bond.on ? weavePrompt({ now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
-            fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeListed.length ? `Listed: ${crimeListed.slice(-6).map(c => `${crimeName(c).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
+            fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { conds: (stressCur?.conditions ?? []).map(x => x.id), copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeListed.length ? `Listed: ${crimeListed.slice(-6).map(c => `${crimeName(c).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: state.moodAuto !== false ? lingering(ch, history, state) : null, split,
             web: settings().web !== false && getCast(ch).some(p => p.inScene), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
         if (!forGeneration) run.weaveAsk = { avatar: ch.avatar, lines: [...weave, ...(weave.live ?? [])], n, u, feelings: Object.entries(state.moods ?? {}).filter(([id, v]) => v >= 21 && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1]).slice(0, 14).map(([id, v]) => `${BY_ID[id].label.split('/')[0].trim().toLowerCase()} ${v}`) };
@@ -199,7 +203,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 3.7.0: the house style's guard: which Cleaner writing habits turned up in the last replies (quotes of the
         // player's own words don't count).
         const herWords = (history ?? []).filter(m => m?.is_user && !m.is_system).slice(-6).map(m => stripWeave(m.mes ?? '')).join('\n');
-        const craftNow = story?.enabled && settings().houseStyle !== false ? craftHits(scene.own, herWords) : new Map();
+        const craftNow = story?.enabled && settings().houseStyle !== false ? craftHits(scene.ownLong ?? scene.own, herWords) : new Map();
         // 3.7.0: what the guard and the pattern breaker caught, for the Story page's "Caught lately" card.
         if (!forGeneration) run.caught = { avatar: ch.avatar, at: history.length, rows: [...craftNow.entries()].map(([id, h]) => ({ id, ...h })), habits: patterns.map(p => ({ label: p.label, examples: p.examples ?? [] })) };
         // 3.7.0: the pattern breaker drops quotes that are really the player's own words, echoed back.
@@ -227,13 +231,17 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const snap = snapNow(ch, state, bd, bond.pace), snapAt = snap ? snapLine(snap, snapRoll((history.length * 7919 + (run.diceSalt ?? 0) + 4099) | 0), n) : '';
         // Restraint giving way (2.0.18): one roll while the Restraint meter is strong.
         const held = restraintNow(ch, state, bond, bondList0), heldAt = held ? restraintLine(held, snapRoll((history.length * 7919 + (run.diceSalt ?? 0) + 7121) | 0), n, u) : '';
-        const stressCur = stressNow(ch, history);
         const actNow = settings().actBreaks === false ? null : actBreak(state, stressCur, c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []);
+        // 3.13.10: off-stage, where their dark side lives, the act and the warm traits step back.
+        const offNow = settings().offstage === false ? { on: false } : offstage(state, { scene: sceneNew, crimes: (crimeNow?.crimes ?? []).filter(c => c.by !== 'you' || c.pos >= 0).length,
+            places: [...new Set([...(crimeNow?.evidence ?? []).map(e => e.where).filter(w => w && !['carried', 'in the car', 'at home'].includes(w)), ...(state.places ?? []).filter(p => (state.inventory ?? []).some(i => i.place === p && ['weapon', 'substance'].includes(i.kind)))])],
+            captor: ['captor'].includes(lastDynamic?.get?.(ch.avatar) ?? '') });
+        const actUse = offNow.on && actNow?.mode !== 'drop' ? { ...(actNow ?? { feel: '', stress: false }), mode: 'off' } : actNow;
         lastAct.set(ch?.avatar, actNow);
         const echoes = [snapAt, heldAt, ...(settings().aftermath !== false ? aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n) : []),
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
-            ...stressLines(stressCur, n), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, touchNow),
+            ...(offNow.on ? [offstageLine(offNow, n, (state?.mask?.ids ?? []).length > 0)] : []), ...stressLines(stressCur, n), ...(stressCur && !stressCur.breaking ? [compulsionLine(state, stressCur.level, n, u), outsideLine(outsidePressure(state, stressCur.quiet, seedNow), n)].filter(Boolean) : []), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, touchNow),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidNow, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : []),
             ...(crimeNow?.evidence?.length ? evidenceLines({ items: crimeNow.evidence, crimes: crimeNow.crimes, n, u, said: saidNow, scene: sceneNew, now: crimeNow.now, stressLevel: stressCur?.level ?? 0, keeper: keepsTrophies(state, state.trophyPick) }) : [])].filter(Boolean);
@@ -254,7 +262,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mine, markU) : mine;
         aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
-        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actNow, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
+        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
             between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
@@ -347,7 +355,7 @@ export const awayNames = (ch, said = '') => getCast(ch).filter(p => String(p.nam
 function whoLine(ch, n, u, said = '') {
     const cast = getCast(ch).filter(p => String(p.name ?? '').trim()), here = cast.filter(p => p.inScene).map(p => shortName(p.name)), out = cast.filter(p => !p.inScene), away = out.filter(p => nameIn(p.name, said)).map(p => shortName(p.name)).slice(0, 5);
     const list = a => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
-    return `${u} is the player's character, and ${u}'s thoughts, feelings, words and choices are the player's to write; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}${out.length > away.length ? ` Everyone else is out of this scene, and the reply stays with the people in it.` : ''}`;
+    return `${u} is the player's character, and ${u}'s thoughts, feelings, words and choices are the player's to write; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}${out.length > away.length ? ` Everyone else is out of this scene, and the reply stays with the people in it.` : ''}${here.length || away.length ? ` What these notes say about ${n}'s feelings toward someone, the bond, the dynamic, desire, turn-ons and pet names is about ${u} alone: ${list([...here, ...away])} ${here.length + away.length > 1 ? 'each stand' : 'stands'} with ${n} as ${here.length + away.length > 1 ? 'their own people' : 'their own person'}, and none of what ${n} has with ${u} carries over to them.` : ''}`;
 }
 // "Doctor Easterman is he/him; Lamb is she/her." Only the ones that are known.
 function pronounLine(ch, bond, n, u) {

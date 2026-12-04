@@ -66,3 +66,31 @@ function respell(text) {
 }
 // Text the player typed inside \u201cquotes\u201d is left exactly as written.
 export const toAmerican = text => String(text).split(/(\u201c[^\u201d]*\u201d)/).map((part, i) => i % 2 ? part : respell(part)).join('');
+
+// 3.13.8 (her 2010s America chat): British words that turned up in the character's own replies under an American
+// setting, each with the American word, so the end check can swap them. Only words already used are named, so the
+// list never plants new ones. Ambiguous words (flat, lift, boot, holiday, chips) are left out.
+const BRIT_WORDS = {
+    bloody: 'damn', bloke: 'guy', blokes: 'guys', mate: 'man', mates: 'friends', knackered: 'beat', gutted: 'crushed', chuffed: 'thrilled',
+    reckon: 'figure', reckons: 'figures', rubbish: 'garbage', cheeky: 'sassy', dodgy: 'sketchy', skint: 'broke',
+    arse: 'ass', arsehole: 'asshole', bollocks: 'bullshit', wanker: 'jerk', bugger: 'jerk', git: 'jerk', snog: 'make out',
+    shag: 'screw', shagging: 'screwing', kip: 'nap', cuppa: 'cup of coffee', loo: 'bathroom', telly: 'TV', mum: 'mom', mummy: 'mommy',
+    lorry: 'truck', petrol: 'gas', pavement: 'sidewalk', fortnight: 'two weeks', trainers: 'sneakers', jumper: 'sweater',
+    crisps: 'chips', biscuit: 'cookie', biscuits: 'cookies', nappy: 'diaper', pram: 'stroller', torch: 'flashlight', 
+    whilst: 'while', amongst: 'among', learnt: 'learned', spelt: 'spelled', maths: 'math', aeroplane: 'airplane', faff: 'fuss',
+    naff: 'tacky', innit: 'right', lads: 'guys', lad: 'kid', motorway: 'highway', 'car park': 'parking lot', 'in hospital': 'in the hospital',
+    'at university': 'in college', 'dressing gown': 'robe', 'fancy a': 'want a', 'proper good': 'real good', colour: 'color', favourite: 'favorite',
+    realise: 'realize', realised: 'realized', grey: 'gray', neighbour: 'neighbor', honour: 'honor', flavour: 'flavor', behaviour: 'behavior',
+    'ring you': 'call you', 'rang me': 'called me',
+};
+const BRIT_RE = new RegExp(`\\b(${Object.keys(BRIT_WORDS).sort((a, b) => b.length - a.length).map(w => w.replace(/ /g, '\\s+')).join('|')})\\b`, 'gi');
+// texts: the character's replies. Returns [[british, american]], most recent first, at most `max`.
+export function britishIn(texts = [], max = 4) {
+    const got = new Map();
+    for (const t of [...texts].reverse()) for (const m of String(t ?? '').matchAll(BRIT_RE)) {
+        const w = m[1].toLowerCase().replace(/\s+/g, ' ');
+        if (!got.has(w)) got.set(w, BRIT_WORDS[w]);
+        if (got.size >= max) return [...got];
+    }
+    return [...got];
+}

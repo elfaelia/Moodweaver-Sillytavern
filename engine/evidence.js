@@ -6,6 +6,7 @@
 import { pt } from './util.js';
 import { secretKey } from './secrets.js';
 import { crimeName } from './crimes.js';
+import { spotHere } from './inventory.js';
 
 // [id, label, how much finding it tells: 'suspects' or 'knows', words that name it]
 export const EVIDENCE_TYPES = [
@@ -133,7 +134,7 @@ const KEEPERS = ['obsessive', 'obsessive_personality', 'fixated', 'collector', '
 export const keepsTrophies = (st, pick = 'auto') => pick === 'yes' ? true : pick === 'no' ? false : KEEPERS.some(id => (st?.moods?.[id] ?? 0) >= 41);
 
 const nearText = (words, text) => { const t = ` ${String(text ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `; return words.length && words.filter(w => t.includes(` ${w}`)).length >= Math.min(2, words.length); };
-export const evidenceNear = (e, text) => nearText(e.words, text) || nearText(evWords(e.where), text);
+export const evidenceNear = (e, text) => nearText(e.words, text) || nearText(evWords(e.where), text) || spotHere(e.where, text);
 const RECENT = 4;
 // The lines Claude reads, at most three. Nothing unless the player's words or the newest replies touch an item, it
 // just moved, or (rarely) a keeper's keepsakes call under strain. said: the player's newest message.

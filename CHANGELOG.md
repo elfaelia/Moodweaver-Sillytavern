@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.13.12
+- The who line keeps others apart: with anyone else in the scene or named, the note says the feelings, bond, dynamic, desire, turn-ons and pet names are about the player's character alone and carry over to nobody else (Mark was treating Chloe like Ellie).
+
+## 3.13.11
+- Pet names from the profile belong to the player's character alone; anyone else (a captive, a side character) gets their name or what he'd really call them. Mark was using Ellie's pet names on Chloe.
+
+## 3.13.10
+- Dark side off-stage (her ask: Mark in the Dark Room still fatherly and nice). When someone with a dark side (crimes on file, or dark traits like psychopathic, sadistic, manipulator, mask of sanity) is somewhere that side lives, the face they show people steps back and the real traits and Mind lead; charm there is a tool used on purpose. It knows the place from where their evidence is kept, places holding their weapons or substances, lair words (dark room, basement, bunker, cellar, someone tied up) or a captor dynamic. The act's own lines and the act-driven example lines pause there. Settings › Feelings and people › Dark side off-stage.
+
+## 3.13.9
+- Stress reworked from tabletop and story games, after she found it stuck at zero:
+  - How stress lets go (Blades in the Dark): Settings › Feelings and people › How stress lets go: By itself (as before), Slowly (default: warm moments help a little, time not at all) or Only when they cope.
+  - Lingering stressors (The Sims moodlets): what got to them stays on their mind for a few replies and stacks; easing can't take stress under it. Shown on the Stress card with replies left.
+  - Fears (The Sims 2): their traits decide what in your words gets to them: another man for the jealous, a no for the controlling, you pulling away for the anxious, "I love you" for the avoidant, being seen for the repressed or closeted, being laughed at for the proud, crowds for the socially anxious.
+  - Touchstone (Vampire: the Masquerade): seeing you hurt, scared or crying weighs on them, more if protective, not at all if they'd enjoy it.
+  - Conditions (Masks): a hard hit leaves Afraid, Angry, Guilty, Hopeless or Insecure, held until the story shows the thing that clears it (hidden line "cleared angry", or a matching way of coping) or you tap it off. Each held keeps some stress; all five is a breaking point.
+  - Compulsions (Vampire): badly strained, their strongest matching trait drives them until satisfied.
+  - The quiet-stretch move (Apocalypse World GM moves): after a long calm, now and then something from their own life presses in.
+  - Exhaustion (D&D): low energy or hunger makes it land harder.
+  - Hidden line: +2 to +4 for everyday friction. Odds no longer affect stress.
+- Things and Evidence share one list of places: an evidence item's Where is the same pills (On them, Car, Home, their places), and a new place typed there joins Things too. A scene at a place now brings up evidence kept there.
+- tests/stress.mjs.
+
+## 3.13.8
+- Caught habits now come back as plain edits in a last step, right before the hidden line: for each habit caught in the last fifteen replies, Claude is told exactly what to do to the sentence (delete the denial and keep the second half, keep the truer of two paired words, put the plain ache in place of a body with opinions), with the slip quoted. Before, a habit was only warned about while it sat in the last three replies.
+- Under an American setting, British words the character has already used (mate, reckon, knackered and about seventy more) are named in that last step with the American word to use. Only words he already used are named, so none are planted.
+- Wider catching: a body part with opinions in speech too ("will have an opinion", "gonna have something to say"), stock pairs like warm and cozy or slow and deep caught once anywhere, and the not-this-but-that shape with I'm/he's, split speech ("I don't do sweet," he says. "I do honest.") and a dropped subject ("Just pours another").
+- tests/breaker.mjs.
+
+## 3.13.7
+- The everyday guide and Dialogue like people no longer say every line is aimed at what the speaker wants from the listener. That made each line pointed and composed. Now people talk the way they really would: loosely, sometimes about nothing much, saying the ordinary thing, with what they want underneath and what they keep back left out.
+- Moodweaver preset 1.0 (same name) has the same fix in its core prompt.
+
 ## 3.13.6
 - Low strengths stay low (her ask: faint jealousy came up three times in one reply). Clear shows once in a reply; Mild surfaces quietly at most once; Subtle is one small tell at most, only with a reason; Faint is mostly unseen. This is the one scale for feelings, traits, ties and the story, so all low settings calm down.
 - A feeling under Clear never gets its how-it-shows words, even when it leads, and when every feeling is light the note says they tint the reply now and then rather than drive it.

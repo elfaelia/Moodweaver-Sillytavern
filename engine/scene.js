@@ -7,8 +7,9 @@ const keyOf = (history, who) => `${history.length}|${who}|${String(history.at(-1
 export function readScene(history = [], writes = () => false, who = '') {
     const key = keyOf(history, who);
     if (seen.has(key)) return seen.get(key);
-    const own = history.filter(m => writes(m) && !m.is_system).slice(-5).map(m => m.mes);
-    const value = { own, lastTwo: history.slice(-2).map(m => m?.mes ?? '').join(' '), length: history.length };
+    const mine = history.filter(m => writes(m) && !m.is_system), own = mine.slice(-5).map(m => m.mes);
+    // 3.13.8: the last fifteen too, so a habit caught once stays on the check list for a while.
+    const value = { own, ownLong: mine.slice(-15).map(m => m.mes), lastTwo: history.slice(-2).map(m => m?.mes ?? '').join(' '), length: history.length };
     seen.set(key, value); if (seen.size > 6) seen.delete(seen.keys().next().value);
     return value;
 }

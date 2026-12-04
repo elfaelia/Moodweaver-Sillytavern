@@ -7,6 +7,7 @@ import { ctx, ui } from '../app/state.js';
 import { effectiveChat } from '../engine/ledger.js';
 import { COVERS, CRIME_KINDS, CRIME_STATES, ENDS, HER, LOOKS, LOYALTY, VIEWS, crimeLabel, crimeName, crimeView, isPast, suggestCrimes } from '../engine/crimes.js';
 import { EVIDENCE_TYPES, EV_STATES, FADE_AFTER, HIDES, evidenceLabel, keepsTrophies } from '../engine/evidence.js';
+import { SHARED_SPOTS } from '../engine/inventory.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 
 // 3.13.0 (her ask: too much, massive buttons): the page reads like a case file. Each crime is a folded sheet whose
@@ -83,6 +84,11 @@ export function crimePage(state, ch) {
 function evidenceBlock(state, cr, them, you) {
     if (settings().evidence === false) return '';
     const crimeOpts = sel => `<option value="">No crime picked</option>${cr.crimes.map(c => `<option value="${c.key}"${sel === c.key ? ' selected' : ''}>${esc(`${crimeName(c, ' \u2192 ')}: ${c.what}`.slice(0, 60))}</option>`).join('')}`;
+    // 3.13.9: the same places as Things (on them, car, home, their own places); a new one typed here joins both lists.
+    const spots = [...SHARED_SPOTS, ...(state.places ?? []).map(p => [p, p])];
+    const whereRow = e => { const list = e.where && !spots.some(([k]) => k.toLowerCase() === e.where.toLowerCase()) ? [...spots, [e.where, e.where]] : spots;
+        return `<div class="mw-doc-row"><span class="mw-doc-k">Where</span><div class="mw-doc-v" role="group">${list.map(([k, l]) => `<button type="button" class="mw-doc-opt" data-ev-where="${e.key}" data-ev-value="${esc(k)}" aria-pressed="${(e.where ?? '').toLowerCase() === k.toLowerCase()}">${esc(l)}</button>`).join('')}
+            <input type="text" class="mw-doc-input mw-ev-place" data-ev-place-new="${e.key}" maxlength="40" enterkeyhint="done" placeholder="\uff0b new place" aria-label="Add a place"></div></div>`; };
     const card = e => {
         const typed = e.by === 'you', fade = e.type === 'traces' && e.state === 'hidden' && e.pos >= 0 && !e.faded ? Math.max(1, Math.ceil((FADE_AFTER - (cr.now - e.pos)) / 2)) : 0;
         const meta = [e.where, e.faded ? 'faded' : word(EV_STATES, e.state).toLowerCase(), e.trophy ? 'keepsake' : ''].filter(Boolean).join(' \u00b7 ');
@@ -95,7 +101,7 @@ function evidenceBlock(state, cr, them, you) {
             ${docField('Looks like', `<textarea class="mw-doc-input" data-ev-field="${e.key}:note" rows="2" maxlength="300" placeholder="exactly what it is, sent with it">${esc(e.note ?? '')}</textarea>`)}
             ${docField('Kind', `<select data-ev-field="${e.key}:type">${EVIDENCE_TYPES.map(t => `<option value="${t[0]}"${t[0] === e.type ? ' selected' : ''}>${esc(t[1])}</option>`).join('')}</select>`)}
             ${docField('From', `<select data-ev-field="${e.key}:crime">${crimeOpts(e.crime)}</select>`)}
-            ${docField('Where', `<input type="text" class="mw-doc-input" data-ev-field="${e.key}:where" maxlength="60" enterkeyhint="done" placeholder="the Dark Room, a locked cabinet" value="${esc(e.where)}">`)}
+            ${whereRow(e)}
             ${opts('Hidden', HIDES.map(x => [x[0], x[1]]), k => e.hide === k, k => `data-ev-hide="${e.key}" data-ev-value="${k}"`)}
             ${opts('Stands', EV_STATES, k => e.state === k, k => `data-ev-state="${e.key}" data-ev-value="${k}"`)}
             ${['found', 'taken'].includes(e.state) ? opts(`${esc(them)} knows`, [['no', 'No'], ['yes', 'Yes']], k => (k === 'yes') === Boolean(e.heKnows), k => `data-ev-knows="${e.key}" data-ev-value="${k}"`) : ''}

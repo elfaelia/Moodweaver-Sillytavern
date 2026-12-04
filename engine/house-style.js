@@ -25,7 +25,7 @@ export const CRAFT_SHORT = {
     prose_no_fragments: 'full paragraphs of three or more sentences',
     prose_no_beat_lines: 'sentence length that follows what\u2019s happening',
     prose_no_therapy_speak: 'feelings in each person\u2019s own words, era and class',
-    prose_real_dialogue: 'speech aimed at what the speaker wants from the listener, in loose everyday grammar with the small words left in',
+    prose_real_dialogue: 'talk the way people really talk, in loose everyday grammar with the small words left in',
     prose_no_rerun: 'every reply moving on to what comes after',
     prose_no_reflection_breaks: 'events that keep moving',
     prose_feeling_in_action: 'emotion carried by ordinary actions',
@@ -82,7 +82,8 @@ export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = 
     // Rows with no short form (none today) go in full, as before.
     const full = rules.filter(m => !CRAFT_SHORT[m.id]).map(cueOf);
     // At most six caught rows a reply, the most persistent first, so a messy stretch doesn't flood the note.
-    const said = (m, h) => `${cueOf(m)}${h.quotes.length ? ` Seen here: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')}.` : ''}`;
+    // 3.13.8: rows with an edit in the last step quote their slips there instead, so they aren't quoted twice.
+    const said = (m, h) => `${cueOf(m)}${h.quotes.length && !FIX[m.id] ? ` Seen here: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')}.` : ''}`;
     const hit = rules.map(m => [m, hits.get(m.id)]).filter(([, h]) => h?.recent).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
     const again = hit.filter(([, h]) => h.n >= 3).map(([m, h]) => said(m, h)), caught = hit.filter(([, h]) => h.n < 3).map(([m, h]) => said(m, h));
     // Rows that can't be read from the text come up in full about one reply in four each, on their own beat.
@@ -97,4 +98,42 @@ export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = 
     if (maxed.length) out.push(`At full strength, so these apply in full every reply: ${maxed.join(' ')}`);
     if (full.length || due.length) out.push(`Also this reply: ${[...full, ...due].join(' ')}`);
     return out;
+}
+
+// 3.13.8 (her "it shows it's reading them, it just isn't stopping them"): the habits caught anywhere in the last
+// fifteen replies, each with the plain edit that removes it, as the very last writing step. Opus 5.5 carries out a
+// concrete edit on its draft far more reliably than it avoids a shape it has been warned about, so each one says
+// what to do to the sentence, not what to avoid. At most five, most persistent first.
+const FIX = {
+    prose_no_not_but: 'where a sentence or line says what someone doesn\u2019t do or what something isn\u2019t, and the next says what they do or what it is, delete the first and keep the second',
+    prose_no_signposts: 'where a line announces what it\u2019s about to say, delete the announcement and start on the thing itself',
+    prose_no_similes: 'where like, as if or as though brings in a comparison, end the sentence on the plain fact before it',
+    prose_unmannered: 'where like, as if or as though brings in a comparison, end the sentence on the plain fact before it',
+    prose_no_em_dashes: 'turn each dash into a comma, a full stop or and',
+    prose_no_talking_body: 'where a body part is given opinions, a vote, a say or complaints, put the plain ache and what the person does about it in its place, or cut it',
+    prose_no_fragments: 'join any paragraph of one or two short sentences to the paragraph beside it',
+    prose_speech_in_paragraphs: 'move any line of speech standing on its own into the paragraph with what the speaker does',
+    prose_no_beat_lines: 'join any sentence of a few words to the sentence after it',
+    prose_no_assistant_voice: 'cut any spoken phrase that explains, checks they understood or announces honesty, and keep what the person actually means',
+    prose_no_pointing_out: 'where someone tells the other what their own body is doing, put what the speaker does about it in its place',
+    prose_no_therapy_speak: 'put any counselling words in speech into this person\u2019s own everyday words',
+    prose_no_applause: 'cut any sentence about words hanging, landing or settling and go straight to what happens next',
+    prose_no_stock_gestures: 'put something only this person would do here in place of each stock face or breath move, or cut it',
+    prose_no_stock_senses: 'put what this exact place smells of in place of a stock scent, or cut it',
+    prose_no_ai_tells: 'put the plain, specific thing in place of each stock phrase',
+    prose_no_flourish_words: 'delete the intensifying adverbs',
+    prose_no_waiting_end: 'end on the last thing that happens or is said',
+    prose_no_kickers: 'end on the last full sentence of action or speech, cutting any short closing line after it',
+    prose_no_tacked_pairs: 'where two describing words are joined by and, keep the truer one',
+    prose_one_detail: 'where three describing items are listed, keep the most exact one',
+    prose_no_reflection_breaks: 'cut asides about the narrator thinking or wondering and keep what they do',
+};
+// rules: the Cleaner writing rows on. hits: craftHits(). british: [[word, american]] under an American setting.
+export function draftCheck(rules = [], hits = new Map(), british = []) {
+    const rows = rules.map(m => [m, hits.get(m.id)]).filter(([m, h]) => h?.lingering && FIX[m.id])
+        .sort((a, b) => b[1].n - a[1].n || b[1].recent - a[1].recent).slice(0, 5);
+    const steps = rows.map(([m, h]) => `${FIX[m.id]}${h.quotes.length ? ` (already in this chat: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')})` : ''}`);
+    if (british.length) steps.push(`the story is in American English, so use ${british.map(([b, a]) => `${a} for \u201c${b}\u201d`).join(', ')}, and American words throughout`);
+    if (!steps.length) return '';
+    return `Last step before the reply goes out: read the draft through once more and make these edits wherever they apply, keeping everything else as it is. ${steps.map((x, i) => `${i + 1}. ${x[0].toUpperCase()}${x.slice(1)}.`).join(' ')}`;
 }

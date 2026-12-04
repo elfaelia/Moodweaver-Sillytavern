@@ -130,5 +130,7 @@ export function dialEffects(story) {
         heal: at([1.3, 1, 0.8, 0.65, 0.5], danger),
         stressBuild: at([0.8, 1, 1.1, 1.2, 1.3], danger), stressRest: at([1.3, 1, 0.75, 0.6, 0.5], heart),
         heat: at([1.3, 1, 0.75, 0.5], odds) * at([0.7, 1, 1.25, 1.5], notice),
+        // 3.13.9: stress reads heat without the odds, so tilting the odds never calms them down.
+        heatStress: at([0.7, 1, 1.25, 1.5], notice),
     };
 }

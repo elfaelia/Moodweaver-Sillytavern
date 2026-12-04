@@ -1,6 +1,6 @@
 // The hidden note sent to the model with each reply: every active setting in words, at its strength.
 import { cleanVoice, pickVoice, voiceText } from './voice.js';
-import { houseStyleLines } from './house-style.js';
+import { houseStyleLines, draftCheck } from './house-style.js';
 import { BY_ID, CATEGORIES, MERGED_PROMPT_CUES, ON_PAGE, PROMPT_NAME, SCALED_MOOD_CUES, STYLE_CATEGORIES, analysed, isAuthor, lowerLabel, sectionOf } from '../data/catalogue.js';
 import { activeMoods, cleanTargets, knowledgeEntry } from './state.js';
 import { TIERS, tierOf } from './strength.js';
@@ -212,7 +212,7 @@ const q = list => list.map(x => `"${pt(x)}"`).join(', ');
 function voiceLines(st, who, other, player = false) {
     const pets = petNames(st), says = sayings(st), out = [];
     if (pets.length) out.push(player ? `Pet names ${who} uses for ${other}: ${q(pets)}`
-        : `${who}'s only endearments for ${other}, picked to suit the moment: ${q(pets)}.`);
+        : `${who}'s only endearments for ${other}, picked to suit the moment: ${q(pets)}. They belong to ${other} alone: anyone else ${who} speaks to or about gets their name, or whatever ${who} would really call that person, and none of these.`);
     if (says.length) out.push(player ? `${who}'s own phrases, which ${other} knows: ${q(says)}`
         : `Things ${who} really says (at most one a reply, and not every reply): ${q(says)}`);
     return out;
@@ -228,6 +228,8 @@ function maskLines(st, who, observer = '') {
     const act = st === ACT_OF ? ACT : { mode: '' }, shows = ids.map(m => lowerLabel(m.label).replace(/ \(.*\)$/, ''));
     const fl = act.feel ? lowerLabel(BY_ID[act.feel]?.label ?? '') : '', angry = BY_ID[act.feel]?.category === 'angry';
     const cause = act.feel ? `${fl} has got too strong to hide` : 'the stress has got too much';
+    // 3.13.10: off-stage, the off-stage line in the note says it; the act's own lines stay out.
+    if (act.mode === 'off') return [];
     // 3.10.0: past her lines the act breaks. Dropped: the real person and the feeling run the moment.
     if (act.mode === 'drop') return [`The act ${who} usually keeps up (${shows.join(', ')}) is gone right now: ${cause}, and ${who} can't hold the surface. The real traits underneath, the hardest sides included, run this moment, and the feeling comes out in full in what ${who} says and does${angry ? `: anger like this comes out as an outburst, sudden and out of proportion, shouting, breaking something or lashing out, the way ${who} would` : act.feel ? `: it breaks through openly, in ${who}'s voice, face and choices` : `: ${who} snaps, in ${who}'s own way`}. It comes back later, over a reply or two, and what got out stays said and seen. ${observer ? `${observer} sees it.` : 'Anyone there sees it.'}`];
     // Balanced (her ask): the act is the surface others see; the real traits stay fully alive in thoughts, narration
@@ -271,12 +273,12 @@ function blendLines(st, n, list) {
     const [want, rule, press] = BLEND[mind.id] ?? [null, '', ''], fill = s => s.replaceAll('{n}', n);
     const traits = list.filter(m => isTrait(m) && m.kind !== 'story').sort((a, b) => val(b) - val(a)).slice(0, 4).map(m => pt(lowerLabel(m.label)));
     const and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
-    const broke = st === ACT_OF && ['crack', 'drop'].includes(ACT.mode);
+    const broke = st === ACT_OF && ['crack', 'drop', 'off'].includes(ACT.mode);
     const act = broke ? [] : (st.mask?.ids ?? []).map(id => BY_ID[id]).filter(Boolean).map(m => lowerLabel(m.label).replace(/ \(.*\)$/, ''));
     const share = BLEND_SHARE.find(([max]) => val(mind) < max)?.[1] ?? BLEND_SHARE.at(-1)[1];
     if (!traits.length && !act.length) return [];
     const t = traits.length ? and(traits) : `${n}'s other traits`;
-    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ACT.mode === 'drop') ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest colour it, so ${n} stays sharp rather than averaged.`];
+    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ['drop', 'off'].includes(ACT.mode)) ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest colour it, so ${n} stays sharp rather than averaged.`];
 }
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
     const text = profileText(st);
@@ -624,7 +626,7 @@ function composePrompt(state, name, extras = {}) {
     // feelings that point the same way share one moment.
     guide(`When several of someone\u2019s traits or feelings point the same way, they show together in one moment rather than one moment each, and a trait shows best once, in what they do or say, and then lets the reply move on.`);
     // Rows describe what to show, never lines to say, so no period or genre voice lands on the wrong character.
-    guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, era and place, and it all shows through what people do, say, notice and choose, never by naming it. Each person speaks and acts to get something from this moment, so what they say is aimed at what they want from the listener and leaves out what they're keeping back; that aim, more than any manner of talking, is what makes them sound like themselves.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
+    guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, era and place, and it all shows through what people do, say, notice and choose, never by naming it. People talk the way they really would: loosely, sometimes about nothing much, saying the ordinary thing rather than a composed or clever one, with what they want from the moment underneath and what they're keeping back left out.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
     if ([state, player?.state, ...cast.map(p => p.state)].some(hasType)) guide('',
         `Personality types show in what someone notices and chooses, never by name, and belong only to the person they're listed under.`);
     // Profile (age, height, interests) and up to three core traits lead the block; the core traits aren't listed twice.
@@ -859,7 +861,7 @@ function composePrompt(state, name, extras = {}) {
     // the length too (Opus 5.5 kept the vocabulary but wrote paragraph-long speeches), measured from all the lines.
     // 3.10.0: each line can belong to a mood, a mood group or any mood; up to two that fit how they feel now go out.
     // Under an act, feelings kept hidden don't pick lines, and the Hiding & showing feelings (the face put on) lead.
-    const masked = (state?.mask?.ids ?? []).length > 0 && !['crack', 'drop'].includes(ACT.mode), aim = AIMS.get(state) ?? {};
+    const masked = (state?.mask?.ids ?? []).length > 0 && !['crack', 'drop', 'off'].includes(ACT.mode), aim = AIMS.get(state) ?? {};
     const shownNow = Object.entries(state?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && analysed(BY_ID[id]) && BY_ID[id].kind === 'mood' && (aim[id] !== 'hidden' || !masked))
         .sort((a, b) => (masked ? (BY_ID[b[0]].category === 'masks') - (BY_ID[a[0]].category === 'masks') : 0) || b[1] - a[1]);
     const voicePick = pickVoice(voiceAll, shownNow, Number(extras.seed) || 0), sample = voicePick.picked.map(voiceText);
@@ -889,6 +891,9 @@ function composePrompt(state, name, extras = {}) {
     if (!house && (checked || breaker.length)) out.push('', `Check each sentence against ${checked ? (house ? 'the house style' : 'these rules') : ''}${checked && breaker.length ? ' and ' : ''}${breaker.length ? 'the habits below' : ''} and rewrite any that slips.`);
     // The pattern breaker goes last of the writing notes (1.97), next to the reply, like a ban in an author's note.
     if (breaker.length) out.push('', ...breaker);
+    // 3.13.8: the caught habits as concrete edits, last of all the writing notes.
+    const lastStep = house ? draftCheck(rules, extras.craftHits ?? new Map(), locales[0] === 'us' ? extras.british ?? [] : []) : '';
+    if (lastStep) out.push('', lastStep);
     // The hidden line goes last of all (1.96.2): the prose rules and the line about ending the story sit just above it,
     // and with the note split its full format is far up in the guide, so Opus 5.5 was ending on the story and leaving it out.
     const lineAt = out.length;

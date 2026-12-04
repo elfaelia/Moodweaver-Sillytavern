@@ -60,7 +60,7 @@ export const CRAFT_SHORT = {
 // rather than fifty separate rules (instruction-following drops as rule counts climb). Research 2026-12-04.
 const HOUSE_GROUPS = [
     ['Narration', ['prose_unmannered', 'prose_no_ai_tells', 'prose_no_not_but', 'prose_no_similes', 'prose_no_flourish_words', 'prose_one_detail', 'prose_no_tacked_pairs', 'prose_no_stock_senses', 'prose_no_em_dashes', 'prose_own_words', 'prose_dark_plain', 'prose_no_sass'], 'the people should carry the colour, not the prose'],
-    ['Speech', ['prose_real_dialogue', 'prose_no_assistant_voice', 'prose_say_less', 'prose_no_therapy_speak', 'prose_no_parroting', 'prose_no_signposts', 'prose_easy_flirt', 'prose_no_forced_jokes', 'prose_bed_talk'], null],
+    ['Speech', ['prose_real_dialogue', 'prose_no_assistant_voice', 'prose_say_less', 'prose_no_therapy_speak', 'prose_no_parroting', 'prose_no_signposts', 'prose_easy_flirt', 'prose_no_forced_jokes', 'prose_bed_talk'], 'talk should sound overheard rather than written: the ordinary thing a person would say, with most lines forgettable on their own'],
     ['Feeling', ['prose_feeling_in_action', 'prose_trust_reader', 'prose_no_pointing_out', 'prose_no_applause', 'prose_no_reflection_breaks'], 'the player reads it from what happens'],
     ['Bodies', ['prose_no_stock_gestures', 'prose_no_talking_body'], 'stock moves could belong to anyone'],
     ['Story', ['prose_no_echo', 'prose_lead_with_action', 'prose_follow_lead', 'prose_no_rerun', 'prose_use_whats_there', 'prose_unexpected', 'prose_no_empty_threats', 'prose_menace_no_speeches', 'prose_ordinary', 'prose_loose_ends', 'prose_plan_as_character'], 'the player already knows what they just wrote'],

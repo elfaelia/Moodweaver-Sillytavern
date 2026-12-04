@@ -145,7 +145,7 @@ const pa = v => pt(v).replace(/"/g, '\u201d');
 const tierWord = v => tierOf(v).name.toLowerCase();
 // The strength key in the note, shorter than the panel's wording but saying the same thing.
 const TIER_NOTE = { maximum: 'full force in nearly every line', overwhelming: 'dominates voice and action', intense: 'in most of what they say and do',
-    strong: 'once or twice, and decides a choice', clear: 'once, shaping one thing they say or do', mild: 'a light tint', subtle: 'one small tell', faint: 'a flicker' };
+    strong: 'once or twice, and decides a choice', clear: 'once in the reply, shaping one thing they say or do', mild: 'a quiet tint, at most once in a reply', subtle: 'one small tell at most, only with a reason', faint: 'mostly unseen' };
 // Strongest sections first, then strongest entries inside each; stable catalogue order breaks ties.
 // 2.0: one line per strength inside each group ("clear: caught out; possessive"), so the list reads as a blend, and
 // facts of every kind share one group. Only strong feelings, the top two and ones the player described carry their
@@ -166,7 +166,9 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
     const quiet = m => SCALED_MOOD_CUES[m.id]?.find(([min]) => val(m) >= min)?.[1] ?? MERGED_PROMPT_CUES[m.id] ?? nameOf(m);
     const feelings = list.filter(m => analysed(m) && m.kind === 'mood').sort((a, b) => val(b) - val(a) || ORDER[a.category] - ORDER[b.category]);
     // 3.4.0: only the top two feelings (and any with your own "how it shows") carry a bracket; the rest go by name and strength.
-    const told = new Set(feelings.filter((m, i) => SHOWS !== 'off' && (i < 2 || state.shows?.[m.id])));
+    // 3.13.6 (her ask): a feeling under Clear never gets the how-it-shows words, even when it leads, so a faint jealousy
+    // isn't written out three times in one reply.
+    const told = new Set(feelings.filter((m, i) => SHOWS !== 'off' && ((i < 2 && val(m) >= 41) || state.shows?.[m.id])));
     const item = m => joinNote(`${analysed(m) && m.kind === 'mood' && !told.has(m) ? quiet(m) : bracket(moodName(m, other, val(m), state, people))}`, `${causeOf(state, m.id, m, other)}${lit?.traits?.has(m.id) ? ' (lit last reply)' : ''}`);
     const byTier = rows => { const out = []; for (const m of rows) { const w = word(m), last = out[out.length - 1];
         if (last?.[0] === w) last[1].push(item(m)); else out.push([w, [item(m)]]); } return out; };
@@ -193,7 +195,7 @@ function wovenFeelings(feelings, fused, val, word, item) {
     const edge = rest.filter(m => val(m) >= 21), under = rest.filter(m => val(m) < 21);
     const say = m => `${word(m)} ${item(m)}`, and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
     const head = lead.length > 1 ? `${and(lead.map(say))}, fused as one state` : say(lead[0]);
-    return [`Feelings, woven into one: ${head}${edge.length ? `; edged with ${and(edge.map(say))}` : ''}${under.length ? `; and under it, ${and(under.map(say))}` : ''}.`];
+    return [`Feelings, woven into one: ${head}${edge.length ? `; edged with ${and(edge.map(say))}` : ''}${under.length ? `; and under it, ${and(under.map(say))}` : ''}.${val(lead[0]) < 41 ? ' All of it is light: it tints the reply now and then rather than driving it.' : ''}`];
 }
 // Core traits: up to three, picked on the Traits tab, always true whatever the mood.
 const coreOf = st => (st?.core ?? []).map(id => BY_ID[id]).filter(m => m && (st.moods?.[m.id] ?? 0) > 0);
@@ -864,7 +866,7 @@ function composePrompt(state, name, extras = {}) {
     const allText = voiceAll.map(voiceText).filter(Boolean);
     // 3.13.4: the middle length, so one long lecture among the samples doesn't make every line long.
     const lens = allText.map(l => l.split(/\s+/).length).sort((a, b) => a - b), words = lens.length ? lens[Math.floor(lens.length / 2)] : 0;
-    if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` These show how much ${n} usually says at once (about ${words} words); ${n} says that much in loose, everyday grammar with the small words people use when talking left in, the way the samples do, so a line is never squeezed down to fit, unless How much ${n} talks says otherwise, and it runs as long as it needs when ${n} is teaching, explaining, telling a story or making a speech.` : ''} Every line ${n} says is new wording in this voice.`);
+    if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` These show how much ${n} usually says at once (about ${words} words); ${n} says that much in loose, everyday grammar with the small words people use when talking left in, the way the samples do, so a line is never squeezed down to fit or polished into a quotable one, unless How much ${n} talks says otherwise, and it runs as long as it needs when ${n} is teaching, explaining, telling a story or making a speech.` : ''} Every line ${n} says is new wording in this voice.`);
     const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only

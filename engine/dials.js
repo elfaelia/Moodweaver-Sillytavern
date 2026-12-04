@@ -106,7 +106,7 @@ export function cleanDials(dials, moods) {
 export const cleanTurns = (dial, moods) => [0, 1, 2, 3, 4].includes(dial) ? dial : dialsFromMoods(moods).turns;
 // The note's paragraph: one sentence per dial that's off the middle, or ''.
 export const talkLine = (story, n) => { const s = DIALS.find(d => d.key === 'talk').steps[stepOf(story, 'talk')]?.[3]?.(n);
-    return s ? `How much ${n} talks, set by the player: ${s} This sets how much ${n} says in every scene and outranks any author's dialogue style, the length of ${n}'s sample lines and any earlier reply, and the words stay in loose, everyday grammar whatever the amount.` : ''; };
+    return s ? `How much ${n} talks, set by the player: ${s} This sets how much ${n} says in every scene and outranks any author's dialogue style, the length of ${n}'s sample lines and any earlier reply, and the words stay loose and everyday whatever the amount: the ordinary thing a person would say, not a composed or quotable line.` : ''; };
 export function dialParagraph(story, n, u) {
     const led = stepOf(story, 'drive') >= 2, lines = DIALS.filter(d => d.key !== 'talk').map(d => d.steps[stepOf(story, d.key)]?.[3]?.(n, u, led)).filter(Boolean);
     // 2.0.10: the dials set the weather, and each person meets it as who they are (her protective Kenny had turned

@@ -10,9 +10,9 @@ export const TIERS = [
     { min: 91, name: 'Overwhelming', text: 'dominates their voice and the main action; they can barely act against it, and the scene is changed by it' },
     { min: 81, name: 'Intense', text: 'shows in most of what they say, do and think, and decides where the scene goes' },
     { min: 61, name: 'Strong', text: 'shows clearly once or twice and decides one real choice' },
-    { min: 41, name: 'Clear', text: 'shows plainly once and shapes one thing they say or do' },
-    { min: 21, name: 'Mild', text: 'a light, steady tint: it changes how things are said and noticed more than what happens' },
-    { min: 11, name: 'Subtle', text: 'one small tell or passing thought' },
-    { min: 1, name: 'Faint', text: 'a flicker at most; it can stay unseen' },
+    { min: 41, name: 'Clear', text: 'shows plainly once in the reply and shapes one thing they say or do' },
+    { min: 21, name: 'Mild', text: 'a light tint on how things are said and noticed; it surfaces quietly, at most once in a reply' },
+    { min: 11, name: 'Subtle', text: 'at most one small tell or passing thought in a reply, and only when the scene gives it a reason' },
+    { min: 1, name: 'Faint', text: 'mostly unseen: a flicker at most, and many replies show none' },
 ];
 export const tierOf = (v, tiers = TIERS) => tiers.find(t => v >= t.min) ?? null;

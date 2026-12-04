@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.13.6
+- Low strengths stay low (her ask: faint jealousy came up three times in one reply). Clear shows once in a reply; Mild surfaces quietly at most once; Subtle is one small tell at most, only with a reason; Faint is mostly unseen. This is the one scale for feelings, traits, ties and the story, so all low settings calm down.
+- A feeling under Clear never gets its how-it-shows words, even when it leads, and when every feeling is light the note says they tint the reply now and then rather than drive it.
+- Natural speech, from research: rules that ask for short or "memorable" lines make dialogue stiffer, and the fix is talk that sounds overheard rather than written. The Speech part of the house style, Dialogue like people, the speech box and How much they talk now ask for the ordinary thing a person would say, with most lines forgettable on their own, never a composed or quotable line.
+- Her preset (Moodweaver slim): the optional Prose Rules toggle no longer says to minimise character monologue, and the main prompt stops where her character would act or speak next instead of "leave the player something to answer", which invited hook lines.
+
 ## 3.13.5
 - Example lines: under Specific moods there's a search box. Type part of a mood's name (or its group, like sad) and tap results to add several in a row; the results stay up while you pick, names first. Browsing by group is still there underneath.
 

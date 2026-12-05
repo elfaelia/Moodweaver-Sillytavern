@@ -4,9 +4,10 @@
 // naming the exact patterns to avoid works where a general "don't repeat yourself" just swaps one
 // default for another, so each finding is quoted back with real examples.
 
-// Plain prose from a stored reply: no board, weave line, HTML, reasoning or markdown emphasis.
+import { dropPieces } from './util.js';
+// Plain prose from a stored reply: no board, weave line, in-story HTML pieces, HTML, reasoning or markdown emphasis.
 function proseOf(mes) {
-    return String(mes ?? '')
+    return dropPieces(mes)
         .replace(/<!--[\s\S]*?-->/g, ' ')
         // 3.8.1: a group-chat or "add character names" tag ([Mark Jefferson]: or Mark Jefferson: at the start) isn't prose.
         .replace(/^\s*\[[^\]\n]{1,60}\]:?\s*/gm, '').replace(/^\s*[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,3}:(?=\s|$)\s*/, '')

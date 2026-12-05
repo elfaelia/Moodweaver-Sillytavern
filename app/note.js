@@ -14,7 +14,7 @@ import { crimeLines, crimeName, near as crimeNear } from '../engine/crimes.js';
 import { settings } from './settings.js';
 import { GUIDE_KEY, KEY, PROMPT_KEY, TAIL_KEY, clearNotes, ctx, run, tintLauncher } from './state.js';
 import { moodTone } from '../engine/tone.js';
-import { boardPromptLines, cleanBoardMeta, feelingId } from '../engine/board.js';
+import { boardPromptLines, cleanBoardMeta, feelingId, latestBoard } from '../engine/board.js';
 import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
 import { CYCLE_DEFAULT, ROTATE_KINDS, budgetPrompt, rotating } from '../engine/prompt.js';
@@ -34,6 +34,8 @@ import { renderPreview, renderStatus } from '../panel/render.js';
 import { TIC_RES, craftHits, findContrasts, findPatterns } from '../engine/patterns.js';
 import { britishIn } from '../engine/locale.js';
 import { offstage, offstageLine } from '../engine/offstage.js';
+import { setPlaceContext } from '../engine/inventory.js';
+import { lorePlaces } from './lore.js';
 import { compulsionLine, outsideLine, outsidePressure } from '../engine/pressure.js';
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine/skills.js';
@@ -134,6 +136,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const knows = knowledgeNow(ch, history), notice = Object.entries(mine?.enabled ? mine.prefs ?? {} : {}).some(([id, v]) => v && knowledgeEntry(knows[`turn:${id}`]).mode !== 'known');
         // Secrets (1.79): the hidden line names one only when it moves, so it's listed by short title.
         if (!forGeneration) { await breathe(); if (version !== run.promptVersion) return; }
+        // 3.13.13: lorebook places lend their keys and the Info board's Location counts, for things, evidence and off-stage.
+        setPlaceContext(lorePlaces(), latestBoard(history)?.board?.location ?? '');
         const crimeNow = crimesNow(ch, history);
         const sec = secretsNow(ch, history);
         // Arcs (engine/arcs.js): while one runs the hidden line says when a stage is reached; otherwise, unless turned

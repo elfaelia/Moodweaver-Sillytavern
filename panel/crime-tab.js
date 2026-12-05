@@ -8,6 +8,7 @@ import { effectiveChat } from '../engine/ledger.js';
 import { COVERS, CRIME_KINDS, CRIME_STATES, ENDS, HER, LOOKS, LOYALTY, VIEWS, crimeLabel, crimeName, crimeView, isPast, suggestCrimes } from '../engine/crimes.js';
 import { EVIDENCE_TYPES, EV_STATES, FADE_AFTER, HIDES, evidenceLabel, keepsTrophies } from '../engine/evidence.js';
 import { SHARED_SPOTS } from '../engine/inventory.js';
+import { lorePlaces } from '../app/lore.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 
 // 3.13.0 (her ask: too much, massive buttons): the page reads like a case file. Each crime is a folded sheet whose
@@ -85,7 +86,7 @@ function evidenceBlock(state, cr, them, you) {
     if (settings().evidence === false) return '';
     const crimeOpts = sel => `<option value="">No crime picked</option>${cr.crimes.map(c => `<option value="${c.key}"${sel === c.key ? ' selected' : ''}>${esc(`${crimeName(c, ' \u2192 ')}: ${c.what}`.slice(0, 60))}</option>`).join('')}`;
     // 3.13.9: the same places as Things (on them, car, home, their own places); a new one typed here joins both lists.
-    const spots = [...SHARED_SPOTS, ...(state.places ?? []).map(p => [p, p])];
+    const own = state.places ?? [], spots = [...SHARED_SPOTS, ...own.map(p => [p, p]), ...lorePlaces().map(p => p.name).filter(n => !own.some(o => o.toLowerCase() === n.toLowerCase())).slice(0, 8).map(n => [n, n])];
     const whereRow = e => { const list = e.where && !spots.some(([k]) => k.toLowerCase() === e.where.toLowerCase()) ? [...spots, [e.where, e.where]] : spots;
         return `<div class="mw-doc-row"><span class="mw-doc-k">Where</span><div class="mw-doc-v" role="group">${list.map(([k, l]) => `<button type="button" class="mw-doc-opt" data-ev-where="${e.key}" data-ev-value="${esc(k)}" aria-pressed="${(e.where ?? '').toLowerCase() === k.toLowerCase()}">${esc(l)}</button>`).join('')}
             <input type="text" class="mw-doc-input mw-ev-place" data-ev-place-new="${e.key}" maxlength="40" enterkeyhint="done" placeholder="\uff0b new place" aria-label="Add a place"></div></div>`; };

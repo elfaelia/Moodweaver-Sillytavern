@@ -1,7 +1,8 @@
+import { dropPieces } from './util.js';
 // 3.0: swipe memory. On a swipe, the take the player just rejected is still in the chat as another swipe of the
 // last reply. About 40 tokens on how it opened and which beats it used go with the new attempt, so Claude takes a
 // different route; nothing is sent on ordinary replies. Swipe learning (reading why) stays off.
-const strip = t => String(t ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<div[^>]*ihyll-style[\s\S]*?<\/div>/gi, ' ')
+const strip = t => dropPieces(t).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<div[^>]*ihyll-style[\s\S]*?<\/div>/gi, ' ')
     .replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/[*_~`]+/g, '')
     .replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/[ \t]+/g, ' ').trim();
 const clip = (s, n) => { const w = s.replace(/"/g, '').replace(/^['\s]+|['\s,;:]+$/g, '').split(/\s+/).filter(Boolean); return w.length > n ? `${w.slice(0, n).join(' ')}\u2026` : w.join(' '); };

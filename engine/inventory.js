@@ -12,8 +12,18 @@ export const INV_PLACES = [['on', 'Carried'], ['car', 'Car'], ['home', 'Home'], 
 export const cleanPlaces = list => [...new Set((Array.isArray(list) ? list : []).map(x => String(x ?? '').replace(/[<>\n:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
 const PLACE_STOP = new Set(['the', 'his', 'her', 'their', 'my', 'our', 'room', 'place', 'old', 'new', 'at', 'in', 'of']);
 const placeWords = name => String(name ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !PLACE_STOP.has(w));
+// 3.13.13: lorebook places (Scene \u203a Lorebook, kind Place) lend their keys, so a place named after one is found by any
+// of its keys, and the Info board's Location counts as part of the scene. Set by app/note.js before each note.
+const LORE = { keys: new Map(), at: '' };
+export function setPlaceContext(places = [], location = '') {
+    LORE.keys = new Map(places.map(p => [String(p.name ?? '').trim().toLowerCase(), (p.keys ?? []).map(k => String(k).toLowerCase()).filter(k => k.length >= 3)]));
+    LORE.at = String(location ?? '');
+}
+const keysOf = name => { const n = String(name ?? '').trim().toLowerCase().replace(/^(?:at|in) /, ''); return LORE.keys.get(n) ?? LORE.keys.get(n.replace(/^the /, '')) ?? LORE.keys.get(`the ${n}`) ?? []; };
+const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function placeHere(name, scene) {
-    const t = String(scene ?? ''); if (!t) return false;
+    const t = `${String(scene ?? '')} ${LORE.at}`; if (!t.trim()) return false;
+    if (keysOf(name).some(k => new RegExp(`\\b${esc(k)}\\b`, 'i').test(t))) return true;
     if (/\b(home|house)\b/i.test(name) && HERE.home.test(t)) return true;
     return placeWords(name).some(w => new RegExp(`\\b${w}s?\\b`, 'i').test(t));
 }
@@ -51,8 +61,8 @@ export function atHand(item, scene) {
 // (Things \u203a Places). Evidence keeps the words it is sent with; spotHere reads either kind against the scene.
 export const SHARED_SPOTS = [['carried', 'On them'], ['in the car', 'Car'], ['at home', 'Home']];
 export function spotHere(where, scene) {
-    const w = String(where ?? '').toLowerCase(), t = String(scene ?? '');
-    if (!w || !t || w === 'carried') return false;
+    const w = String(where ?? '').toLowerCase(), t = `${String(scene ?? '')} ${LORE.at}`;
+    if (!w || !t.trim() || w === 'carried') return false;
     if (/\b(?:car|truck|van)\b/.test(w) && HERE.car.test(t)) return true;
     if (/\b(?:home|house|apartment)\b/.test(w) && HERE.home.test(t)) return true;
     return placeHere(where, t);

@@ -2,6 +2,7 @@
 // somewhere that side lives (a place their evidence or crimes are kept, a lair word, a captor scene), the face they
 // show people steps back and the real traits and Mind lead. An act can still be put on, but only on purpose, as a
 // tool. Pure functions.
+import { spotHere } from './inventory.js';
 const DARK = ['psychopathic', 'sociopathic', 'sociopathic_label', 'sadistic_personality', 'soft_spoken_sadist', 'serial_killer', 'yuppie_killer', 'vigilante_killer',
     'mask_of_sanity', 'cold_blooded', 'pragmatic_cruelty', 'malignant_narcissism', 'sexual_psychopath', 'manipulator', 'cold_calculator', 'predator', 'groomer', 'captor', 'obsessive_stalker'];
 const LAIR = /\b(?:dark ?room|basement|cellar|bunker|dungeon|lair|crawl ?space|panic room|safe ?house|storage unit|lock-?up|warehouse|abandoned \w+|back room|hidden room|secret room|soundproof\w*|the cage|chained|cuffed to|tied to (?:a|the) (?:chair|bed))\b/i;
@@ -13,7 +14,7 @@ export function offstage(st, { scene = '', places = [], captor = false, crimes =
     const dark = DARK.some(id => (st?.moods?.[id] ?? 0) >= 41) || crimes > 0;
     if (!dark) return { on: false, where: '' };
     const t = String(scene).toLowerCase();
-    const own = places.find(p => placeWords(p).some(w => new RegExp(`\\b${w}s?\\b`).test(t)));
+    const own = places.find(p => placeWords(p).some(w => new RegExp(`\\b${w}s?\\b`).test(t)) || spotHere(p, scene));
     if (own) return { on: true, where: own };
     const lair = t.match(LAIR)?.[0];
     if (lair) return { on: true, where: lair };

@@ -8,6 +8,7 @@ import { isBelief } from '../engine/state.js';
 import { TIERS, level, tierOf } from '../engine/strength.js';
 import { FACTS } from '../engine/moodpace.js';
 import { INV_KINDS, kindOf, placeName, placeOf } from '../engine/inventory.js';
+import { lorePlaces } from '../app/lore.js';
 import { ON_PAGE } from '../data/catalogue.js';
 
 // "~3 h left, then hungover": how long a fact that runs its course has left (engine/moodpace.js).
@@ -102,6 +103,9 @@ export function turnRow(t, state) {
 const CYCLES = [['off', 'Never'], ['rare', 'Rarely'], ['some', 'Often']];
 const KIND_TONE = { weapon: 'w', substance: 's', everyday: 'e', tool: 't', keepsake: 't' };
 const PLACE_MARK = { Carried: '\u270b', Car: '\u26df', Home: '\u2302', Elsewhere: '\u2026' };
+// 3.13.13: places from the lorebook (Scene \u203a Lorebook, kind Place), one tap to add, so names match the lorebook.
+const loreOffer = state => { const have = new Set((state.places ?? []).map(p => p.toLowerCase())), list = lorePlaces().map(p => p.name).filter(n => !have.has(n.toLowerCase())).slice(0, 12);
+    return list.length ? `<div class="mw-pk-places mw-pk-lore"><span class="mw-pk-label">From your lorebook</span>${list.map(n => `<button type="button" class="mw-pk-text" data-place-lore="${esc(n)}">\uff0b ${esc(n)}</button>`).join('')}</div>` : ''; };
 export function inventoryView(state, ch) {
     const items = state.inventory ?? [], carried = items.filter(i => i.carried).length, mine = ui.who !== 'user';
     ui.places = state.places ?? [];
@@ -133,7 +137,7 @@ export function inventoryView(state, ch) {
     const group = k => `<div class="mw-pk-place"><span aria-hidden="true">${PLACE_MARK[k] ?? '\u2316'}</span>${esc(k === 'Carried' ? 'On them' : k)} <small>${groups.get(k).length}${own.has(k) ? ' \u00b7 only while the scene is there' : ''}</small></div><div class="mw-pk-group">${groups.get(k).map(row).join('')}</div>`;
     const cycle = !mine ? '' : `<div class="mw-pk-seg"><span>A thing of theirs gets a moment</span><div class="mw-pk-ctl" role="group">${CYCLES.map(([k, l]) => `<button type="button" data-item-cycle="${k}" aria-pressed="${(state.itemCycle ?? 'rare') === k}">${l}</button>`).join('')}</div></div>`;
     const places = !mine ? '' : `<div class="mw-pk-places"><span class="mw-pk-label">Places</span><span>Home</span><span>Car</span>${(state.places ?? []).map((p, n) => `<button type="button" class="mw-pk-text" data-place-del="${n}" aria-label="Remove ${esc(p)}">${esc(p)} <i aria-hidden="true">\u2715</i></button>`).join('')}
-        <input type="text" class="mw-pk-in mw-pk-newplace" data-place-new maxlength="40" enterkeyhint="done" placeholder="\uff0b place: his office, the bunker" aria-label="Add a place"></div>`;
+        <input type="text" class="mw-pk-in mw-pk-newplace" data-place-new maxlength="40" enterkeyhint="done" placeholder="\uff0b place: his office, the bunker" aria-label="Add a place"></div>${loreOffer(state)}`;
     return `<section class="mw-pockets" data-anchor="carrying">
         <div class="mw-pk-title"><b>Things</b><small>${items.length ? `${carried} in play${stored.length ? ` \u00b7 ${stored.length} put away` : ''}` : 'a gun, a key, a letter, a favourite mug'}</small></div>
         ${cycle}

@@ -43,6 +43,8 @@ import { cleanSecrets, secretKey, secretList } from '../engine/secrets.js';
 import { cleanCrimeSet, cleanCrimes } from '../engine/crimes.js';
 import { cleanEvidence, cleanEvidenceSet } from '../engine/evidence.js';
 import { BREAK_MAX, COPE_MAX, copesOf } from '../engine/stress.js';
+import { lorePlaces } from '../app/lore.js';
+const lorePlacesHas = v => lorePlaces().some(p => p.name === v);
 import { settingFor } from '../engine/period.js';
 import { browsedSet, periodChoice, periodFor, periodOff, periodWho, storyEra } from './period-tab.js';
 import { filterPersonality } from './personality-tab.js';
@@ -834,6 +836,9 @@ export async function onPanelClick(e) {
     if (button.dataset.action === 'ev-add') { ui.evDraft = true; render(); ui.panel.querySelector('[data-ev-line="new"]')?.focus(); return; }
     if (button.dataset.evDel) { const k = button.dataset.evDel, line = button.dataset.evLineDel;
         await changeState(s => { if (line !== '') { const list = cleanEvidence(s.evidence); list.splice(Number(line), 1); s.evidence = list; } else s.evidenceSet = cleanEvidenceSet({ ...(s.evidenceSet ?? {}), [k]: { ...(s.evidenceSet?.[k] ?? {}), gone: true } }); }); return; }
+    if (button.dataset.placeLore) { const v = button.dataset.placeLore.slice(0, 40); await changeState(s => { s.places = [...new Set([...(s.places ?? []), v])].slice(0, 12); }); return; }
+    if (button.dataset.evWhere && lorePlacesHas(button.dataset.evValue)) { const k = button.dataset.evWhere, v = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.evValue;
+        await changeState(s => { if (v) s.places = [...new Set([...(s.places ?? []), v])].slice(0, 12); const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), where: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }
     if (button.dataset.condClear) { const id = button.dataset.condClear, at = Math.max(0, (ctx().chat?.length ?? 1) - 1); await changeState(s => { s.condCleared = { ...(s.condCleared ?? {}), [id]: at }; }); return; }
     if (button.dataset.evWhere) { const k = button.dataset.evWhere, v = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.evValue;
         await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), where: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }

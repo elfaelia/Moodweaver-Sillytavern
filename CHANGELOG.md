@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.13.14
+- In-story HTML pieces (texts, notes, letters, signs, pages drawn by the preset's HTML toggle) are left out of the pattern breaker (Caught lately) and swipe memory, so a character's own text-message shorthand never counts as the narrator's habits. A piece is any element written with its own inline style, cut whole; the prose around it and the info board are read as before. Music, scene words and the hidden line still read the story as before. tests/pieces.mjs.
+
+## 3.13.13
+- Places link to your lorebook: Place entries (Scene › Lorebook) show under Things › Places as “From your lorebook” (one tap to add) and as picks on an evidence item's Where, so names match without typing. A place named after a lorebook entry is found by any of that entry's keys, and the Info board's Location counts as where the scene is, for things, evidence and off-stage.
+
 ## 3.13.12
 - The who line keeps others apart: with anyone else in the scene or named, the note says the feelings, bond, dynamic, desire, turn-ons and pet names are about the player's character alone and carry over to nobody else (Mark was treating Chloe like Ellie).
 

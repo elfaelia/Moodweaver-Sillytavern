@@ -12,7 +12,8 @@ import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, e
 import { settings } from '../app/settings.js';
 import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
-import { loreFeelings, loreFor, loreGroupMembers, loreGroups, setLoreKind, toggleLoreKind } from '../app/lore.js';
+import { loadLoreBook, loreFeelings, loreFor, loreGroupMembers, loreGroups, setLoreKind, toggleLoreKind } from '../app/lore.js';
+import { castLoreNames, castLoreText, filterCastLore } from './v2/castlore.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, paceOf, setDesire, setMeter } from '../engine/bond.js';
@@ -123,6 +124,7 @@ export function onPanelInput(e) {
         put(row, 'output', `${v}%`); put(row, '[data-lvl]', level(v));
         e.target.style.setProperty('--mw-fill', `${v}%`); e.target.setAttribute('aria-valuetext', `${v} percent, ${level(v)}`); return;
     }
+    if (e.target.hasAttribute('data-cast-lore-q')) { filterCastLore(e.target); return; }
     if (e.target.hasAttribute('data-relation-search')) {
         filterRelationships(e.target.value); return;
     }
@@ -439,6 +441,14 @@ export async function onPanelClick(e) {
     if (button.dataset.rangeStep !== undefined) { stepRangeMoon(button); return; }
     if (button.dataset.pill !== undefined) { tapPill(button); return; }
     if (button.dataset.v2Open !== undefined) { toggleFeeling(button); return; }
+    // 4.0.4: link a side character to lorebook entries (panel/v2/castlore.js).
+    if (button.dataset.castLoreOpen !== undefined) { const person = selectedCast(); if (!person) return;
+        ui.castLoreOpen = ui.castLoreOpen === person.id ? '' : person.id; render();
+        if (ui.castLoreOpen) loadLoreBook(target()).then(() => render()).catch(() => null); return; }
+    if (button.dataset.castLoreLink !== undefined || button.dataset.castLoreUnlink !== undefined) { const person = selectedCast(); if (!person) return;
+        const name = button.dataset.castLoreLink ?? button.dataset.castLoreUnlink, names = castLoreNames(person).filter(n => n !== name);
+        person.lore = button.dataset.castLoreLink !== undefined ? [...names, name].slice(0, 12) : names; if (!person.lore.length) delete person.lore;
+        render(); const q = ui.panel.querySelector('[data-cast-lore-q]'); if (q?.value) filterCastLore(q); await persist(); return; }
     if (button.dataset.v2Step) { stepFeeling(button); return; }
     if (button.dataset.v2Answer) { const was = button.getAttribute('aria-pressed') === 'true'; answerReading(target(), button.dataset.reading, was ? null : button.dataset.v2Answer).then(() => render()); return; }
     if (button.dataset.v2Readings !== undefined) { ui.v2AllReadings = button.dataset.v2Readings; render(); return; }
@@ -879,7 +889,7 @@ export async function onPanelClick(e) {
     if (button.dataset.secretSet) { const k = button.dataset.secretSet, state = button.dataset.secretState, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state, pos: at } }; }); return; }
     // Story groups shown or hidden (Settings \u203a Panel): one tap each. What's already on in a hidden group still sends.
     // Read the card (2.0): ask, show the suggestions as chips, add the kept ones.
-    if (button.dataset.action === 'card-read') { if (button.dataset.cardWho) { ui.who = button.dataset.cardWho; ui.tab = ui.who === 'user' ? 'needs' : 'state'; } const who = ui.who === 'user' ? 'user' : ui.who === 'cast' ? 'cast' : 'char', name = who === 'user' ? playerName() : who === 'cast' ? selectedCast()?.name : target()?.name; const p = readCard(who, name, who === 'cast' ? loreFor(name) : ''); render(); await p; render(); return; }
+    if (button.dataset.action === 'card-read') { if (button.dataset.cardWho) { ui.who = button.dataset.cardWho; ui.tab = 'profile'; } const who = ui.who === 'user' ? 'user' : ui.who === 'cast' ? 'cast' : 'char', name = who === 'user' ? playerName() : who === 'cast' ? selectedCast()?.name : target()?.name; if (who === 'cast') await loadLoreBook(target()).catch(() => null); const p = readCard(who, name, who === 'cast' ? castLoreText(selectedCast()) : ''); render(); await p; render(); return; }
     if (button.dataset.action === 'direct') { const text = ui.panel.querySelector('[data-direct-text]')?.value.trim(); if (!text) return; const p = directScene(text); render(); await p; render(); return; }
     if (button.dataset.directPick) { const i = ui.direct?.items?.[Number(button.dataset.directPick)]; if (i) i.on = !i.on; render(); return; }
     if (button.dataset.directHold) { const i = ui.direct?.items?.[Number(button.dataset.directHold)]; if (i) { i.hold = !i.hold; if (i.hold) i.on = true; } render(); return; }

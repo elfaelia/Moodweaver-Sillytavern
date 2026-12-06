@@ -173,7 +173,7 @@ function signsBlock(ch) {
 const NOW_CATEGORIES = new Set(['body', 'bedroom', 'substances']);
 // The profile card: a few facts the extension checks for itself (turn-ons like older men or tall people,
 // comparisons in the note), and the up to three core traits that are always sent.
-function profileCard(state, ch) {
+export function profileCard(state, ch) {
     const vs = ui.who === 'user' ? [getState(ch), shortName(ch.name)] : [getUserState(), shortName(playerName())];
     const gap = vs[0]?.enabled ? compareProfiles(state, vs[0]) : '';
     const core = (state.core ?? []).map(id => BY_ID[id]).filter(m => m && state.moods[m.id] > 0);
@@ -314,14 +314,13 @@ function sizeRow(state, ch) {
     return `<div class="mw-profile-size"><span class="mw-profile-sub">Sizes <small>${g === 'he' ? 'penis' : g === 'she' ? 'bust' : 'penis and bust'} only in intimate moments; hands only when hands are in play</small></span>${which.map(k => { const [label, rows] = SIZES[k];
         return `<div class="mw-size-row" role="group" aria-label="${label}"><span>${label}</span>${rows.map(m => `<button type="button" class="mw-size-chip" data-size="${m.id}" aria-pressed="${state.moods[m.id] > 0}">${esc(m.label.replace(/ (penis|breasts|hands)$/, ''))}</button>`).join('')}</div>`; }).join('')}</div>`;
 }
-// The Facts tab (and the bottom of your You tab).
+// The Facts tab (and the bottom of your You tab). 4.0.4: the profile has its own page now (Who \u203a Profile).
 export function factsContent(state, ch, active) {
     const facts = active.filter(m => m.kind === 'state' && sectionOf(m) === 'state'), now = facts.filter(m => NOW_CATEGORIES.has(m.category)), who = facts.filter(m => !NOW_CATEGORIES.has(m.category));
     const chip = m => { const note = courseNote(state, m.id), why = ui.why?.get(m.id) ?? '';
         return `<button data-jump="${m.id}" class="mw-chip mw-fact-chip" style="--mw-accent:${m.color}" title="${esc(why || `Adjust ${m.label}`)}"><span>${state.pins[m.id] ? '\u25c6 ' : ''}${esc(tagLabel(m))}${note ? `<small>${esc(note)}</small>` : ''}</span><b>${state.moods[m.id]}</b><i style="width:${state.moods[m.id]}%"></i></button>`; };
     const onHere = facts.length;
-    return `${profileCard(state, ch)}
-    <div class="mw-summary mw-facts-summary mw-hero" data-chapter="state"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Facts<span>${onHere} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off the facts, pins too. Other tabs stay as they are">Clear facts</button>` : ''}</span></div>
+    return `<div class="mw-summary mw-facts-summary mw-hero" data-chapter="state"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Facts<span>${onHere} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off the facts, pins too. Other tabs stay as they are">Clear facts</button>` : ''}</span></div>
         ${now.length ? `<div class="mw-fact-row"><small>Right now</small><div class="mw-chips">${now.map(chip).join('')}</div></div>` : ''}
         ${who.length ? `<div class="mw-fact-row"><small>Who they are</small><div class="mw-chips">${who.map(chip).join('')}</div></div>` : ''}
         ${!onHere ? `<p class="mw-fine">Nothing yet. Right now facts wear off or change as the story goes; the rest stay.</p>` : ''}</div>

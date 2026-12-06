@@ -14,6 +14,7 @@ import { computeBond, dynamicRows, paceOf } from '../engine/bond.js';
 import { discover } from '../engine/discovery.js';
 import { computeSides } from '../engine/sides.js';
 import { getState, getUserState, playerName } from './chat.js';
+import { run } from './state.js';
 import { bondData, bondList, liveChat, stressNow, weaveOf, writes } from './replies.js';
 
 export const PT = 'moodweaver_pt', OUT = 'moodweaver_out';
@@ -65,6 +66,7 @@ export function fillPoint(ch, chat, bd) {
     const done = { ...pt, p: r(bd.p), l: r(bd.l), dy: bd.dynamic?.name || undefined, df: (bd.fits ?? []).map(x => x.name).filter(x => x && x !== bd.dynamic?.name).slice(0, 3), du: bd.under?.name && bd.under.name !== bd.dynamic?.name ? bd.under.name : undefined };
     delete done.pend;
     m.extra[PT] = done;
+    run.uiRev = (run.uiRev ?? 0) + 1;
     const info = Array.isArray(m.swipe_info) ? m.swipe_info[m.swipe_id ?? 0] : null;
     if (info && typeof info === 'object') { info.extra ??= {}; info.extra[PT] = done; }
 }

@@ -2063,7 +2063,7 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 @font-face{font-family:"MW Serif";src:url(art/v2/fonts/is-regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"MW Serif";src:url(art/v2/fonts/is-italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
 #moodweaver-panel{
-  --v2-ink:#ece8f6; --v2-ink-2:#bcb5d8; --v2-eyb:#aaa2d8; --v2-quiet:#958cae; --v2-paper:#ebe6f4; --v2-paper-ink:#231a3b; --v2-paper-sub:#5d4f7c;
+  --v2-ink:#ece8f6; --v2-ink-2:#bcb5d8; --v2-eyb:#aaa2d8; --v2-quiet:#958cae; --v2-paper:#d3c8b2; --v2-paper-ink:#2a2030; --v2-paper-sub:#5e5145; --v2-paper-eyb:#7a6240; /* 4.0.4: moon cream, dimmer for night (was #ebe6f4) */
   --v2-hair:rgba(214,208,255,.16); --v2-hair-2:rgba(214,208,255,.3); --v2-rule:rgba(214,208,255,.09);
   --v2-surface:rgba(58,48,96,.6); --v2-well:rgba(12,8,24,.5); --v2-cobalt:#2f2585; --v2-him:#f1d39c; --v2-her:#f2a9c6;
   --v2-serif:"MW Serif","Instrument Serif",Georgia,serif;
@@ -2185,7 +2185,7 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .v2-rim text.is-lo{fill:#a8a1cd}
 .v2-arch .v2-arch-spark{position:absolute;left:40px;top:46px;fill:#f1eefc}
 .v2-arch .v2-tw1{position:absolute;left:24px;top:118px;fill:#dcd6ff}.v2-arch .v2-tw2{position:absolute;left:116px;top:70px;fill:#dcd6ff}
-.v2-arch-name{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);max-width:186px;padding:4px 16px 6px;border-radius:999px;background:var(--v2-paper,#ece8f6);color:#1d1733;box-shadow:0 0 0 4px #221c34;font:italic 400 23px/1 var(--v2-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-arch-name{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);max-width:186px;padding:4px 16px 6px;border-radius:999px;background:var(--v2-paper,#ece8f6);color:var(--v2-paper-ink,#1d1733);box-shadow:0 0 0 4px #221c34;font:italic 400 23px/1 var(--v2-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v2-arch-name.is-long{font-size:18px;padding:5px 12px 6px}
 #moodweaver-panel .v2-under{grid-column:2;margin:26px 0 0;text-align:center;font:600 8.5px/1 -apple-system,system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#a8a1cd}
 #moodweaver-panel .v2-under i{display:block;margin-top:5px;font:italic 17px/1.05 var(--v2-serif);letter-spacing:0;text-transform:none;color:#efeaff}
@@ -2221,12 +2221,12 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 #moodweaver-panel .v2-now ~ .mw-hero[data-chapter="mood"]{display:none}
 .v2-seam{display:grid;grid-template-columns:1fr 1fr;border-radius:18px;overflow:hidden;box-shadow:0 12px 26px rgba(8,4,20,.35)}
 .v2-seam>div{position:relative;padding:16px}
-.v2-seam .v2-shows{z-index:1;margin-right:-16px;padding-right:28px;background:#ebe6f4;color:#231a3b;clip-path:polygon(0 0,100% 0,94% 14%,99% 30%,92% 47%,98% 63%,93% 80%,100% 100%,0 100%)}
-#moodweaver-panel .v2-seam .v2-shows .v2-eyb{color:#6c5a99}
+.v2-seam .v2-shows{z-index:1;margin-right:-16px;padding-right:28px;background:var(--v2-paper,#ebe6f4);color:var(--v2-paper-ink,#231a3b);clip-path:polygon(0 0,100% 0,94% 14%,99% 30%,92% 47%,98% 63%,93% 80%,100% 100%,0 100%)}
+#moodweaver-panel .v2-seam .v2-shows .v2-eyb{color:var(--v2-paper-eyb,#6c5a99)}
 #moodweaver-panel .v2-seam .v2-feels .v2-eyb{color:#c3bbff}
 .v2-seam b{display:block;margin-top:6px;font:400 26px/1.05 var(--v2-serif);overflow-wrap:anywhere}
 .v2-seam b.b2{margin-top:8px}.v2-seam b.is-none{font-size:21px;opacity:.75}
-.v2-seam small{display:block;font-size:12.5px;line-height:1.3;color:#5d4f7c}
+.v2-seam small{display:block;font-size:12.5px;line-height:1.3;color:var(--v2-paper-sub,#5d4f7c)}
 .v2-seam .v2-feels{padding-left:30px;color:#f3f0fb;background:#2f2585 radial-gradient(circle at 70% 40%,rgba(160,150,255,.35),transparent 60%)}
 .v2-seam .v2-feels small{color:#c9c2e6}
 .v2-seam .v2-fs{position:absolute;right:14px;top:14px;fill:#e4defe}
@@ -2319,3 +2319,21 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 #moodweaver-panel .mw-view>.mw-lp,#moodweaver-panel .mw-view>.mw-lore-page{margin-left:var(--mw-pad);margin-right:var(--mw-pad)}
 #moodweaver-panel .mw-to-top{bottom:84px}
 #moodweaver-panel .mw-pages .v2-head{margin:2px 18px 0}
+#moodweaver-panel .v2-tabbar{display:contents}
+/* 4.0.4: a side character's lorebook links (panel/v2/castlore.js) */
+#moodweaver-panel .v2-castlore{margin:10px 16px 4px;padding:10px 0 2px;border-top:1px dashed rgba(170,162,216,.28)}
+#moodweaver-panel .v2-castlore-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+#moodweaver-panel .v2-castlore-btn{min-height:36px;padding:6px 14px;border:1px solid rgba(170,162,216,.35);border-radius:999px;background:none;box-shadow:none;color:var(--v2-ink);font:500 13px/1 -apple-system,system-ui,sans-serif}
+#moodweaver-panel .v2-castlore.is-open .v2-castlore-btn{background:var(--v2-paper);border-color:var(--v2-paper);color:var(--v2-paper-ink)}
+#moodweaver-panel .v2-lore-tags{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+#moodweaver-panel .v2-lore-tag{display:inline-flex;align-items:center;gap:2px;padding:0 0 0 12px;border:1px dotted rgba(211,200,178,.7);border-radius:999px;font:italic 400 17px/1 var(--v2-serif);color:var(--v2-ink)}
+#moodweaver-panel .v2-lore-tag>span{padding:8px 0 9px}
+#moodweaver-panel .v2-lore-tag button{width:36px;height:36px;padding:0;border:0;background:none;box-shadow:none;color:var(--v2-ink-2);font:400 18px/1 -apple-system,system-ui,sans-serif}
+#moodweaver-panel .v2-castlore-none{margin:4px 0 6px;font-size:13px;color:var(--v2-quiet)}
+#moodweaver-panel .v2-castlore-q{width:100%;margin:8px 0;min-height:40px}
+#moodweaver-panel .v2-castlore-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;padding-bottom:6px}
+#moodweaver-panel .v2-castlore-row{display:block;width:100%;text-align:left;padding:10px 12px;border:1px dashed rgba(170,162,216,.3);border-radius:12px;background:rgba(58,48,96,.35);box-shadow:none;color:var(--v2-ink)}
+#moodweaver-panel .v2-castlore-row[hidden]{display:none}
+#moodweaver-panel .v2-castlore-row b{display:block;font:400 17px/1.15 var(--v2-serif)}
+#moodweaver-panel .v2-castlore-row b i{margin-left:6px;font:600 10px/1 -apple-system,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;font-style:normal;color:var(--v2-paper)}
+#moodweaver-panel .v2-castlore-row small{display:block;margin-top:3px;font-size:12px;line-height:1.3;color:var(--v2-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

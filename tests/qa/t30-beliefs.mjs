@@ -1,0 +1,37 @@
+// 4.0.6 who knows what: the hidden line's `knows` field, the board, chains that grew in the telling, swipes, the note line.
+import { C, R, CH, reset, user, bot, swipe, rec, st, w, note } from './sim.mjs';
+const M = await import('../../app/model.js');
+const ch = () => CH.target();
+let bad = 0; const check = (ok, what, got) => { if (!ok) { bad++; console.log('WRONG', what, got === undefined ? '' : JSON.stringify(got)); } };
+reset(); st();
+const cast = CH.getCast(ch()); cast.push({ id: 'mae1', name: 'Mae Jones', inScene: true, state: undefined });
+user('Did anyone see us?');
+bot('Mae lingers at the door.' + w('moods afraid +10 | knows Mae suspects Damien is sleeping with Lily (overheard); Damien believes the letters are in his desk (wrong)'));
+rec(); let n = await note();
+const b = M.beliefs(ch());
+check(b.length === 2, 'two claims', b);
+const aff = b.find(x => /sleeping/.test(x.claim)), let_ = b.find(x => /letters/.test(x.claim));
+check(aff?.holders[0]?.name === 'Mae' && aff.holders[0].stance === 'suspects' && aff.holders[0].how === 'overheard', 'Mae suspects, overheard', aff);
+check(let_?.wrong && let_.holders[0].wrong && let_.holders[0].name === 'Damien', 'wrong belief', let_);
+check(/Who knows what/.test(n.note) && !/Who knows what/.test(n.guide), 'line in the note, not the guide');
+check(/Damien wrongly believes the letters are in his desk/.test(n.note), 'wrong belief sent', n.note.match(/Who knows what[^\n]*/)?.[0]);
+check(/Mae suspects Damien is sleeping with Lily \(overheard\); nothing has shown Damien or Lily learning it/.test(n.note), 'suspicion sent with who has not learned it', n.note.match(/Who knows what[^\n]*/)?.[0]);
+user('Mae, who did you tell?');
+bot('Vic grins.' + w('knows Vic knows Damien is sleeping with Lily (told by Mae)'));
+rec();
+const vic = M.beliefs(ch()).find(x => /sleeping/.test(x.claim))?.holders.find(h => h.name === 'Vic');
+check(vic?.from === 'Mae' && vic.grew, 'Vic told by Mae, grew in the telling', vic);
+swipe('Vic shrugs.' + w('moods calm +5')); rec();
+check(!M.beliefs(ch()).find(x => /sleeping/.test(x.claim))?.holders.some(h => h.name === 'Vic'), 'swipe takes Vic back');
+check(M.knowsOf(ch(), 'Damien').length === 1, 'knowsOf Damien', M.knowsOf(ch(), 'Damien'));
+const log = (await import('../../app/storylog.js')).storyLog(ch());
+check(log.some(r => r.events.some(e => e.k === 'belief' && /wrong/.test(e.text))), 'story log has the belief event');
+// none and junk
+reset(); st(); user('x'); bot('y' + w('knows none')); rec();
+check(M.beliefs(ch()).length === 0, 'none reads as none');
+n = await note(); check(/knows: only when someone in this reply sees/.test(n.guide), 'field asked in the guide');
+reset(); st(); user('x'); bot('y' + w('knows Mae knows Damien is sleeping with Lily; Vic suspects Damien is sleeping with Ruth')); rec();
+check(M.beliefs(ch()).length === 2, 'different people, different claims', M.beliefs(ch()));
+user('z'); bot('y' + w('knows Mae knows Damien is sleeping with Lily')); rec();
+check(M.knowsOf(ch(), 'Mae')[0]?.pos === 1, 'an echo keeps its old date', M.knowsOf(ch(), 'Mae'));
+console.log(bad ? `${bad} wrong` : 'beliefs ok'); process.exit(bad ? 1 : 0);

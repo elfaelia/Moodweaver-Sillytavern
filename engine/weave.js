@@ -98,6 +98,25 @@ function unresolvedOf(v, withWhy) {
         return m ? { who, feeling: unquote(m[1]).toLowerCase().slice(0, 40), at: unquote(m[2] ?? '').slice(0, 40), ...(withWhy ? { why: unquote(why).slice(0, 80) } : {}) } : null;
     }).filter(x => x?.feeling);
 }
+// "Lamb: he gets rough when she asks about Thursday; Easterman: she always comes back broken"
+const expectsOf = v => items(v).map(x => { const { who, rest } = whoSplit(x), mark = /\s*(?:\(broken\)|\/\s*broken)\.?$/i, broken = mark.test(rest); const text = unquote(rest.replace(mark, '')).slice(0, 100);
+    return text ? { who, text, broken } : null; }).filter(Boolean).slice(0, 3);
+// 4.0.6 beliefs: "Mae suspects Easterman is sleeping with Lamb (overheard); Easterman believes the letters are in his
+// desk (wrong); Vic knows Lamb took the pass (told by Mae)". stance: knows, suspects, believes, denies, drops.
+const STANCE = [[/^(?:knows|learns|learned|found out|finds out|realises|realizes|sees|saw)$/i, 'knows'], [/^(?:suspects|wonders|doubts)$/i, 'suspects'],
+    [/^(?:believes|thinks|is sure|assumes)$/i, 'believes'], [/^(?:denies|refuses to believe)$/i, 'denies'], [/^(?:no longer believes|stops believing|stopped believing|knows better)$/i, 'drops']];
+const STANCE_RX = /^(.{1,40}?)\s+(no longer believes|stops believing|stopped believing|knows better|refuses to believe|knows|learns|learned|found out|finds out|realises|realizes|sees|saw|suspects|wonders|doubts|believes|thinks|is sure|assumes|denies)\b\s*(?:that\s+|about\s+)?(.+)$/i;
+function beliefsOf(v) {
+    return items(v).map(x => {
+        const m = x.replace(/^[^:]{1,40}:\s*(?=\S+\s+(?:knows|suspects|believes|thinks|denies))/, '').match(STANCE_RX); if (!m) return null;
+        const marks = [...m[3].matchAll(/\(([^)]*)\)/g)].map(p => p[1].trim()), claim = unquote(m[3].replace(/\([^)]*\)/g, '').trim().replace(/\.$/, '')).slice(0, 110);
+        if (!claim) return null;
+        const stance = STANCE.find(([rx]) => rx.test(m[2].trim()))?.[1] ?? 'believes', wrong = marks.some(t => /\b(?:wrong|false|mistaken|untrue)\b/i.test(t));
+        const told = marks.map(t => t.match(/^(?:told by|from|heard from|via)\s+(.{1,40})$/i)).find(Boolean);
+        const how = told ? 'told' : marks.map(t => (t.toLowerCase().match(/\b(saw|overheard|heard|found|worked (?:it )?out|guessed|read|rumou?r)\b/) ?? [])[1]).find(Boolean) ?? '';
+        return { who: unquote(m[1]), stance, claim, wrong, how: how.replace(/^worked it out$/, 'worked out').replace(/^rumou?r$/, 'rumour'), from: told ? unquote(told[1]) : '' };
+    }).filter(Boolean).slice(0, 4);
+}
 // "Easterman to Dr Hale: charming, deferential"
 function facesOf(v) {
     return items(v).map(x => {
@@ -123,13 +142,13 @@ import { readSides } from './sides.js';
 import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
     for (const part of body.split('|')) {
         const x = part.trim().match(FIELDS); if (!x) continue;
-        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns');
+        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns').replace(/^expectations?$/, 'expects').replace(/^beliefs?$/, 'knows');
         f[key] ??= x[2].trim();
     }
     const remember = unquote(f.remember ?? '');
@@ -177,7 +196,8 @@ function readLine(body) {
         arc: NONE.test(unquote(f.arc ?? '')) ? '' : unquote(f.arc ?? '').slice(0, 40),
         // 4.1: people in depth (app/model.js). Each is a list split by ;, read leniently, and nothing breaks without them.
         unresolved: unresolvedOf(f.unresolved, true), resolved: unresolvedOf(f.resolved, false),
-        faces: facesOf(f.faces), motives: motivesOf(f.motives), self: selfOf(f.self), readings: patternsOf(f.patterns),
+        expects: expectsOf(f.expects), faces: facesOf(f.faces), motives: motivesOf(f.motives), self: selfOf(f.self), readings: patternsOf(f.patterns),
+        knows: beliefsOf(f.knows),
         offscreen: NONE.test(String(f.offscreen ?? '').trim()) ? [] : String(f.offscreen ?? '').split(';').map(unquote).filter(x => x && !NONE.test(x)).slice(0, 2).map(x => x.slice(0, 120)),
     };
 }
@@ -210,7 +230,7 @@ export function parseWeave(mes) {
         if (x.you) out.you = x.you;
         if (x.seems) out.seems = x.seems;
         if (x.arc) out.arc = x.arc;
-        for (const k of ['unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
+        for (const k of ['expects', 'unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen', 'knows']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
     }
     return out;
 }
@@ -297,12 +317,14 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
         ...(split ? (castOn ? [`cast: for the side characters in the scene (the notes name them) who changed this reply: name, one feeling with a step or off, and/or one lasting fact, people split by ; as [name]: [feeling] +10, [fact].`] : []) : cast.length ? [`cast: for ${castNames.join(', ')} while in the scene and changed this reply: name, one feeling with a step or off, and/or one lasting fact, people split by ; as [name]: [feeling] +10, [fact].`] : []),
         // 2.0.31: by meaning and by person, so a skill shown in speech counts (a guilt trip is manipulation even unnamed).
         ...(skills ? [`used: skills someone used or was tested on in this reply or in ${u}'s last message, judged by what they did and what they said, each as their name: skill.`] : []),
-        ...(remember ? [`remember: a turning point between them, in one line, only when one really happens.`] : []),
+        ...(remember ? [`remember: a turning point between them, in one line, only when one really happens: something that changes what they are to each other (a confession, a betrayal, a first kiss, a line crossed), never a favour, a permission or an everyday kindness.`] : []),
         // 4.1: people in depth. Each only when this reply's own prose shows it; the notes are background, not news.
         ...(people ? [`unresolved: a feeling this reply left unresolved for someone, that stays until something deals with it (owning it, the truth coming out, getting even), as [name]: [feeling] at [name] / [why, a few words]; resolved: one an earlier reply left that this reply dealt with, as [name]: [feeling] at [name].`,
             `face: when someone shows one face to one person and another to someone else, or shows something other than what they feel, as [name] to [name]: [what they show, one or two words].`,
+            `expects: when someone has come to expect something of another (from it happening again and again, or from one big moment), as [name]: [what they expect, a few words]; add (broken) when this reply broke one they had.`,
             `motive: what drove a choice someone made this reply, as [name]: [a want, fear or loyalty in a few words] +1 to +3 for how hard it pulled, adding (against [a few words]) when it pulled against another of theirs.`,
             `self: only when someone says or plainly thinks something about who they are, as [name]: "[their words]". pattern: only when someone repeats something they have done before, as [name]: [what they tend to do] likely or possible. offscreen: only when this reply hints at something happening away from the scene, in a few words.`,
+            `knows: only when someone in this reply sees, hears, is told, finds or works out something, or comes to believe something false, as [name] knows / suspects / believes / denies [what, a few words] ([saw, overheard, found, worked out, or told by [name]]), adding (wrong) when what they now believe isn't true. Nobody learns anything just by being in the room, and what the notes already list is old news.`,
             `All of these: split by ;, only what this reply's own prose shows. Anything in the notes is background, not news, so never repeat it here.`] : []),
         ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
         ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length ? `, from: ${clocks.join(', ')}` : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),

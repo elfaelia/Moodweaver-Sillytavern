@@ -25,7 +25,7 @@ export const CRAFT_SHORT = {
     prose_no_fragments: 'full paragraphs of three or more sentences',
     prose_no_beat_lines: 'sentence length that follows what\u2019s happening',
     prose_no_therapy_speak: 'feelings in each person\u2019s own words, era and class',
-    prose_real_dialogue: 'talk the way people really talk, in loose everyday grammar with the small words left in',
+    prose_real_dialogue: 'talk the way each person really talks, unpolished and in their own register, with the small words left in',
     prose_no_rerun: 'every reply moving on to what comes after',
     prose_no_reflection_breaks: 'events that keep moving',
     prose_feeling_in_action: 'emotion carried by ordinary actions',
@@ -128,12 +128,15 @@ const FIX = {
     prose_one_detail: 'where three describing items are listed, keep the most exact one',
     prose_no_reflection_breaks: 'cut asides about the narrator thinking or wondering and keep what they do',
 };
+// 4.0.4: country talk in the character's lines that their sample lines never use (engine/locale.js folksyIn).
+export const folksyFix = ({ name, words }) => `${name}'s lines in this chat slipped into country talk ${name}'s own sample lines never use (${words.map(q => `\u201c${q}\u201d`).join(', ')}); none of it in this reply, and ${name}'s lines keep the plain register of those samples`;
 // rules: the Cleaner writing rows on. hits: craftHits(). british: [[word, american]] under an American setting.
-export function draftCheck(rules = [], hits = new Map(), british = []) {
+export function draftCheck(rules = [], hits = new Map(), british = [], folksy = null) {
     const rows = rules.map(m => [m, hits.get(m.id)]).filter(([m, h]) => h?.lingering && FIX[m.id])
         .sort((a, b) => b[1].n - a[1].n || b[1].recent - a[1].recent).slice(0, 5);
     const steps = rows.map(([m, h]) => `${FIX[m.id]}${h.quotes.length ? ` (already in this chat: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')})` : ''}`);
     if (british.length) steps.push(`the story is in American English, so use ${british.map(([b, a]) => `${a} for \u201c${b}\u201d`).join(', ')}, and American words throughout`);
+    if (folksy?.words?.length) steps.push(folksyFix(folksy));
     if (!steps.length) return '';
     return `Last step before the reply goes out: read the draft through once more and make these edits wherever they apply, keeping everything else as it is. ${steps.map((x, i) => `${i + 1}. ${x[0].toUpperCase()}${x.slice(1)}.`).join(' ')}`;
 }

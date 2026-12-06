@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.0.6
+Who knows what: the first part of the knowledge board from the round-two spec. The data and the prompt are ready now; the new look's page for it comes from the UI side.
+- The hidden line can report, only when a reply shows it, that someone sees, overhears, finds, works out or is told something, or comes to believe something false: "Mae suspects he's sleeping with Lamb (overheard)", "Easterman believes the letters are in his desk (wrong)", "Vic knows (told by Mae)". Nobody learns anything just by being in a room.
+- Moodweaver keeps one row per claim with everyone's newest stance (knows, suspects, believes, denies, no longer believes), how they came by it, who told them, and whether it's wrong. When someone hears it from a person who only suspected it and now holds it more firmly, it's marked as having grown in the telling. Swipes, edits, deletes and Leave out follow it, like everything else in the Story log.
+- The note sends up to four lines about the people in the scene: what they suspect or wrongly believe, anything learned lately, and who nothing has shown learning it. So Claude keeps a wrong belief wrong, and a suspicion stays a suspicion until the story settles it. If a belief echoes back from the note, it keeps its old date, so it doesn't stay "news".
+- The guide is about 100 tokens longer for the new field, then stays the same reply to reply.
+
+## 4.0.5
+Two prompt fixes from her Easterman chat. The guide changes once with this version, then stays the same reply to reply.
+- His voice: 1960s America no longer pushes country talk. The period rule said "people talk like people of the time, casual" and the American setting said "American idiom", and with every "loose, everyday grammar" line on top, Claude read that as small-town folksy speech (real soon, 'em, oughtn't, waiting on her). Now the period sets things, manners and attitudes, never an accent: each person sounds like their own upbringing, schooling and work, and nobody slips into rural, Southern, Western or folksy talk unless the card makes them from there. "Casual" and "everyday" now mean each person's own register (an educated man talking casually still sounds educated). His sample lines set his register, vocabulary and grammar, and outrank the authors, the period and the setting's dialect; casual forms and slang only where his samples use them (so his gonna and wanna stay).
+- If country talk the samples never use turns up in his recent lines anyway, the last writing step quotes it back once and asks for none of it. Only words already in the chat are quoted, so nothing new is planted.
+- Two British-to-American swaps that sounded folksy changed: proper good is now "really good" (was "real good"), reckon is "think" (was "figure"). Fowles and other British authors now get "American spelling and words", not "American speech".
+- Dynamics no longer take over every reply. The "what they're caught in" line used to end with "This reply, play one move from it", the same move for every swipe of a reply, so a captor dynamic's "offer a small freedom" became a new unescorted pass every time. Now a move is offered only every other take, as something to play only if the moment opens for it, and each swipe turns to a different move or none. The guide now says the dynamic colours how they deal with each other while the player's message and the scene lead, never as a gesture for its own sake, and a reply can leave it out. The captor want is "want to stay", not "choose to stay".
+- Turning points are sent as past ("already in the past ... aren't repeated or staged again") instead of "what this is built on", and the hidden line only records real turning points (a confession, a betrayal, a first kiss, a line crossed), never a favour, a permission or an everyday kindness.
+
+## 4.0.4
+Her notes on the new look: where the profile lives, the paper colour at night, and lorebook links for side characters. Nothing sent to Claude changes.
+- Profile has its own page: the first chapter of Who (Profile, Traits, Mind, Skills), for the main character, you and side characters. Facts no longer starts with it. "Read the card" opens it.
+- Has is now Life: Facts, Things, Crime and Era (the period lines, which were called Setting). Crime works as before; it just sits with the rest of their circumstances.
+- The pale paper (Shows on Now, the pressed switch, the main buttons, the dynamic's name on Scene) is a dimmer moon cream instead of near-white, so it doesn't glare at night. It echoes the planets' cream.
+- A side character's page has an "In the lorebook" line: link the entries that are about them (a family, a ward, a case file) from a searchable list, with ones carrying their name marked "fits" and listed first. Read about them reads every linked entry. Tap the x on a name to unlink it.
+- Fixed: going back to a page you'd already opened could show the chapter switch from before (nothing pressed, or a group word opening the wrong chapter).
+
+## 4.0.3
+Systems: the relationship seen from each side, and expectations. For the new Dynamics page; nothing in the look changes yet.
+- Expectations: the hidden line can now report what someone has come to expect of the other (from it happening again and again, or from one big moment), and when a reply breaks one. The note sends what the people in the scene have come to expect, and ones broken lately, so a missed Thursday lands as news. Swipes, edits and deletes follow it.
+- The relationship profile, seen from either side: what kind of relationship it is (the ties and roles you set, and whether it's kept hidden), which way power leans and what it rests on (holds, roles, the moments control moved), where attachment and fear came from (the replies that built them), what that side expects, the secrets between them, and which way each dial has been heading over the last 30 replies.
+- Pages kept aside by the new look refresh after any change made from them or by the note.
+
 ## 4.0.2
 The new look, first part (round thirteen). The frame, Scene, a person's Now and Who pages are new; every other page wears the new surfaces and will be redrawn in the next parts. Nothing sent to Claude changes.
 - Only what changed is redrawn. Each page is kept aside when you leave it; going back to one that nothing has changed since shows it at once, with no rebuilding. A tap that sets something rebuilds only the page on screen, and the − / + on a feeling changes just that row and saves a moment later.

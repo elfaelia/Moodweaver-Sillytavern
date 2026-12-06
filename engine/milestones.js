@@ -21,7 +21,7 @@ export function pointsLine(points = [], now = 0) {
     if (!points.length) return '';
     const last = points.slice(-2), big = [...points].sort((a, b) => b.big - a.big)[0], pick = [...new Set([big, ...last])].sort((a, b) => a.pos - b.pos);
     const ago = p => { if (p.pos < 0) return 'from before this chat'; const d = Math.max(0, now - p.pos); return d <= 2 ? 'just now' : `${d} messages ago`; };
-    return `What this is built on, the turning points between them: ${pick.map(p => `${pt(p.text).replace(/\.$/, '')} (${ago(p)})`).join('; ')}.`;
+    return `Turning points between them so far, already in the past: ${pick.map(p => `${pt(p.text).replace(/\.$/, '')} (${ago(p)})`).join('; ')}. They shape how these two are with each other now; they aren't repeated or staged again.`;
 }
 // An echo: the scene shares two or more content words with an older turning point (not the newest two).
 export function echoOf(points = [], scene = '', now = 0) {

@@ -47,7 +47,7 @@ check(/words and choices stay the player's/.test(cycleLine(cyc, 'Ellie', 'Damien
 // Turning points, echoes, shelf
 const pts = turningPoints([{ pos: 2, text: 'the first kiss in the stairwell', weight: 3 }, { pos: 9, text: 'he lied about the letter', weight: 1 }, { pos: 9, text: 'the first kiss in the stairwell', weight: 0 }]);
 check(pts.length === 2 && pts[0].big > pts[1].big - 8, 'turning points: deduped and weighed');
-check(/turning points between them/.test(pointsLine(pts, 12)), 'turning points: one line');
+check(/Turning points between them/.test(pointsLine(pts, 12)), 'turning points: one line');
 check(echoOf(pts, 'They stand in the stairwell again, and the kiss is close', 20)?.pos === 2, 'echoes: a scene that rhymes finds the old moment');
 const shelf = shelfOf([{ pos: 1, act: 'plant', text: 'the gun in the drawer' }, { pos: 2, act: 'plant', text: 'a letter from his brother' }, { pos: 6, act: 'pay', text: 'she opens the drawer and takes the gun' }]);
 check(shelf.filter(x => x.paid === null).length === 1, 'shelf: a payoff takes its plant off the shelf');

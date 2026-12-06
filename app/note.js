@@ -34,7 +34,8 @@ import { MOOD_PACE, RESTRAINT_BREAK, SHORT_FUSE, SNAP_COOL, restraintLine, restr
 import { droppedIds } from '../engine/overlap.js';
 import { renderPreview, renderStatus } from '../panel/render.js';
 import { TIC_RES, craftHits, findContrasts, findPatterns } from '../engine/patterns.js';
-import { britishIn } from '../engine/locale.js';
+import { britishIn, folksyIn } from '../engine/locale.js';
+import { cleanVoice, voiceText } from '../engine/voice.js';
 import { offstage, offstageLine } from '../engine/offstage.js';
 import { setPlaceContext } from '../engine/inventory.js';
 import { lorePlaces } from './lore.js';
@@ -275,7 +276,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mine, markU) : mine;
         aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
-        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
+        const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
             between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [] });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
@@ -456,7 +457,9 @@ function betweenLines(ch, bond, bd, n, u, links = [], list = [], story = null) {
     if (yours) lines.push(`${u} toward ${n}: ${yours}`);
     lines.push(...links);
     const shape = bd && bd.dynamic.key !== 'Strangers' ? SHAPE_BY_ID[bd.dynamic.shape] : null;
-    if (shape) lines.push(shapeLine(shape.id, n, u, holderOf(shape, bd, sides), list.length));
+    // 4.0.5: the swipe count turns the move too, so swipes don't all stage the same one.
+    const last = ctx().chat?.at(-1), swipeN = last && !last.is_user ? Math.max(0, (last.swipes?.length ?? 1) - 1) : 0;
+    if (shape) lines.push(shapeLine(shape.id, n, u, holderOf(shape, bd, sides), list.length + swipeN));
     return lines;
 }
 // Feelings that show someone leading right now, or giving way (catering to her, eager to please, yielding).

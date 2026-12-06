@@ -205,13 +205,17 @@ Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue
 - The data layer for the new pages: read-only functions (memoised on chatStamp) and actions (setFeeling, answerReading, keepChange/softenChange/undoChange, confirmPossible) that save and update the note. The panel reads only these; keep the shapes stable and tell the UI side when one changes.
 - Hidden-line fields unresolved/resolved/face/motive/self/pattern/offscreen (engine/weave.js readers, asked in weavePrompt when settings().deepPeople isn't false). Story log events for each.
 - chatMetadata.moodweaver.model = { answers, changes, possible, rev }: your answers and choices, nothing derived.
-- Tests: tests/qa/t27-model.mjs, t28-people.mjs.
+- Tests: tests/qa/t27-model.mjs, t28-people.mjs, t29-profile.mjs.
+- 4.0.3: profile(ch, 'char'|'user') and expectations(ch, who); hidden-line `expects` (with (broken)). Model actions and fillPoint bump run.uiRev so the new look's kept pages refresh.
+- 4.0.6: beliefs(ch) (the knowledge board: one row per claim, holders with stance knows/suspects/believes/denies/drops, how, from, wrong, grew) and knowsOf(ch, name); hidden-line `knows` (with (wrong) and (told by X)); the note's "Who knows what" line for the people in the scene. An echoed belief keeps its old date.
 
 ## 4.0.2: the new look (panel/v2)
 - panel/render.js draws three slots: top (bar + page header), page, tail (status, footer, then the dock last). Pages are kept in an LRU map (8) keyed by the view; a page is reused when run.uiRev and the chat stamp haven't changed. render() bumps run.uiRev unless ui.nav is set (dock, tabs, people, Us side, opening the panel). A tap that draws its own change (stepFeeling) bumps uiRev itself after saving, so the next visit rebuilds.
-- panel/header.js: v2 headers (pageHead), word tabs with GROUPS (now/who/has/wants) and a .v2-seg switch, the flat .v2-dock. TABS order is the swipe order.
+- panel/header.js: v2 headers (pageHead), word tabs with GROUPS (now/who/life/wants; 4.0.4: Profile is the first chapter of Who, its own tab key `profile`, and Has became Life) and a .v2-seg switch, the flat .v2-dock. TABS order is the swipe order.
 - panel/v2/: art.js (image URLs, drawn stars), scene.js (header + arch, the room plate, the beat, Possible/Leverage), now.js (seam card, feelings rows, toggleFeeling/stepFeeling), who.js (self-image oval, readings, motive fields, rows). They read app/model.js only.
 - Art in art/v2 (WebP, loaded only by the page that shows it) and Instrument Serif in art/v2/fonts (OFL). The CSS layer is the last part of style.css, every selector starting #moodweaver-panel so it wins without !important. Keep it free of backdrop-filter and endless animations.
+- 4.0.4: the tab bar sits in a `[data-tabbar]` wrapper (display:contents) and is re-morphed onto a kept page when it's reused, since which chapter a group word opens (ui.lastSub) and the pressed states change without a uiRev bump.
+- 4.0.4: panel/v2/castlore.js: a side character's linked lorebook entries (`person.lore`, entry titles); castLoreText(person) feeds Read about them. Paper colour is the token --v2-paper (moon cream #d3c8b2) with --v2-paper-ink/-sub/-eyb.
 - SVG ids in pages (mw-v2-ap, mw-v2-rt, mw-v2-rb, mw-v2-ov) are unique per page; only one page is in the document at a time.
 
 ## Checking a change

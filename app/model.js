@@ -10,7 +10,8 @@ import { computeSides, DIALS, DIAL_LABELS } from '../engine/sides.js';
 import { feelingId } from '../engine/board.js';
 import { chatStamp, clamp, shortName, sysMsg } from '../engine/util.js';
 import { pointDiff } from '../engine/storylog.js';
-import { ctx, KEY } from './state.js';
+import { RELATIONSHIP_BY_ID, SHARED_BY_ID } from '../engine/relationships.js';
+import { ctx, KEY, run } from './state.js';
 import { settings } from './settings.js';
 import { getCast, getState, getUserState, persist, playerName } from './chat.js';
 import { bondAxes, bondData, bondList, editBond, liveChat, secretsNow, stressNow, weaveOf, writes } from './replies.js';
@@ -48,7 +49,7 @@ function replies(ch, chat) {
     });
 }
 // The reason a reply gives for itself: its biggest event that isn't a bare feeling change, else its opening words.
-const reasonOf = r => { const e = (r?.row?.events ?? []).find(x => !['feeling', 'you', 'bond', 'dial', 'unresolved', 'resolved', 'face', 'motive', 'self', 'offscreen'].includes(x.k)); return short(e?.text || r?.w?.remember || r?.row?.said || '', 70); };
+const reasonOf = r => { const e = (r?.row?.events ?? []).find(x => !['feeling', 'you', 'bond', 'dial', 'power', 'expects', 'unresolved', 'resolved', 'face', 'motive', 'self', 'offscreen', 'belief'].includes(x.k)); return short(e?.text || r?.w?.remember || r?.row?.said || '', 70); };
 const nameHit = (a, b) => { const x = String(a ?? '').toLowerCase().split(/\s+/)[0], y = String(b ?? '').toLowerCase().split(/\s+/)[0]; return x.length >= 2 && x === y; };
 
 // ---- Person \u203a Now ----
@@ -335,7 +336,8 @@ export function leverage(ch, chat = liveChat()) {
 }
 
 // ---- Actions ----
-async function saved(state) { await persist(state); await syncPrompt(); }
+// Pages kept aside are reused only while run.uiRev matches, so a change made here without a redraw bumps it.
+async function saved(state) { run.uiRev = (run.uiRev ?? 0) + 1; await persist(state); await syncPrompt(); }
 // setFeeling(ch, who, id, value): set a feeling by hand; 0 takes it off.
 export async function setFeeling(ch, who, id, value) {
     const st = holderState(ch, who); if (!st || !BY_ID[id]) return;
@@ -388,8 +390,115 @@ export function noteLines(ch, chat = liveChat()) {
     const open = [];
     for (const [w, name] of who) for (const x of unresolvedOf(ch, w, chat).slice(-3)) open.push(`${shortName(name)}: ${lab(x.id).toLowerCase()}${x.at ? ` at ${x.at}` : ''}${x.why ? ` (${x.why})` : ''}`);
     if (open.length) out.push(`Unresolved (stays until something in the story deals with it; it can shape choices without showing): ${open.slice(-6).join('; ')}.`);
+    const exp = [];
+    for (const w of ['char', 'user']) for (const e of expectations(ch, w, chat)) if (e.state === 'holds' || (chat.length - e.pos) <= 12) exp.push(`${shortName(w === 'char' ? ch.name : playerName())}: ${e.text}${e.state === 'broken' ? ' (broken lately)' : ''}`);
+    if (exp.length) out.push(`What they have come to expect: ${exp.slice(0, 4).join('; ')}.`);
+    const known = beliefLine(ch, chat, who.map(([, name]) => name)); if (known) out.push(known);
     const answered = Object.values(readModel().answers ?? {}).some(a => a === 'yes' || a === 'partly');
     const agreed = !answered ? [] : readings(ch, 'char', chat).filter(r => r.answer === 'yes' || r.answer === 'partly');
     if (agreed.length) out.push(`Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
     return out;
+}
+
+// ---- Relationship profile, seen from one side (4.0.3) ----
+// The same numbers can be a steamy affair or a Stockholm turn; the profile tells them apart by where things came from.
+// profile(ch, from = 'char' | 'user'): seen from that person toward the other. A cast member gives null (not yet).
+//   frame: short text or null. power: { leans: 'char'|'user'|'even', sources: [{ id, who, text }] }
+//   came: { attachment: [{ id, text, pos }], fear: [{ id, text, pos }] } (the replies that built them, biggest first)
+//   expectations: [{ id, who, text, state: 'holds'|'broken', pos }] (this side's own)
+//   between: secrets(ch) rows that involve the other one. direction: [{ id, key, label, text, delta }] over the last
+//   30 of the character's replies, key = dial id (d desire, a attachment, g regard, t trust, x fear).
+export function profile(ch, from = 'char', chat = liveChat()) {
+    if (!ch || !['char', 'user'].includes(from)) return null;
+    const b = bondNow(ch, chat); if (!b) return null;
+    return memo(`profile:${from}`, stamp(ch, chat, JSON.stringify(b.bond).length), () => {
+        const n = shortName(ch.name), u = shortName(playerName()), me = from === 'char' ? n : u, other = from === 'char' ? u : n, side = from === 'char' ? 'c' : 'u';
+        const log = new Map(storyLog(ch, chat).map(r => [r.pos, r]));
+        // Frame: the ties set between them, the roles, else what runs underneath.
+        const st = getState(ch), rel = (st?.relationships ?? []).find(r => r.target === '{{user}}' && r.enabled !== false);
+        const ties = Object.entries(rel?.moods ?? {}).filter(([, v]) => v > 0).sort((a, c) => c[1] - a[1]).map(([id]) => RELATIONSHIP_BY_ID[id]?.label ?? SHARED_BY_ID[id]?.label).filter(Boolean).slice(0, 2);
+        const roles = (b.bd?.roles ?? []).map(r => r.text).filter(Boolean).slice(0, 1);
+        const hidden = secrets(ch, chat).some(s => s.holders.some(h => h.state === 'none') && new RegExp(`\\b(${[n, u].map(x => x.split(' ')[0]).join('|')})\\b`, 'i').test(s.text) && /affair|sleeping|seeing|lover|together/i.test(s.text));
+        const frameParts = [...roles, ...ties.map(t => String(t).split('/')[0].trim().toLowerCase())];
+        const frame = frameParts.length ? `${frameParts.join(', ')}${hidden ? ', kept hidden' : ''}` : hidden ? 'kept hidden' : null;
+        // Power: which way control leans, and what it rests on.
+        const p = b.bd?.p ?? 0, leans = Math.abs(p) < 15 ? 'even' : p > 0 ? 'char' : 'user', sources = [];
+        let holds = []; try { holds = (stringsNow(ch, chat) ?? []).filter(h => h.spent === null); } catch { holds = []; }
+        for (const h of holds) sources.push({ id: `hold:${h.key}`, who: h.holder === 'u' ? 'user' : 'char', text: short(`${h.holder === 'u' ? u : n} holds ${h.text}`, 80) });
+        for (const r of b.bd?.roles ?? []) if (r.group === 'power' || /boss|captor|guardian|doctor|employ/i.test(r.id ?? '')) sources.push({ id: `role:${r.id || r.text}`, who: r.dir === 'u' ? 'user' : 'char', text: short(r.text, 80) });
+        for (const x of b.list.slice(-40)) { const d = Number(x.s?.p) || 0; if (Math.abs(d) >= 4) { const row = log.get(x.pos); sources.push({ id: `move:${row?.key ?? x.pos}`, who: d > 0 ? 'char' : 'user', text: short(reasonOf({ row, w: null }) || `control ${d > 0 ? '+' : ''}${d}`, 80), pos: x.pos }); } }
+        // Where attachment and fear came from: the replies that moved this side's dial up the most.
+        const cameOf = k => b.list.map(x => ({ x, d: Number(x.s?.sd?.[side]?.[k]) || 0 })).filter(e => e.d >= 3).sort((a, c) => c.d - a.d).slice(0, 4)
+            .map(({ x, d }) => { const row = log.get(x.pos); return { id: `${k}:${row?.key ?? x.pos}`, text: short(reasonOf({ row, w: null }) || `+${d}`, 80), pos: x.pos }; });
+        // Direction: this side's dials now against 30 replies back.
+        const cap = paceOf(b.bond).cap, nowS = computeSides(b.bond, b.list, cap)[side], thenS = computeSides(b.bond, b.list.slice(0, -30), cap)[side];
+        const VERB = { d: ['wants', 'more', 'less'], a: ['attachment to', 'growing', 'cooling'], g: ['regard for', 'rising', 'falling'], t: ['trust in', 'rising', 'falling'], x: ['fear of', 'rising', 'easing'] };
+        const direction = b.list.length < 6 ? [] : DIALS.map(k => ({ k, d: Math.round((nowS[k] ?? 0) - (thenS[k] ?? 0)) })).filter(e => Math.abs(e.d) >= 10)
+            .map(({ k, d }) => ({ id: `dir:${from}:${k}`, key: k, label: DIAL_LABELS[k], delta: d, text: k === 'd' ? `${me} wants ${other} ${d > 0 ? 'more' : 'less'}` : `${me}'s ${VERB[k][0]} ${other} ${d > 0 ? VERB[k][1] : VERB[k][2]}` }));
+        const between = secrets(ch, chat).filter(s => s.holders.some(h => nameHit(h.name, other)));
+        return { from, frame, power: { leans, sources: uniq(sources).slice(-6) }, came: { attachment: cameOf('a'), fear: cameOf('x') }, expectations: expectations(ch, from, chat), between, direction };
+    });
+}
+// ---- Who knows what (4.0.6) ----
+// beliefs(ch): the knowledge board, from the hidden line's `knows` field, per swipe. One row per claim (claims that
+// share most of their words are one), newest stance per person:
+//   { id, claim, wrong: true when any reply marked a belief in it false, pos,
+//     holders: [{ name, stance: 'knows'|'suspects'|'believes'|'denies'|'drops', how, from, wrong, grew, pos }] }
+// grew: they were told by someone who only suspected it, and now hold it more firmly (the rumour grew in the telling).
+// Nobody's belief changes unless a reply says they saw, heard, found or worked something out.
+const FIRM = { drops: 0, denies: 0, suspects: 1, believes: 2, knows: 3 };
+export function beliefs(ch, chat = liveChat()) {
+    if (!ch) return [];
+    return memo('beliefs', stamp(ch, chat), () => {
+        const rows = [];
+        for (const r of replies(ch, chat)) for (const x of r.w.knows ?? []) {
+            // One claim when most of the shorter one's words are shared ("sleeping with Lily" and "sleeping with Ruth" stay apart).
+            const name = x.who || ch.name, same = e => { const k = Math.min(stems(e.claim).size, stems(x.claim).size); return k > 0 && shared(e.claim, x.claim) >= Math.max(Math.min(2, k), Math.ceil(k * 0.7)); };
+            let row = rows.find(same);
+            if (!row) rows.push(row = { id: `belief:${[...stems(x.claim)].sort().join(' ').slice(0, 40) || x.claim.toLowerCase().slice(0, 40)}`, claim: short(x.claim, 100), wrong: false, pos: r.pos, holders: [] });
+            row.wrong ||= x.wrong;
+            const was = row.holders.find(h => nameHit(h.name, name)), src = x.from ? row.holders.find(h => nameHit(h.name, x.from)) : null;
+            const h = { name: shortName(name), stance: x.stance, how: x.how, from: x.from ? shortName(x.from) : '', wrong: x.wrong, grew: Boolean(src && FIRM[x.stance] > FIRM[src.stance]), pos: r.pos };
+            // An echo (the same stance repeated from the note) keeps its old date, so it doesn't stay "fresh" forever.
+            if (was && was.stance === h.stance && was.wrong === h.wrong) continue;
+            if (was) Object.assign(was, h); else row.holders.push(h);
+            row.pos = r.pos;
+        }
+        return rows.sort((a, c) => c.pos - a.pos).slice(0, 24);
+    });
+}
+// What one person knows, suspects or wrongly believes, newest first: [{ id, claim, stance, how, from, wrong, grew }].
+export function knowsOf(ch, name, chat = liveChat()) {
+    return beliefs(ch, chat).flatMap(b => b.holders.filter(h => nameHit(h.name, name) && h.stance !== 'drops').map(h => ({ id: b.id, claim: b.claim, ...h }))).sort((a, c) => c.pos - a.pos);
+}
+// The note's line: for the people in the scene, what they suspect or wrongly believe and anything learned lately, up to
+// four, so Claude keeps who-knows-what straight. "Knows" that are old and shared by everyone present are left out.
+function beliefLine(ch, chat, present) {
+    const now = chat.length, out = [];
+    for (const b of beliefs(ch, chat)) for (const h of b.holders) {
+        if (!present.some(p => nameHit(p, h.name)) || h.stance === 'drops') continue;
+        const fresh = now - h.pos <= 12, odd = h.stance !== 'knows' || h.wrong;
+        if (!fresh && !odd) continue;
+        const what = h.wrong && h.stance !== 'denies' ? `wrongly believes ${b.claim}` : `${h.stance === 'knows' ? 'knows' : h.stance} ${b.claim}`;
+        const others = present.filter(p => !nameHit(p, h.name) && !b.holders.some(o => nameHit(o.name, p) && o.stance !== 'drops'));
+        out.push({ pos: h.pos, odd, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(shortName).join(' or ')} learning it` : ''}` });
+    }
+    const pick = out.sort((a, c) => c.odd - a.odd || c.pos - a.pos).slice(0, 4);
+    return pick.length ? `Who knows what, as the story has shown it (people only learn from what they see, hear, find or work out): ${pick.map(x => x.text).join('; ')}.` : '';
+}
+const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has(x.id) && seen.add(x.id)); };
+// expectations(ch, who): what this person has come to expect (4.0.3 hidden line `expects`): newest state per expectation.
+export function expectations(ch, who = 'char', chat = liveChat()) {
+    if (!ch) return [];
+    return memo(`expects:${who}`, stamp(ch, chat), () => {
+        const name = holderName(ch, who), out = new Map();
+        for (const r of replies(ch, chat)) for (const x of r.w.expects ?? []) {
+            const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : nameHit(x.who, name); if (!mine) continue;
+            const key = [...stems(x.text)].sort().join(' ') || x.text.toLowerCase();
+            const hit = [...out.values()].find(e => shared(e.text, x.text) >= Math.max(2, Math.min(stems(e.text).size, stems(x.text).size) - 1));
+            const id = hit?.id ?? `exp:${who}:${key.slice(0, 40)}`;
+            out.set(id, { id, who, text: short(x.text, 90), state: x.broken ? 'broken' : 'holds', pos: r.pos });
+        }
+        return [...out.values()].sort((a, c) => (a.state === 'broken') - (c.state === 'broken') || c.pos - a.pos).slice(0, 6);
+    });
 }

@@ -12,6 +12,7 @@ import { tagLabel } from './rows.js';
 import { isFull } from '../engine/cast.js';
 import { icon } from './icons.js';
 import { art } from './v2/art.js';
+import { castLoreRow } from './v2/castlore.js';
 
 // Sims plumbob: the top facets in the leading feeling's tone, the lower ones in the next feeling's.
 // tone: { lead, shade, strength } from engine/tone.js. Stronger feelings glow brighter and bob faster.
@@ -45,7 +46,7 @@ export function personCard(ch, state) {
     return `<div class="mw-person-switches" role="group" aria-label="Switches">${pill('enabled', state.enabled, ui.who === 'char' ? 'On' : 'Send', ui.who === 'char' ? 'Send this person\u2019s settings to Claude' : 'Send these settings to Claude')}
         ${person?.group ? `<span class="mw-cast-group">${esc(person.group)}</span>` : ''}${person ? `${pill('castInScene', person.inScene, 'In scene')}${pill('castFull', isFull(person), 'Full page', 'A full page gives them everything the main two have')}` : ''}
         ${canRead ? `<button type="button" class="mw-quick-read" data-action="analyse" ${run.pending ? 'disabled' : ''} title="Read the scene now">${icon('read')}<span>${run.pending ? 'Reading\u2026' : 'Read the scene'}</span></button>` : ''}</div>
-    ${person ? `<div class="mw-cast-read">${cardReadBlock('cast')}</div>` : ''}
+    ${person ? `<div class="mw-cast-read">${cardReadBlock('cast')}</div>${castLoreRow(person)}` : ''}
     ${person ? `<details class="mw-cast-edit mw-manage"><summary>Manage ${esc(person.name)} and the cast</summary>
         <div class="mw-cast-add"><input type="text" data-field="castName" maxlength="80" aria-label="Supporting character name" value="${esc(person.name)}"><button data-action="cast-remove">Remove</button></div>
         <div class="mw-actions"><button data-action="cast-default">Save cast for ${esc(ch.name)}</button>${settings().castDefaults[`char:${ch.avatar}`]?.length ? '<button data-action="cast-load">Load saved cast</button>' : ''}</div>
@@ -54,19 +55,20 @@ export function personCard(ch, state) {
 }
 // 2.0: the dock holds places and people, not categories. Tonight is the scene at a glance; each person is one
 // page with chapters (the chips at the top); Us is the relationship from either side; then Story and Music.
-const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u2302', 'Things', '#c8b48f'], ['period', '\u2766', 'Setting', '#d9b98c'], ['crime', '\u2696', 'Crime', '#e0909a'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
+const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['profile', '\u2606', 'Profile', '#d8c6e8'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u2302', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'], ['period', '\u2766', 'Era', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
     ['dyn', '\u25c8', 'Dynamics', '#d6a8f0'], ['rel', '\u2665', 'Bonds', '#ef9fbe'], ['turn', '\u21cb', 'Turn-ons', '#e7a6c4'], ['intimacy', '\u2698', 'Intimacy', '#d49bc9'], ['music', '\u266b', 'Music', '#9fd3c9']];
-// 4.0.1: a person's chapters sit in four groups, named by plain words on a ruled line (Now, Who, Has, Wants); a group
+// 4.0.4 (her ask): Profile is the first chapter of Who, and Has became Life. A person's chapters sit in four groups,
+// named by plain words on a ruled line (Now, Who, Life, Wants); a group
 // with more than one chapter shows them as a small squared switch under the words. The order above is the order a
 // swipe walks through.
-const GROUPS = [['now', 'Now', ['mood', 'needs']], ['who', 'Who', ['trait', 'psyche', 'skills']], ['has', 'Has', ['state', 'items', 'period', 'crime']], ['wants', 'Wants', ['wants']]];
-const SUB = { mood: 'Feelings', needs: 'Body', trait: 'Traits', psyche: 'Mind', skills: 'Skills', state: 'Facts', items: 'Things', period: 'Setting', crime: 'Crime' };
+const GROUPS = [['now', 'Now', ['mood', 'needs']], ['who', 'Who', ['profile', 'trait', 'psyche', 'skills']], ['life', 'Life', ['state', 'items', 'crime', 'period']], ['wants', 'Wants', ['wants']]];
+const SUB = { mood: 'Feelings', needs: 'Body', profile: 'Profile', trait: 'Traits', psyche: 'Mind', skills: 'Skills', state: 'Facts', items: 'Things', crime: 'Crime', period: 'Era' };
 export const groupOf = tab => GROUPS.find(g => g[2].includes(tab))?.[0] ?? '';
 const US = ['dyn', 'rel', 'turn', 'intimacy'];
 // Which group of the dock a tab lives in: the scene, a person's page, the two of them, or music.
 export const dockOf = tab => tab === 'tonight' ? 'tonight' : tab === 'music' ? 'music' : US.includes(tab) ? 'us' : 'person';
 const musicShown = () => settings().musicTab !== false;
-const SLIM_TABS = new Set(['mood', 'state', 'trait', 'rel']);
+const SLIM_TABS = new Set(['mood', 'profile', 'state', 'trait', 'rel']);
 export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)) && !(k === 'items' && !['char', 'user'].includes(who)) && !(k === 'crime' && (!['char', 'user'].includes(who) || settings().crimes === false)))
     .map(row => who === 'user' && row[0] === 'needs' ? ['needs', '\u25d0', 'You', '#9fd3b4'] : row);
 // Where the dock's light sits right now.
@@ -82,11 +84,13 @@ export function tabBar() {
         const words = groups.length > 1 ? `<nav class="v2-tabs" role="tablist" aria-label="Pages">${groups.map(([g, label, ks]) => word(ks.includes(ui.lastSub[g]) ? ui.lastSub[g] : ks[0], label, g === here)).join('')}</nav>` : '';
         const subs = groups.find(g => g[0] === here)?.[2] ?? [];
         const seg = subs.length > 1 ? `<div class="v2-seg" role="group" aria-label="Chapters" style="--n:${subs.length}">${subs.map(k => `<button type="button" data-tab="${k}" aria-pressed="${k === ui.tab}">${k === 'needs' && ui.who === 'user' ? 'You' : SUB[k]}</button>`).join('')}</div>` : '';
-        return words + seg;
+        return `<div class="v2-tabbar" data-tabbar>${words + seg}</div>`;
     }
     if (tabs.length < 2) return '';
-    return `<nav class="v2-tabs" role="tablist" aria-label="Pages">${tabs.map(([k, , label]) => word(k, label, ui.tab === k)).join('')}</nav>`;
+    return `<div class="v2-tabbar" data-tabbar><nav class="v2-tabs" role="tablist" aria-label="Pages">${tabs.map(([k, , label]) => word(k, label, ui.tab === k)).join('')}</nav></div>`;
 }
+// 4.0.4: a kept page still shows the tab bar it was built with, so the switch is redrawn on it each time (which
+// chapter each word opens, and what's pressed): see render.js.
 // On Us: whose side of the relationship you're looking at.
 export function usSides(ch) {
     const cast = ui.who === 'cast' ? selectedCast() : null;

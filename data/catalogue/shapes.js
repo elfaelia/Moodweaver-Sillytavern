@@ -12,7 +12,7 @@ import { SHAPE_30, DARK_30, LIGHT_30 } from './cards30.js';
 
 export const SHAPES = [
     { id: 'captor', label: 'Captor and kept', holder: 'control',
-        wants: [(a, b) => `${a} wants ${b} to stop fighting it and choose to stay`, (a, b) => `${b} wants a way out, or a way to make ${a} need ${b} back`],
+        wants: [(a, b) => `${a} wants ${b} to stop fighting it and want to stay`, (a, b) => `${b} wants a way out, or a way to make ${a} need ${b} back`],
         moves: ['offer a small freedom and watch what is done with it', 'make a rule, or test one', 'show care that is also a lock', 'find a crack in the routine', 'let a kindness and a threat arrive together', 'reward something with closeness'] },
     { id: 'cat_mouse', label: 'Cat and mouse', holder: 'want',
         wants: [(a, b) => `${a} wants ${b} to come closer without being asked`, (a, b) => `${b} wants to learn what ${a} is really after without being caught`],
@@ -199,11 +199,14 @@ export const isDark = row => DARK_NAMES.has(row?.[0]) || (!LIGHT_NAMES.has(row?.
 // Generic names that take their vampire wording back when a character's Facts say vampire.
 export const VAMPIRE_NAMES = { 'Defanged': 'Chipped', 'Maker and made': 'Sire and childe' };
 
-// "Shape: cat and mouse. Damien wants ...; Ellie wants .... This reply's move: let something slip on purpose."
-// who: 'n' or 'u', the holder. turn: the reply count, for the rotating move.
+// "What they're caught in, cat and mouse: Damien wants ...; Ellie wants .... A move it could take, if ...: let something slip."
+// who: 'n' or 'u', the holder. turn: the reply count plus the swipe count, for the rotating move.
+// 4.0.5 (her captor chat): "This reply, play one move" made every reply and every swipe of it stage the move ("offer a
+// small freedom" became a new unescorted pass each time). Now a move is only offered on every other take, as an
+// option the scene can ignore, and a swipe gets a different one (or none).
 export function shapeLine(id, n, u, who = 'n', turn = 0) {
     const s = SHAPE_BY_ID[id]; if (!s) return '';
-    const [a, b] = who === 'u' ? [u, n] : [n, u];
-    const move = s.moves[(Math.max(0, turn) + SHAPES.indexOf(s)) % s.moves.length];
-    return `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}. This reply, play one move from it a way it hasn't been played yet: ${move}`;
+    const [a, b] = who === 'u' ? [u, n] : [n, u], t = Math.max(0, turn);
+    const move = t % 2 ? '' : s.moves[(t / 2 + SHAPES.indexOf(s)) % s.moves.length];
+    return `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.${move ? ` One move it could take, only if the moment opens for it: ${move}` : ''}`;
 }

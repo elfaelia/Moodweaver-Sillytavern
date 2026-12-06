@@ -17,6 +17,9 @@ const REGIONAL_ERAS = [
 export const ERA_LOCALE = Object.fromEntries(REGIONAL_ERAS.map(([id, , , , after]) => [id, { locale: id.endsWith('america') ? 'us' : id.endsWith('scotland') ? 'scot' : 'uk', replaces: after }]));
 
 // Sent once, inside the period section.
+// 4.0.4: "American idiom" plus "people of the time" read to Opus 5.5 as folksy small-town talk (her 1960s America chat:
+// a clinical doctor saying real soon, 'em, oughtn't). The setting picks the standard language; the era rule in
+// engine/prompt.js rules out regional talk once.
 const TECHNIQUE = 'Authors and styles in these notes shape technique, never accent, spelling or idiom.';
 // 1.97.5: no lists of the other side's words. Naming them planted them (Opus echoes listed words), and "only a
 // character the card makes British talks that way" read as leave to give that one character every word on the
@@ -24,8 +27,8 @@ const TECHNIQUE = 'Authors and styles in these notes shape technique, never acce
 // raised there; a character from elsewhere sounds like a real person from there, lightly.
 const AWAY = 'Someone from another country sounds like a real person from there: their accent and a few habits of speech where they would naturally come out, never a string of national slang, swearing or stereotypes, and never more of it as a scene heats up. The narration keeps the setting\u2019s words for everything, including that person\u2019s clothes, food and things.';
 export const LOCALE_RULES = {
-    us: `Narration and dialogue are American English in spelling, vocabulary and idiom (color, realize, Mom, apartment). ${AWAY} ${TECHNIQUE}`,
-    uk: `Narration and dialogue are British English in spelling, vocabulary and idiom (colour, realise, Mum, flat). ${AWAY} ${TECHNIQUE}`,
+    us: `Narration and dialogue are standard American English in spelling, vocabulary and idiom (color, realize, Mom, apartment). ${AWAY} ${TECHNIQUE}`,
+    uk: `Narration and dialogue are standard British English in spelling, vocabulary and idiom (colour, realise, Mum, flat). ${AWAY} ${TECHNIQUE}`,
     scot: `Narration is British English in spelling, vocabulary and idiom (colour, realise, Mum, flat). Scottish characters sound Scottish through a few Scots words and turns of phrase where that speaker would use them, broader for working folk and lighter for the educated, never phonetic spelling throughout. ${AWAY} ${TECHNIQUE}`,
 };
 // A second regional era only covers its own people; narration stays with the strongest.
@@ -72,14 +75,14 @@ export const toAmerican = text => String(text).split(/(\u201c[^\u201d]*\u201d)/)
 // list never plants new ones. Ambiguous words (flat, lift, boot, holiday, chips) are left out.
 const BRIT_WORDS = {
     bloody: 'damn', bloke: 'guy', blokes: 'guys', mate: 'man', mates: 'friends', knackered: 'beat', gutted: 'crushed', chuffed: 'thrilled',
-    reckon: 'figure', reckons: 'figures', rubbish: 'garbage', cheeky: 'sassy', dodgy: 'sketchy', skint: 'broke',
+    reckon: 'think', reckons: 'thinks', rubbish: 'garbage', cheeky: 'sassy', dodgy: 'sketchy', skint: 'broke',
     arse: 'ass', arsehole: 'asshole', bollocks: 'bullshit', wanker: 'jerk', bugger: 'jerk', git: 'jerk', snog: 'make out',
     shag: 'screw', shagging: 'screwing', kip: 'nap', cuppa: 'cup of coffee', loo: 'bathroom', telly: 'TV', mum: 'mom', mummy: 'mommy',
     lorry: 'truck', petrol: 'gas', pavement: 'sidewalk', fortnight: 'two weeks', trainers: 'sneakers', jumper: 'sweater',
     crisps: 'chips', biscuit: 'cookie', biscuits: 'cookies', nappy: 'diaper', pram: 'stroller', torch: 'flashlight', 
     whilst: 'while', amongst: 'among', learnt: 'learned', spelt: 'spelled', maths: 'math', aeroplane: 'airplane', faff: 'fuss',
     naff: 'tacky', innit: 'right', lads: 'guys', lad: 'kid', motorway: 'highway', 'car park': 'parking lot', 'in hospital': 'in the hospital',
-    'at university': 'in college', 'dressing gown': 'robe', 'fancy a': 'want a', 'proper good': 'real good', colour: 'color', favourite: 'favorite',
+    'at university': 'in college', 'dressing gown': 'robe', 'fancy a': 'want a', 'proper good': 'really good', colour: 'color', favourite: 'favorite',
     realise: 'realize', realised: 'realized', grey: 'gray', neighbour: 'neighbor', honour: 'honor', flavour: 'flavor', behaviour: 'behavior',
     'ring you': 'call you', 'rang me': 'called me',
 };
@@ -91,6 +94,42 @@ export function britishIn(texts = [], max = 4) {
         const w = m[1].toLowerCase().replace(/\s+/g, ' ');
         if (!got.has(w)) got.set(w, BRIT_WORDS[w]);
         if (got.size >= max) return [...got];
+    }
+    return [...got];
+}
+
+// 4.0.4 (her 1960s America chat): country and folksy forms that crept into the character's own lines although
+// the player's sample lines never use them (real soon, 'em, oughtn't). Like britishIn, only forms already in the
+// chat are named, so the list never plants new ones, and anything the samples or description use is left alone
+// (gonna and wanna aren't on the list at all). Only quoted speech is read.
+const Q = '[\'\\u2018\\u2019]';
+const FOLKSY = [
+    new RegExp(`(?:^|[\\s(\\u2014-])${Q}em\\b`, 'gi'),
+    new RegExp(`\\b(?:oughtn${Q}t|ain${Q}t|y${Q}all|fixin${Q}? to|fixing to)\\b`, 'gi'),
+    /\breal (?:soon|good|quick|nice|slow|easy|careful|close|gentle|sweet|pretty|fine|bad|hard|quiet|still)\b/gi,
+    /\bwaiting on (?:her|him|me|you|them|us)\b/gi,
+    /\bmighty (?:fine|nice|good|pretty|kind|glad)\b/gi,
+    /\b(?:howdy|yonder|pardner|purty|young'?uns?)\b/gi,
+    /\b(?:I|you|he|she|we|they) done (?:told|went|said|gone|got|did)\b/gi,
+    /\bthem (?:boys|girls|men|women|folks|ones|days|things|kids)\b/gi,
+    new RegExp(`\\b[a-z]{3,}in${Q}(?=[\\s,.!?;:\\u2014]|$)`, 'gi'),
+];
+const speechOf = t => [...String(t ?? '').matchAll(/\u201c([^\u201d]*)\u201d|"([^"]*)"/g)].map(m => m[1] ?? m[2]).join(' \u2016 ');
+// texts: the character's replies. own: their sample lines and talk description. Returns phrases, most recent first.
+export function folksyIn(texts = [], own = '', max = 4) {
+    const mine = String(own ?? '').toLowerCase().replace(/[\u2018\u2019]/g, "'");
+    if (!mine.trim()) return [];
+    const dropsG = FOLKSY.at(-1).test(mine); FOLKSY.at(-1).lastIndex = 0;
+    const got = new Set();
+    for (const t of [...texts].reverse()) {
+        const said = speechOf(t);
+        for (const [i, re] of FOLKSY.entries()) for (const m of said.matchAll(re)) {
+            const w = m[0].trim().replace(/^[(\u2014-]/, '').replace(/[\u2018\u2019]/g, "'");
+            const key = w.toLowerCase();
+            if (i === FOLKSY.length - 1 ? dropsG : mine.includes(key)) continue;
+            if (![...got].some(g => g.toLowerCase() === key)) got.add(w);
+            if (got.size >= max) return [...got];
+        }
     }
     return [...got];
 }

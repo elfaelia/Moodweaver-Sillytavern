@@ -51,10 +51,12 @@ export function eventsOf(w, n = '', u = '') {
     const whoOr = x => x.who || n;
     for (const x of w.unresolved ?? []) add('unresolved', 'notable', `${whoOr(x)}: ${x.feeling}${x.at ? ` at ${x.at}` : ''}, unresolved${x.why ? ` (${x.why})` : ''}`, whoOr(x));
     for (const x of w.resolved ?? []) add('resolved', 'notable', `${whoOr(x)}: ${x.feeling}${x.at ? ` at ${x.at}` : ''}, resolved`, whoOr(x));
+    for (const x of w.expects ?? []) add('expects', x.broken ? 'notable' : 'small', `${whoOr(x)} expects ${x.text}${x.broken ? ', broken' : ''}`, whoOr(x));
     for (const x of w.self ?? []) add('self', 'notable', `${whoOr(x)}: \u201c${x.text}\u201d`, whoOr(x));
     for (const x of w.motives ?? []) add('motive', 'small', `${whoOr(x)}: ${x.label}${x.against?.length ? ` (against ${x.against.join(', ')})` : ''}`, whoOr(x));
     for (const x of w.faces ?? []) add('face', 'small', `${whoOr(x)} to ${x.to}: ${x.shows.join(', ')}`, whoOr(x));
     for (const x of w.offscreen ?? []) add('offscreen', 'small', `offscreen: ${x}`);
+    for (const x of w.knows ?? []) add('belief', x.wrong || x.from ? 'notable' : 'small', `${whoOr(x)} ${x.stance} ${x.claim}${x.wrong ? ' (wrong)' : ''}${x.from ? ` (told by ${x.from})` : x.how ? ` (${x.how})` : ''}`, whoOr(x));
     const rank = { major: 0, notable: 1, small: 2 };
     return out.map((e, i) => [e, i]).sort((a, b) => rank[a[0].sig] - rank[b[0].sig] || a[1] - b[1]).map(([e]) => e);
 }

@@ -32,7 +32,7 @@ function lorePageNow(ch) {
     return lorePage(ch);
 }
 import { TONES, moodTone } from '../engine/tone.js';
-import { factsContent, sectionContent, tabKind } from './sections.js';
+import { factsContent, profileCard, sectionContent, tabKind } from './sections.js';
 import { settingsView } from './settings-sheet.js';
 import { morphChildren } from './morph.js';
 import { filterSkills, skillsView } from './skills-tab.js';
@@ -192,6 +192,7 @@ function drawPanel() {
         <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + factsContent(state, ch, active)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
         : ui.who !== 'story' && ui.tab === 'music' ? musicView()
+        : ui.who !== 'story' && ui.tab === 'profile' ? profileCard(state, ch)
         : ui.who !== 'story' && ui.tab === 'wants' ? wantsView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'crime' ? crimePage(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'items' ? inventoryView(state, ch)
@@ -217,7 +218,7 @@ function drawPanel() {
     morphSlot(slots.top, topHtml); morphSlot(slots.tail, tailHtml);
     const stamp = chatStampNow(), cached = pages.get(view);
     let page;
-    if (cached && cached.rev === run.uiRev && cached.stamp === stamp) { page = cached.el; ui.lazyBodies = cached.lazy; run.lastDraw = 'kept'; }
+    if (cached && cached.rev === run.uiRev && cached.stamp === stamp) { page = cached.el; ui.lazyBodies = cached.lazy; run.lastDraw = 'kept'; const bar = page.querySelector('[data-tabbar]'); if (bar) morphSlot(bar, tabBar()); }
     else {
         page = cached?.el ?? Object.assign(document.createElement('section'), { className: 'mw-page' });
         const tpl = document.createElement('template'); tpl.innerHTML = !charState ? '<div class="mw-empty">Open a character chat to start weaving a mood.</div>' : state ? (ui.why = whyNow(), buildBody()) : ''; const fresh = tpl.content;

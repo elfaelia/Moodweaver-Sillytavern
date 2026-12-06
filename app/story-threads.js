@@ -1,3 +1,5 @@
+import { msgKey } from '../engine/rewind.js';
+import { sysMsg } from '../engine/util.js';
 // 3.1: strings, clocks, trauma bonds, turning points and Chekhov's shelf for the character and the player, read back
 // from the hidden lines still in the chat (so a swipe takes its share with it) plus what was set by hand on Bond.
 import { bondData, bondList, crimesNow, liveChat, secretsNow, weaveOf, writes } from './replies.js';
@@ -8,13 +10,14 @@ import { paceOf } from '../engine/bond.js';
 import { computeSides } from '../engine/sides.js';
 import { crimeName } from '../engine/crimes.js';
 import { readStrings, stringLedger, whoOf } from '../engine/strings.js';
+import { lowerStart, sharedSecret } from '../engine/secrets.js';
 import { SHAPE_CLOCKS, clockKey, cleanClocks, computeClocks } from '../engine/clocks.js';
 import { computeCycle, responseOf } from '../engine/cycle.js';
 import { contentWords, shelfOf, turningPoints } from '../engine/milestones.js';
 import { webNow } from './web.js';
 import { loreMarks } from './lore.js';
 
-const replies = (ch, chat) => { const mine = writes(ch), out = []; (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (w) out.push({ pos, w, m }); }); return out; };
+const replies = (ch, chat) => { const mine = writes(ch), out = []; (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (w) out.push({ pos, w, m }); }); return out; };
 
 // Strings: from the hidden lines, secrets that are known, crimes the other knows of or helped with, and yours.
 export function stringsNow(ch, chat = liveChat()) {
@@ -22,13 +25,19 @@ export function stringsNow(ch, chat = liveChat()) {
     const n = ch.name, u = playerName(), bond = bondData(ch), steps = [], derived = [];
     for (const { pos, w } of replies(ch, chat)) for (const s of w.strings ?? []) { const who = whoOf(s.who, n, u); if (who) steps.push({ pos, who, act: s.act, text: s.text }); }
     const sec = secretsNow(ch, chat);
-    for (const s of sec?.mine ?? []) if (['known', 'used'].includes(s.state)) derived.push({ holder: 'u', text: `knows ${s.title || s.text}`, from: 'secret', at: s.at });
-    for (const s of sec?.yours ?? []) if (['known', 'used'].includes(s.state)) derived.push({ holder: 'n', text: `knows ${s.title || s.text}`, from: 'secret', at: s.at });
+    // 3.13.15: a secret that names the other one ("having an affair with Lamb") is theirs together, so it's no hold
+    // between them. The text reads "Easterman's secret: ..." (it used to read "knows ...", garbled after "holds");
+    // the key stays the old one so a hold you let go or spent stays that way.
+    for (const [list, holder, owner, other] of [[sec?.mine ?? [], 'u', n, u], [sec?.yours ?? [], 'n', u, n]]) for (const s of list)
+        if (['known', 'used'].includes(s.state) && !sharedSecret(s.text, other)) derived.push({ holder, text: `${shortFirst(owner)}'s secret: ${lowerStart(s.title || s.text, [n, u])}`, keyText: `knows ${s.title || s.text}`, from: 'secret', at: s.at });
     // 3.2: holds saved to the lorebook come back when their entry fires.
-    for (const m of loreMarks()) if (m.kind === 'string') for (const r of readStrings(m.line)) { const holder = whoOf(r.who, n, u); if (holder && r.act === 'hold') derived.push({ holder, text: r.text, from: 'lore', at: -1 }); }
+    for (const m of loreMarks()) if (m.kind === 'string') for (const r of readStrings(m.line)) { const holder = whoOf(r.who, n, u); if (/^knows\s/i.test(r.text) && sharedSecret(r.text, holder === 'n' ? n : u)) continue; if (holder && r.act === 'hold') derived.push({ holder, text: r.text, from: 'lore', at: -1 }); }
     for (const c of crimesNow(ch, chat)?.crimes ?? []) {
         const what = `${crimeName(c).toLowerCase()}: ${c.what}`;
-        if (c.her === 'knows') derived.push({ holder: 'u', text: `knows about the ${what}`, from: 'crime', at: c.pos });
+        // 3.14: a known crime that's also a known secret ("he killed his wife Margaret") is one hold, not two.
+        const words = t => new Set(String(t ?? '').toLowerCase().match(/[a-z']{4,}/g) ?? []), cw = words(c.what);
+        const twin = derived.some(d => d.holder === 'u' && d.from === 'secret' && [...words(d.text)].filter(x => cw.has(x)).length >= Math.min(2, cw.size));
+        if (c.her === 'knows' && !twin) derived.push({ holder: 'u', text: `knows about the ${what}`, from: 'crime', at: c.pos });
         if (c.her === 'helped') { derived.push({ holder: 'u', text: `was there for the ${what}`, from: 'crime', at: c.pos }); derived.push({ holder: 'n', text: `made ${shortFirst(u)} part of the ${what}`, from: 'crime', at: c.pos }); }
     }
     // 3.11.0: evidence the player's character took is a hold in her hands.
@@ -40,6 +49,9 @@ export function stringsNow(ch, chat = liveChat()) {
 const shortFirst = s => String(s ?? '').trim().split(/\s+/)[0];
 
 // Clocks: the ones on Bond (yours, the story's and the shape's), where each stands now.
+// 3.14: each reply's words are worked out once per version of its text, not on every redraw.
+const wordCache = new WeakMap();
+const wordsOf = m => { const hit = wordCache.get(m); if (hit && hit[0] === m.mes) return hit[1]; const ws = contentWords(m.mes); wordCache.set(m, [m.mes, ws]); return ws; };
 export function clocksNow(ch, chat = liveChat()) {
     if (!ch || settings().clocks === false || !bondData(ch).on) return [];
     const bond = bondData(ch), stored = cleanClocks(bond.clocks), rows = replies(ch, chat), present = [ch.name, playerName(), ...getCast(ch).filter(p => p.inScene).map(p => p.name)];
@@ -52,24 +64,31 @@ export function clocksNow(ch, chat = liveChat()) {
     const shapeAt = bond.shapeAt ?? {}, shapeOf = pos => { let best = ''; for (const [p, s] of Object.entries(shapeAt)) if (Number(p) <= pos) best = s; return best; };
     // 3.2: offscreen lives tick a clock at a time skip (by its kind, Found out and the rest).
     const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).map(i => ({ name: i.clock, step: 1 }))]));
-    const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? [])], shape: shapeOf(pos), words: contentWords(m.mes), present }));
+    const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? [])], shape: shapeOf(pos), words: wordsOf(m), present }));
     return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1, wild: dialEffects(getStoryState(ch)).clocks });
 }
+// 3.14: a clock the notes added on their own goes again if the reply that brought its shape is swiped or deleted
+// before you've touched it.
+export function dropOrphanClocks(bond, chat) {
+    const keys = new Set((chat ?? []).filter(m => !sysMsg(m)).map(msgKey)), clocks = cleanClocks(bond.clocks);
+    const kept = clocks.filter(c => !c.mk || keys.has(c.mk) || c.approved !== null || c.extra);
+    if (kept.length !== clocks.length) bond.clocks = kept;
+}
 // The shape's own clock, added the first time the pair is in that shape (unless you let it go). Returns true if added.
-export function shapeClockFor(bond, shape, pos) {
+export function shapeClockFor(bond, shape, pos, mk = '') {
     const t = SHAPE_CLOCKS[shape]; if (!t || settings().clocks === false || settings().shapeClocks === false) return false;
     const key = clockKey(t[0]), clocks = cleanClocks(bond.clocks);
     if (clocks.some(c => c.key === key) || (bond.clocksGone ?? []).includes(key) || clocks.length >= 4) return false;
-    bond.clocks = [...clocks, { label: t[0], size: t[1], words: t[2], shape, mode: settings().clockMode ?? 'ask', made: pos, who: [] }];
+    bond.clocks = [...clocks, { label: t[0], size: t[1], words: t[2], shape, mode: settings().clockMode ?? 'ask', made: pos, who: [], mk }];
     return true;
 }
 
 // A web shape's clock (engine/web.js WEB_CLOCKS), named for its people so it only ticks while they're in the scene.
-export function webClockFor(bond, shape, pos) {
+export function webClockFor(bond, shape, pos, mk = '') {
     const t = shape.clock; if (!t || settings().clocks === false || settings().shapeClocks === false) return false;
     const names = shape.people.map(k => k.charAt(0).toUpperCase() + k.slice(1)), label = `${t[0]}: ${names.slice(0, 3).join(', ')}`.slice(0, 40), key = clockKey(label), clocks = cleanClocks(bond.clocks);
     if (clocks.some(c => c.key === key) || (bond.clocksGone ?? []).includes(key) || clocks.length >= 6) return false;
-    bond.clocks = [...clocks, { label, size: t[1], mode: settings().clockMode ?? 'ask', made: pos, who: names.slice(0, 3) }];
+    bond.clocks = [...clocks, { label, size: t[1], mode: settings().clockMode ?? 'ask', made: pos, who: names.slice(0, 3), mk }];
     return true;
 }
 // Trauma bonds, both ways: the player bonded to the character, and the character to the player.

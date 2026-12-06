@@ -1,3 +1,4 @@
+import { whichName } from './util.js';
 // 3.1: strings. A string is a named hold one person has on the other, earned from something that happened: a secret
 // they know, a crime they saw or helped with, a debt, a rescue, a humiliation. Spending one is a move (guilt,
 // blackmail, calling in a debt, pressing on a soft spot); then it's gone.
@@ -27,9 +28,7 @@ export function readStrings(raw) {
 }
 // Who a name in the line is: 'n' (the character) or 'u' (the player), by first name.
 export function whoOf(name, n, u) {
-    const first = s => String(s ?? '').trim().split(/\s+/)[0].toLowerCase(), w = first(name), c = first(n), p = first(u);
-    const is = x => x && w && (w === x || x.startsWith(w) || w.startsWith(x));
-    return is(c) ? 'n' : is(p) ? 'u' : '';
+    return { a: 'n', b: 'u' }[whichName(name, n, u)] ?? '';
 }
 // A spend names the string loosely ("her debt"): the held one it shares the most words with.
 function matchHeld(text, held) {
@@ -42,7 +41,7 @@ function matchHeld(text, held) {
 // secrets and crimes; own: [{ key, holder, text, at, spent }] added on Bond; gone: Set of keys let go by hand.
 export function stringLedger({ steps = [], derived = [], own = [], gone = new Set() } = {}) {
     const list = [];
-    for (const d of derived) list.push({ key: stringKey(`${d.holder}:${d.text}`), holder: d.holder, text: d.text, from: d.from, at: d.at ?? -1, spent: null });
+    for (const d of derived) list.push({ key: stringKey(`${d.holder}:${d.keyText ?? d.text}`), holder: d.holder, text: d.text, from: d.from, at: d.at ?? -1, spent: null });
     for (const o of own) list.push({ key: o.key, holder: o.holder, text: o.text, from: 'you', at: o.at ?? -1, spent: Number.isFinite(o.spent) ? o.spent : null });
     for (const s of [...steps].sort((a, b) => a.pos - b.pos)) {
         if (s.act === 'hold') { const key = stringKey(`${s.who}:${s.text}`); if (!list.some(x => x.key === key)) list.push({ key, holder: s.who, text: s.text, from: 'story', at: s.pos, spent: null }); continue; }

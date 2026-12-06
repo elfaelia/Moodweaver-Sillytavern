@@ -1,5 +1,42 @@
 # Changelog
 
+## 3.14.0
+Money, reliability and speed. No new systems yet; this is the base the 4.x work builds on.
+- The cached guide now stays the same reply after reply. It used to change almost every reply (a secret named in your message, a side character walking in, a feeling running high, a stress condition, a first board, a first hold or clock), and each change made the whole top of the prompt cost full price again. Everything that moves now goes in the fresh note; the guide depends only on your settings and who is set up.
+- Cost check (Settings › Tokens and the note): after each reply it shows how much of the prompt was the same as the one before (the part the cache can reuse), where it first changed (the note, as expected, or the guide, the top parts, or the chat history start moving because old messages were dropped), how long since the last one (the standard cache lasts 5 minutes), and a rough price. No extra calls; a short log stays on this device.
+- Swipes undo everything the swiped reply did: things it moved (the knife left in the car), an arc it ended, a clock its dynamic started, a side character's feeling when time also passed, your feelings it read, whether you've slept together.
+- Edits count: editing what happens in a reply (not only its hidden line) re-reads it, and editing a reply further back takes its own changes out and reads it again, instead of being ignored. Upgrading doesn't redo anything.
+- Hidden messages (the eye icon) still count. Hiding no longer rolls their feelings back.
+- Deleting messages puts back values that had dropped to zero (they were left as they were).
+- Names: Chris and Christopher, Jo and Joanna in one chat are told apart; two cast members called Mae need their surnames on the board; Al is no longer found inside Sally; in a group chat a side character's changes belong to the character whose reply made them.
+- A fact the board keeps repeating (drunk) no longer restarts or comes back after it has worn off.
+- A secret that is also a crime is one hold, not two.
+- Off-stage mode no longer switches on because "coat" came up and evidence is in a coat pocket; a place needs all its own words, and pockets, drawers and the like don't count as places.
+- A feeling the hidden line is told to ease (it has run high for many replies) is no longer also listed as landing hard.
+- Closing the panel saves straight away (SillyTavern doesn't save when you switch characters), and a delayed save never lands on the wrong chat. A lorebook save finishing after you switched chats no longer marks the new chat.
+- Faster on long chats: the whole-chat replay behind Bond and the note is done once per change instead of several times per tap. At 1,000 messages, panel open 0.86 → 0.31 s, Bond meter tap 1.5 → 0.43 s, preparing a reply 0.7 → 0.27 s (desktop CPU).
+
+## 3.13.17
+- A side character's Sizes now follow their own Gender. A cast member set to Woman shows Bust and Hands (no Penis row), Man shows Penis and Hands, and Auto reads how the chat refers to them (both rows while it can't tell). Before, cast cards borrowed the main character's gender. The hint under Sizes names only the rows shown.
+- A size set from the other gender before you picked their Gender is no longer sent.
+
+## 3.13.16
+- Scene › Lorebook, its own page (pills at the top of Scene: Scene / Lorebook). It lists every entry in this bot's own lorebook (the card's book and the chat's book), not only the ones that fired, grouped on shelves: To sort, People, Groups, Places, Setting, Other, and Quiet folded at the bottom. Filters: All / Active now / To sort.
+- Each entry starts folded: its name, a glowing dot if it fired lately, "guess" until you choose, and what it's linked to in small words. Opened, it's a card: six big buttons for what it is (Person, Group, Place, Setting, Other, Quiet), and more than one can be on (a hospital can be a Place and the Setting). Quiet stands alone. Under them, "Linked to": the cast member it is (or a ＋ Add to the cast button), a group's people with one tap to add them, the remembered place and its other names, the story year it gives.
+- Groups now find their people straight from the entry, including names listed with their job in brackets ("Dr Hale (anaesthetist), Nurse Pike (scrub nurse)"), so you don't have to wait for the entry to fire.
+- Better first guesses: "Alice is 24" reads as a person, rooms, basements, cellars, attics and wards as places.
+- The Scene page keeps a slim Lorebook row (people from the lore + active, places, to sort) that opens the page. Found-in-the-lore roles and secrets moved to the Lorebook page.
+- The sticky Scene and Bond pagers have a solid backing so rows don't show through when you scroll.
+
+## 3.13.15
+- Where they stand (Bond › Us, on top while a chat is young, folded under the heart map later). Thirteen big start buttons (Just met, Know each other, Friends, Close, Something there, Lovers, Affair, Married, Exes, Family, Rivals, Enemies, Captive) set both sides' five dials and Friendship, Romance and Trust (Control too for Captive; Shared past and Knows about you where those meters are on) as where they stand now. The story moves them on from there. Under them, − / + per dial for each side moves one side a level from now on (a held ◆ dial moves with the tap).
+- A new chat finds its start by itself: who they are (Dynamics roles, including ones saved for new chats), then lorebook roles, then the card and your persona ("having an affair with Lamb"). Until the first reply moves anything, adding or removing a role changes it. The note says their history for the first 30 messages after a start ("their history: …").
+- Turn-ons: the sub-groups (Face, Build, Body parts…) were cut to two lines by a header style with the same name since 3.0, so each showed one half-row. They open fully again.
+- Save to lorebook chips: a secret that names the other one (his affair with Lamb, when Lamb is the player) is one they share. It no longer counts as Lamb knowing it, a hold, strain or a shift of control, it's never offered as a chip, and the note calls it a secret they share, kept from everyone else. Ordinary secrets read "Lamb knows Easterman's secret: stole morphine…" and save as "Lamb holds Easterman's secret: …" (was "Lamb holds knows …"). A hold from a secret is offered once, not twice. Titles cut at a word.
+- Lorebook memory is per bot: what you said entries are, remembered places and the story year belong to that bot's chats only (Mark's Canary and Dark room no longer show for Easterman). An older shared choice comes back only when that entry fires for this bot.
+- A new chat starts fresh: lorebook entries, people and groups from the last chat are cleared, and so are the last chat's dynamic, snap, restraint, dice, caught habits and period lines, which used to carry into the first reply of a new chat with the same bot.
+- tests/starts.mjs.
+
 ## 3.13.14
 - In-story HTML pieces (texts, notes, letters, signs, pages drawn by the preset's HTML toggle) are left out of the pattern breaker (Caught lately) and swipe memory, so a character's own text-message shorthand never counts as the narrator's habits. A piece is any element written with its own inline style, cut whole; the prose around it and the info board are read as before. Music, scene words and the hidden line still read the story as before. tests/pieces.mjs.
 

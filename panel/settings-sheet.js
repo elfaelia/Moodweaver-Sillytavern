@@ -32,6 +32,7 @@ export function settingsView(state) {
     return `<section class="mw-settings">
         ${card('sent', '\u25f7', '#efd59c', 'Tokens and the note', 'What goes to Claude each reply, and where', `
             <div data-token-count class="mw-token-count"></div><p data-budget-warning class="mw-fine" hidden></p>
+            <div data-cost-check></div>
             ${choice('noteOrder', 'Where the notes sit', [['after', 'After your message'], ['rules', 'Around your message'], ['before', 'Before your message']], 'Claude pays most attention to whatever it reads last.')}
             <p class="mw-fine mw-keep">${{ after: 'Everything Moodweaver sends comes after your newest message, so moods, settings and writing rules count most; a small detail in your message can get less attention.', rules: 'Moods, facts and the rest come before your message; only the point of view, writing rules and the hidden-line reminder come after it. A middle way.', before: 'Everything comes before your message except the hidden-line reminder, so your own message counts most.' }[settings().noteOrder] ?? ''}</p>
             ${sw('data-setting-bool="splitNote"', on('splitNote'), 'Cache the parts that never change', 'The rules that are the same every reply go once at the very top, where they\u2019re cached and cost about a tenth. Best on. It works with any of the three above.')}

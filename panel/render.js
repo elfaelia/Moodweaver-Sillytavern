@@ -4,6 +4,7 @@ import { ROTATE_KINDS } from '../engine/prompt.js';
 import { findView } from './find.js';
 import { autoOpened, currentPeer, getKnowledge, getPair, getState, getUserState, identity, keyForTarget, members, migratePairs, openRelationGroups, peers, persist, personKeyOfSubject, playerName, selectedCast, subjectName, swapTarget, target, viewState } from '../app/chat.js';
 import { syncPrompt } from '../app/note.js';
+import { costCheckHtml } from '../app/cost-check.js';
 import { readerProfile } from '../app/reader.js';
 import { boardMemoryCount, boardPeople, boardSend, bondAxes, bondData, bondDrivers, whyMap, bondList, bondOverlaps, liveFor, pronounsFor, needOpts, overlapNames, reactionTally, reactions, stressNow, userStressNow } from '../app/replies.js';
 import { settings } from '../app/settings.js';
@@ -20,6 +21,15 @@ import { capturePanel, restorePanelFields, restorePanelPosition, savedPanel } fr
 import { PLUMBOB, dockBar, dockOf, pageHead, personCard, tabBar, tabsFor, usSides } from './header.js';
 import { icon } from './icons.js';
 import { tonightView } from './tonight.js';
+import { lorePage } from './lore-page.js';
+import { loadLoreBook } from '../app/lore.js';
+// 3.13.16: Scene has two pages, the scene and the lorebook (her ask: a page of its own, easy to see and link).
+const scenePager = () => `<div class="mw-pills mw-bond-pager mw-scene-pager" role="tablist" aria-label="Scene pages">${[['scene', 'Scene'], ['lore', 'Lorebook']].map(([k, l]) => { const on = (ui.scenePage === 'lore') === (k === 'lore'); return `<button type="button" role="tab" data-scene-page="${k}" class="${on ? 'is-on' : ''}" aria-selected="${on}">${l}</button>`; }).join('')}</div>`;
+// The whole book loads when the page opens (and again after a minute); the page redraws once it's in.
+function lorePageNow(ch) {
+    if (!run.loreLoading && (!run.loreBook || Date.now() - run.loreBook.at > 60000)) { run.loreLoading = true; loadLoreBook(ch).catch(() => null).finally(() => { run.loreLoading = false; renderSoon(); }); }
+    return lorePage(ch);
+}
 import { TONES, moodTone } from '../engine/tone.js';
 import { factsContent, sectionContent, tabKind } from './sections.js';
 import { settingsView } from './settings-sheet.js';
@@ -62,6 +72,9 @@ export function renderPreview() {
         count.innerHTML = `<div class="mw-token-meter" role="img" aria-label="${info.tokens} tokens: ${guide} cached guide, ${fresh} fresh"><i class="is-guide" style="width:${w(guide)}"></i><i class="is-fresh" style="width:${w(fresh)}"></i>${info.target ? `<b style="left:${w(info.target + (guide ? guide : 0))}" title="Your target"></b>` : ''}</div>
             <p class="mw-token-legend">${guide ? `<span class="is-guide">Guide ${guide}</span> the same every reply, cached after the first \u00b7 ` : ''}<span class="is-fresh">Right now ${fresh}</span> sent fresh each reply \u00b7 target ${info.target ?? '\u2014'} \u00b7 ${info.selectedIds?.length || 0} settings in play${extraLegend(info, guide, fresh)}</p>`;
     }
+    // 3.14: the Cost check (app/cost-check.js), filled from the last prompts actually sent.
+    const cost = ui.panel.querySelector('[data-cost-check]');
+    if (cost) cost.innerHTML = costCheckHtml(esc);
     const preview = ui.panel.querySelector('[data-preview]');
     if (preview) preview.textContent = info.prompt ? `${info.fixed ? `${info.fixed}\n\n` : ''}${info.prompt}${info.tail ? `\n\n[your message goes here]\n\n${info.tail}` : ''}` : 'No mood directions are being sent.';
     const audit = ui.panel.querySelector('[data-audit]');
@@ -159,7 +172,7 @@ function drawPanel() {
     const anim = at === was ? '' : order.indexOf(at) > order.indexOf(was) ? 'next' : 'prev'; ui.drawnTab = at;
     // No chat open means no state: build nothing, or the person card throws and the panel never opens.
     const body = !state ? '' : ui.settingsOpen ? settingsView(state)
-        : ui.tab === 'tonight' ? `${findView()}<div class="mw-view" data-anim="${anim}">${tonightView(ch, charState, live)}</div>`
+        : ui.tab === 'tonight' ? `${findView()}${scenePager()}<div class="mw-view" data-anim="${anim}">${ui.scenePage === 'lore' ? lorePageNow(ch) : tonightView(ch, charState, live)}</div>`
         : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? usSides(ch) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? '' : tabBar(counts)}
         <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + factsContent(state, ch, active)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
@@ -369,7 +382,7 @@ export function filterRows() {
         d.querySelectorAll('[data-mood]').forEach(row => {
             row.hidden = !searchText(row).includes(term); if (!row.hidden) count++;
         });
-        d.querySelectorAll('.mw-sub').forEach(sub => { sub.hidden = !sub.querySelector('[data-mood]:not([hidden])'); });
+        d.querySelectorAll('.mw-turn-sub').forEach(sub => { sub.hidden = !sub.querySelector('[data-mood]:not([hidden])'); });
         const waiting = d.querySelector('[data-lazy]'); if (waiting) count = Number(waiting.dataset.count) || 0;
         const inTab = ui.who === 'story' ? d.dataset.kind === 'story' : d.dataset.kind !== 'story' && d.dataset.kind === tabKind();
         d.hidden = count === 0 || !inTab; if (inTab) shown += count;

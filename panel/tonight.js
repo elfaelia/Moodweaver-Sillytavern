@@ -16,7 +16,7 @@ import { sectionOf } from '../data/catalogue.js';
 import { tagLabel } from './rows.js';
 import { directBlock } from '../app/direct.js';
 import { arcsCard } from './arcs-card.js';
-import { loreActive, loreGroups, lorePeople, lorePlaces, loreRoles, loreSecrets, loreYear } from '../app/lore.js';
+import { loreActive, lorePeople, lorePlaces } from '../app/lore.js';
 import { writerState } from '../app/writer.js';
 import { icon } from './icons.js';
 import { planetOf } from './planets.js';
@@ -63,36 +63,13 @@ function passingRow(ch, live) {
         return `<button type="button" class="mw-tn-pass${often ? ' is-often' : ''}" data-board-addcast="${esc(n)}" title="${often ? `${esc(n)} keeps turning up. Tap to add them to the cast` : `Add ${esc(n)} to the cast`}">${often ? '\u2726 ' : ''}${esc(n)}${often ? ' <small>keeps turning up \u00b7 add</small>' : ' <small>\uff0b</small>'}</button>`; }).join('')}</div>`;
 }
 
-// Lorebook (2.5.0): every entry that fired lately, folded away. Say what each is: a Person (offered for the cast), a
-// Place (the music reads its description when the story names it) or Other. People from it are still offered below.
-const LORE_KINDS = [['person', 'Person'], ['group', 'Group'], ['place', 'Place'], ['setting', 'Setting'], ['other', 'Other'], ['quiet', 'Quiet']];
+// Lorebook (3.13.16): the entries live on their own page (Scene \u203a Lorebook, panel/lore-page.js). Scene keeps the
+// quick offers (people whose entries fired) and one big row that opens the page.
 function loreRow(ch, live) {
     const here = splitPresent(live?.present).map(n => n.toLowerCase()), lore = lorePeople(ch).filter(n => !here.includes(n.toLowerCase()));
-    const active = loreActive(), places = lorePlaces();
     const offer = lore.length ? `<div class="mw-tn-passing is-lore"><span>From the lorebook</span>${lore.map(n => `<button type="button" class="mw-tn-pass" data-board-addcast="${esc(n)}" title="Add ${esc(n)} to the cast">\uff0b ${esc(n)}</button>`).join('')}</div>` : '';
-    // 2.5.3: a Group entry offers everyone in it at once; tap a name to leave them out first.
-    const inCast = new Set(getCast(ch).map(p => p.name.toLowerCase())), off = ui.loreGroupOff ?? new Set();
-    const groupOffer = loreGroups().map(([g, list]) => { const left = list.filter(m => !inCast.has(m.name.toLowerCase())); if (!left.length) return '';
-        const on = left.filter(m => !off.has(`${g}|${m.name}`));
-        return `<div class="mw-lore-group"><span>${esc(g)}</span><div class="mw-secret-chips">${left.map(m => `<button type="button" class="mw-chip-btn" data-lore-member="${esc(m.name)}" data-lore-group="${esc(g)}" aria-pressed="${!off.has(`${g}|${m.name}`)}">${esc(m.name)}</button>`).join('')}</div>
-            <button type="button" class="mw-primary" data-lore-group-add="${esc(g)}" ${on.length ? '' : 'disabled'}>\uff0b Add ${on.length === left.length ? 'all ' : ''}${on.length}</button></div>`; }).join('');
-    // 2.5.3: secrets the entries mention, for whoever they belong to.
-    const owners = [{ key: 'char', name: ch.name, st: getState(ch) }, { key: 'user', name: playerName(), st: getUserState() }, ...getCast(ch).map(p => ({ key: p.id, name: p.name, st: p.state }))];
-    const secrets = loreSecrets(owners).filter(x => !String(owners.find(o => o.key === x.key)?.st?.secrets ?? '').includes(x.text));
-    const secretRow = secrets.length ? `<div class="mw-lore-places"><span>Secrets in the lore \u00b7 added as hidden</span>${secrets.map(x => `<button type="button" class="mw-chip-btn mw-lore-secret" data-lore-secret="${esc(x.key)}" data-text="${esc(x.text)}">\uff0b ${esc(shortName(x.name))}: ${esc(x.text)}</button>`).join('')}</div>` : '';
-    if (!active.length && !places.length) return offer + groupOffer;
-    const row = e => `<div class="mw-lore-row"><b>${esc(e.name)}</b>${e.set ? '' : ' <small>guess</small>'}<div class="mw-secret-chips" role="group" aria-label="What ${esc(e.name)} is">${LORE_KINDS.map(([k, label]) => `<button type="button" class="mw-chip-btn" data-lore-kind="${esc(k)}" data-lore-name="${esc(e.name)}" aria-pressed="${e.kind === k}">${label}</button>`).join('')}</div></div>`;
-    const loud = active.filter(e => e.kind !== 'quiet'), quiet = active.filter(e => e.kind === 'quiet');
-    const known = places.filter(p => !active.some(e => e.name.toLowerCase() === p.name.toLowerCase()));
-    // 2.5.2: who the main two are to each other, when an entry says so; one tap adds it to Bond \u203a Who they are.
-    const bond = bondData(ch), had = new Set((bond.roles ?? []).map(r => r.id)), n = shortName(ch.name), u = shortName(playerName()), g = pronounsFor(ch, bond);
-    const roles = loreRoles(ch.name, playerName()).filter(r => !had.has(r.id)), year = loreYear();
-    const roleRow = roles.length ? `<div class="mw-lore-places"><span>Who they are, from the lore</span>${roles.map(r => `<button type="button" class="mw-chip-btn" data-dyn-set="role" data-value="${esc(`${r.id}|${r.dir}`)}">\uff0b ${esc(roleText(r, n, u, g))}</button>`).join('')}</div>` : '';
-    return `${offer}${groupOffer}<details class="mw-tn-lore" data-anchor="tonight-lore"><summary>Lorebook <small>${loud.length} active${places.length ? ` \u00b7 ${places.length} place${places.length > 1 ? 's' : ''}` : ''}</small></summary>
-        <p class="mw-fine">Say what each entry is. A person can join the cast, bringing the feelings their entry names; a group offers everyone in it at once. A place is remembered for the music. A setting gives the story year and period. Other is only read for who they are to each other; Quiet is never read. No extra tokens: SillyTavern already sends the entries.</p>
-        ${roleRow}${secretRow}${year ? `<p class="mw-fine">Story year from <b>${esc(year.name)}</b>: ${year.year} (the info board\u2019s date wins when it has one).</p>` : ''}
-        ${loud.map(row).join('')}${quiet.length ? `<details class="mw-lore-quiet"><summary>Quiet <small>${quiet.length}, never read</small></summary>${quiet.map(row).join('')}</details>` : ''}${known.length ? `<div class="mw-lore-places"><span>Places remembered</span>${known.map(p => `<button type="button" class="mw-chip-btn" data-lore-kind="other" data-lore-name="${esc(p.name)}" title="Forget ${esc(p.name)} as a place">${esc(p.name)} \u2715</button>`).join('')}</div>` : ''}
-    </details>`;
+    const active = loreActive().filter(e => e.kind !== 'quiet').length, places = lorePlaces().length, unsorted = loreActive().filter(e => !e.set).length;
+    return `${offer}<button type="button" class="mw-tn-lorebtn" data-scene-page="lore"><span><b>Lorebook</b><small>${active} active now${places ? ` \u00b7 ${places} place${places > 1 ? 's' : ''}` : ''}${unsorted ? ` \u00b7 ${unsorted} to sort` : ''}</small></span><i aria-hidden="true">\u203a</i></button>`;
 }
 // The cast on Tonight: everyone in the scene; the ones off scene fold into one chip once there are more than a few,
 // so a big cast never crowds the page.

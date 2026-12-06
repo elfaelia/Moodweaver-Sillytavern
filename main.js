@@ -1,9 +1,10 @@
 import * as bus from './engine/bus.js';
 import { wireSillyTavern } from './engine/bus.js';
+import { onPromptReady } from './app/cost-check.js';
 import { clearLore, loreActivated } from './app/lore.js';
 import { flushSave, getState, identity, persist, target } from './app/chat.js';
 import { addSlashCommand, addWandItem, launch, placeLauncher, setLaunch, warnDuplicate, wireLauncher } from './app/launcher.js';
-import { startGenerating, stopGenerating, syncPrompt, syncPromptNow } from './app/note.js';
+import { forgetLastChat, startGenerating, stopGenerating, syncPrompt, syncPromptNow } from './app/note.js';
 import { analyse, cancelAnalysis } from './app/reader.js';
 import { queueBoard, reconcile } from './app/replies.js';
 import { queueFillIn } from './app/fill-in.js';
@@ -61,6 +62,9 @@ function setup() {
     settings();
     ui.panel = document.createElement('dialog'); ui.panel.id = 'moodweaver-panel'; ui.panel.className = 'mw-panel'; ui.panel.tabIndex = -1;
     ui.panel.setAttribute('aria-label', 'Moodweaver character moods'); ui.panel.dataset.version = VERSION; ui.panel.dataset.source = SELF; document.body.append(ui.panel);
+    // 3.14: SillyTavern doesn't save the open chat when you switch to another character, so anything changed in the
+    // panel is saved the moment it closes, before you can reach the character list.
+    ui.panel.addEventListener('close', () => { void flushSave(); });
     const probe = document.createElement('div'); probe.id = 'moodweaver-safe'; probe.setAttribute('aria-hidden', 'true'); document.body.append(probe);
     const launcher = document.createElement('button'); launcher.id = 'moodweaver-launcher'; launcher.type = 'button';
     launcher.title = 'Open Moodweaver (drag to move)'; launcher.setAttribute('aria-label', 'Open Moodweaver'); launcher.setAttribute('aria-controls', ui.panel.id);
@@ -109,7 +113,7 @@ function setup() {
     bus.on('chat', () => {
         cancelAnalysis(); ui.selectedAvatar = ''; ui.selectedCastId = ''; ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = ''; run.status = ''; ui.boardEditing = false; ui.boardFocus = '';
         run.generating = false; run.resyncAfter = false; clearTimeout(run.genTimer);
-        ++run.promptVersion; clearNotes(c); clearLore();
+        ++run.promptVersion; clearNotes(c); clearLore(); forgetLastChat();
         render(); void syncPromptNow();
         // Bring the newly opened chat up to date (and move it from older versions) straight away.
         queueBoard();
@@ -121,6 +125,8 @@ function setup() {
     bus.on('change', queueBoard);
     // The "Add the hidden line" button under a reply that came without one.
     for (const topic of ['chat', 'change', 'more', 'start', 'end', 'stop']) bus.on(topic, queueFillIn);
+    // 3.14: the Cost check reads each finished prompt as it goes out (no extra calls).
+    if (c.eventTypes.CHAT_COMPLETION_PROMPT_READY) c.eventSource.on(c.eventTypes.CHAT_COMPLETION_PROMPT_READY, data => { onPromptReady(data); if (ui.panel?.open) renderPreview(); });
     c.eventSource.on(c.eventTypes.GENERATION_AFTER_COMMANDS, (type, _args, dryRun) => {
         if (['quiet', 'impersonate'].includes(type) && !(type === 'quiet' && run.fillIn)) { ++run.promptVersion; clearNotes(c); }
         // 2.0.41: a dry run is SillyTavern counting tokens, which it does after every change in its own settings. The

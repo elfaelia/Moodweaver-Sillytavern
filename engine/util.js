@@ -38,3 +38,31 @@ export function dropPieces(text) {
     }
     return s;
 }
+// 3.14: a message SillyTavern itself posted (help, welcome, a tool call). A message you hid with the eye icon is also
+// is_system, but it still happened in the story, so everything Moodweaver counted from it stays counted.
+export const sysMsg = m => !m || Boolean(m.is_system && (m.extra?.type || Array.isArray(m.extra?.tool_invocations) || (!m.is_user && !m.name)));
+// 3.14: a cheap fingerprint of the whole chat for memos. Each message's text is hashed once per version (an unchanged
+// message is one identity check), so any edit, swipe, hide or delete anywhere in the chat gives a new stamp.
+const stampOf = new WeakMap();
+const strHash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+export function chatStamp(chat) {
+    let h = Math.imul(2166136261 ^ (chat?.length ?? 0), 16777619);
+    for (const m of chat ?? []) {
+        if (!m || typeof m !== 'object') { h = Math.imul(h ^ 7, 16777619); continue; }
+        let e = stampOf.get(m);
+        if (!e || e[0] !== m.mes || e[1] !== m.swipe_id || e[2] !== m.is_system || e[3] !== m.send_date) { e = [m.mes, m.swipe_id, m.is_system, m.send_date, strHash(`${m.mes ?? ''}\u0001${m.swipe_id ?? 0}\u0001${m.is_system ? 1 : 0}\u0001${m.send_date ?? ''}\u0001${m.is_user ? 1 : 0}`)]; stampOf.set(m, e); }
+        h = Math.imul(h ^ e[4], 16777619);
+    }
+    return `${chat?.length ?? 0}:${h >>> 0}`;
+}
+// 3.14: which of two people a first name in the hidden line means. An exact first name wins; a shortened or longer
+// form (Chris for Christopher, Danny for Dan) counts only when it fits one of them and not both.
+export function whichName(word, a, b) {
+    const first = s => String(s ?? '').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z\u00c0-\u024f'-]/g, '');
+    const w = first(word), x = first(a), y = first(b);
+    if (!w) return '';
+    if (w === x) return 'a'; if (w === y) return 'b';
+    const near = z => z && w.length >= 2 && z.length >= 2 && (z.startsWith(w) || w.startsWith(z));
+    const nx = near(x), ny = near(y);
+    return nx && !ny ? 'a' : ny && !nx ? 'b' : '';
+}

@@ -417,12 +417,17 @@ export function liveBoard(found, meta, names = {}, needSteps = {}, opts = {}) {
     };
 }
 // Cast members named on the Present line.
-export function namedIn(present, name) {
+// 3.14: others: everyone else who could be meant. The first name alone counts only when nobody else shares it
+// (Mae Jones and Mae Smith both in the cast need their surnames).
+export function namedIn(present, name, others = []) {
     const text = ` ${String(present ?? '').toLowerCase()} `, full = String(name ?? '').toLowerCase().trim();
     if (!full) return false;
     const first = full.split(/\s+/)[0];
     const word = w => new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^a-z]`).test(text);
-    return word(full) || (first.length > 2 && word(first));
+    if (word(full)) return true;
+    if (first.length <= 2 || first === full) return false;
+    const shared = others.some(o => { const of = String(o ?? '').toLowerCase().trim(); return of && of !== full && of.split(/\s+/)[0] === first; });
+    return !shared && word(first);
 }
 
 // ---- Prompt ----
@@ -454,7 +459,9 @@ export function boardPromptLines({ send, live, char, user, n, u, stripped = fals
     const includeHorny = live?.meta?.includeHorny === true, toward = live?.meta?.includeToward === true;
     if (send) fixed.push(`Info board: start every reply with this board, filled in for this moment, HTML exactly as shown and only these rows. It's an impersonal snapshot of ${n}, never retelling ${u}'s words; after it, the scene opens on ${n}'s own answer, decision or action.`,
         boardTemplate(char, user, includeHorny, { toward, remember }));
-    if (stripped && live?.found) { const record = boardContinuity(live, char, user, split); if (record) { out.push(record); if (split) fixed.push(`The last reply's board, when the notes give it: ${CONTINUITY_RULE}`); } }
+    // 3.14: the rule for the last board's record goes in the guide whenever boards are taken out, not from the first one on.
+    if (stripped && split) fixed.push(`The last reply's board, when the notes give it: ${CONTINUITY_RULE}`);
+    if (stripped && live?.found) { const record = boardContinuity(live, char, user, split); if (record) out.push(record); }
     fixed.push(`The board reports; it doesn't steer. State is ${n}'s strongest feelings this moment, fresh each reply; Physical State is ${n}'s body now; a lasting ache or injury stays on the board, and the story brings it up only when it changes or gets in the way.${send && toward ? ` Toward ${u} is ${n}'s strongest feelings about ${u}.` : ''}${send && remember ? ' Remember stays none except at a real turning point.' : ''} Nothing's invented to fill a row.${includeHorny ? ' Horny reports desire that\u2019s already there, including none.' : ''}`);
     if (!live) return out;
     const b = live.meta;
@@ -654,7 +661,16 @@ export function feelingId(name) {
     return null;
 }
 // A relationship type named on the weave line's "toward" field: "obsessed with Lamb +5" \u2192 obsessed.
+// 3.14: the same few names come up on every replay of the chat, so each answer is kept.
+const relMemo = new Map();
 export function relationId(name, other = '') {
+    const k = `${name}\u0001${other}`;
+    if (relMemo.has(k)) return relMemo.get(k);
+    const id = relationIdNow(name, other);
+    if (relMemo.size > 4000) relMemo.clear();
+    relMemo.set(k, id); return id;
+}
+function relationIdNow(name, other = '') {
     const drop = new Set(String(other).toLowerCase().split(/\s+/).filter(Boolean));
     const text = String(name ?? '').toLowerCase().replace(/[^a-z\u2019' -]/g, ' ').split(/\s+/).filter(w => w && !drop.has(w)).join(' ').trim();
     if (!text) return null;

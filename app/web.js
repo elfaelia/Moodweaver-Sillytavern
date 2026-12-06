@@ -1,3 +1,4 @@
+import { chatStamp, sysMsg } from '../engine/util.js';
 // 3.2: the web, gathered from the chat (engine/web.js does the work). Read back each time, so a swipe or a rewind
 // takes its share with it: hidden-line "web" steps, offscreen lives at each time skip, and the sliders as they are.
 import { bondData, liveChat, opinionsNow, weaveOf, writes } from './replies.js';
@@ -45,7 +46,7 @@ const memo = { key: '', val: null };
 export function webNow(ch, chat = liveChat()) {
     if (!ch || settings().web === false || !bondData(ch).on) return null;
     const cast = getCast(ch), bond = bondData(ch);
-    const key = [ch.avatar, chat?.length, (chat ?? []).reduce((t, m) => t + String(m.mes ?? '').length, 0), chat?.at(-1)?.swipe_id, JSON.stringify(bond.sides ?? {}), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies())].join('|');
+    const key = [ch.avatar, chatStamp(chat), JSON.stringify(bond.sides ?? {}), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies())].join('|');
     if (memo.key === key) return memo.val;
     const n = ch.name, u = playerName(), now = Math.max(0, (chat?.length ?? 1) - 1), quiet = Number(settings().webQuiet) || 30;
     const people = [{ key: nodeKey(n), name: n.split(/\s+/)[0], kind: 'n', inScene: true }, { key: nodeKey(u), name: u.split(/\s+/)[0], kind: 'u', inScene: true },
@@ -53,7 +54,7 @@ export function webNow(ch, chat = liveChat()) {
     const base = [...loreTies(), ...sliderLinks(ch), ...opinionLinks(ch, chat), ...sideLinks(ch, chat)], steps = [], away = [], mine = writes(ch), off = settings().webShapesOff ?? {};
     const mode = settings().offscreen ?? 'subtle';
     (chat ?? []).forEach((m, pos) => {
-        if (!mine(m) || m.is_system) return; const w = weaveOf(m);
+        if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m);
         for (const s of w?.web ?? []) steps.push({ ...s, scale: SCALE, pos });
         if (mode === 'off') return;
         const prev = chat[pos - 1], hours = Math.max(skipIn(m.mes), skipIn(prev?.is_user ? prev.mes : ''), replyHours(prev ? parseBoard(prev.mes) : null, parseBoard(m.mes), REPLY_HOURS) || 0);

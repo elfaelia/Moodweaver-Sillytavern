@@ -38,6 +38,7 @@ export function cleanClocks(raw) {
         mode: ['ask', 'auto', 'off'].includes(c.mode) ? c.mode : 'ask', who: Array.isArray(c.who) ? c.who.map(x => String(x).slice(0, 40)).filter(Boolean).slice(0, 3) : [],
         shape: typeof c.shape === 'string' ? c.shape.slice(0, 20) : '', words: typeof c.words === 'string' ? c.words.slice(0, 200) : '',
         made: Number.isFinite(c.made) ? c.made : 0, approved: Number.isFinite(c.approved) ? c.approved : null, extra: Number.isFinite(c.extra) ? Math.max(-8, Math.min(8, c.extra)) : 0,
+        ...(typeof c.mk === 'string' && c.mk ? { mk: c.mk.slice(0, 120) } : {}),
     }));
 }
 // One hidden-line "clock" field: "found out +1; caught +2" or a new one, "Jake forced to choose +1". [{ name, step }].

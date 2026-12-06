@@ -1,19 +1,19 @@
 // Reading the chat's replies: the needs board, hidden weave lines, bond meters, and keeping
 // everything in line when replies are swiped, edited or deleted.
-import { checkpoint, rewind } from '../engine/rewind.js';
+import { checkpoint, msgKey, rewind } from '../engine/rewind.js';
 import { getCast, getKnowledge, getPair, getState, getStoryState, getUserState, members, pairId, persist, playerName, resolveRelationName, target } from './chat.js';
 import { lastDynamic, movePace, syncPrompt, syncPromptNow, writingNow } from './note.js';
 import { settings } from './settings.js';
 import { KEY, ctx, newId, run, ui } from './state.js';
 import { knowledgeEntry, listAuto, pruneAuto, trimFeelings } from '../engine/state.js';
 import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn } from '../engine/board.js';
-import { METERS, cleanBond, computeBond, computeDesire, dynamicLean, paceOf, setMeter, sliderAxes, sparkTarget, storedSteps } from '../engine/bond.js';
+import { METERS, cleanBond, computeBond, computeDesire, dynamicLean, paceOf, roleText, setMeter, sliderAxes, sparkTarget, storedSteps } from '../engine/bond.js';
 import { LIGHT_DESIRE } from '../data/catalogue/music.js';
 import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
-import { clamp, escapeHtml as esc, shortName } from '../engine/util.js';
+import { chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
 import { ROLE_HOMES, fill as fillDynamic } from '../engine/dynamics.js';
-import { diff, effectiveChat, settle, track, untrack, weaveKey } from '../engine/ledger.js';
+import { diff, effectiveChat, ledgerKey, settle, track, untrack, untrackBy, weaveKey } from '../engine/ledger.js';
 import { MORE_METERS, cleanMore, computeMore, saidMeters, setMore } from '../engine/meters.js';
 import { meterShadow, withFacts, withNudges } from '../engine/mood-meters.js';
 import { OFFER_AFTER, clashOf, tieOffer } from '../engine/links.js';
@@ -30,6 +30,8 @@ import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
 import { sideStep, toMeters } from '../engine/sides.js';
+import { START_BY_ID, applyStart, startFromRoles, startFromText } from '../engine/starts.js';
+import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
@@ -39,7 +41,7 @@ import { COPE_BY, computeStress, copesOf, crimeStrain, easyFor, standingStrain }
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
-import { matchSecret, near as secretNear, secretList, secretNudges, secretStates, secretStrain } from '../engine/secrets.js';
+import { matchSecret, near as secretNear, secretList, secretNudges, secretStates, secretStrain, sharedSecret } from '../engine/secrets.js';
 import { dialEffects } from '../engine/dials.js';
 import { CRIME_KINDS, cleanCrimeSet, coverOf, crimeHeat, crimeLabel, crimeList, crimeView, kindsOf, parseCrime } from '../engine/crimes.js';
 import { TYPE_BY, keepsTrophies, cleanEvidence, cleanEvidenceSet, evidenceList, isLive, raiseHer } from '../engine/evidence.js';
@@ -61,13 +63,13 @@ function readOf(m) {
     const hit = readCache.get(m);
     if (hit && hit.mes === m.mes && hit.date === m.send_date) return hit;
     const weave = hasWeave(m.mes) ? parseWeave(m.mes) : null;
-    const next = { mes: m.mes, date: m.send_date, weave, wkey: weave ? weaveKey(m) : '', boardKey: boardKeyOf(m) };
+    const next = { mes: m.mes, date: m.send_date, weave, wkey: weave ? weaveKey(m) : '', lkey: weave ? ledgerKey(m) : '', boardKey: boardKeyOf(m) };
     readCache.set(m, next); return next;
 }
 export const weaveOf = m => readOf(m).weave;
 // Every key a reply can be known by: its weave line and its board. Both count as "still here", so
 // switching the weave line on or off never undoes a reply.
-const keysOf = m => { const r = readOf(m); return [...(r.wkey ? [r.wkey] : []), ...(r.boardKey ? [`b|${r.boardKey}`] : [])]; };
+const keysOf = m => { const r = readOf(m); return [...(r.lkey ? [r.lkey] : []), ...(r.wkey ? [r.wkey] : []), ...(r.boardKey ? [`b|${r.boardKey}`] : [])]; };
 const solo = () => !ctx().groupId;
 export const writes = ch => m => Boolean(m && ch && !m.is_user && (solo() || m.name === ch.name));
 const writerOf = m => solo() ? target() : members().find(w => w.name === m?.name) ?? null;
@@ -80,7 +82,7 @@ function needTimeline(ch, chat = liveChat()) {
     if (!ch) return [];
     const mine = writes(ch), feed = cleanBoardMeta(boardMeta()).feed && bondData(ch).on, out = [];
     (chat ?? []).forEach((m, i) => {
-        if (m?.is_system) return;
+        if (sysMsg(m)) return;
         // Your message can skip time too ("a day and a half later"): the reply that follows already starts after it,
         // with only the needs your words say went unmet still low.
         if (m?.is_user) { const skip = skipIn(m.mes); if (skip) out.push({ index: i, board: null, needs: needsInText(m.mes), deltas: {}, skip }); return; }
@@ -115,7 +117,7 @@ export function stressNow(ch, chat = liveChat()) {
     const calmAt = i => keeper && ev.some(e => e.trophy && e.visited === i) ? -8 : 0;
     const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
     const pressed = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ps).map(r => [r.k, { v: r.ps, why: r.pw ?? [] }]));
-    (chat ?? []).forEach((m, i) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
+    (chat ?? []).forEach((m, i) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (!w) return;
         entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, press: pressed.get(readOf(m).wkey), cleared: w.cleared ?? [], coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
             needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: (crimes.length ? crimeAt(i) : 0) + evAt(i), heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + evAt(i) + 6 } : {}) }); });
     const fx = dialEffects(getStoryState(ch));
@@ -154,7 +156,7 @@ export function userStressNow(ch, chat = liveChat()) {
     // when she wasn't drawing). Ways with no clear words here don't ease it from your text.
     const copedIn = text => { const t = String(text ?? ''); return ids.find(c => YOU_COPE[c.base]?.test(t))?.label ?? ''; };
     let said = '';
-    (chat ?? []).forEach((m, i) => { if (m?.is_system) return; if (m?.is_user) { said = stripWeave(m.mes ?? ''); return; }
+    (chat ?? []).forEach((m, i) => { if (sysMsg(m)) return; if (m?.is_user) { said = stripWeave(m.mes ?? ''); return; }
         if (!mine(m)) return; const w = weaveOf(m); if (!w) return;
         entries.push({ pos: i, coped: copedIn(said), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i),
             rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) });
@@ -168,22 +170,25 @@ function secretSteps(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return [];
     const lists = [['n', secretList(st)], ['u', secretList(ust)]]; if (!lists[0][1].length && !lists[1][1].length) return [];
     const mine = writes(ch), out = [];
-    (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m);
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m);
         for (const step of w?.secrets ?? []) { const hit = matchSecret(step, lists); if (hit) out.push({ pos, who: hit.who, key: hit.key, state: step.state }); } });
-    return out;
+    // 3.13.15: a secret they share (it names the other one) can't be suspected or known by that other one: those
+    // steps are dropped so they don't count as a hook, strain or a shift of control. Out and used still count.
+    const shared = new Set(lists.flatMap(([who, list]) => list.filter(x => sharedSecret(x.text, who === 'n' ? playerName() : ch.name)).map(x => `${who}:${x.key}`)));
+    return out.filter(x => !(shared.has(`${x.who}:${x.key}`) && ['suspected', 'known'].includes(x.state)));
 }
 // Crimes and heat (2.0.64, engine/crimes.js): what the character has done, from the story's hidden lines and what you
 // typed, with your taps on top, and how much heat is on them now. Read from the chat, so a swipe takes a crime with it.
 function crimesLogged(ch, chat) {
     const mine = writes(ch), out = [];
-    (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; for (const item of weaveOf(m)?.crimes ?? []) out.push({ pos, item }); });
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; for (const item of weaveOf(m)?.crimes ?? []) out.push({ pos, item }); });
     return out;
 }
 // 3.11.0: evidence rides with crimes. Items are read from the chat (hidden line "evidence"), your boxes and taps;
 // finding them moves what the player's character knows about the crime, and live or police-held items move heat.
 function evidenceLogged(ch, chat) {
     const mine = writes(ch), out = [];
-    (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; for (const item of weaveOf(m)?.evidence ?? []) out.push({ pos, item }); });
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; for (const item of weaveOf(m)?.evidence ?? []) out.push({ pos, item }); });
     return out;
 }
 export function crimesNow(ch, chat = liveChat()) {
@@ -213,7 +218,7 @@ export function secretsNow(ch, chat = liveChat()) {
 export function opinionsNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().opinions === false) return [];
     const mine = writes(ch), entries = [];
-    (chat ?? []).forEach(m => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
+    (chat ?? []).forEach(m => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (!w) return;
         entries.push(w.moods.map(aimed).filter(x => x.about && x.delta > 0 && aimedAway(x)).map(x => ({ about: x.about, id: feelingId(x.name), delta: x.delta })).filter(x => x.id)); });
     // Your corrections (2.0.26): a word you set holds until you tap Story decides; Not at all hides them.
     const set = st.opinionSet ?? {}, list = computeOpinions(entries, st), score = { adores: 60, 'fond of': 35, 'warm toward': 15, 'cool toward': -15, resents: -35, hates: -60, 'torn about': 0 };
@@ -242,7 +247,7 @@ export function autoWantsNow(ch, chat = liveChat(), bd = null) {
     const st = getState(ch), bond = ch ? bondData(ch) : null; if (!st?.enabled || !bond?.on || settings().autoWants !== true) return { live: [], done: [] };
     const b = bd ?? computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch, chat));
     const mine = writes(ch), replies = [];
-    (chat ?? []).forEach((m, i) => { if (mine(m) && !m.is_system) { const w = weaveOf(m); if (w?.wants?.length) replies.push([i, w]); } });
+    (chat ?? []).forEach((m, i) => { if (mine(m) && !sysMsg(m)) { const w = weaveOf(m); if (w?.wants?.length) replies.push([i, w]); } });
     return autoWants({ values: { r: b.r, t: b.t, ...(b.more ?? {}) }, u: shortName(playerName()), replies, manual: st.wants ?? [], off: st.autoOff ?? [], moods: st.moods ?? {}, match: wantMatch, now: Math.max(0, chat.length - 1) });
 }
 // What the story set off, read from the hidden lines still in the chat: lit turn-ons and traits, wants
@@ -252,7 +257,7 @@ export function reactions(ch, chat = liveChat(), live = null) {
     const st = getState(ch), out = { turns: new Set(), traits: new Set(), free: [], wants: new Map(), done: new Set(), doneAt: new Map(), suggest: [], condition: [], craving: new Map(), cravingMet: new Set(), combos: [] };
     if (!st || !ch || !bondData(ch).on) return out;
     const mine = writes(ch), replies = [];
-    (chat ?? []).forEach((m, i) => { if (mine(m) && !m.is_system) { const w = weaveOf(m); if (w) replies.push([i, w]); } });
+    (chat ?? []).forEach((m, i) => { if (mine(m) && !sysMsg(m)) { const w = weaveOf(m); if (w) replies.push([i, w]); } });
     const wants = (st.wants ?? []).filter(w => !w.done && w.text), kind = (...k) => wants.filter(w => k.includes(w.kind));
     for (const [i, w] of replies) for (const x of w.wants ?? []) {
         if (x.status !== 'done') continue;
@@ -294,7 +299,7 @@ export function reactionTally(ch, chat = liveChat()) {
     if (!st || !ch || !bondData(ch).on) return { sparks: [], pressed: [] };
     const mine = writes(ch), buttons = (st.wants ?? []).filter(w => w.kind === 'button');
     (chat ?? []).forEach(m => {
-        if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (!w) return;
+        if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (!w) return;
         for (const sp of w.sparked ?? []) {
             const t = sparkTarget(sp.text, st.prefs ?? {}, traits), key = t.id ? `t:${t.id}` : t.trait ? `r:${t.trait}` : `x:${sp.text.toLowerCase()}`;
             const e = sparks.get(key) ?? { text: t.id ? TURN_BY_ID[t.id].label : t.trait ? BY_ID[t.trait]?.label ?? sp.text : sp.text, off: sp.off, count: 0 }; e.count++; sparks.set(key, e);
@@ -309,7 +314,7 @@ function needSteps(chat = liveChat()) {
     const out = {};
     if (!cleanBoardMeta(boardMeta()).feed) return out;
     for (let i = chat.length - 1, seen = 0; i >= 0 && seen < 40; i--, seen++) {
-        const m = chat[i]; if (!m || m.is_user || m.is_system) continue;
+        const m = chat[i]; if (!m || m.is_user || sysMsg(m)) continue;
         const writer = writerOf(m); if (!writer || !bondData(writer).on) continue;
         const w = weaveOf(m); if (w && Object.keys(w.needs).length) out[i] = w.needs;
     }
@@ -361,7 +366,9 @@ export function genderOfName(ch, name) {
     if (['you', 'her', 'him', 'them'].includes(nm) || is(playerName())) return g.u;
     if (is(ch.name)) return g.n;
     const kin = kinGender(nm); if (kin) return kin;
-    const person = getCast(ch).find(p => is(p.name) || String(p.name ?? '').toLowerCase().includes(nm) || nm.includes(String(shortName(p.name ?? '')).toLowerCase() || '\u0000'));
+    // 3.14: whole words only, so Al isn't Sally.
+    const words = t => String(t ?? '').toLowerCase().split(/[^a-z\u00c0-\u024f'-]+/).filter(Boolean);
+    const person = getCast(ch).find(p => is(p.name)) ?? getCast(ch).find(p => words(p.name).includes(nm) || words(nm).includes(String(shortName(p.name ?? '')).toLowerCase()));
     if (['he', 'she'].includes(person?.state?.gender)) return person.state.gender;
     const key = shortName(person?.name ?? name).toLowerCase(); if (key.length < 2) return '';
     const said = (ctx().chat ?? []).slice(-30).map(m => stripWeave(m?.mes ?? '')).join(' ').split(/(?<=[.!?\n])\s+/)
@@ -372,7 +379,12 @@ export function bondData(ch) {
     const meta = ctx().chatMetadata?.[KEY]; if (!meta || !ch) return cleanBond({}, false);
     meta.bond ??= {};
     const key = `char:${ch.avatar}`;
-    if (!meta.bond[key]) meta.bond[key] = { base: seedBond(ch), v: 2, pool: [...(settings().dynamicPools?.[key] ?? [])], roles: [...(settings().dynamicRoles?.[key]?.roles ?? [])], roleText: settings().dynamicRoles?.[key]?.roleText ?? '' };
+    if (!meta.bond[key]) {
+        const fresh = cleanBond({ base: seedBond(ch), v: 2, pool: [...(settings().dynamicPools?.[key] ?? [])], roles: [...(settings().dynamicRoles?.[key]?.roles ?? [])], roleText: settings().dynamicRoles?.[key]?.roleText ?? '' }, settings().bondTrack);
+        // 3.13.15: a new chat starts where who they are, the card or your persona says they stand (not as strangers).
+        if ((ctx().chat?.length ?? 0) <= 3) autoStart(ch, fresh, []);
+        meta.bond[key] = fresh;
+    }
     let bond = cleanBond(meta.bond[key], settings().bondTrack);
     if (bond.v !== 2) bond = migrateBond(bond, ch);
     usePronouns(ch, bond);
@@ -462,11 +474,25 @@ function heated(st, names = [], base = heatedBase(st)) {
     const moods = st?.moods ?? {};
     return base || (names ?? []).some(n => { const id = feelingId(n); return DESIRE_IDS.has(id) && (moods[id] ?? 0) >= 21; });
 }
+// 3.14: bondList replays every hidden line in the chat, and a redraw asked for it several times. It's kept until the chat
+// (any message, swipe, edit, hide) or one of the things it reads changes, so a tap on a long chat reads it once.
+const bondMemo = new Map();
 export function bondList(ch, chat = liveChat()) {
     if (!ch) return [];
-    const stored = ctx().chatMetadata?.[KEY]?.bond?.[`char:${ch.avatar}`], mine = writes(ch), out = [], nudge = stored?.nudge !== false, scale = paceOf(stored).lean;
+    const stored = ctx().chatMetadata?.[KEY]?.bond?.[`char:${ch.avatar}`], nudge = stored?.nudge !== false, scale = paceOf(stored).lean;
+    const hisSt = getState(ch), yourSt = getUserState();
+    const key = JSON.stringify([ctx().chatId ?? '', ch.avatar, ch.name, playerName(), chatStamp(chat), nudge, scale, heatedBase(hisSt), heatedBase(yourSt), hisSt?.prefs ?? {}, yourSt?.prefs ?? {},
+        hisSt?.secrets ?? '', yourSt?.secrets ?? '', hisSt?.enabled ?? null, settings().secrets !== false, bedroomTraits(hisSt), solo()]);
+    const hit = bondMemo.get(ch.avatar);
+    if (hit?.key === key) return [...hit.list];
+    const list = bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt);
+    bondMemo.set(ch.avatar, { key, list }); if (bondMemo.size > 8) bondMemo.delete(bondMemo.keys().next().value);
+    return [...list];
+}
+function bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt) {
+    const mine = writes(ch), out = [];
     // Read once, not per message (1.96.4): getState rebuilds its catalogue view every call, and this loop runs over the whole chat.
-    const hisSt = getState(ch), yourSt = getUserState(), hisBase = heatedBase(hisSt), yourBase = heatedBase(yourSt);
+    const hisBase = heatedBase(hisSt), yourBase = heatedBase(yourSt);
     const prefs = hisSt?.prefs ?? {}, sparkPull = sparkRomance(prefs), yourPrefs = yourSt?.prefs ?? {};
     let youBefore = [];
     const secret = nudge ? secretSteps(ch, chat) : [];
@@ -508,7 +534,7 @@ export function bondList(ch, chat = liveChat()) {
         if (Object.keys(sn.m).length) step.m = { ...Object.fromEntries(Object.entries(sn.m).map(([k, v]) => [k, Math.max(1, Math.round(v * scale))])), ...(step.m ?? {}) };
         out.push({ pos, key: readOf(m).wkey, s: nudge ? withFacts(withNudges(step, w.moods.filter(x => x.delta > 0 && !aimedAway(x)).map(x => feelingId(aimed(x).name)).filter(Boolean), scale), hisFacts, newYou, scale) : step });
     });
-    if (out.length) { const traits = bedroomTraits(getState(ch)); for (const x of out.slice(-3)) x.s = { ...x.s, sparks: x.s.sparks.map(sp => ({ ...sp, ...sparkTarget(sp.text, prefs, traits) })) }; }
+    if (out.length) { const traits = bedroomTraits(hisSt); for (const x of out.slice(-3)) x.s = { ...x.s, sparks: x.s.sparks.map(sp => ({ ...sp, ...sparkTarget(sp.text, prefs, traits) })) }; }
     return out;
 }
 // Your persona's own side toward this character (Has them on a string, Captor of\u2026), or {}.
@@ -537,7 +563,7 @@ export function knowledgeNow(ch, chat = liveChat()) {
     if (!ch || !bondData(ch).on || !Object.values(prefs).some(Boolean)) return known;
     const mine = writes(ch), counts = new Map();
     (chat ?? []).forEach((m, i) => {
-        if (!mine(m) || m.is_system) return;
+        if (!mine(m) || sysMsg(m)) return;
         for (const text of weaveOf(m)?.noticed ?? []) {
             const id = sparkTarget(text, prefs).id, key = `turn:${id}`;
             if (id && i >= (knowledgeEntry(known[key]).from ?? -1)) counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -564,7 +590,7 @@ export function bondAxes(ch, bond = null) {
     // 2.0.20: the moment between them, mood against mood (only his feelings toward you, not ones aimed elsewhere).
     const hisNow = Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id]) => !st?.about?.[id]));
     const clash = clashOf({ n: hisNow, u: myMoods }, { n: shortName(ch.name), u: shortName(playerName()) }, id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase());
-    const recent = (ctx().chat ?? []).slice(-4).filter(m => m && !m.is_system).slice(-2).map(m => m.mes ?? '').join(' ');
+    const recent = liveChat().slice(-4).filter(m => m && !sysMsg(m)).slice(-2).map(m => m.mes ?? '').join(' ');
     // 1.86: feelings that became meters still lift the dynamics that fit them, read from the side meters.
     const b = bond ?? bondData(ch), fromMeters = b?.on ? meterTies({ more: computeMore(b.more, bondList(ch), paceOf(b).cap).values }) : {};
     // 2.0.51: who they are to each other counts like a tie set at clear, and leans toward its kind of dynamic.
@@ -603,8 +629,8 @@ const SLEPT_TIES = ['lovers', 'married', 'exes', 'affair', 'secret_relationship'
 let sleptMemo = { key: '', yes: false };
 function sleptTogether(ties) {
     if (SLEPT_TIES.some(id => (ties?.[id] ?? 0) > 0)) return true;
-    const chat = ctx().chat ?? [], key = `${ctx().chatId ?? ''}:${chat.length}`;
-    if (sleptMemo.key !== key) sleptMemo = { key, yes: chat.some(m => m && !m.is_system && typeof m.mes === 'string' && sexHappened(m.mes)) };
+    const chat = liveChat(), key = `${ctx().chatId ?? ''}:${chatStamp(chat)}`;
+    if (sleptMemo.key !== key) sleptMemo = { key, yes: chat.some(m => m && !sysMsg(m) && typeof m.mes === 'string' && sexHappened(m.mes)) };
     return sleptMemo.yes;
 }
 // Why each mood or fact is where it is, from the replies still in the chat: raised by the story, brought by a
@@ -668,6 +694,24 @@ export function overlapNames(list, n, u) {
 // but Tidy leaves them on: turning them off would shift the meters and maybe the dynamic.
 export const feedsMeters = x => x.kind === 'rel' ? Object.values(sliderAxes({ [x.id]: 100 })).some(Boolean) : x.kind === 'shared' ? Object.values(sliderAxes({}, { [x.id]: 100 })).some(Boolean) : false;
 // A new bond has no pronoun choices yet, so it's seeded with the guessed ones.
+// 3.13.15: the start a fresh chat finds by itself: who they are (roles) first, then the lorebook entries that fired,
+// then the card and your persona. Returns { id, why } or null. Nothing found leaves them as they were.
+export function findStart(ch, bond) {
+    const n = ch?.name ?? '', u = playerName(), roles = (bond?.roles ?? []).map(r => r.id);
+    const byRole = startFromRoles(roles); if (byRole) { const pick = bond.roles.find(r => r.id === byRole.role); return { id: byRole.id, why: roleText(pick, shortName(n), shortName(u), pronounsFor(ch, bond)) || 'who they are' }; }
+    const lore = startFromRoles(loreRoles(n, u).map(r => r.id)); if (lore) return { id: lore.id, why: 'the lorebook' };
+    const card = [ch?.description, ch?.personality, ch?.scenario, ch?.data?.description, ch?.data?.personality, ch?.data?.scenario].filter(Boolean).join('\n').replace(/\{\{char\}\}/gi, n);
+    const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {}, persona = String(pu.persona_description ?? '').replace(/\{\{char\}\}/gi, n);
+    const found = startFromText(`${card}\n${persona}`.slice(0, 30000), n, u);
+    return found ? { id: found.id, why: `\u201c${found.said}\u201d` } : null;
+}
+function autoStart(ch, bond, list) {
+    const found = findStart(ch, bond);
+    // A start found earlier whose reason has gone (the role was taken off) goes back to nothing.
+    if (!found || !START_BY_ID[found.id]) { if (bond.start?.by === 'auto') { applyStart(bond, 'strangers', list, { setMeter, setMore }); bond.start = null; } return; }
+    if (found.id === bond.start?.id) return;
+    applyStart(bond, found.id, list, { by: 'auto', why: found.why, setMeter, setMore });
+}
 const seedBond = ch => Object.fromEntries(Object.entries(bondAxes(ch, cleanBond({}, false))).map(([k, v]) => [k, Math.round(v * 0.8)]));
 export const userRelation = (st, create = false) => {
     const you = playerName().toLowerCase();
@@ -737,7 +781,7 @@ const MOOD_AGAINST = { sad: ['happy', 'calm'], scared: ['happy', 'calm'], angry:
 const FACT_CAP = 8;
 const lasting = id => { const m = BY_ID[id]; return Boolean(m) && m.kind === 'state' && !m.lasts && !['body', 'bedroom', 'substances', 'setting'].includes(m.category); };
 function fromStory(st, named, fx, { kind = 'state', hold = null, full = false } = {}) {
-    const moved = {}, set = (id, v, why) => { moved[id] = [st.moods[id] ?? 0, v]; st.moods[id] = v; fx[id] = why; };
+    const moved = {}, set = (id, v, why) => { moved[id] = [moved[id]?.[0] ?? st.moods[id] ?? 0, v]; st.moods[id] = v; fx[id] = why; };
     const mine = new Set(st.fromStory ?? []), fact = kind === 'state';
     for (const id of named) {
         const v = st.moods[id] ?? 0;
@@ -832,7 +876,7 @@ function intakeFacts(writer, st, m) {
     const chat = ctx().chat ?? [], at = chat.indexOf(m), mine = writes(writer);
     if (drinksIn(m.mes, who)) {
         let n = 0, seen = 0;
-        for (let i = at < 0 ? chat.length - 1 : at; i >= 0 && seen < DRINKS_WINDOW; i--) { const x = chat[i]; if (!x || x.is_system || !mine(x)) continue; seen++; if (drinksIn(x.mes, who)) n++; }
+        for (let i = at < 0 ? chat.length - 1 : at; i >= 0 && seen < DRINKS_WINDOW; i--) { const x = chat[i]; if (!x || sysMsg(x) || !mine(x)) continue; seen++; if (drinksIn(x.mes, who)) n++; }
         const id = drinkFact(n); if (id && !((st.moods?.drunk ?? 0) > 0 && id === 'tipsy')) out.push(id);
     }
     return out;
@@ -840,12 +884,13 @@ function intakeFacts(writer, st, m) {
 // asked: your message this reply answers, when it comes straight before it (so your skills count it once).
 function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = null) {
     const w = bondData(writer).on ? weaveOf(m) : null, boardKey = readOf(m).boardKey;
-    const rec = { k: w ? readOf(m).wkey : boardKey ? `b|${boardKey}` : '', m: {}, r: {}, fed: null, mem: '' }, notes = [];
+    const rec = { k: w ? readOf(m).lkey : boardKey ? `b|${boardKey}` : '', m: {}, r: {}, fed: null, mem: '' }, notes = [];
     if (!rec.k) return null;
     if (!st.enabled) return { rec, notes };
     // Where the story moves his things (2.0.30): left in the truck, put in a drawer, grabbed. Places you tapped stay yours.
     const moved = placesFrom(his(m.mes, { name: writer?.name ?? '', pronoun: pronounsFor(writer, bondData(writer)).n }), (st.inventory ?? []).filter(i => !i.where));
-    for (const item of st.inventory ?? []) if (moved[item.id]) item.at = moved[item.id];
+    // 3.14: where each was before goes on the record, so a swipe or delete puts it back.
+    for (const item of st.inventory ?? []) if (moved[item.id] && item.at !== moved[item.id]) { (rec.inv ??= {})[item.id] = item.at ?? ''; item.at = moved[item.id]; }
     // Time this reply covers, and the facts the story names in it, for facts running their course.
     // 2.0.49: a time skip said in words (in this reply's narration or your message before it) counts as well as the
     // board clocks, for facts running their course and for feelings moving on.
@@ -855,7 +900,14 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     const fadeOf = state => { const moved = skipFade(state.moods, skipH, state.pins ?? {}); for (const [id, [, z]] of Object.entries(moved)) state.moods[id] = z; return moved; };
     let skipped = {};
     if (st.enabled && b.feed && st.moodAuto !== false) { const moved = skipped = fadeOf(st); if (Object.keys(moved).length) { mergeMoved(rec, moved); rec.fx = { ...(rec.fx ?? {}), ...Object.fromEntries(Object.keys(moved).map(id => [id, skipWords(skipH)])) }; notes.push(`${skipWords(skipH)}: feelings moved on`); } }
-    const hot = heated(st, w?.moods?.map(x => x.name)), factsNamed = new Set([...factsIn(board?.physical, hot), ...factsIn(board?.state, hot)]);
+    // 3.14: the board carries its last Physical State forward, so a fact the last board already had is an echo: it keeps
+    // the fact on but doesn't restart its clock, and can't bring back one that has worn off. Only the hidden line, the
+    // narration or a board naming it fresh does that.
+    const hot = heated(st, w?.moods?.map(x => x.name)), prevBoard = prev ? parseBoard(prev.mes) : null;
+    const echoed = new Set([...factsIn(prevBoard?.physical, hot), ...factsIn(prevBoard?.state, hot)]);
+    const boardNamed = [...factsIn(board?.physical, hot), ...factsIn(board?.state, hot)];
+    const factsNamed = new Set(boardNamed.filter(id => !echoed.has(id)));
+    const boardOn = id => !echoed.has(id) || (st.moods?.[id] ?? 0) > 0;
     const facts = feel => {
         if (!b.feed) return;
         // What the board's Physical State and Location name comes on first (the hidden line has had its say by now);
@@ -868,7 +920,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         const taken = intakeFacts(writer, st, m); for (const id of taken) if (!told.includes(id)) told.push(id);
         for (const id of told) factsNamed.add(id);
         if (st.moodAuto !== false) for (const id of ended) if ((st.moods[id] ?? 0) > 0 && !st.pins?.[id] && (st.fromStory ?? []).includes(id)) { rec.m[id] = [rec.m[id]?.[0] ?? st.moods[id], 0]; st.moods[id] = 0; fx[id] = 'the story took it off'; st.fromStory = st.fromStory.filter(x => x !== id); }
-        if (st.moodAuto !== false) { const was = structuredClone(st.fromStory ?? []); mergeMoved(rec, fromStory(st, new Set([...told, ...factsIn(board?.physical, hot), ...(board?.location ? placesIn(board.location, board.time) : (st.fromStory ?? []).filter(id => BY_ID[id]?.category === 'setting'))]), fx, { hold, full: board?.physical || board?.location ? 'loose' : false })); if (JSON.stringify(was) !== JSON.stringify(st.fromStory)) rec.sf = was; }
+        if (st.moodAuto !== false) { const was = structuredClone(st.fromStory ?? []); mergeMoved(rec, fromStory(st, new Set([...told, ...[...factsIn(board?.physical, hot)].filter(id => told.includes(id) || boardOn(id)), ...(board?.location ? placesIn(board.location, board.time) : (st.fromStory ?? []).filter(id => BY_ID[id]?.category === 'setting'))]), fx, { hold, full: board?.physical || board?.location ? 'loose' : false })); if (JSON.stringify(was) !== JSON.stringify(st.fromStory)) rec.sf = was; }
         const r = runFacts(st, hours, factsNamed, feel, hold, dialEffects(getStoryState(writer)).heal); mergeMoved(rec, r.m); rec.fc = r.fc;
         Object.assign(fx, r.fx); if (Object.keys(fx).length) rec.fx = { ...(rec.fx ?? {}), ...fx };
     };
@@ -980,7 +1032,10 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         const meHot = heated(me, w?.seems), listed = new Set((w?.you ?? []).flatMap(x => [...factsIn(x, meHot, true)])), seems = new Set((w?.seems ?? []).map(feelingId).filter(Boolean));
         const ufx = {}, sf = structuredClone(me.fromStory ?? []), fc = structuredClone(me.factClock ?? {});
         const skipped = fadeOf(me); for (const id of Object.keys(skipped)) ufx[id] = skipWords(skipH);
-        const um = { ...skipped, ...(w?.you ? fromStory(me, listed, ufx, { full: true }) : {}), ...(w?.seems ? fromStory(me, seems, ufx, { kind: 'mood', full: true }) : {}) };
+        // 3.14: merged step by step, so each value keeps where it was before this reply (a swipe puts that back).
+        const um = { ...skipped }, keep = moved => { for (const [id, [a, z]] of Object.entries(moved ?? {})) um[id] = [um[id]?.[0] ?? a, z]; };
+        if (w?.you) keep(fromStory(me, listed, ufx, { full: true }));
+        if (w?.seems) keep(fromStory(me, seems, ufx, { kind: 'mood', full: true }));
         const r = runFacts(me, hours, new Set([...listed, ...factsIn(board?.physical, meHot)]), false, null, dialEffects(getStoryState(writer)).heal);
         for (const [id, [a]] of Object.entries(skipped)) if (um[id]) um[id][0] = a;
         for (const [id, [a, z]] of Object.entries(r.m)) um[id] = [um[id]?.[0] ?? a, z];
@@ -995,8 +1050,8 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     // out of the scene is left exactly as they are. Recorded per person, so a swipe or Undo puts it all back.
     if (w && b.feed && settings().castAuto !== false) {
         const pace = movePace(writer), said = w.cast ?? [];
-        for (const p of getCast(target()).filter(p => p.inScene && p.state?.enabled !== false)) {
-            const ps = p.state, line = said.find(c => namedIn(c.name, p.name) || namedIn(p.name, c.name)), r = { m: {}, q: structuredClone(ps.moodQuiet ?? {}), fc: structuredClone(ps.factClock ?? {}), sf: structuredClone(ps.fromStory ?? []) };
+        for (const p of getCast(writer).filter(p => p.inScene && p.state?.enabled !== false)) {
+            const castNames = getCast(writer).map(x => x.name), ps = p.state, line = said.find(c => namedIn(c.name, p.name, castNames) || namedIn(p.name, c.name)), r = { m: {}, q: structuredClone(ps.moodQuiet ?? {}), fc: structuredClone(ps.factClock ?? {}), sf: structuredClone(ps.fromStory ?? []) };
             const psHot = heated(ps), named = new Set(), fx = {};
             if (ps.moodAuto !== false) Object.assign(r.m, fadeOf(ps));
             let feel = null, fact = null;
@@ -1006,7 +1061,8 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
                 else if (!fid && x.delta !== null && !feel) { const id = feelingId(x.name); if (id) feel = { id, delta: x.delta }; }
             }
             if (feel && !ps.pins?.[feel.id]) {
-                Object.assign(r.m, track(moodTarget(ps), [{ name: feel.id, delta: feel.delta <= -100 ? -100 : paceDelta(feel.delta, pace) }], id => id));
+                // 3.14: merged, so the value from before the time-skip fade stays the one a swipe puts back.
+                mergeMoved(r, track(moodTarget(ps), [{ name: feel.id, delta: feel.delta <= -100 ? -100 : paceDelta(feel.delta, pace) }], id => id));
                 named.add(feel.id);
                 if ((ps.moods[feel.id] ?? 0) > 0) ps.fromStory = [...new Set([...(ps.fromStory ?? []), feel.id])]; else ps.fromStory = (ps.fromStory ?? []).filter(id => id !== feel.id);
             }
@@ -1039,6 +1095,14 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         const ps = pressureFrom(st, asked?.mes ?? '', (w?.seems ?? []).map(feelingId).filter(Boolean)); if (ps.v) { rec.ps = ps.v; rec.pw = ps.why; } }
     return { rec, notes: [...new Set(notes)] };
 }
+// 3.14: an edited reply further back: its own moves come off by how much they moved, and the memory it saved goes.
+// Fades, fact clocks and what the story put on stay as later replies left them.
+function undoMiddle(writer, st, rec) {
+    untrackBy(moodTarget(st), rec.m);
+    const relation = userRelation(st); if (relation) untrackBy(relTarget(relation), rec.r, v => Math.max(-100, Math.min(100, v)));
+    if (rec.mem) forget(writer, rec.mem);
+    st.revision = (st.revision || 0) + 1;
+}
 function undoReply(meta, writer, st, rec) {
     const backM = untrack(moodTarget(st), rec.m);
     for (const id of Object.keys(rec.m ?? {})) if (st.moods[id] > 0) listAuto(st, id);
@@ -1046,12 +1110,13 @@ function undoReply(meta, writer, st, rec) {
     if (rec.fc) st.factClock = structuredClone(rec.fc);
     if (rec.uc || rec.usf) { const me = getUserState(); if (me) { if (rec.um) { untrack(moodTarget(me), rec.um); for (const id of Object.keys(rec.um)) if (me.moods[id] > 0) listAuto(me, id); } if (rec.uc) me.factClock = structuredClone(rec.uc); if (rec.usf) me.fromStory = structuredClone(rec.usf); me.revision = (me.revision || 0) + 1; } }
     if (rec.sf) st.fromStory = structuredClone(rec.sf);
-    if (rec.cs) for (const p of getCast(target())) {
+    if (rec.cs) for (const p of getCast(writer)) {
         const r = rec.cs[p.id], ps = p.state; if (!r || !ps) continue;
         untrack(moodTarget(ps), r.m); ps.moodQuiet = structuredClone(r.q); ps.factClock = structuredClone(r.fc); ps.fromStory = structuredClone(r.sf); ps.revision = (ps.revision || 0) + 1;
     }
     for (const [id, was] of Object.entries(rec.ab ?? {})) { st.about ??= {}; if (was) st.about[id] = was; else delete st.about[id]; }
     for (const [id, at] of Object.entries(rec.cu ?? {})) (st.cut ??= {})[id] = at;
+    for (const [id, at] of Object.entries(rec.inv ?? {})) { const item = (st.inventory ?? []).find(i => i.id === id); if (item && !item.where) { if (at) item.at = at; else delete item.at; } }
     const relation = userRelation(st), backR = relation ? untrack(relTarget(relation), rec.r) : [];
     const kept = { m: new Set(Object.keys(rec.m ?? {}).filter(id => !backM.includes(id))), r: new Set(Object.keys(rec.r ?? {}).filter(id => !backR.includes(id))) };
     if (rec.fed) (meta.boardFed ??= {})[`char:${writer.avatar}`] = structuredClone(rec.fed);
@@ -1088,7 +1153,7 @@ export function reconcile(type = '') {
             for (const kind of ['state', 'physical']) b.mute[kind] = b.mute[kind].filter(p => text.includes(p.toLowerCase()));
             const moved = [];
             if (settings().boardPresent && found.board.present !== undefined) for (const person of getCast(ch)) {
-                const here = namedIn(found.board.present, person.name);
+                const here = namedIn(found.board.present, person.name, getCast(ch).map(x => x.name));
                 if (here !== person.inScene) { person.inScene = here; moved.push(`${person.name} ${here ? 'in' : 'out'}`); }
             }
             if (moved.length) notes.push(`Board: ${moved.join(', ')}.`);
@@ -1099,7 +1164,7 @@ export function reconcile(type = '') {
     // Each character's replies: undo the ones that are gone from the end, then apply any new ones.
     meta.applied ??= {};
     const recent = [];
-    for (let i = chat.length - 1; i >= 0 && recent.length < 4; i--) { const m = chat[i]; if (m && !m.is_user && !m.is_system) recent.unshift([i, m]); }
+    for (let i = chat.length - 1; i >= 0 && recent.length < 4; i--) { const m = chat[i]; if (m && !m.is_user && !sysMsg(m)) recent.unshift([i, m]); }
     const moved = [];
     let undone = 0;
     // Only characters who have something to settle: a record, or a reply near the end.
@@ -1108,21 +1173,31 @@ export function reconcile(type = '') {
         const wkey = `char:${writer.avatar}`, mine = writes(writer), here = new Set();
         for (const m of chat) if (mine(m)) for (const k of keysOf(m)) here.add(k);
         const held = new Map();
-        const settled = settle(meta.applied[wkey], k => here.has(k), rec => { const kept = undoReply(meta, writer, st, rec); if (swipeOf(rec.k)) held.set(swipeOf(rec.k), kept); });
+        // 3.14: a reply further back whose text was edited (same send time, new words) has its own changes taken out
+        // and is read again below, so the edit counts.
+        const stamps = new Map(); chat.forEach((m, i) => { if (mine(m) && !sysMsg(m) && readOf(m).wkey) stamps.set(swipeOf(readOf(m).wkey), i); });
+        const settled = settle(meta.applied[wkey], k => here.has(k), rec => { const kept = undoReply(meta, writer, st, rec); if (swipeOf(rec.k)) held.set(swipeOf(rec.k), kept); },
+            k => stamps.has(swipeOf(k)), rec => undoMiddle(writer, st, rec));
+        const redo = (settled.redo ?? []).map(k => stamps.get(swipeOf(k))).filter(i => i !== undefined);
         if (settled.undone || settled.forgot) changed = true;
         undone += settled.undone;
         const list = settled.kept;
         if (!writingNow()) {
             const known = new Set(list.map(r => r.k));
             const newestKnown = Math.max(-1, ...recent.filter(([, m]) => mine(m) && keysOf(m).some(k => known.has(k))).map(([i]) => i));
-            const todo = recent.filter(([i, m]) => mine(m) && i > newestKnown && !keysOf(m).some(k => known.has(k)));
+            const todo0 = recent.filter(([i, m]) => mine(m) && i > newestKnown && !keysOf(m).some(k => known.has(k)));
             // A character with nothing recorded yet starts from their newest reply only.
-            for (const [i, m] of list.length ? todo : todo.slice(-1)) {
-                const prev = chat.slice(0, i).findLast(x => mine(x) && !x.is_system) ?? null;
+            const todo = [...(list.length ? todo0 : todo0.slice(-1))];
+            for (const i of redo) if (!todo.some(([j]) => j === i) && !keysOf(chat[i]).some(k => known.has(k))) todo.push([i, chat[i]]);
+            todo.sort((a, b) => a[0] - b[0]);
+            for (const [i, m] of todo) {
+                const prev = chat.slice(0, i).findLast(x => mine(x) && !sysMsg(x)) ?? null;
                 const done = applyReply(meta, writer, st, m, b, held.get(swipeOf(readOf(m).wkey)), chat[i - 1]?.is_user ? chat[i - 1] : null, prev); if (!done) continue;
                 list.push(done.rec); moved.push(...done.notes); changed = true;
             }
         }
+        // Oldest first, by where each reply sits in the chat, so an edited reply read again goes back in its place.
+        if (redo.length) { const at = new Map(); chat.forEach((m, i) => { for (const k of keysOf(m)) at.set(k, i); }); list.sort((a, b) => (at.get(a.k) ?? -1) - (at.get(b.k) ?? -1)); }
         meta.applied[wkey] = list.slice(-40);
     }
     if (!writingNow() && checkpoint(meta, c.chat)) changed = true;
@@ -1149,7 +1224,7 @@ function migrateChat(meta, chat) {
         const st = getState(writer); if (!st) continue;
         const wkey = `char:${writer.avatar}`, mine = writes(writer), bond = bondData(writer), led = meta.weave?.[wkey];
         const recs = [];
-        chat.forEach((m, i) => { if (mine(m) && !m.is_system) { const r = readOf(m), k = bond.on && r.wkey ? r.wkey : r.boardKey ? `b|${r.boardKey}` : ''; if (k) recs.push({ k, m: {}, r: {}, fed: null, mem: '', i }); } });
+        chat.forEach((m, i) => { if (mine(m) && !sysMsg(m)) { const r = readOf(m), k = bond.on && r.wkey ? r.wkey : r.boardKey ? `b|${r.boardKey}` : ''; if (k) recs.push({ k, m: {}, r: {}, fed: null, mem: '', i }); } });
         const seeded = recs.slice(-6), newest = seeded.at(-1), w = newest ? weaveOf(chat[newest.i]) : null;
         if (newest && w && led?.moods?.index === newest.i && led.moods.sig === JSON.stringify(w.moods)) newest.m = zip(led.moods.before, led.moods.after);
         if (newest && w && led?.rel?.index === newest.i && led.rel.sig === JSON.stringify(w.toward)) newest.r = zip(led.rel.before, led.rel.after);
@@ -1182,7 +1257,11 @@ function migrateChat(meta, chat) {
 }
 export async function editBond(mutate) {
     const ch = target(), bond = bondData(ch); if (!ch) return;
-    mutate(bond, bondList(ch)); ctx().chatMetadata[KEY].bond[`char:${ch.avatar}`] = cleanBond(bond, settings().bondTrack);
+    const list = bondList(ch);
+    mutate(bond, list);
+    // Until the first reply moves anything, a start you didn't pick follows who they are (a role added on Dynamics or
+    // from the lorebook chips on Scene).
+    if (!list.length && bond.start?.by !== 'you') autoStart(ch, bond, list); ctx().chatMetadata[KEY].bond[`char:${ch.avatar}`] = cleanBond(bond, settings().bondTrack);
     renderSoon(); await persist(); await syncPrompt();
 }
 // Memories the board or hidden line saved (and nobody has edited since) between this character and you.
@@ -1191,7 +1270,7 @@ export const boardMemoryCount = ch => (getPair(`char:${ch?.avatar}`, 'user')?.me
 export function boardPeople(ch) {
     const list = [{ name: ch.name, attrs: 'data-who="char"' }, { name: playerName(), attrs: 'data-who="user"' },
         ...getCast(ch).map(p => ({ name: p.name, attrs: `data-who="cast" data-cast-id="${esc(p.id)}"`, away: !p.inScene }))];
-    return list.map(p => ({ ...p, match: fragment => namedIn(fragment, p.name) }));
+    return list.map(p => ({ ...p, match: fragment => namedIn(fragment, p.name, list.map(x => x.name)) }));
 }
 export const queueBoard = () => { clearTimeout(run.boardTimer); run.boardTimer = setTimeout(() => void boardChanged(), 150); };
 
@@ -1200,7 +1279,7 @@ export const queueBoard = () => { clearTimeout(run.boardTimer); run.boardTimer =
 export function arcNow(ch, chat = liveChat()) {
     const story = getStoryState(ch); if (!story?.arc || !ch) return null;
     const mine = writes(ch), steps = [];
-    (chat ?? []).forEach((m, pos) => { if (!mine(m) || m.is_system) return; const w = weaveOf(m); if (w?.arc) steps.push({ pos, arc: w.arc }); });
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (w?.arc) steps.push({ pos, arc: w.arc }); });
     return arcState(story.arc, steps);
 }
 export function arcOffer(ch, chat = liveChat()) {
@@ -1210,9 +1289,19 @@ export function arcOffer(ch, chat = liveChat()) {
 }
 // A landed arc leaves its line behind (at most four kept) and steps aside; a fizzled one just steps aside and isn't
 // offered again in this chat. Called before the note is built, so the next reply already knows.
+// 3.14: the settling remembers which reply did it. If that reply is swiped, regenerated or deleted, the arc comes back
+// and its mark or skip comes off, and the new reply's own line decides again.
 export function settleArc(ch, chat = liveChat()) {
+    const story = getStoryState(ch), done = story?.arcSettled;
+    if (done && !(chat ?? []).some(m => !sysMsg(m) && msgKey(m) === done.k)) {
+        story.arc = done.arc ?? null;
+        if (done.mark) { const i = (story.arcMarks ?? []).lastIndexOf(done.mark); if (i >= 0) story.arcMarks = story.arcMarks.filter((_, j) => j !== i); }
+        if (done.skip && !done.skipHad) story.arcSkip = (story.arcSkip ?? []).filter(id => id !== done.skip);
+        delete story.arcSettled; persist(story);
+    }
     const now = arcNow(ch, chat); if (!now || !(now.landed || now.fizzled)) return now;
-    const story = getStoryState(ch);
+    const by = [...(chat ?? [])].reverse().find(m => !sysMsg(m) && !m.is_user);
+    story.arcSettled = { k: msgKey(by), arc: structuredClone(story.arc ?? null), mark: now.landed ? now.def.end : '', skip: now.landed ? '' : now.def.id, skipHad: (story.arcSkip ?? []).includes(now.def.id) };
     if (now.landed) story.arcMarks = [...(story.arcMarks ?? []), now.def.end].slice(-4);
     else story.arcSkip = [...new Set([...(story.arcSkip ?? []), now.def.id])];
     story.arc = null; persist(story);

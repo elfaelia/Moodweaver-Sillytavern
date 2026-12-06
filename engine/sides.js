@@ -1,3 +1,4 @@
+import { whichName } from './util.js';
 // 3.0: two sides. Every relationship is two one-way sides: how A feels about B, and separately how B feels
 // about A. Each side has five dials:
 //   d desire  (the body: drawn to them, or repelled)        -100..100
@@ -39,11 +40,9 @@ export function readSides(raw) {
 }
 // The step for each side from one reply's sides field: c is the character, u the player.
 export function sideStep(items, charName, userName) {
-    const first = s => String(s ?? '').trim().split(/\s+/)[0].toLowerCase();
-    const c = first(charName), u = first(userName), out = {};
+    const out = {};
     for (const { who, steps } of items) {
-        const w = first(who);
-        const key = w && (w === c || c.startsWith(w) || w.startsWith(c)) ? 'c' : w && (w === u || u.startsWith(w) || w.startsWith(u)) ? 'u' : '';
+        const key = { a: 'c', b: 'u' }[whichName(who, charName, userName)] ?? '';
         if (key && !out[key]) out[key] = steps;
     }
     return out;
@@ -59,12 +58,15 @@ export function cleanSides(raw = {}, base = {}) {
     const pins = s => Object.fromEntries(DIALS.map(k => [k, s?.[k] === null || s?.[k] === undefined || s?.[k] === '' ? null : n(s[k], k)]));
     // A chat from before 3.0 starts both sides where its meters started.
     const seed = { ...zero(), d: base.r ?? 0, a: Math.round(((base.r ?? 0) + (base.f ?? 0)) / 2), g: base.f ?? 0, t: base.t ?? 0 };
+    // 3.13.15: set by a tap (or a start): "this dial stood at v just after the reply at pos"; the story moves it on from there.
+    const set = s => Object.fromEntries(DIALS.filter(k => s?.[k] && Number.isFinite(Number(s[k].v))).map(k => [k, { v: n(s[k].v, k), pos: Math.max(-1, Math.round(Number(s[k].pos) || 0)) }]));
     return { base: { c: side(raw.base?.c, seed), u: side(raw.base?.u, seed) }, pins: { c: pins(raw.pins?.c), u: pins(raw.pins?.u) },
-        user: USER_MODES.includes(raw.user) ? raw.user : 'auto' };
+        set: { c: set(raw.set?.c), u: set(raw.set?.u) }, user: USER_MODES.includes(raw.user) ? raw.user : 'auto' };
 }
 // Where both sides stand after the replies in list ([{ s }] oldest first, from replies.js bondList).
 export function computeSides(bond, list = [], cap = 10) {
     const sides = cleanSides(bond?.sides, bond?.base), v = { c: { ...sides.base.c }, u: { ...sides.base.u } }, recent = { c: zero(), u: zero() };
+    for (const who of ['c', 'u']) for (const [k, a] of Object.entries(sides.set[who])) v[who][k] = a.v;
     const tail = Math.max(0, list.length - 6);
     list.forEach((x, i) => {
         const sd = x.s?.sd;
@@ -72,6 +74,7 @@ export function computeSides(bond, list = [], cap = 10) {
         for (const who of ['c', 'u']) {
             const st = steps[who]; if (!st) continue;
             for (const k of DIALS) {
+                const a = sides.set[who][k]; if (a && Number.isFinite(x.pos) && x.pos <= a.pos) continue;
                 const d = clamp(Number(st[k]) || 0, -cap, cap); if (!d) continue;
                 v[who][k] = clamp(v[who][k] + d, low(k), 100);
                 if (i >= tail) recent[who][k] += d;
@@ -130,3 +133,9 @@ export function sideLine(side, from, to, under = []) {
 }
 // Pull is who needs whom less: the meter, leaned by how attached each side is. + means the player is hooked.
 export const pullOf = (l, sides) => clamp(Math.round((l ?? 0) * 0.6 + ((sides?.u?.a ?? 0) - (sides?.c?.a ?? 0)) * 0.4), -100, 100);
+
+// 3.13.15: the next level up or down from where a dial is now (Bond \u203a Us steppers). dir +1 or -1.
+export function stepLevel(k, now, dir) {
+    const vals = [...new Set(dialLevels(k).map(([v]) => v))].sort((a, b) => a - b);
+    return dir > 0 ? vals.find(v => v > now + 4) ?? vals.at(-1) : [...vals].reverse().find(v => v < now - 4) ?? vals[0];
+}

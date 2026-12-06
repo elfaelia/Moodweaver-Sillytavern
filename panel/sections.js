@@ -4,7 +4,7 @@ import { ORIENTS, cleanOrient, isCloseted } from '../engine/orientation.js';
 import { getCast, getKnowledge, getState, getUserState, playerName, profiles, selectedCast, subjectName, turnKnowledgeRows } from '../app/chat.js';
 import { FEELINGS_COUNT, lastAct, lastRestraint, lastSnap, listedFeelings, movePace, scenePace } from '../app/note.js';
 import { readerProfile, readerRequest, readerSubject, roughTokens, sceneStart } from '../app/reader.js';
-import { boardMeta, boardSend, bondData, bondList, chatSigns, knowledgeNow, opinionsNow, pronounsFor, secretsNow } from '../app/replies.js';
+import { boardMeta, boardSend, bondData, bondList, chatSigns, genderOfName, knowledgeNow, opinionsNow, pronounsFor, secretsNow } from '../app/replies.js';
 import { effectiveChat } from '../engine/ledger.js';
 import { LEAD_SPAN, authorTurn } from '../engine/prompt.js';
 import { settings } from '../app/settings.js';
@@ -81,7 +81,7 @@ function catalogueBlock(state, kind, ch, whose) { // kind is the tab's section: 
         const n = list.filter(([id]) => state.prefs?.[id]).length;
         // Long lists get a small heading per sub-group (Face, Build\u2026); a short personal list doesn't need them.
         const rowsHtml = () => list.length <= 8 ? list.map(([id]) => turnRow(TURN_BY_ID[id], state)).join('')
-            : Object.entries(Object.groupBy(list, r => r[5])).map(([sub, subRows]) => `<div class="mw-sub"><h5 class="mw-subhead">${esc(sub)}</h5>${subRows.map(([id]) => turnRow(TURN_BY_ID[id], state)).join('')}</div>`).join('');
+            : Object.entries(Object.groupBy(list, r => r[5])).map(([sub, subRows]) => `<div class="mw-turn-sub"><h5 class="mw-subhead">${esc(sub)}</h5>${subRows.map(([id]) => turnRow(TURN_BY_ID[id], state)).join('')}</div>`).join('');
         return `<details data-category="${key}" data-kind="turn" class="mw-turn-group" style="--mw-accent:${color}"><summary><span class="mw-category-icon">${icon}</span><span>${group}</span><small>${n ? `${n} set` : list.length}</small></summary>${body(key, list.length, rowsHtml)}</details>`;
     }).join('');
     const label = SECTION_LABEL[kind];
@@ -307,8 +307,11 @@ function orientRow(state) {
 // to clear. The story can set them too, by the words on each row.
 const SIZES = { he: ['Penis', MOODS.filter(m => m.size === 'he')], she: ['Bust', MOODS.filter(m => m.size === 'she')], hands: ['Hands', MOODS.filter(m => m.size === 'hands')] };
 function sizeRow(state, ch) {
-    const g = ch ? pronounsFor(ch, bondData(ch))[ui.who === 'user' ? 'u' : 'n'] : '', which = [...(g === 'he' || g === 'she' ? [g] : ['he', 'she']), 'hands'];
-    return `<div class="mw-profile-size"><span class="mw-profile-sub">Sizes <small>penis and bust only in intimate moments; hands only when hands are in play</small></span>${which.map(k => { const [label, rows] = SIZES[k];
+    // 3.13.17: a side character's sizes follow their own Gender (or how the chat refers to them), never the main
+    // character's: a woman in the cast got Penis because this read Easterman's pronouns.
+    const g = !ch ? '' : ui.who === 'cast' ? (['he', 'she'].includes(state?.gender) ? state.gender : genderOfName(ch, selectedCast()?.name ?? ''))
+        : pronounsFor(ch, bondData(ch))[ui.who === 'user' ? 'u' : 'n'], which = [...(g === 'he' || g === 'she' ? [g] : ['he', 'she']), 'hands'];
+    return `<div class="mw-profile-size"><span class="mw-profile-sub">Sizes <small>${g === 'he' ? 'penis' : g === 'she' ? 'bust' : 'penis and bust'} only in intimate moments; hands only when hands are in play</small></span>${which.map(k => { const [label, rows] = SIZES[k];
         return `<div class="mw-size-row" role="group" aria-label="${label}"><span>${label}</span>${rows.map(m => `<button type="button" class="mw-size-chip" data-size="${m.id}" aria-pressed="${state.moods[m.id] > 0}">${esc(m.label.replace(/ (penis|breasts|hands)$/, ''))}</button>`).join('')}</div>`; }).join('')}</div>`;
 }
 // The Facts tab (and the bottom of your You tab).

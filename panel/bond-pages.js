@@ -11,7 +11,8 @@ import { liveChat } from '../app/replies.js';
 import { ui } from '../app/state.js';
 import { settings } from '../app/settings.js';
 import { computeBond, paceOf } from '../engine/bond.js';
-import { computeSides, dialWord } from '../engine/sides.js';
+import { DIALS, DIAL_LABELS, computeSides, dialWord } from '../engine/sides.js';
+import { STARTS, START_BY_ID } from '../engine/starts.js';
 import { edgeWords } from '../engine/web.js';
 import { SHAPES, SHAPE_BY_ID } from '../data/catalogue/shapes.js';
 import { planet, planetOf } from './planets.js';
@@ -27,7 +28,9 @@ export function bondPages(args, ch) {
     const list = settings().bondLook === 'list';
     if (page === 'web') return pager + (list ? threadsView(ch, n, u, ['web']) : webPage(ch, n, u));
     if (page === 'story') return pager + threadsView(ch, n, u, ['away', 'lore', 'points', 'shelf']) + bondView({ ...args, page: 'story' });
-    return pager + usTop(args, n, u, list) + threadsView(ch, n, u, ['lore', 'clocks', 'strings', 'cycle']) + bondView({ ...args, page: 'us' });
+    // 3.13.15: Where they stand sits on top while the chat is young, then folds under the heart map.
+    const young = (args.list ?? []).length < 3;
+    return pager + (young ? startCard(args, n, u, true) : '') + usTop(args, n, u, list) + (young ? '' : startCard(args, n, u, false)) + threadsView(ch, n, u, ['lore', 'clocks', 'strings', 'cycle']) + bondView({ ...args, page: 'us' });
 }
 
 // 3.3 Star atlas: each dial is one line with both of them on it (gold for the character, rose for the player), words
@@ -92,4 +95,23 @@ function starCard(web, key) {
         else if (e.b === key && edgeWords(e).length && !(e.flags.bound || e.flags.kin)) rows.push(`${esc(name(e.a))} ${edgeWords(e).map(esc).join(', ')} ${esc(p.name)}`);
     }
     return `<div class="mw-bond-block mw-star-card mw-lens-card" data-anchor="bond-star"><h4>${esc(p.name)}${p.inScene ? ' <small>in the scene</small>' : ''}</h4>${rows.length ? `<ul class="mw-points">${rows.slice(0, 8).map(r => `<li>${r.replace(/\btogether\b/, 'is with').replace(/\bfamily\b/, 'is family of')}</li>`).join('')}</ul>` : '<p class="mw-fine">No ties yet.</p>'}</div>`;
+}
+
+// 3.13.15: Where they stand. One tap sets both sides and the meters at once (a new roleplay where they already know
+// each other); then each dial can go a level up or down for either of them with big \u2212 / + buttons. It sets where
+// they stand now and the story moves them on from there; \u25c6 in Two sides still holds one still.
+function startCard(args, n, u, open) {
+    const { bond, list = [] } = args, now = computeSides(bond, list, paceOf(bond).cap), st = bond.start, cur = START_BY_ID[st?.id];
+    const said = cur ? `${cur.label}${st.by === 'auto' ? ` \u00b7 found in ${st.why || 'the card'}` : ' \u00b7 your pick'}` : 'not set';
+    const pills = STARTS.map(x => `<button type="button" class="mw-start-pill" data-start="${x.id}" aria-pressed="${cur?.id === x.id}">${esc(x.label)}</button>`).join('');
+    const word = (who, k) => dialWord(k, now[who][k]) || (k === 'x' ? 'no fear' : 'neutral');
+    const step = (who, k, d) => `<button type="button" class="mw-step" data-side-step="${who}:${k}:${d}" aria-label="${esc(`${who === 'c' ? n : u}: ${DIAL_LABELS[k]} ${d > 0 ? 'up' : 'down'}`)}">${d > 0 ? '+' : '\u2212'}</button>`;
+    const cell = (who, k) => `<div class="mw-start-cell is-${who}">${step(who, k, -1)}<span>${esc(word(who, k))}</span>${step(who, k, 1)}</div>`;
+    const rows = DIALS.map(k => `<div class="mw-start-row"><b>${DIAL_LABELS[k]}</b>${cell('c', k)}${cell('u', k)}</div>`).join('');
+    return `<details class="mw-bond-block mw-start-card" data-anchor="bond-start"${open ? ' open' : ''}><summary><span>Where they stand</span><small>${esc(said)}</small></summary>
+        <p class="mw-fine">Already know each other? Tap what they are, and both sides start there. The story moves them on from it.</p>
+        <div class="mw-start-grid" role="group" aria-label="Where they start">${pills}</div>
+        ${st?.by === 'auto' && st.why ? `<p class="mw-hint">Found by itself from ${esc(st.why)}. Tap another to change it.</p>` : ''}
+        <div class="mw-start-sides"><div class="mw-start-row is-head"><b></b><span class="is-c">${esc(n)}</span><span class="is-u">${esc(u)}</span></div>${rows}</div>
+        <p class="mw-fine">\u2212 / + moves one side a level, from now on. To hold one still, use \u25c6 in Two sides further down.</p></details>`;
 }

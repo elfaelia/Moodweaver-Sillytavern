@@ -7,14 +7,17 @@ const DARK = ['psychopathic', 'sociopathic', 'sociopathic_label', 'sadistic_pers
     'mask_of_sanity', 'cold_blooded', 'pragmatic_cruelty', 'malignant_narcissism', 'sexual_psychopath', 'manipulator', 'cold_calculator', 'predator', 'groomer', 'captor', 'obsessive_stalker'];
 const LAIR = /\b(?:dark ?room|basement|cellar|bunker|dungeon|lair|crawl ?space|panic room|safe ?house|storage unit|lock-?up|warehouse|abandoned \w+|back room|hidden room|secret room|soundproof\w*|the cage|chained|cuffed to|tied to (?:a|the) (?:chair|bed))\b/i;
 const STOP = new Set(['the', 'his', 'her', 'their', 'my', 'room', 'place', 'old', 'new', 'at', 'in', 'of', 'home', 'car', 'carried', 'on', 'them']);
-const placeWords = p => String(p ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !STOP.has(w));
+// 3.14: things carried or furniture (a coat pocket, a drawer) aren't places, so "coat" in a scene doesn't count as
+// being at the evidence. A place counts when all of its own words are in the scene ("old mill", "lake house").
+const CARRIED = new Set(['coat', 'pocket', 'pockets', 'jacket', 'wallet', 'purse', 'handbag', 'glovebox', 'glove', 'trunk', 'drawer', 'drawers', 'desk', 'briefcase', 'suitcase', 'shoe', 'shoes', 'boot', 'boots', 'sleeve', 'inside', 'under', 'behind', 'pillow', 'mattress', 'shelf', 'closet', 'wardrobe', 'cupboard', 'cabinet']);
+const placeWords = p => String(p ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !STOP.has(w) && !CARRIED.has(w));
 // st: the character. scene: the newest reply and her message. places: where their evidence and crimes are kept.
 // captor: the dynamic right now is a captor or captive one. Returns { on, where }.
 export function offstage(st, { scene = '', places = [], captor = false, crimes = 0 } = {}) {
     const dark = DARK.some(id => (st?.moods?.[id] ?? 0) >= 41) || crimes > 0;
     if (!dark) return { on: false, where: '' };
     const t = String(scene).toLowerCase();
-    const own = places.find(p => placeWords(p).some(w => new RegExp(`\\b${w}s?\\b`).test(t)) || spotHere(p, scene));
+    const own = places.find(p => { const ws = placeWords(p); if (!ws.length && !/\b(?:car|truck|van)\b/i.test(p)) return false; return (ws.length && ws.every(w => new RegExp(`\\b${w}s?\\b`).test(t))) || spotHere(p, scene); });
     if (own) return { on: true, where: own };
     const lair = t.match(LAIR)?.[0];
     if (lair) return { on: true, where: lair };

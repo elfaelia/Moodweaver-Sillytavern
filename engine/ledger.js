@@ -2,7 +2,7 @@
 // SillyTavern 1.19 stamps every reply (and every swipe) with an ISO send_date down to the millisecond,
 // so "send_date + the hidden line" names one swipe of one reply. Deleting an older message no longer
 // shifts anything, a swipe is a different reply, and fixing a typo in the prose changes nothing.
-import { weaveLines } from './weave.js';
+import { stripWeave, weaveLines } from './weave.js';
 
 function hash(text) {
     let h = 2166136261;
@@ -12,6 +12,9 @@ function hash(text) {
 }
 const stamp = m => String(m?.send_date ?? '').slice(0, 40);
 export const weaveKey = m => `w|${stamp(m)}|${hash(weaveLines(m?.mes).join('\n'))}`;
+// 3.14: the ledger's key adds the prose, so an edit to what happened in the story is re-read (a drug taken, an item
+// moved). Records saved under the older weaveKey still match by it, so nothing is undone and redone on upgrade.
+export const ledgerKey = m => `${weaveKey(m)}|${hash(stripWeave(m?.mes))}`;
 
 // A swipe that is still being written. SillyTavern moves swipe_id one past the saved swipes and keeps
 // the old swipe's text in the message until the new one starts streaming, so for that moment the
@@ -29,12 +32,28 @@ export function effectiveChat(chat, type = '') {
 // regenerated, deleted, edited) are undone newest first, as far back as they go. A reply missing from
 // further back (an old message deleted to save space) is only forgotten: later replies were built on
 // top of it, so pulling it out would undo things that still stand.
-export function settle(records, isLive, undo) {
+// 3.14: edited(k) says a missing record's reply is still there with new text (same send time). Further back, that
+// reply's own changes are taken off (undoMiddle) and it's read again, instead of being forgotten.
+export function settle(records, isLive, undo, edited = () => false, undoMiddle = null) {
     const out = Array.isArray(records) ? [...records] : [];
     let undone = 0;
     while (out.length && !isLive(out[out.length - 1].k)) { undo(out.pop()); undone++; }
-    const kept = out.filter(r => isLive(r.k));
-    return { kept, undone, forgot: out.length - kept.length };
+    const kept = [], redo = [];
+    let forgot = 0;
+    for (const r of out) {
+        if (isLive(r.k)) kept.push(r);
+        else if (undoMiddle && edited(r.k)) { undoMiddle(r); redo.push(r.k); undone++; }
+        else forgot++;
+    }
+    return { kept, undone, forgot, redo };
+}
+// 3.14: takes one reply's changes back out by how much it moved each value, for a reply further back that was edited:
+// later replies moved the same values since, so putting back its exact old value would undo theirs too.
+export function untrackBy(target, moved, clamp = (v) => Math.max(0, Math.min(100, v))) {
+    for (const [id, [before, after]] of Object.entries(moved ?? {})) {
+        if (target.pinned(id)) continue;
+        target.set(id, clamp((target.get(id) ?? 0) - (after - before)));
+    }
 }
 
 // Applies { id, delta } changes to target and records [before, after] for each id it moved.

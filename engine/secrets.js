@@ -42,6 +42,17 @@ export function secretStates(list, steps = [], set = {}, who = 'n', knows = {}) 
         return { ...s, state: pick.state, at: pick.pos, by: pick.by, knows: Array.isArray(knows?.[s.key]) ? knows[s.key] : [] };
     });
 }
+// 3.13.15: a secret that names the other main person is one they share (his affair WITH her): they're in on it, so
+// it's never "kept from" them and never a hook between them. Kept from everyone else.
+const firstWord = s => String(s ?? '').trim().split(/\s+/)[0];
+const escRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const sharedSecret = (text, other) => { const f = firstWord(other); return f.length >= 2 && new RegExp(`\\b${escRx(f)}(?:'s|\u2019s)?\\b`, 'i').test(String(text ?? '')); };
+// "Having an affair" reads "having an affair" mid-sentence; a name at the start keeps its capital.
+export function lowerStart(text, names = []) {
+    const t = String(text ?? '').trim(), w = firstWord(t).replace(/['\u2019]s$/, '').toLowerCase();
+    if (!/^[A-Z][a-z]/.test(t) || names.some(n => firstWord(n).toLowerCase() === w) || /^(I|I'm|I've)$/.test(firstWord(t))) return t;
+    return t.charAt(0).toLowerCase() + t.slice(1);
+}
 // Lines Claude reads. n: the character, u: you. mine: the character's secrets, yours: yours. scene: recent text.
 // Hidden secrets go only when the scene comes near them; a secret that's out stops after OUT_FOR messages.
 const OUT_FOR = 16;
@@ -54,7 +65,17 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
     const also = s => s.knows.length ? ` ${pt(listNames(s.knows))} ${s.knows.length > 1 ? 'know' : 'knows'} it${s.state === 'hidden' ? '' : ' too'}.` : '';
     const keptFrom = s => { const from = present.filter(p => !s.knows.some(k => k.toLowerCase() === String(p).toLowerCase())); return from.length ? ` It's kept from ${pt(listNames(from))}.` : ''; };
     const knowerHere = s => s.knows.some(k => here.has(k.toLowerCase()));
+    // Shared secrets first: the same line whoever wrote it down, sent when the scene is near it or someone is there.
+    const together = [];
+    for (const [list, other] of [[mine, u], [yours, n]]) for (const s of list) if (sharedSecret(s.text, other) && !together.some(t => t.key === s.key)) together.push(s);
+    for (const s of together) {
+        const x = pt(lowerStart(s.text, [n, u]));
+        if (['out', 'used'].includes(s.state)) { if (now - s.at <= OUT_FOR) out.push(`The secret ${pt(n)} and ${pt(u)} share is out: ${x}. They both live with what that costs.`); continue; }
+        if (near(s, scene) || knowerHere(s) || (present.length && now % 2 === 0)) out.push(`A secret ${pt(n)} and ${pt(u)} share, both in on it: ${x}.${also(s)}${keptFrom(s) || ' It\u2019s kept from everyone else.'}${s.state === 'suspected' ? ' Someone outside it may be starting to suspect.' : ''}`);
+    }
+    const apart = s => together.includes(s);
     for (const s of mine) {
+        if (apart(s)) continue;
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`${pt(n)}'s secret, which ${pt(u)} doesn't know: ${x}.${also(s)} The scene is close to it: ${pt(n)} guards it, deflects or lies, and it costs something to; hinting that there is a secret would give it away.`);
         // 3.6.4: a suspected or known secret the scene isn't near goes one reply in three, so it stays a hook, not a refrain.
@@ -64,6 +85,7 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(n)}'s secret is out${s.state === 'used' ? `, played against ${pt(n)}` : ''}: ${x}. ${pt(n)} lives with what that costs.`);
     }
     for (const s of yours) {
+        if (apart(s)) continue;
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`True of ${pt(u)}, but ${pt(n)} doesn't know it: ${x}.${also(s)} ${pt(n)} only notices what anyone could.`);
         else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && now % 3 !== 0) continue;

@@ -345,6 +345,7 @@ const labelIn = (m, scene) => { const key = m.label.replace(/\s*\(.*\)\s*$/, '')
 const factOn = (st, scene, gate, card = '') => m => {
     if (m.kind !== 'state' || sectionOf(m) !== 'state') return true;
     if (m.size === 'hands') return gate.hands;
+    if ((m.size === 'he' || m.size === 'she') && (st.gender === 'he' || st.gender === 'she') && m.size !== st.gender) return false; // 3.13.17: a size row from the other gender, set before their Gender was
     if (m.private) return gate.intimate && (!m.size || gate.size);
     if (!gate.on || !STANDING_FACTS[m.category]) return true;
     const touched = sceneHas(m, scene) || labelIn(m, scene);
@@ -615,7 +616,9 @@ function composePrompt(state, name, extras = {}) {
     const split = extras.split === true, fx = [];
     const guide = (...lines) => (split ? fx : out).push(...lines);
     if (storyState?.enabled !== false) guide(...(split ? [] : ['']), FICTION);
-    const setUp = [state, player?.state, ...cast.map(p => p.state)].flatMap(st => live(st).filter(m => m.kind !== 'story'));
+    // 3.14: everyone set up in the cast counts, not only who's in the scene, so someone walking in doesn't change the guide.
+    const castAll = split ? (Array.isArray(extras.cast) ? extras.cast : []).map(p => p.state) : cast.map(p => p.state);
+    const setUp = [state, player?.state, ...castAll].flatMap(st => live(st).filter(m => m.kind !== 'story'));
     // Said once, so nobody gets called "they" by default.
     if (extras.pronounLine) out.push(pt(extras.pronounLine));
     // One line for the strength words (2.0), weakest to strongest, instead of a list.
@@ -627,7 +630,7 @@ function composePrompt(state, name, extras = {}) {
     guide(`When several of someone\u2019s traits or feelings point the same way, they show together in one moment rather than one moment each, and a trait shows best once, in what they do or say, and then lets the reply move on.`);
     // Rows describe what to show, never lines to say, so no period or genre voice lands on the wrong character.
     guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, era and place, and it all shows through what people do, say, notice and choose, never by naming it. People talk the way they really would: loosely, sometimes about nothing much, saying the ordinary thing rather than a composed or clever one, with what they want from the moment underneath and what they're keeping back left out.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
-    if ([state, player?.state, ...cast.map(p => p.state)].some(hasType)) guide('',
+    if ([state, player?.state, ...castAll].some(hasType)) guide('',
         `Personality types show in what someone notices and chooses, never by name, and belong only to the person they're listed under.`);
     // Profile (age, height, interests) and up to three core traits lead the block; the core traits aren't listed twice.
     const core = coreOf(state), beliefs = beliefsOf(state), profile = profileLines(state, core, U, people, touch, !gate.on || gate.refresh, beliefs);
@@ -653,10 +656,11 @@ function composePrompt(state, name, extras = {}) {
     const condition = (player?.condition ?? []).filter(Boolean).slice(0, 6);
     const theirProfile = player?.state?.enabled ? [...(profileText(player.state) ? [`Profile: ${pt(profileText(player.state))}.`] : []), ...eyeLine(player.state, touch, !gate.on || gate.refresh), ...favLine(player.state, touch, !gate.on || gate.refresh), ...famLine(player.state, touch, !gate.on || gate.refresh), ...voiceLines(player.state, u, n, true)] : [];
     const between = player?.state?.enabled && state?.enabled ? compareProfiles(state, player.state) : '';
+    // 3.14: the player's rule goes in the guide whenever the player's side is on, not only on replies their block is sent.
+    if (split && player?.state?.enabled) fx.push('', `In ${u}'s block (written_by="player"): The player writes ${u}'s words, choices and thoughts; what happens to ${u}'s body follows from the story. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`);
     if (theirs.length || theirsExtra.length || hasType(player?.state) || condition.length || theirProfile.length || skillBy[u]) {
         const prefs = sentPrefs(player.state, signs?.user, null, 'player').length, wants = liveWants(player.state).length;
         const playerRule = `The player writes ${u}'s words, choices and thoughts; what happens to ${u}'s body follows from the story. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`;
-        if (split) fx.push('', `In ${u}'s block (written_by="player"): ${playerRule.replace('the rows above', 'its rows')}`);
         out.push('', `<player_character name="${pa(U)}" written_by="player">`, `All of this is about ${u}, not ${n}.`,
             ...theirProfile, ...(between ? [`Between them: ${n} is ${between} than ${u}.`] : []),
             ...personalityLines(player.state, player.knowledge ?? {}, n), ...maskLines(player.state, u, n),
@@ -675,7 +679,7 @@ function composePrompt(state, name, extras = {}) {
     // Anyone whose skills came up without a paragraph of their own gets one line each.
     for (const [who, lines] of Object.entries(skillBy)) if (!skillDone.has(who) && lines.length) out.push('', `${who}: ${lines.map(pt).join(' ')}`);
     if (split ? extras.skillsSet : Object.keys(skillBy).length) guide('', SKILL_RULE);
-    if ([state, ...cast.map(p => p.state)].some(st => st?.enabled && liveWants(st).length)) guide('',
+    if (split ? extras.wantsOn === true || [state, ...castAll].some(st => st?.enabled && liveWants(st).length) : [state, ...cast.map(p => p.state)].some(st => st?.enabled && liveWants(st).length)) guide('',
         `Wants are what they're working on: given room, they step toward the strongest and react when it's helped or blocked. When the scene offers a choice that bears on a want or fear, they choose by it, in their own manner, even when the polite or expected move points the other way; a fear counts from the first sign of it coming, not only once it has happened. Fears show as dodging, stalling or overreacting, and a hot button fires whenever the scene does that thing. None are named.`);
     if (relationships.length || pairs.length || standing.length || betweenUs.length) {
         out.push('', '<relationships>');
@@ -706,11 +710,15 @@ function composePrompt(state, name, extras = {}) {
         }
         if (standing.length && !placed) out.push(`${n} toward ${u}: ${standingText()}`);
         if (split) out.push('</relationships>');
-        guide('', `${split ? 'In the relationships block, ' : ''}both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; the right-now dynamic is this scene and drives it; the one underneath and their natures colour it; what they\'re caught in gives each of them a want for this scene and one move to play, shown through what they do.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
+        if (!split) out.push('', `both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; the right-now dynamic is this scene and drives it; the one underneath and their natures colour it; what they\'re caught in gives each of them a want for this scene and one move to play, shown through what they do.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
         if (!split) out.push('</relationships>');
     }
-    if (signed || [state, ...cast.map(p => p.state)].some(st => st?.enabled && livePrefs(st).length)) guide('',
-        `Turn-ons and turn-offs draw someone in or put them off; they aren't personality. One lands whenever the scene holds it and changes what they do next.${signed ? ` One marked \u201cin [name]\u201d belongs to that person, so it's in play whenever they're together and builds over time.` : ''}`);
+    // 3.14: with the split note, the relationships rule is the whole rule, sent whenever the bond is on, so what the block
+    // happens to hold this reply (a memory, the dynamic, a "how it shows" line) doesn't change the cached guide.
+    if (split && (weaveOn || extras.bondOn)) fx.push('', `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Between them comes first: who they are to each other is the frame and doesn't change; the right-now dynamic is this scene and drives it; the one underneath and their natures colour it; what they're caught in gives each of them a want for this scene and one move to play, shown through what they do. Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`);
+    // 3.14: split: set up anywhere (the player and the whole cast too) means the full rule, so it holds reply to reply.
+    if (split ? [state, player?.state, ...castAll].some(st => st?.enabled && livePrefs(st).length) : signed || [state, ...cast.map(p => p.state)].some(st => st?.enabled && livePrefs(st).length)) guide('',
+        `Turn-ons and turn-offs draw someone in or put them off; they aren't personality. One lands whenever the scene holds it and changes what they do next.${split || signed ? ` One marked \u201cin [name]\u201d belongs to that person, so it's in play whenever they're together and builds over time.` : ''}`);
     if (lit && (lit.turns?.size || lit.traits?.size || lit.free?.length)) {
         // The mood they're in changes how hard it lands: aroused, a turn-on hits harder; angry, a turn-off does.
         const strongest = test => live(state).filter(m => analysed(m) && test(m) && state.moods[m.id] >= 41).sort((a, b) => state.moods[b.id] - state.moods[a.id])[0];
@@ -804,9 +812,11 @@ function composePrompt(state, name, extras = {}) {
         .map(m => `${m.label.replace(/ \(.*\)$/, '')}${storyState.authorRole?.[m.id] ? ` for ${storyState.authorRole[m.id]}` : ''}`);
     if (!turn && split && styles.length && (voiceNames.length || !styles.some(m => darkRow(m) && storyState.moods[m.id] >= 41))) out.push('', `Write in the voice set in the guide${voiceNames.length ? ` (${voiceNames.join(', ')})` : ''}, first line to last.`);
     // The highest settings get named again at the end, where they carry the most weight.
+    // 3.14: not a feeling the hidden-line ask is telling to come down because it has run high for many replies.
+    const longHigh = new Set(extras.lingering ?? []);
     // 3.8.3: Mind settings, and real traits under an act, are standing and hidden, so they never go in "land hard".
     const top = [[state, mine, n, N], [player?.state, theirs, `${u}, as ${n} reads it`, U], ...castSets.map(([st, list, nm]) => [st, list, pt(shortName(nm)), nm]), [storyState, story.filter(m => m.category !== 'craft' && !darkRow(m) && !styles.includes(m)), 'the story', N]]
-        .map(([st, list, who, subject]) => [list.filter(m => st.moods[m.id] >= 81 && sectionOf(m) !== 'psyche' && !(m.kind === 'trait' && st.mask?.ids?.length)).map(m => `${moodName(m, subject === U ? N : U, st.moods[m.id], st, { ...people, subject }).split(':')[0]} (${tierWord(st.moods[m.id])})`), who])
+        .map(([st, list, who, subject]) => [list.filter(m => st.moods[m.id] >= 81 && sectionOf(m) !== 'psyche' && !(m.kind === 'trait' && st.mask?.ids?.length) && !(st === state && longHigh.has(m.label.split('/')[0].trim().toLowerCase()))).map(m => `${moodName(m, subject === U ? N : U, st.moods[m.id], st, { ...people, subject }).split(':')[0]} (${tierWord(st.moods[m.id])})`), who])
         .filter(([items]) => items.length).map(([items, who]) => `${who}: ${items.join(', ')}`);
     for (const { name: subject, target, relation, tags } of relationships) {
         const high = tags.filter(tag => relation.moods[tag.id] >= 81).map(tag => `${pt(relationshipText(tag, relation.moods[tag.id], shortName(target), shortName(subject))).split(':')[0]} (${tierWord(relation.moods[tag.id])})`);

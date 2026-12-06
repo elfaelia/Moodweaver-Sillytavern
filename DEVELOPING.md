@@ -165,6 +165,7 @@ Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue
 ## 3.0: sides, shapes and the composer
 
 - **Two sides** (`engine/sides.js`): five dials per side (d desire, a attach, g regard, t trust, x fear). The hidden line's `sides` field moves them (`readSides`, `sideStep`); replies with only the old f/r/t move the character's side via `fromMeters`, and a sides step fills in f/r/t for the 800-row dynamics engine (`toMeters`, in `app/replies.js bondList`). `computeSides` replays them like the meters; pins always hold; `user: 'steer'` ignores the player's steps. Undertows come from aimed feelings (`undertows`). The character's side goes in the standing lines as "feels: ..."; the player's side goes in Between them (`app/note.js betweenLines`).
+- **Where they start** (`engine/starts.js`, 3.13.15): `STARTS` presets set both sides and the old meters as anchors "as of the last reply" (`sides.set` in `engine/sides.js`, `anchors` in `engine/bond.js`). `findStart` in `app/replies.js` picks one in a fresh chat from roles, lorebook roles, then card and persona (`startFromText`). A secret naming the other main person is shared (`sharedSecret` in `engine/secrets.js`): never a hold or a known step between them.
 - **Shapes** (`data/catalogue/shapes.js`): each card (dynamic row) sits under one shape: `SHAPE_BY_NAME`, then `KEY_RULES` on name and words, then the group. `shapeLine` turns a shape into the two wants plus one rotating move. `holder` picks whose want comes first (control, the more attached side, or the character). `asDynamic` carries `shape` and `dark`; `computeBond` returns `second`, a card from another group.
 - **New cards** live in `data/catalogue/cards30.js` (rows spread at the top of DYNAMICS, batch "Love's fool"). `TWINS_30` adds a plan card's name as words on its existing twin. `tests/shapes.mjs` checks shapes, cards and sides.
 - **Budget composer** (`engine/prompt.js`): lines that can take turns get an invisible mark of their kind (`ROT.kind + text`). `budgetPrompt` with `trim` leaves out at most half the marked lines when over the target, seeded by the reply count, never kinds in `always`, then strips the marks. Add a new rotating kind to `ROTATE_KINDS` and an `alwaysX` setting.
@@ -185,6 +186,14 @@ Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue
 - **Offscreen lives**: `offscreenAt` at each reply whose skip (words or board clock) is 3+ hours (Lively) or 9+ (Subtle), seeded by the reply so it's the same every time; its links and clock ticks are read back like hidden-line steps.
 - **Lorebook**: `app/lore-save.js` offers (`loreOffers`), writes with `ctx().loadWorldInfo` and `saveWorldInfo` (`saveOffer`), and `loreMarks()` reads `[mw: string|point | ...]` back from fired entries.
 - **Pages**: `panel/bond-pages.js` (`bondPages`, `ui.bondPage`, `settings().bondLook` chart or list); `bondView` takes `page` and `threadsView` takes the parts to show. Harness: `ui320.mjs`, `ui321.mjs`, `health32.mjs` (tap targets and overflow on every page).
+
+## 3.14: rules that keep things honest
+- The guide (fx in engine/prompt.js, weavePrompt with split) may only depend on settings and who is set up (all cast, not who's in the scene). Anything that moves reply to reply goes in the fresh note (weaveLines.live). Check: node of the QA guide test, or Settings › Tokens and the note › Cost check after two replies.
+- Anything a reply changes must be undoable: put the before value on the reply's record (rec) and keep the earliest one when a value moves twice (mergeMoved). Things the note build creates (clocks, arc endings) carry the msgKey of the message they came from and go when it does.
+- Hidden messages count: skip a message only with sysMsg(m) (engine/util.js), never m.is_system.
+- Memos over the whole chat key on chatStamp(chat) (engine/util.js), never on chat length.
+- First names: whichName (engine/util.js) and namedIn(text, name, others).
+- Ledger keys: ledgerKey (weave + prose). Old records keyed by weaveKey still match.
 
 ## Checking a change
 

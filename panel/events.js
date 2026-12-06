@@ -9,10 +9,10 @@ import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, e
 import { settings } from '../app/settings.js';
 import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
-import { loreFeelings, loreFor, loreGroups, setLoreKind } from '../app/lore.js';
+import { loreFeelings, loreFor, loreGroupMembers, loreGroups, setLoreKind, toggleLoreKind } from '../app/lore.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
-import { cleanDesire, computeBond, dynamicRows, setDesire, setMeter } from '../engine/bond.js';
+import { cleanDesire, computeBond, dynamicRows, paceOf, setDesire, setMeter } from '../engine/bond.js';
 import { groupOf, pickResults } from './dynamics-tab.js';
 import { filterMask } from './mask.js';
 import { addCastMember, castName, newCastId } from '../engine/cast.js';
@@ -23,6 +23,8 @@ import { clamp, shortName } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { effectiveChat, untrack } from '../engine/ledger.js';
 import { MORE_PRESETS, cleanMore, setMore } from '../engine/meters.js';
+import { applyStart, setDial } from '../engine/starts.js';
+import { computeSides as sidesNow, stepLevel } from '../engine/sides.js';
 import { MOOD_PACE } from '../engine/moodpace.js';
 import { droppedIds } from '../engine/overlap.js';
 import { clearPanelSearch, rememberGroupChoice } from './scroll-memory.js';
@@ -470,6 +472,12 @@ export async function onPanelClick(e) {
     if (button.dataset.dynOpen) { ui.dynPicking = button.dataset.dynOpen; render(); focusPicker(); return; }
     // 3.1 Bond threads: clocks, strings and the shelf.
     if (button.dataset.bondPage) { ui.bondPage = button.dataset.bondPage; ui.webStar = ''; render(); return; }
+    // 3.13.15: Where they stand (Bond \u203a Us): a start for both sides, or one side's dial a level up or down.
+    if (button.dataset.start) { const id = button.dataset.start; await editBond((b, list) => applyStart(b, id, list, { setMeter, setMore })); return; }
+    if (button.dataset.sideStep) {
+        const [who, k, d] = button.dataset.sideStep.split(':');
+        await editBond((b, list) => { const now = sidesNow(b, list, paceOf(b).cap)[who]?.[k] ?? 0; setDial(b, who, k, stepLevel(k, now, Number(d)), list); }); return;
+    }
     if (button.dataset.webStar) { ui.webStar = ui.webStar === button.dataset.webStar ? '' : button.dataset.webStar; render(); return; }
     if (button.dataset.webFocus) { ui.webFocus = button.dataset.webFocus; render(); return; }
     if (button.dataset.loreSave) { const offer = loreOffers(target()).find(o => o.key === button.dataset.loreSave); if (!offer) return; button.disabled = true; try { run.status = await saveOffer(target(), offer); } catch (err) { run.status = `Couldn\u2019t save: ${err?.message ?? err}`; } renderStatus(); render(); return; }
@@ -640,6 +648,12 @@ export async function onPanelClick(e) {
         await editBond(b => { b.own.push(text); b.muted = b.muted.filter(t => t !== text.toLowerCase()); }); return;
     }
     if (button.dataset.needUnpin) { const id = button.dataset.needUnpin; await editBoard(b => { delete b.needs[id]; }); return; }
+    // 3.13.16: Scene's two pages, and the Lorebook page's filter and kind buttons (more than one kind can be on).
+    if (button.dataset.scenePage) { ui.scenePage = button.dataset.scenePage === 'lore' ? 'lore' : 'scene'; if (ui.tab !== 'tonight') { ui.tab = 'tonight'; ui.who = 'char'; } render(); ui.panel.querySelector('.mw-scene-pager')?.scrollIntoView?.({ block: 'nearest' }); return; }
+    if (button.dataset.loreFilter) { ui.loreFilter = button.dataset.loreFilter; render(); return; }
+    if (button.dataset.loreToggle) { const name = button.dataset.loreName, kinds = toggleLoreKind(name, button.dataset.loreToggle);
+        if (!kinds.includes('person')) { const cast = getCast(), i = cast.findIndex(p => String(p.name).toLowerCase() === name.toLowerCase() && !p.group); if (i >= 0) { cast.splice(i, 1); await persist(); await syncPrompt(); } }
+        render(); return; }
     // 2.5.0: say what a lorebook entry is. A Place that was taken for a person leaves the cast.
     if (button.dataset.loreKind) { const name = button.dataset.loreName, kind = button.dataset.loreKind; setLoreKind(name, kind);
         if (kind !== 'person') { const cast = getCast(), i = cast.findIndex(p => String(p.name).toLowerCase() === name.toLowerCase()); if (i >= 0) { cast.splice(i, 1); await persist(); await syncPrompt(); } }
@@ -648,7 +662,7 @@ export async function onPanelClick(e) {
     if (button.dataset.loreMember) { const k = `${button.dataset.loreGroup}|${button.dataset.loreMember}`; ui.loreGroupOff ??= new Set();
         if (ui.loreGroupOff.has(k)) ui.loreGroupOff.delete(k); else ui.loreGroupOff.add(k); render(); return; }
     if (button.dataset.loreGroupAdd) { const g = button.dataset.loreGroupAdd, cast = getCast(), off = ui.loreGroupOff ?? new Set(), added = [];
-        for (const m of (loreGroups().find(([x]) => x === g)?.[1] ?? [])) {
+        for (const m of loreGroupMembers(g)) {
             if (off.has(`${g}|${m.name}`) || cast.some(p => p.name.toLowerCase() === m.name.toLowerCase())) continue;
             try { const person = addCastMember(cast, m.name, newCastId(), [playerName(), ...members().map(ch => ch.name)]); person.group = g; added.push(person.name);
                 run.lorePeople = [...new Map([...(run.lorePeople ?? []), [person.name, m.about]])].slice(-12);

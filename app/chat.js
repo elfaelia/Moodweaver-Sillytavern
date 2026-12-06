@@ -240,10 +240,11 @@ export function profiles() {
 // One save per tap queued them up on a long chat (five taps, five whole-chat saves, seconds of waiting and a busy
 // phone). Taps now change everything at once and the chat is saved once, shortly after the last tap; a save that
 // comes due while one is running waits and covers all of them. Leaving or hiding the page saves straight away.
-let saveTimer = null, saving = null, dirty = false;
+let saveTimer = null, saving = null, dirty = false, saveChat = null;
 const SAVE_SETTLE_MS = 700;
 export function persist(state) {
     if (state) state.revision = (state.revision || 0) + 1;
+    if (!dirty) saveChat = ctx().chatId;
     dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => { void flushSave(); }, SAVE_SETTLE_MS);
     return Promise.resolve();
 }
@@ -252,10 +253,13 @@ export async function flushSave() {
     if (saving) { await saving; if (!dirty) return; }
     if (!dirty) return;
     dirty = false;
+    // 3.14: if the chat changed since, SillyTavern saved the old one as it closed it; saving now would only save the new one.
+    if (saveChat !== ctx().chatId) { saveChat = ctx().chatId; return; }
     saving = (async () => { try { await ctx().saveMetadata(); } catch { dirty = true; run.status = 'Could not save chat metadata. Try again before switching chats.'; renderStatus(); } })();
     try { await saving; } finally { saving = null; }
 }
 if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flushSave(); });
     globalThis.addEventListener?.('pagehide', () => { void flushSave(); });
+    globalThis.addEventListener?.('beforeunload', () => { void flushSave(); });
 }

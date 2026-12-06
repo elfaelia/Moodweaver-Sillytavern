@@ -315,6 +315,8 @@ export function cleanBond(raw = {}, on = true) {
         loreSkipped: (Array.isArray(b.loreSkipped) ? b.loreSkipped : []).map(x => text(x, 40)).filter(Boolean).slice(-80),
         shapeAt: Object.fromEntries(Object.entries(b.shapeAt && typeof b.shapeAt === 'object' ? b.shapeAt : {}).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string').slice(-40).map(([k, v]) => [k, v.slice(0, 20)])),
         sides: cleanSides(b.sides, Object.fromEntries(METERS.map(k => [k, n(b.base?.[k])]))),
+        // 3.13.15: where they started (engine/starts.js): which start, set by you or found by itself, and when.
+        start: b.start && typeof b.start === 'object' && /^[a-z]{2,12}$/.test(b.start.id) ? { id: b.start.id, by: b.start.by === 'auto' ? 'auto' : 'you', pos: Math.max(-1, Math.round(Number(b.start.pos) || 0)), why: text(b.start.why, 160) } : null,
     };
 }
 // Older saves kept steps by message number; they're still readable for the one-time move to 1.36.

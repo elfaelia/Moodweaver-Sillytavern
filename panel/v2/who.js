@@ -4,6 +4,7 @@
 // small well of what they want now, fear and value. Anything the story hasn't given yet is simply left out.
 import { escapeHtml as esc } from '../../engine/util.js';
 import { motives, readings, selfImage, whoRows } from '../../app/model.js';
+import { forgetBtn } from './held.js';
 import { ui } from '../../app/state.js';
 import { art, chev, star4 } from './art.js';
 import { whoKey } from './now.js';
@@ -32,7 +33,7 @@ export function whoBlock(ch) {
     const who = whoKey(); if (!ch || !who) return '';
     const self = selfImage(ch, who), reads = readings(ch, who), mots = motives(ch, who), rows = whoRows(ch, who);
     const oval = self.quote ? `<figure class="v2-oval"><img src="${art('oval')}" alt="" decoding="async"><svg class="v2-ovtx" viewBox="0 0 352 202" aria-hidden="true"><path id="mw-v2-ov" d="M14 101A162 87 0 0 1 338 101" fill="none"/><text><textPath href="#mw-v2-ov" startOffset="50%" text-anchor="middle">Self-image \u00b7 in their own words</textPath></text></svg>
-        <blockquote class="${self.quote.length > 40 ? 'is-long' : ''}">\u201c${esc(self.quote)}\u201d</blockquote></figure>` : '';
+        <blockquote class="${self.quote.length > 40 ? 'is-long' : ''}">\u201c${esc(self.quote)}\u201d</blockquote>${forgetBtn(self.forget, self.quote)}</figure>` : '';
     const showAll = ui.v2AllReadings === who, top = reads.filter(r => r.answer !== 'no'), shown = showAll ? reads : top.slice(0, 1);
     const reading = reads.length ? `<section class="v2-dash v2-reading"><span class="v2-tab is-o">Reading \u00b7 ${esc(shown[0]?.confidence ?? 'possible')}</span>
         ${shown.map(r => `<div class="v2-read${r.answer === 'no' ? ' is-no' : ''}"><b>${esc(r.text)}</b><div class="v2-ans" role="group" aria-label="Is this right?">${['yes', 'partly', 'no'].map(a => `<button type="button" data-v2-answer="${a}" data-reading="${esc(r.id)}" aria-pressed="${r.answer === a}">${a === 'yes' ? 'Yes' : a === 'partly' ? 'Partly' : 'No'}</button>`).join('')}</div></div>`).join('')}

@@ -14,6 +14,7 @@ import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
 import { loadLoreBook, loreFeelings, loreFor, loreGroupMembers, loreGroups, setLoreKind, toggleLoreKind } from '../app/lore.js';
 import { castLoreNames, castLoreText, filterCastLore } from './v2/castlore.js';
+import { forget, unforget } from '../app/model.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, paceOf, setDesire, setMeter } from '../engine/bond.js';
@@ -441,6 +442,10 @@ export async function onPanelClick(e) {
     if (button.dataset.rangeStep !== undefined) { stepRangeMoon(button); return; }
     if (button.dataset.pill !== undefined) { tapPill(button); return; }
     if (button.dataset.v2Open !== undefined) { toggleFeeling(button); return; }
+    // 4.0.8: stop sending one kept item, or bring it back (panel/v2/held.js; app/model.js forget/unforget bump uiRev).
+    if (button.dataset.v2Forget) { forget(target(), button.dataset.v2Forget, button.dataset.label ?? '').then(() => render()); return; }
+    if (button.dataset.v2Unforget) { unforget(target(), button.dataset.v2Unforget).then(() => render()); return; }
+    if (button.dataset.v2HeldAll) { (ui.v2HeldAll ??= {})[button.dataset.v2HeldAll] = true; render(); return; }
     // 4.0.4: link a side character to lorebook entries (panel/v2/castlore.js).
     if (button.dataset.castLoreOpen !== undefined) { const person = selectedCast(); if (!person) return;
         ui.castLoreOpen = ui.castLoreOpen === person.id ? '' : person.id; render();

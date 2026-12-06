@@ -75,15 +75,18 @@ const TEXT_START = [
     ['friends', /\b(friends?|friendship)\b/],
     ['know', /\b(known each other|knows? (?:him|her|them) (?:well|from)|for years|years ago|old acquaintance|colleagues?|co-?workers?|neighbou?rs?|patient|regular|met (?:years|months|long) ago)\b/],
 ];
-const first = s => String(s ?? '').trim().split(/\s+/)[0];
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// 4.0.8: every part of the name but a title, as one alternation ("Doctor Easterman" is found as "Easterman"; it used to
+// look only for "Doctor"). first() keeps its old name; it now returns that alternation, ready for a RegExp.
+const TITLES = new Set(['doctor', 'dr', 'dr.', 'mr', 'mr.', 'mrs', 'mrs.', 'miss', 'ms', 'ms.', 'professor', 'prof', 'sir', 'lady', 'lord', 'captain', 'father', 'sister', 'nurse', 'detective', 'officer', 'agent', 'the']);
+const first = s => { const parts = String(s ?? '').trim().split(/\s+/).filter(p => p.length >= 2 && !TITLES.has(p.toLowerCase())); return parts.length ? `(?:${parts.map(esc).join('|')})` : ''; };
 // text: card + persona + lore; names: the two first names. Returns { id, said } (the sentence it came from) or null.
 export function startFromText(text, n, u) {
-    const a = first(n), b = first(u); if (a.length < 2 || b.length < 2) return null;
-    const both = new RegExp(`\\b${esc(a)}\\b[\\s\\S]*\\b${esc(b)}\\b|\\b${esc(b)}\\b[\\s\\S]*\\b${esc(a)}\\b`, 'i'), either = new RegExp(`\\b(?:${esc(a)}|${esc(b)})(?:'s|\u2019s)?\\b`, 'i');
+    const a = first(n), b = first(u); if (!a || !b) return null;
+    const both = new RegExp(`\\b${a}\\b[\\s\\S]*\\b${b}\\b|\\b${b}\\b[\\s\\S]*\\b${a}\\b`, 'i'), either = new RegExp(`\\b(?:${a}|${b})(?:'s|\u2019s)?\\b`, 'i');
     // Sentences naming both first; a sentence naming just one only counts where the text is about the other (a card's
     // "Lamb is his mistress" in Easterman's card names only Lamb).
-    const sentences = String(text ?? '').replace(/\{\{user\}\}/gi, b).split(/(?<=[.!?])\s+|\n+/).filter(s => s.length >= 8 && s.length <= 400);
+    const sentences = String(text ?? '').replace(/\{\{user\}\}/gi, String(u ?? '')).split(/(?<=[.!?])\s+|\n+/).filter(s => s.length >= 8 && s.length <= 400);
     for (const pass of [s => both.test(s), s => either.test(s)]) {
         let best = null;
         for (const s of sentences.filter(pass)) {
@@ -95,6 +98,34 @@ export function startFromText(text, n, u) {
     return null;
 }
 
+// 4.0.8: how the player's character feels about the other one, from the persona and the intro ("Lamb is obsessed
+// with him"). A start sets both sides alike (Captive made her afraid and distrustful even where her persona says she's
+// obsessed with him), so a feeling stated in the player's own words sets their side over the start's guess.
+const LEANS = [
+    [/\b(?:obsess(?:ed|ion|ively)? (?:with|over)|fixat(?:ed|es) on|besotted (?:with|by)|worships?|can'?t stop thinking about)\b/, { d: 60, a: 85, g: 50, t: 30, x: 0 }, 'obsessed'],
+    [/\b(?:in love with|loves?|adores?|devoted to|head over heels for)\b/, { d: 55, a: 70, g: 45, t: 40, x: 0 }, 'in love'],
+    [/\b(?:crush on|infatuated with|drawn to|attracted to|has a thing for|wants? (?:him|her|them) badly)\b/, { d: 50, a: 40, g: 25, t: 15, x: 0 }, 'drawn'],
+    [/\b(?:terrified of|afraid of|scared of|frightened of|fears?)\b/, { a: -10, t: -40, x: 60 }, 'afraid'],
+    [/\b(?:hates?|loathes?|despises?|can'?t stand)\b/, { a: -20, g: -50, t: -50 }, 'hates'],
+];
+// text: persona and intro; u: the player's character, n: the other one. Returns { side, said, word } or null. A
+// sentence counts where it names the player's character (or comes from the persona) and the feeling is aimed at the
+// other one by name or by him / her / them within a few words.
+export function leanFromText(text, n, u, personaText = '') {
+    const a = first(n), b = first(u); if (!a || !b) return null;
+    const aimed = re => new RegExp(`${re.source}[^.!?\\n]{0,30}?\\b(?:${a}|him|her|them)\\b`, 'i');
+    const pick = (src, needU) => {
+        const sentences = String(src ?? '').replace(/\{\{user\}\}/gi, String(u ?? '')).replace(/\{\{char\}\}/gi, String(n ?? '')).split(/(?<=[.!?])\s+|\n+/).filter(s => s.length >= 8 && s.length <= 400);
+        for (const [re, side, word] of LEANS) for (const s of sentences) {
+            const low = s.toLowerCase();
+            if (needU && !new RegExp(`\\b${b}\\b`, 'i').test(s)) continue;
+            if (new RegExp(`\\b${a}\\b[^.!?]{0,40}${re.source}`, 'i').test(low) && !new RegExp(`\\b${b}\\b[^.!?]{0,40}${re.source}`, 'i').test(low)) continue;
+            if (aimed(re).test(low)) return { side: { ...side }, said: s.trim().slice(0, 140), word };
+        }
+        return null;
+    };
+    return pick(personaText, false) ?? pick(text, true);
+}
 // Where each dial stands after a start: the values for both sides and the old meters.
 export const startValues = id => { const s = START_BY_ID[id]; return s ? { c: { ...s.c }, u: { ...s.u }, m: { ...s.m } } : null; };
 // The note's line about their past, for the first replies after a start (later the story itself carries it).

@@ -14,13 +14,13 @@ check(!lost.length, `every card sits under a shape${lost.length ? `: ${lost.join
 const used = new Set(rows.map(shapeOfRow)), empty = SHAPES.filter(s => !used.has(s.id)).map(s => s.id);
 check(!empty.length, `every shape has cards${empty.length ? `: missing ${empty.join(', ')}` : ''}`);
 check(SHAPES.every(s => s.wants.length === 2 && s.moves.length >= 5), 'every shape has two wants and at least five moves');
-const lines = Array.from({ length: 6 }, (_, i) => shapeLine('cat_mouse', 'Damien', 'Ellie', 'n', i).split(': ').pop());
-check(lines.every((x, i) => !i || x !== lines[i - 1]), 'the move changes from one reply to the next');
+const SHAPE_LINE_HAS_MOVE = s => s.moves.some(m => shapeLine(s.id, 'Damien', 'Ellie', 'n').includes(m));
+check(SHAPES.every(s => !SHAPE_LINE_HAS_MOVE(s)), 'no move is ever sent (4.0.7)');
 for (const s of SHAPES) for (const who of ['n', 'u']) {
-    const l = shapeLine(s.id, 'Damien', 'Ellie', who, 1);
+    const l = shapeLine(s.id, 'Damien', 'Ellie', who);
     if (/undefined|\$\{|self\b|  /.test(l)) check(false, `${s.id} reads cleanly: ${l}`);
 }
-console.log(shapeLine('captor', 'Damien', 'Ellie', 'u', 2));
+console.log(shapeLine('captor', 'Damien', 'Ellie', 'u'));
 // A second card from another group shows up once the meters have somewhere to go.
 const ON = ['ob', 'po', 'je', 'pr', 'rs', 'vo', 'ca', 'de', 'gu', 'lu', 'pl', 'ex', 'hi'];
 const bond = cleanBond({ on: true, extra: true, pace: 'steady', more: { on: ON } });

@@ -199,14 +199,12 @@ export const isDark = row => DARK_NAMES.has(row?.[0]) || (!LIGHT_NAMES.has(row?.
 // Generic names that take their vampire wording back when a character's Facts say vampire.
 export const VAMPIRE_NAMES = { 'Defanged': 'Chipped', 'Maker and made': 'Sire and childe' };
 
-// "What they're caught in, cat and mouse: Damien wants ...; Ellie wants .... A move it could take, if ...: let something slip."
-// who: 'n' or 'u', the holder. turn: the reply count plus the swipe count, for the rotating move.
-// 4.0.5 (her captor chat): "This reply, play one move" made every reply and every swipe of it stage the move ("offer a
-// small freedom" became a new unescorted pass each time). Now a move is only offered on every other take, as an
-// option the scene can ignore, and a swipe gets a different one (or none).
-export function shapeLine(id, n, u, who = 'n', turn = 0) {
+// "What they're caught in, cat and mouse: Damien wants ...; Ellie wants ...."
+// who: 'n' or 'u', the holder. 4.0.7: the moves are no longer sent at all. Even offered as optional (4.0.5), a listed
+// tactic reads to Opus as an instruction, and the scene ends up bent around it. Each side's want is the whole line;
+// the moves stay in the data for the panel to show.
+export function shapeLine(id, n, u, who = 'n') {
     const s = SHAPE_BY_ID[id]; if (!s) return '';
-    const [a, b] = who === 'u' ? [u, n] : [n, u], t = Math.max(0, turn);
-    const move = t % 2 ? '' : s.moves[(t / 2 + SHAPES.indexOf(s)) % s.moves.length];
-    return `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.${move ? ` One move it could take, only if the moment opens for it: ${move}` : ''}`;
+    const [a, b] = who === 'u' ? [u, n] : [n, u];
+    return `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.`;
 }

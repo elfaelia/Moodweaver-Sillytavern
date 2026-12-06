@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.0.9
+From her new Easterman chat, which started mid-affair but got read as captor and captive.
+- A new chat now reads the intro: the card's greeting and the first few messages (her own setup), before the lorebook and the card. Where the intro says they're having an affair, they start as an affair even if the card mentions a ward or a facility.
+- Her character's own side follows what the persona or the intro says she feels about him: obsessed with him, in love with him, drawn to him, afraid of him, hates him. A start used to set both sides alike, so Captive made her afraid and distrustful even with a persona that says she's obsessed with him.
+- Names with a title are found by the name itself: "Doctor Easterman" is matched as Easterman (it used to look only for "Doctor", so the card and intro were often missed).
+- Until the first reply, where they stand keeps following the intro, so a setup message written after the chat opened counts. Anything set by hand on Where they stand is never overwritten.
+
+## 4.0.8
+Removing one thing Moodweaver keeps sending, without undoing replies (her ask; the systems side came in 4.0.7).
+- Dynamics › Bonds › Story starts with "Kept in mind": everything Moodweaver carries from reply to reply that can be taken out, in groups: unresolved feelings, turning points, open threads, what they expect, who knows what, their words about themselves, and maybe-offscreen events. Newest first, each with the message it came from. Long groups show five and a "Show all".
+- Tap the x on one and it stops going to Claude (the note, echoes and lorebook saves). No reply is undone. If a later reply brings it up again, it comes back by itself.
+- Removed, folded under the list, has each one with Bring back.
+- The same x sits on the self-image oval on Who and on a Possible card on Scene.
+
+## 4.0.7
+From her notes on 4.0.5.
+- No moves at all. Even offered as optional, a listed tactic reads to Claude as something to do, so "what they're caught in" now sends only what each of them wants. The moves stay in the data for the panel to show.
+- Remove without undoing: turning points, expectations, who-knows-what rows, unresolved feelings, offscreen possibilities, self-image quotes, story-graph turning points and holds can each be taken out of what goes to Claude, like removing something from the info board, without undoing a reply or leaving anything out of the story. A removed item comes back only if a later reply brings it up again, and a list of removed items lets you bring one back. (The x buttons come with the new look's pages; the systems side is ready.)
+
 ## 4.0.6
 Who knows what: the first part of the knowledge board from the round-two spec. The data and the prompt are ready now; the new look's page for it comes from the UI side.
 - The hidden line can report, only when a reply shows it, that someone sees, overhears, finds, works out or is told something, or comes to believe something false: "Mae suspects he's sleeping with Lamb (overheard)", "Easterman believes the letters are in his desk (wrong)", "Vic knows (told by Mae)". Nobody learns anything just by being in a room.

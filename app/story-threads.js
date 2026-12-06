@@ -16,7 +16,10 @@ import { computeCycle, responseOf } from '../engine/cycle.js';
 import { contentWords, shelfOf, turningPoints } from '../engine/milestones.js';
 import { webNow } from './web.js';
 import { loreMarks } from './lore.js';
+import { ctx, KEY } from './state.js';
 
+// 4.0.7: what the player removed by hand (app/model.js forget): hidden unless a later reply brings it up again.
+const gone = (token, pos) => { const e = ctx().chatMetadata?.[KEY]?.model?.gone?.[token]; return Boolean(e) && (pos ?? -1) <= e.at; };
 const replies = (ch, chat) => { const mine = writes(ch), out = []; (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (w) out.push({ pos, w, m }); }); return out; };
 
 // Strings: from the hidden lines, secrets that are known, crimes the other knows of or helped with, and yours.
@@ -44,7 +47,7 @@ export function stringsNow(ch, chat = liveChat()) {
     for (const e of crimesNow(ch, chat)?.evidence ?? []) if (e.state === 'taken') derived.push({ holder: 'u', text: `has ${e.t}`, from: 'evidence', at: e.at });
     // Marked spent by hand: holds only while the chat still reaches that point (a rewind takes it back).
     const spent = bond.stringsSpent ?? {}, len = chat?.length ?? 0;
-    return stringLedger({ steps, derived, own: bond.strings ?? [], gone: new Set(bond.stringsGone ?? []) }).map(x => x.spent === null && Number.isFinite(spent[x.key]) && spent[x.key] < len ? { ...x, spent: spent[x.key] } : x);
+    return stringLedger({ steps, derived, own: bond.strings ?? [], gone: new Set(bond.stringsGone ?? []) }).map(x => x.spent === null && Number.isFinite(spent[x.key]) && spent[x.key] < len ? { ...x, spent: spent[x.key] } : x).filter(x => !gone(`hold|${x.key}`, x.at));
 }
 const shortFirst = s => String(s ?? '').trim().split(/\s+/)[0];
 
@@ -109,7 +112,7 @@ export function pointsNow(ch, chat = liveChat()) {
     const list = bondList(ch, chat), weight = new Map(list.map(x => { const sd = x.s?.sd ?? {}; return [x.pos, ['c', 'u'].reduce((t, k) => t + Object.values(sd[k] ?? {}).reduce((a, v) => a + Math.abs(Number(v) || 0), 0), 0)]; }));
     // 3.2: turning points saved to the lorebook come back (from before this chat) when their entry fires.
     const fromLore = loreMarks().filter(m => m.kind === 'point').map(m => ({ pos: -1, text: m.line, weight: 0, lore: true }));
-    return turningPoints([...fromLore, ...replies(ch, chat).filter(r => r.w.remember).map(r => ({ pos: r.pos, text: r.w.remember, weight: weight.get(r.pos) ?? 0 }))]);
+    return turningPoints([...fromLore, ...replies(ch, chat).filter(r => r.w.remember && !gone(`point|${r.pos}`, r.pos)).map(r => ({ pos: r.pos, text: r.w.remember, weight: weight.get(r.pos) ?? 0 }))]);
 }
 // Chekhov's shelf.
 export function shelfNow(ch, chat = liveChat()) {

@@ -31,7 +31,7 @@ import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
 import { sideStep, toMeters } from '../engine/sides.js';
-import { START_BY_ID, applyStart, startFromRoles, startFromText } from '../engine/starts.js';
+import { START_BY_ID, applyStart, leanFromText, startFromRoles, startFromText } from '../engine/starts.js';
 import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
@@ -697,9 +697,16 @@ export const feedsMeters = x => x.kind === 'rel' ? Object.values(sliderAxes({ [x
 // A new bond has no pronoun choices yet, so it's seeded with the guessed ones.
 // 3.13.15: the start a fresh chat finds by itself: who they are (roles) first, then the lorebook entries that fired,
 // then the card and your persona. Returns { id, why } or null. Nothing found leaves them as they were.
+// 4.0.8: the intro: the card's greeting and the first few messages of the chat (her setup), read before the
+// lorebook and the card, since that's where this chat says they stand right now.
+export function introText(ch) {
+    const chat = (ctx().chat ?? []).slice(0, 4).filter(m => m && !m.is_system), greet = chat.length ? '' : String(ch?.first_mes ?? ch?.data?.first_mes ?? '');
+    return [greet, ...chat.map(m => String(m.mes ?? ''))].join('\n').replace(/<!--[\s\S]*?-->/g, ' ').slice(0, 20000);
+}
 export function findStart(ch, bond) {
     const n = ch?.name ?? '', u = playerName(), roles = (bond?.roles ?? []).map(r => r.id);
     const byRole = startFromRoles(roles); if (byRole) { const pick = bond.roles.find(r => r.id === byRole.role); return { id: byRole.id, why: roleText(pick, shortName(n), shortName(u), pronounsFor(ch, bond)) || 'who they are' }; }
+    const intro = startFromText(introText(ch), n, u); if (intro) return { id: intro.id, why: `the intro: \u201c${intro.said}\u201d` };
     const lore = startFromRoles(loreRoles(n, u).map(r => r.id)); if (lore) return { id: lore.id, why: 'the lorebook' };
     const card = [ch?.description, ch?.personality, ch?.scenario, ch?.data?.description, ch?.data?.personality, ch?.data?.scenario].filter(Boolean).join('\n').replace(/\{\{char\}\}/gi, n);
     const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {}, persona = String(pu.persona_description ?? '').replace(/\{\{char\}\}/gi, n);
@@ -709,9 +716,26 @@ export function findStart(ch, bond) {
 function autoStart(ch, bond, list) {
     const found = findStart(ch, bond);
     // A start found earlier whose reason has gone (the role was taken off) goes back to nothing.
-    if (!found || !START_BY_ID[found.id]) { if (bond.start?.by === 'auto') { applyStart(bond, 'strangers', list, { setMeter, setMore }); bond.start = null; } return; }
-    if (found.id === bond.start?.id) return;
-    applyStart(bond, found.id, list, { by: 'auto', why: found.why, setMeter, setMore });
+    if (!found || !START_BY_ID[found.id]) { if (bond.start?.by === 'auto') { applyStart(bond, 'strangers', list, { setMeter, setMore }); bond.start = null; } }
+    else if (found.id !== bond.start?.id) applyStart(bond, found.id, list, { by: 'auto', why: found.why, setMeter, setMore });
+    // 4.0.8: the player's own side, where the persona or the intro says how their character feels about this one.
+    const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {}, lean = leanFromText(introText(ch), ch?.name ?? '', playerName(), String(pu.persona_description ?? ''));
+    if (lean && bond.start?.lean !== lean.said) {
+        const pos = list.at(-1)?.pos ?? -1, sd = bond.sides ?? {}, set = { c: { ...(sd.set?.c ?? {}) }, u: { ...(sd.set?.u ?? {}) } };
+        for (const [k, v] of Object.entries(lean.side)) set.u[k] = { v, pos };
+        bond.sides = { ...sd, set };
+        bond.start = { ...(bond.start ?? { id: 'strangers', by: 'auto', pos }), lean: lean.said };
+    }
+}
+// 4.0.8: until the first reply, the start follows the intro too (her own setup message comes after the chat opened).
+export function refreshStart(ch) {
+    const bond = bondData(ch); if (!ch || !bond.on || bond.start?.by === 'you' || (ctx().chat?.length ?? 0) > 6) return false;
+    const list = bondList(ch); if (list.length) return false;
+    const before = JSON.stringify([bond.start, bond.sides?.set]);
+    autoStart(ch, bond, list);
+    if (JSON.stringify([bond.start, bond.sides?.set]) === before) return false;
+    ctx().chatMetadata[KEY].bond[`char:${ch.avatar}`] = cleanBond(bond, settings().bondTrack);
+    return true;
 }
 const seedBond = ch => Object.fromEntries(Object.entries(bondAxes(ch, cleanBond({}, false))).map(([k, v]) => [k, Math.round(v * 0.8)]));
 export const userRelation = (st, create = false) => {

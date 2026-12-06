@@ -208,6 +208,8 @@ Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue
 - Tests: tests/qa/t27-model.mjs, t28-people.mjs, t29-profile.mjs.
 - 4.0.3: profile(ch, 'char'|'user') and expectations(ch, who); hidden-line `expects` (with (broken)). Model actions and fillPoint bump run.uiRev so the new look's kept pages refresh.
 - 4.0.6: beliefs(ch) (the knowledge board: one row per claim, holders with stance knows/suspects/believes/denies/drops, how, from, wrong, grew) and knowsOf(ch, name); hidden-line `knows` (with (wrong) and (told by X)); the note's "Who knows what" line for the people in the scene. An echoed belief keeps its old date.
+- 4.0.7: forget(ch, token, text) / unforget(ch, token) / forgotten(): every removable item carries .forget (unresolvedOf, selfImage, expectations, beliefs, possible, turningPoints, threads points and holds). Stored in model.gone[token] = { text, at }; hidden until a reply after `at` brings it up again. pointsNow and stringsNow honour it too, so the note, echoes and lorebook saves skip removed items. shapeLine sends no move.
+- 4.0.9: findStart reads the intro (greeting + first messages, app/replies.js introText) after roles and before the lorebook and card; names match on every part but a title (Doctor Easterman = Easterman); leanFromText (engine/starts.js) sets the player's side from the persona or intro (obsessed with him); refreshStart runs in the note until the first reply. bond.start.lean keeps the sentence.
 
 ## 4.0.2: the new look (panel/v2)
 - panel/render.js draws three slots: top (bar + page header), page, tail (status, footer, then the dock last). Pages are kept in an LRU map (8) keyed by the view; a page is reused when run.uiRev and the chat stamp haven't changed. render() bumps run.uiRev unless ui.nav is set (dock, tabs, people, Us side, opening the panel). A tap that draws its own change (stepFeeling) bumps uiRev itself after saving, so the next visit rebuilds.
@@ -216,6 +218,7 @@ Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue
 - Art in art/v2 (WebP, loaded only by the page that shows it) and Instrument Serif in art/v2/fonts (OFL). The CSS layer is the last part of style.css, every selector starting #moodweaver-panel so it wins without !important. Keep it free of backdrop-filter and endless animations.
 - 4.0.4: the tab bar sits in a `[data-tabbar]` wrapper (display:contents) and is re-morphed onto a kept page when it's reused, since which chapter a group word opens (ui.lastSub) and the pressed states change without a uiRev bump.
 - 4.0.4: panel/v2/castlore.js: a side character's linked lorebook entries (`person.lore`, entry titles); castLoreText(person) feeds Read about them. Paper colour is the token --v2-paper (moon cream #d3c8b2) with --v2-paper-ink/-sub/-eyb.
+- 4.0.8: panel/v2/held.js: heldView(ch) lists every app/model.js item with a .forget token (Bonds › Story, above the story log) with an x (data-v2-forget -> forget(ch, token, label)); Removed lists forgotten() with Bring back (data-v2-unforget). forgetBtn(token, label) is the shared x, also on the Who oval and Scene Possible.
 - SVG ids in pages (mw-v2-ap, mw-v2-rt, mw-v2-rb, mw-v2-ov) are unique per page; only one page is in the document at a time.
 
 ## Checking a change

@@ -18,6 +18,7 @@ import { edgeWords } from '../engine/web.js';
 import { SHAPES, SHAPE_BY_ID } from '../data/catalogue/shapes.js';
 import { planet, planetOf } from './planets.js';
 
+import { heldView } from './v2/held.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGES = [['us', 'Us'], ['web', 'Web'], ['story', 'Story']];
 const stars = (on, n = 5, cls = '') => `<span class="mw-tclock-stars ${cls}">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'is-on' : ''}"></i>`).join('')}</span>`;
@@ -28,7 +29,7 @@ export function bondPages(args, ch) {
     const pager = `<div class="mw-pills mw-bond-pager" role="tablist" aria-label="Bond pages">${PAGES.map(([k, l]) => `<button type="button" role="tab" data-bond-page="${k}" class="${page === k ? 'is-on' : ''}" aria-selected="${page === k}">${l}</button>`).join('')}</div>`;
     const list = settings().bondLook === 'list';
     if (page === 'web') return pager + (list ? threadsView(ch, n, u, ['web']) : webPage(ch, n, u));
-    if (page === 'story') return pager + storyLogView(ch, n, u) + threadsView(ch, n, u, ['away', 'lore', 'points', 'shelf']) + bondView({ ...args, page: 'story' });
+    if (page === 'story') return pager + heldView(ch) + storyLogView(ch, n, u) + threadsView(ch, n, u, ['away', 'lore', 'points', 'shelf']) + bondView({ ...args, page: 'story' });
     // 3.13.15: Where they stand sits on top while the chat is young, then folds under the heart map.
     const young = (args.list ?? []).length < 3;
     return pager + (young ? startCard(args, n, u, true) : '') + usTop(args, n, u, list) + (young ? '' : startCard(args, n, u, false)) + threadsView(ch, n, u, ['lore', 'clocks', 'strings', 'cycle']) + bondView({ ...args, page: 'us' });

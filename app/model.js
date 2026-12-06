@@ -31,6 +31,11 @@ const memos = new Map();
 const memo = (name, key, make) => { const hit = memos.get(name); if (hit && hit.key === key) return hit.v; const v = make(); memos.set(name, { key, v }); return v; };
 const stamp = (ch, chat, extra = '') => `${ch?.avatar}|${chatStamp(chat)}|${extra}`;
 // The model's own edits (answers, kept changes) change results without changing the chat.
+// 4.0.7: things the player removed (the x on a turning point, an expectation, a belief...), so they stop going to
+// Claude without undoing any reply. model.gone[token] = { text, at }: hidden until the story brings it up again in a
+// reply after it was removed (a newer pos). Every removable item carries its own token in .forget.
+const goneOf = () => readModel().gone ?? {};
+const kept = (list, at = x => x.pos) => { const g = goneOf(); return list.filter(x => { const e = x.forget && g[x.forget]; return !e || (at(x) ?? -1) > e.at; }); };
 const modelStamp = () => { const m = readModel(); return JSON.stringify([m.answers ?? {}, m.changes ?? {}, m.possible ?? {}]).length + ':' + (m.rev ?? 0); };
 
 export function holderState(ch, who = 'char') {
@@ -84,12 +89,15 @@ export function feelings(ch, who = 'char', chat = liveChat()) {
 }
 // Unresolved feelings (4.1 hidden line `unresolved` / `resolved`), newest record wins, while the chat still has them.
 export function unresolvedOf(ch, who = 'char', chat = liveChat()) {
+    return kept(unresolvedAll(ch, who, chat));
+}
+function unresolvedAll(ch, who, chat) {
     return memo(`unres:${who}`, stamp(ch, chat), () => {
         const open = new Map(), name = holderName(ch, who), u = playerName();
         for (const r of replies(ch, chat)) {
             for (const x of r.w.unresolved ?? []) {
                 const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : who === 'user' ? nameHit(x.who, u) : nameHit(x.who, name);
-                const id = feelingId(x.feeling); if (mine && id) open.set(`${id}|${(x.at || '').toLowerCase()}`, { id, at: x.at || '', why: x.why || reasonOf(r), pos: r.pos });
+                const id = feelingId(x.feeling), key = `${id}|${(x.at || '').toLowerCase()}`; if (mine && id) open.set(key, { id, at: x.at || '', why: x.why || reasonOf(r), pos: r.pos, forget: `unres|${who}|${key}` });
             }
             for (const x of r.w.resolved ?? []) {
                 const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : who === 'user' ? nameHit(x.who, u) : nameHit(x.who, name);
@@ -129,7 +137,10 @@ function presentNames(ch) {
 // selfImage(ch, who): { quote } their own words about themselves (4.1 hidden line `self`), newest.
 export function selfImage(ch, who = 'char', chat = liveChat()) {
     const name = holderName(ch, who);
-    for (const r of [...replies(ch, chat)].reverse()) for (const s of r.w.self ?? []) if (who === 'char' ? !s.who || nameHit(s.who, ch.name) : nameHit(s.who, name)) return { quote: s.text };
+    for (const r of [...replies(ch, chat)].reverse()) for (const s of r.w.self ?? []) if (who === 'char' ? !s.who || nameHit(s.who, ch.name) : nameHit(s.who, name)) {
+        const item = { quote: s.text, pos: r.pos, forget: `self|${who}|${s.text.toLowerCase().slice(0, 40)}` };
+        if (kept([item]).length) return item;
+    }
     return { quote: null };
 }
 // readings(ch, who): Moodweaver's reading of this person. Never certain: each carries how sure it is, and your answer.
@@ -271,6 +282,9 @@ export function tension(ch, chat = liveChat()) {
 // turningPoints(ch): replies where something major happened, with what changed by system.
 export function turningPoints(ch, chat = liveChat()) {
     if (!ch) return [];
+    return kept(turningAll(ch, chat));
+}
+function turningAll(ch, chat) {
     return memo('turning', stamp(ch, chat), () => {
         const log = storyLog(ch, chat).filter(r => !r.out), out = [];
         const SYS = { feeling: 'feelings', you: 'your feelings', dial: 'bond', 'your dial': 'bond', control: 'power', pull: 'power', stress: 'stress', dynamic: 'dynamic' };
@@ -281,7 +295,7 @@ export function turningPoints(ch, chat = liveChat()) {
             const changed = [];
             for (const e of r.events.filter(e => e.sig !== 'small')) changed.push({ system: EV[e.k] ?? SYS[e.k] ?? 'story', text: e.text });
             if (prev && r.point) for (const d of pointDiff(prev, r.point)) if (d.k === 'dynamic' || d.k === 'stress' || d.k === 'control') changed.push({ system: SYS[d.k], text: d.k === 'dynamic' ? `${d.a || 'none'} to ${d.b || 'none'}` : `${d.k} ${d.a} to ${d.b}` });
-            out.push({ pos: r.pos, title: short(major[0].text, 60), changed: changed.slice(0, 8) });
+            out.push({ pos: r.pos, title: short(major[0].text, 60), changed: changed.slice(0, 8), forget: `turn|${r.pos}` });
         });
         return out;
     });
@@ -289,14 +303,14 @@ export function turningPoints(ch, chat = liveChat()) {
 // threads(ch): open story threads: [{ id, title, when, weight 1-4 }].
 export function threads(ch, chat = liveChat()) {
     if (!ch) return [];
-    return memo('threads', stamp(ch, chat), () => {
+    return kept(memo('threads', stamp(ch, chat), () => {
         const out = [], safe = f => { try { return f() ?? []; } catch { return []; } };
         for (const c of safe(() => clocksNow(ch, chat))) if (!c.landed) out.push({ id: `clock:${c.key}`, title: c.label, when: c.lastTick ?? c.made ?? null, weight: c.full ? 4 : c.filled >= c.size / 2 ? 3 : 2 });
-        for (const p of safe(() => pointsNow(ch, chat))) out.push({ id: `point:${p.pos}`, title: p.text, when: p.pos, weight: p.big >= 20 ? 3 : 2 });
+        for (const p of safe(() => pointsNow(ch, chat))) out.push({ id: `point:${p.pos}`, title: p.text, when: p.pos, weight: p.big >= 20 ? 3 : 2, forget: `point|${p.pos}` });
         for (const s of safe(() => shelfNow(ch, chat))) if (s.paid === null) out.push({ id: `shelf:${s.key}`, title: s.text, when: s.at, weight: 2 });
-        for (const h of safe(() => stringsNow(ch, chat))) if (h.spent === null) out.push({ id: `hold:${h.key}`, title: h.text, when: h.at, weight: 2 });
+        for (const h of safe(() => stringsNow(ch, chat))) if (h.spent === null) out.push({ id: `hold:${h.key}`, title: h.text, when: h.at, weight: 2, forget: `hold|${h.key}` });
         return out.sort((a, b) => b.weight - a.weight || (b.when ?? -1) - (a.when ?? -1)).slice(0, 12).map(x => ({ ...x, title: short(x.title, 70) }));
-    });
+    }), x => x.when);
 }
 // secrets(ch): [{ id, text, truth, holders: [{ name, state: knows|suspects|none|wrong, wrong }] }].
 export function secrets(ch, chat = liveChat()) {
@@ -322,11 +336,12 @@ export function beat(ch, chat = liveChat()) {
 // confirms them. [{ id, text, confirmed }]. From the 4.1 hidden line `offscreen`.
 export function possible(ch, chat = liveChat()) {
     if (!ch) return [];
-    return memo('possible', stamp(ch, chat, modelStamp()), () => {
+    const all = memo('possible', stamp(ch, chat, modelStamp()), () => {
         const yes = readModel().possible ?? {}, out = new Map();
-        for (const r of replies(ch, chat).slice(-40)) for (const p of r.w.offscreen ?? []) { const id = `p:${p.toLowerCase().slice(0, 60)}`; out.set(id, { id, text: short(p, 90), confirmed: Boolean(yes[id]) }); }
-        return [...out.values()].slice(-6);
+        for (const r of replies(ch, chat).slice(-40)) for (const p of r.w.offscreen ?? []) { const id = `p:${p.toLowerCase().slice(0, 60)}`; out.set(id, { id, text: short(p, 90), confirmed: Boolean(yes[id]), pos: r.pos, forget: `possible|${id}` }); }
+        return [...out.values()];
     });
+    return kept(all).slice(-6);
 }
 // leverage(ch): [{ what, where }] holds not yet spent, and who holds them.
 export function leverage(ch, chat = liveChat()) {
@@ -338,6 +353,16 @@ export function leverage(ch, chat = liveChat()) {
 // ---- Actions ----
 // Pages kept aside are reused only while run.uiRev matches, so a change made here without a redraw bumps it.
 async function saved(state) { run.uiRev = (run.uiRev ?? 0) + 1; await persist(state); await syncPrompt(); }
+// forget(ch, token, text): take an item out of what goes to Claude (its .forget token), without undoing any reply. It
+// comes back only if a later reply brings it up again. unforget brings it back now. forgotten(): [{ token, text }].
+export async function forget(ch, token, text = '') {
+    if (!ch || !token) return;
+    const meta = ctx().chatMetadata; meta[KEY] ??= {}; meta[KEY].model ??= {}; meta[KEY].model.gone ??= {};
+    meta[KEY].model.gone[token] = { text: short(text, 90), at: Math.max(0, (ctx().chat?.length ?? 1) - 1) };
+    await saved();
+}
+export async function unforget(ch, token) { const g = readModel().gone; if (!g?.[token]) return; delete g[token]; await saved(); }
+export const forgotten = () => Object.entries(goneOf()).map(([token, e]) => ({ token, text: e.text })).reverse();
 // setFeeling(ch, who, id, value): set a feeling by hand; 0 takes it off.
 export async function setFeeling(ch, who, id, value) {
     const st = holderState(ch, who); if (!st || !BY_ID[id]) return;
@@ -449,13 +474,13 @@ export function profile(ch, from = 'char', chat = liveChat()) {
 const FIRM = { drops: 0, denies: 0, suspects: 1, believes: 2, knows: 3 };
 export function beliefs(ch, chat = liveChat()) {
     if (!ch) return [];
-    return memo('beliefs', stamp(ch, chat), () => {
+    return kept(memo('beliefs', stamp(ch, chat), () => {
         const rows = [];
         for (const r of replies(ch, chat)) for (const x of r.w.knows ?? []) {
             // One claim when most of the shorter one's words are shared ("sleeping with Lily" and "sleeping with Ruth" stay apart).
             const name = x.who || ch.name, same = e => { const k = Math.min(stems(e.claim).size, stems(x.claim).size); return k > 0 && shared(e.claim, x.claim) >= Math.max(Math.min(2, k), Math.ceil(k * 0.7)); };
             let row = rows.find(same);
-            if (!row) rows.push(row = { id: `belief:${[...stems(x.claim)].sort().join(' ').slice(0, 40) || x.claim.toLowerCase().slice(0, 40)}`, claim: short(x.claim, 100), wrong: false, pos: r.pos, holders: [] });
+            if (!row) { const id = `belief:${[...stems(x.claim)].sort().join(' ').slice(0, 40) || x.claim.toLowerCase().slice(0, 40)}`; rows.push(row = { id, claim: short(x.claim, 100), wrong: false, pos: r.pos, holders: [], forget: `belief|${id}` }); }
             row.wrong ||= x.wrong;
             const was = row.holders.find(h => nameHit(h.name, name)), src = x.from ? row.holders.find(h => nameHit(h.name, x.from)) : null;
             const h = { name: shortName(name), stance: x.stance, how: x.how, from: x.from ? shortName(x.from) : '', wrong: x.wrong, grew: Boolean(src && FIRM[x.stance] > FIRM[src.stance]), pos: r.pos };
@@ -465,7 +490,7 @@ export function beliefs(ch, chat = liveChat()) {
             row.pos = r.pos;
         }
         return rows.sort((a, c) => c.pos - a.pos).slice(0, 24);
-    });
+    }));
 }
 // What one person knows, suspects or wrongly believes, newest first: [{ id, claim, stance, how, from, wrong, grew }].
 export function knowsOf(ch, name, chat = liveChat()) {
@@ -490,15 +515,16 @@ const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has
 // expectations(ch, who): what this person has come to expect (4.0.3 hidden line `expects`): newest state per expectation.
 export function expectations(ch, who = 'char', chat = liveChat()) {
     if (!ch) return [];
-    return memo(`expects:${who}`, stamp(ch, chat), () => {
+    const all = memo(`expects:${who}`, stamp(ch, chat), () => {
         const name = holderName(ch, who), out = new Map();
         for (const r of replies(ch, chat)) for (const x of r.w.expects ?? []) {
             const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : nameHit(x.who, name); if (!mine) continue;
             const key = [...stems(x.text)].sort().join(' ') || x.text.toLowerCase();
             const hit = [...out.values()].find(e => shared(e.text, x.text) >= Math.max(2, Math.min(stems(e.text).size, stems(x.text).size) - 1));
             const id = hit?.id ?? `exp:${who}:${key.slice(0, 40)}`;
-            out.set(id, { id, who, text: short(x.text, 90), state: x.broken ? 'broken' : 'holds', pos: r.pos });
+            out.set(id, { id, who, text: short(x.text, 90), state: x.broken ? 'broken' : 'holds', pos: r.pos, forget: `exp|${id}` });
         }
-        return [...out.values()].sort((a, c) => (a.state === 'broken') - (c.state === 'broken') || c.pos - a.pos).slice(0, 6);
+        return [...out.values()].sort((a, c) => (a.state === 'broken') - (c.state === 'broken') || c.pos - a.pos);
     });
+    return kept(all).slice(0, 6);
 }

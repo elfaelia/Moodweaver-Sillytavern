@@ -5,6 +5,7 @@
 // thread and the arch open Dynamics.
 import { escapeHtml as esc, shortName } from '../../engine/util.js';
 import { art, castMoon, longStar, star4 } from './art.js';
+import { forgetBtn } from './held.js';
 
 // Where things sit, in the room's own 402 x 300 frame (the plate's ellipse: centre 201,140; radii 186 x 104).
 const CX = 201, CY = 140, RX = 186, RY = 104;
@@ -63,6 +64,6 @@ export function beatPanel({ b, list, dyn, cue, near, nearWord, cold }) {
 export function maybePanels(pos, lev) {
     if (!pos.length && !lev.length) return '';
     const p = pos.slice(-2).reverse(), l = lev.slice(0, 2);
-    return `<div class="v2-duo">${p.length ? `<div class="v2-panel"><span class="v2-tab is-o">Possible</span>${p.map(x => `<p class="v2-duo-t">${esc(x.text)}</p>${x.confirmed ? '<small>confirmed</small>' : `<button type="button" class="v2-more" data-v2-confirm="${esc(x.id)}">Confirm</button>`}`).join('')}</div>` : ''}
+    return `<div class="v2-duo">${p.length ? `<div class="v2-panel"><span class="v2-tab is-o">Possible</span>${p.map(x => `<div class="v2-duo-i"><p class="v2-duo-t">${esc(x.text)}</p>${forgetBtn(x.forget, x.text)}</div>${x.confirmed ? '<small>confirmed</small>' : `<button type="button" class="v2-more" data-v2-confirm="${esc(x.id)}">Confirm</button>`}`).join('')}</div>` : ''}
         ${l.length ? `<div class="v2-panel"><span class="v2-tab is-o">Leverage</span>${l.map(x => `<p class="v2-duo-t">${esc(x.what)}</p><small>held by ${esc(x.where)}</small>`).join('')}</div>` : ''}</div>`;
 }

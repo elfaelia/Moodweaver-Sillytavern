@@ -6,7 +6,7 @@ import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
 import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
-import { autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
+import { refreshStart, autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
 import { actBreak } from '../engine/act-break.js';
 import { evidenceLines, evidenceNear, keepsTrophies } from '../engine/evidence.js';
 import { copeLabels, easyFor, stressLines, youStressLines } from '../engine/stress.js';
@@ -96,6 +96,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
     if (!forGeneration) tintLauncher(moodTone(state.moods).lead);
     try {
         migratePairs(ch);
+        // 4.0.8: before the first reply, where they stand follows the intro and her setup message.
+        refreshStart(ch);
         const name = String(ch.name).slice(0, 100), player = playerName().slice(0, 100);
         // Always the real chat (the generation copy has boards stripped and skips hidden messages), minus a
         // swipe in progress: the reply being replaced must not shape the one replacing it.
@@ -457,9 +459,7 @@ function betweenLines(ch, bond, bd, n, u, links = [], list = [], story = null) {
     if (yours) lines.push(`${u} toward ${n}: ${yours}`);
     lines.push(...links);
     const shape = bd && bd.dynamic.key !== 'Strangers' ? SHAPE_BY_ID[bd.dynamic.shape] : null;
-    // 4.0.5: the swipe count turns the move too, so swipes don't all stage the same one.
-    const last = ctx().chat?.at(-1), swipeN = last && !last.is_user ? Math.max(0, (last.swipes?.length ?? 1) - 1) : 0;
-    if (shape) lines.push(shapeLine(shape.id, n, u, holderOf(shape, bd, sides), list.length + swipeN));
+    if (shape) lines.push(shapeLine(shape.id, n, u, holderOf(shape, bd, sides)));
     return lines;
 }
 // Feelings that show someone leading right now, or giving way (catering to her, eager to please, yielding).

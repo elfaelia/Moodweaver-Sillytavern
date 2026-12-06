@@ -40,7 +40,9 @@ export function dropPieces(text) {
 }
 // 3.14: a message SillyTavern itself posted (help, welcome, a tool call). A message you hid with the eye icon is also
 // is_system, but it still happened in the story, so everything Moodweaver counted from it stays counted.
-export const sysMsg = m => !m || Boolean(m.is_system && (m.extra?.type || Array.isArray(m.extra?.tool_invocations) || (!m.is_user && !m.name)));
+export const stMsg = m => !m || Boolean(m.is_system && (m.extra?.type || Array.isArray(m.extra?.tool_invocations) || (!m.is_user && !m.name)));
+// 4.0: a reply you left out of the story (Story log) doesn't count either, though Claude still reads it.
+export const sysMsg = m => stMsg(m) || m.extra?.moodweaver_out === true;
 // 3.14: a cheap fingerprint of the whole chat for memos. Each message's text is hashed once per version (an unchanged
 // message is one identity check), so any edit, swipe, hide or delete anywhere in the chat gives a new stamp.
 const stampOf = new WeakMap();

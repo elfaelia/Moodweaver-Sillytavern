@@ -1,6 +1,5 @@
 // The top of the panel: the people bar, the person card and the tab bar.
 import { cardReadBlock } from '../app/card-read.js';
-import { planet } from './planets.js';
 import { playerName, selectedCast, subjectName } from '../app/chat.js';
 import { readerProfile } from '../app/reader.js';
 import { settings } from '../app/settings.js';
@@ -12,31 +11,31 @@ import { sectionOf } from '../data/catalogue.js';
 import { tagLabel } from './rows.js';
 import { isFull } from '../engine/cast.js';
 import { icon } from './icons.js';
+import { art } from './v2/art.js';
 
 // Sims plumbob: the top facets in the leading feeling's tone, the lower ones in the next feeling's.
 // tone: { lead, shade, strength } from engine/tone.js. Stronger feelings glow brighter and bob faster.
 export const PLUMBOB = tone => `<svg class="mw-plumbob" style="--mw-plumbob:${tone.lead};--mw-shade:${tone.shade};--mw-glow:${Math.round(6 + tone.strength / 8)}px;--mw-bob:${(5.5 - tone.strength / 40).toFixed(1)}s" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 1 2 15h9z" opacity=".95"/><path d="M12 1l10 14h-11z" opacity=".7"/><path class="mw-facet-low" d="M2 15h9l1 24z" opacity=".75"/><path class="mw-facet-low" d="M11 15h11L12 39z" opacity=".5"/></svg>`;
-// 2.2: every page opens on one header: a round gold-rimmed emblem (the person's own planet on their page), the title
-// in the heading font, and one line under it. The utility buttons sit above it in the top bar (panel/render.js).
-const medalIcon = name => `<span class="mw-medal" aria-hidden="true">${icon(name)}</span>`;
-const medalOrb = (who, color) => `<span class="mw-medal is-orb is-${who}" style="--c:${color}" aria-hidden="true"><i></i></span>`;
-const headHtml = (page, medal, title, sub) => `<header class="mw-head" data-page="${page}">${medal}<div class="mw-head-text"><h1 class="mw-title">${title}</h1>${sub ? `<p class="mw-sub">${sub}</p>` : ''}</div></header>`;
+// 4.0.1 (new look): every page opens on an editorial header: a small spaced eyebrow, the title in Instrument Serif
+// italic, and a short line under a hairline. A person's Now page sets their name large across their own big planet,
+// cropped past the edge. The Scene page draws its own header beside the dynamic's arch (panel/v2/scene.js).
+const v2Head = (page, eyb, title, col = '', extra = '', cls = '') => `<header class="mw-head v2-head${cls}" data-page="${page}">${extra}${eyb ? `<span class="v2-eyb">${eyb}</span>` : ''}<h1 class="v2-title">${title}</h1>${col ? `<p class="v2-col">${col}</p>` : ''}</header>`;
+const nowGroup = tab => ['mood', 'needs'].includes(tab);
 export function pageHead(ch, state, live) {
-    if (ui.settingsOpen) return headHtml('settings', '<span class="mw-medal is-sun" aria-hidden="true"></span>', 'Settings', `Most hold for every chat. Clearing and defaults are for ${esc(ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName())}.`);
-    if (ui.tab === 'tonight') {
-        const where = live?.found ? live.location : '', when = live?.found ? live.time : '';
-        const place = where.split(',')[0] || 'This scene', rest = where.includes(',') ? where.split(',').slice(1).join(',').trim() : '';
-        return headHtml('scene', medalIcon('scene'), esc(rest ? `${place}, ${rest}` : place), esc([when, live?.sky?.time ? { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' }[live.sky.time] ?? '' : ''].filter(Boolean).join(' \u00b7 ') || 'The scene'));
-    }
-    if (ui.who === 'story') return headHtml('story', medalIcon('story'), 'The story', 'Genre, authors, tone and rules for this chat');
-    if (dockOf(ui.tab) === 'music') return headHtml('music', medalIcon('music'), 'Music', 'Songs that follow the scene');
-    if (dockOf(ui.tab) === 'us') return headHtml('us', medalIcon('bond'), `${esc(shortName(ch.name))} <span>and</span> ${esc(shortName(playerName()))}`, 'How they are together');
+    if (ui.settingsOpen) return v2Head('settings', 'Moodweaver', 'Settings', `Most hold for every chat. Clearing and defaults are for ${esc(ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName())}.`);
+    if (ui.tab === 'tonight') return '';
+    if (ui.who === 'story') return v2Head('story', 'Story', 'The story', 'Genre, authors, tone and rules for this chat');
+    if (dockOf(ui.tab) === 'music') return v2Head('music', 'Music', 'Music', 'Songs that follow the scene');
+    if (dockOf(ui.tab) === 'us') return v2Head('us', 'Dynamics', `${esc(shortName(ch.name))} <span>and</span> ${esc(shortName(playerName()))}`, '', '', ' is-us');
     const person = ui.who === 'cast' ? selectedCast() : null, name = subjectName();
-    const top = activeMoods(state).find(m => sectionOf(m) === 'mood');
+    const top = activeMoods(state).filter(m => sectionOf(m) === 'mood' && m.category !== 'masks').sort((a, b) => (state.moods[b.id] ?? 0) - (state.moods[a.id] ?? 0))[0];
     const role = ui.who === 'char' ? 'Main character' : ui.who === 'user' ? 'Your character' : person?.inScene ? 'Side character \u00b7 in this scene' : 'Side character \u00b7 off scene';
     const boardState = ui.who === 'char' && live?.state.length ? live.state.slice(0, 2).map(t => t.text).join(', ') : '';
-    const feeling = top ? `<b style="--c:${top.color}">${esc(tagLabel(top).toLowerCase())}</b>, ${esc(level(state.moods[top.id]).toLowerCase())}` : boardState ? `<b>${esc(boardState)}</b> <em>from the story</em>` : '';
-    return headHtml(ui.who, medalOrb(ui.who, top?.color ?? '#9d93c9'), esc(name), `${role}${feeling ? ` \u00b7 ${feeling}` : ''}`);
+    const feeling = top ? `<b style="--c:${top.color}">${esc(tagLabel(top))}</b>, ${esc(level(state.moods[top.id]).toLowerCase())}${state.about?.[top.id] ? ` <span>at ${esc(shortName(state.about[top.id]))}</span>` : ''}` : boardState ? `<b>${esc(boardState)}</b> <span>from the story</span>` : '';
+    const big = nowGroup(ui.tab) && ['char', 'user'].includes(ui.who);
+    const planetArt = big ? `<img class="v2-hero-planet is-${ui.who}" src="${art(ui.who === 'char' ? 'gold-xl' : 'rose-xl')}" alt="" decoding="async">` : '';
+    const long = name.length > 11 ? ' is-long' : '';
+    return v2Head(ui.who, esc(role), `<span class="v2-name${long}">${esc(name)}</span>`, feeling, planetArt, big ? ' is-person has-planet' : ' is-person');
 }
 // Under a person's header: their switches as one row of pills, and for a side character the cast tools.
 export function personCard(ch, state) {
@@ -55,8 +54,14 @@ export function personCard(ch, state) {
 }
 // 2.0: the dock holds places and people, not categories. Tonight is the scene at a glance; each person is one
 // page with chapters (the chips at the top); Us is the relationship from either side; then Story and Music.
-const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['period', '\u2766', 'Setting', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'], ['items', '\u2302', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'],
+const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u2302', 'Things', '#c8b48f'], ['period', '\u2766', 'Setting', '#d9b98c'], ['crime', '\u2696', 'Crime', '#e0909a'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
     ['dyn', '\u25c8', 'Dynamics', '#d6a8f0'], ['rel', '\u2665', 'Bonds', '#ef9fbe'], ['turn', '\u21cb', 'Turn-ons', '#e7a6c4'], ['intimacy', '\u2698', 'Intimacy', '#d49bc9'], ['music', '\u266b', 'Music', '#9fd3c9']];
+// 4.0.1: a person's chapters sit in four groups, named by plain words on a ruled line (Now, Who, Has, Wants); a group
+// with more than one chapter shows them as a small squared switch under the words. The order above is the order a
+// swipe walks through.
+const GROUPS = [['now', 'Now', ['mood', 'needs']], ['who', 'Who', ['trait', 'psyche', 'skills']], ['has', 'Has', ['state', 'items', 'period', 'crime']], ['wants', 'Wants', ['wants']]];
+const SUB = { mood: 'Feelings', needs: 'Body', trait: 'Traits', psyche: 'Mind', skills: 'Skills', state: 'Facts', items: 'Things', period: 'Setting', crime: 'Crime' };
+export const groupOf = tab => GROUPS.find(g => g[2].includes(tab))?.[0] ?? '';
 const US = ['dyn', 'rel', 'turn', 'intimacy'];
 // Which group of the dock a tab lives in: the scene, a person's page, the two of them, or music.
 export const dockOf = tab => tab === 'tonight' ? 'tonight' : tab === 'music' ? 'music' : US.includes(tab) ? 'us' : 'person';
@@ -66,14 +71,21 @@ export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(s
     .map(row => who === 'user' && row[0] === 'needs' ? ['needs', '\u25d0', 'You', '#9fd3b4'] : row);
 // Where the dock's light sits right now.
 export const dockHere = () => ui.settingsOpen ? '' : ui.tab === 'tonight' ? 'tonight' : ui.who === 'story' ? 'story' : ui.tab === 'music' ? 'music' : US.includes(ui.tab) ? 'us' : ui.who === 'cast' ? '' : ui.who;
-// The chapter chips for the open page (none when it holds a single tab). On a person's page they sit in two even
-// rows, so every chapter is one tap and nothing scrolls sideways.
-export function tabBar(counts) {
-    const tabs = tabsFor(ui.who).filter(([k]) => dockOf(k) === dockOf(ui.tab));
+// The words along the top of a page: a person's four groups (and the chapters of the open group), or the pages of
+// Dynamics. The one you're on is marked by a small drawn star under it.
+const word = (k, label, on, extra = '') => `<button type="button" role="tab" data-tab="${k}" aria-selected="${on}" aria-pressed="${on}"${extra}>${label}</button>`;
+export function tabBar() {
+    const tabs = tabsFor(ui.who).filter(([k]) => dockOf(k) === dockOf(ui.tab)), keys = tabs.map(([k]) => k);
+    if (dockOf(ui.tab) === 'person') {
+        const groups = GROUPS.map(([g, label, ks]) => [g, label, ks.filter(k => keys.includes(k))]).filter(([, , ks]) => ks.length);
+        const here = groupOf(ui.tab); (ui.lastSub ??= {})[here] = ui.tab;
+        const words = groups.length > 1 ? `<nav class="v2-tabs" role="tablist" aria-label="Pages">${groups.map(([g, label, ks]) => word(ks.includes(ui.lastSub[g]) ? ui.lastSub[g] : ks[0], label, g === here)).join('')}</nav>` : '';
+        const subs = groups.find(g => g[0] === here)?.[2] ?? [];
+        const seg = subs.length > 1 ? `<div class="v2-seg" role="group" aria-label="Chapters" style="--n:${subs.length}">${subs.map(k => `<button type="button" data-tab="${k}" aria-pressed="${k === ui.tab}">${k === 'needs' && ui.who === 'user' ? 'You' : SUB[k]}</button>`).join('')}</div>` : '';
+        return words + seg;
+    }
     if (tabs.length < 2) return '';
-    const cols = tabs.length > 4 ? Math.ceil(tabs.length / 2) : tabs.length;
-    return `<nav class="mw-tabbar mw-chapters" style="--mw-cols:${cols}" role="tablist" aria-label="Chapters">${tabs.map(([k, , label, color]) =>
-        `<button type="button" role="tab" data-tab="${k}" aria-selected="${ui.tab === k}" aria-pressed="${ui.tab === k}" style="--mw-tab:${color}">${icon(k === 'needs' && ui.who === 'user' ? 'you' : k)}<span class="mw-tab-label">${label}</span>${counts[k] ? `<i>${counts[k]}</i>` : ''}</button>`).join('')}</nav>`;
+    return `<nav class="v2-tabs" role="tablist" aria-label="Pages">${tabs.map(([k, , label]) => word(k, label, ui.tab === k)).join('')}</nav>`;
 }
 // On Us: whose side of the relationship you're looking at.
 export function usSides(ch) {
@@ -81,12 +93,13 @@ export function usSides(ch) {
     const side = (who, name, extra = '') => `<button type="button" data-us-side="${who}"${extra} aria-pressed="${ui.who === who && (!cast || who !== 'cast' || cast.id === ui.selectedCastId)}">${esc(shortName(name))}</button>`;
     return `<div class="mw-us-sides" role="group" aria-label="Whose side"><span class="mw-lab-inline">Seen from</span>${side('char', ch.name)}${side('user', playerName())}${cast ? side('cast', cast.name, ` data-cast-id="${esc(cast.id)}"`) : ''}</div>`;
 }
-export function dockBar(ch, badges = {}) {
+// The dock: the scene, the two main people as their own small planets, the two of them, the story and music.
+export function dockBar(ch) {
     const here = dockHere(), first = n => esc(shortName(n ?? '').split(/\s+/)[0] || n || '');
-    const places = [['tonight', 'scene', 'Scene', 0], ['char', 'planet', first(ch?.name) || 'Them', badges.char ?? 0], ['user', 'earth', first(playerName()), badges.user ?? 0], ['us', 'bond', 'Bond', 0], ['story', 'story', 'Story', 0], ...(musicShown() ? [['music', 'music', 'Music', 0]] : [])];
+    const places = [['tonight', icon('scene'), 'Scene'], ['char', `<img class="v2-dock-planet is-char" src="${art('gold')}" alt="" decoding="async">`, first(ch?.name) || 'Them'], ['user', `<img class="v2-dock-planet is-user" src="${art('rose')}" alt="" decoding="async">`, first(playerName())], ['us', icon('bond'), 'Dynamics'], ['story', icon('story'), 'Story'], ...(musicShown() ? [['music', icon('music'), 'Music']] : [])];
     const close = settings().dockClose !== false;
-    return `<nav class="mw-dock" aria-label="Places">${places.map(([key, ic, label, n]) =>
-        `<button type="button" data-dock="${key}" aria-pressed="${here === key}"><span class="mw-dock-icon${key === 'char' || key === 'user' ? ' is-world' : ''}" aria-hidden="true">${key === 'char' ? planet('gold', 28) : key === 'user' ? planet('rose', 28) : icon(ic)}${n ? `<i>${n}</i>` : ''}</span><span class="mw-dock-label">${label}</span></button>`).join('')}${close ? `<button type="button" class="mw-dock-close" data-action="close" aria-label="Close Moodweaver"><span class="mw-dock-icon" aria-hidden="true">${icon('close')}</span><span class="mw-dock-label">Close</span></button>` : ''}</nav>`;
+    return `<nav class="v2-dock" aria-label="Places" style="--n:${places.length + (close ? 1 : 0)}">${places.map(([key, ic, label]) =>
+        `<button type="button" data-dock="${key}" aria-pressed="${here === key}"><span class="v2-dock-ic" aria-hidden="true">${ic}</span><span class="v2-dock-label">${label}</span></button>`).join('')}${close ? `<button type="button" data-action="close" aria-label="Close Moodweaver"><span class="v2-dock-ic" aria-hidden="true">${icon('close')}</span><span class="v2-dock-label">Close</span></button>` : ''}</nav>`;
 }
 // The tab one swipe away: dir 1 is the next, -1 the one before. Stays put at either end.
 export function tabStep(dir) {

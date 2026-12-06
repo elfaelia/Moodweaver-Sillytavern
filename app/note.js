@@ -1,4 +1,6 @@
 // Building the hidden note sent with each reply, and holding it steady while a reply is written.
+import { fillPoint } from './storylog.js';
+import { noteLines } from './model.js';
 import { skillLinkLines } from '../engine/skill-links.js';
 import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
@@ -109,6 +111,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // both-ways or story lines it already says are left out of this note.
         const bondList0 = bond.on ? bondList(ch, history) : [], bd = bond.on && bond.extra ? computeBond(bond, history.length, n, u, bondAxes(ch), bondList0) : null;
         lastDynamic.set(ch.avatar, bd?.dynamic.group ?? '');
+        if (bd) fillPoint(ch, history, bd);
         // 2.5.1: counts toward later chapters (AFTERMATH) opening up; once per reply, so a rebuild doesn't count twice.
         if (bd) noteBeen(bond, [bd.dynamic?.name, bd.under?.name], history.length);
         // 3.1: which shape held from here on (for the shape's own clock), and that clock, the first time.
@@ -174,7 +177,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             skills: true, arcOffer: seedNow % 3 === 0 };
         const stressCur = stressNow(ch, history);
         const settleNow = state.moodAuto !== false ? lingering(ch, history, state) : null;
-        const weave = bond.on ? weavePrompt({ now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
+        const weave = bond.on ? weavePrompt({ people: settings().deepPeople !== false, now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { conds: (stressCur?.conditions ?? []).map(x => x.id), copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeListed.length ? `Listed: ${crimeListed.slice(-6).map(c => `${crimeName(c).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: settleNow, split,
             web: settings().web !== false && (split ? getCast(ch).some(p => p.name) : getCast(ch).some(p => p.inScene)), castOn: settings().castAuto !== false && bm.feed && getCast(ch).some(p => p.name && p.state?.enabled !== false), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
@@ -251,6 +254,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: history.length, mode: settings().contagion }),
             // Stress and breaking points, and how they've come to feel about people the scene brings up (1.79).
             ...(offNow.on ? [offstageLine(offNow, n, (state?.mask?.ids ?? []).length > 0)] : []), ...stressLines(stressCur, n), ...(stressCur && !stressCur.breaking ? [compulsionLine(state, stressCur.level, n, u), outsideLine(outsidePressure(state, stressCur.quiet, seedNow), n)].filter(Boolean) : []), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, touchNow),
+            ...noteLines(ch, history),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidNow, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidNow, pressure: settings().crimePressure === 'story' ? fx.pressure : settings().crimePressure, st: state }) : []),
             ...(crimeNow?.evidence?.length ? evidenceLines({ items: crimeNow.evidence, crimes: crimeNow.crimes, n, u, said: saidNow, scene: sceneNew, now: crimeNow.now, stressLevel: stressCur?.level ?? 0, keeper: keepsTrophies(state, state.trophyPick) }) : [])].filter(Boolean);

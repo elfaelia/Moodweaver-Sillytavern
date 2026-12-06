@@ -12,6 +12,7 @@ import { LIGHT_DESIRE } from '../data/catalogue/music.js';
 import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
 import { chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
+import { leftOut, recordPoint } from './storylog.js';
 import { ROLE_HOMES, fill as fillDynamic } from '../engine/dynamics.js';
 import { diff, effectiveChat, ledgerKey, settle, track, untrack, untrackBy, weaveKey } from '../engine/ledger.js';
 import { MORE_METERS, cleanMore, computeMore, saidMeters, setMore } from '../engine/meters.js';
@@ -1171,13 +1172,13 @@ export function reconcile(type = '') {
     for (const writer of members().filter(w => meta.applied[`char:${w.avatar}`]?.length || recent.some(([, m]) => writes(w)(m)))) {
         const st = getState(writer); if (!st) continue;
         const wkey = `char:${writer.avatar}`, mine = writes(writer), here = new Set();
-        for (const m of chat) if (mine(m)) for (const k of keysOf(m)) here.add(k);
+        for (const m of chat) if (mine(m) && !leftOut(m)) for (const k of keysOf(m)) here.add(k);
         const held = new Map();
         // 3.14: a reply further back whose text was edited (same send time, new words) has its own changes taken out
         // and is read again below, so the edit counts.
-        const stamps = new Map(); chat.forEach((m, i) => { if (mine(m) && !sysMsg(m) && readOf(m).wkey) stamps.set(swipeOf(readOf(m).wkey), i); });
+        const stamps = new Map(), outs = new Set(); chat.forEach((m, i) => { if (mine(m) && !sysMsg(m) && readOf(m).wkey) stamps.set(swipeOf(readOf(m).wkey), i); else if (mine(m) && leftOut(m) && readOf(m).wkey) outs.add(swipeOf(readOf(m).wkey)); });
         const settled = settle(meta.applied[wkey], k => here.has(k), rec => { const kept = undoReply(meta, writer, st, rec); if (swipeOf(rec.k)) held.set(swipeOf(rec.k), kept); },
-            k => stamps.has(swipeOf(k)), rec => undoMiddle(writer, st, rec));
+            k => stamps.has(swipeOf(k)) || outs.has(swipeOf(k)), rec => undoMiddle(writer, st, rec));
         const redo = (settled.redo ?? []).map(k => stamps.get(swipeOf(k))).filter(i => i !== undefined);
         if (settled.undone || settled.forgot) changed = true;
         undone += settled.undone;
@@ -1188,12 +1189,17 @@ export function reconcile(type = '') {
             const todo0 = recent.filter(([i, m]) => mine(m) && i > newestKnown && !keysOf(m).some(k => known.has(k)));
             // A character with nothing recorded yet starts from their newest reply only.
             const todo = [...(list.length ? todo0 : todo0.slice(-1))];
+            // 4.0: a reply put back into the story (Story log) is read again wherever it is.
+            chat.forEach((m, i) => { if (m?.extra?.moodweaver_redo && mine(m) && !sysMsg(m)) { delete m.extra.moodweaver_redo; if (!redo.includes(i)) redo.push(i); } });
             for (const i of redo) if (!todo.some(([j]) => j === i) && !keysOf(chat[i]).some(k => known.has(k))) todo.push([i, chat[i]]);
             todo.sort((a, b) => a[0] - b[0]);
+            const lastOwn = chat.findLastIndex(x => mine(x) && !sysMsg(x));
             for (const [i, m] of todo) {
                 const prev = chat.slice(0, i).findLast(x => mine(x) && !sysMsg(x)) ?? null;
                 const done = applyReply(meta, writer, st, m, b, held.get(swipeOf(readOf(m).wkey)), chat[i - 1]?.is_user ? chat[i - 1] : null, prev); if (!done) continue;
                 list.push(done.rec); moved.push(...done.notes); changed = true;
+                // 4.0: the values this reply left go on its swipe (Story log, swipe compare).
+                if (i === lastOwn) { recordPoint(writer, m, chat); }
             }
         }
         // Oldest first, by where each reply sits in the chat, so an edited reply read again goes back in its place.
@@ -1255,8 +1261,8 @@ function migrateChat(meta, chat) {
     run.migrationNote = `Updated this chat for 1.36: swipes and deletes now undo exactly${bits.length ? `; ${bits.join('; ')}` : ''}.`;
     return true;
 }
-export async function editBond(mutate) {
-    const ch = target(), bond = bondData(ch); if (!ch) return;
+export async function editBond(mutate, ch = target()) {
+    const bond = bondData(ch); if (!ch) return;
     const list = bondList(ch);
     mutate(bond, list);
     // Until the first reply moves anything, a start you didn't pick follows who they are (a role added on Dynamics or

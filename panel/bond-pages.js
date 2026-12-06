@@ -5,6 +5,7 @@
 //   Story: while you were away, lorebook offers, turning points down a gold thread, the shelf, recent changes.
 import { bondView } from './bonds-tab.js';
 import { threadsView } from './threads-card.js';
+import { storyLogView } from './storylog-card.js';
 import { holderOf } from '../app/note.js';
 import { webNow } from '../app/web.js';
 import { liveChat } from '../app/replies.js';
@@ -27,7 +28,7 @@ export function bondPages(args, ch) {
     const pager = `<div class="mw-pills mw-bond-pager" role="tablist" aria-label="Bond pages">${PAGES.map(([k, l]) => `<button type="button" role="tab" data-bond-page="${k}" class="${page === k ? 'is-on' : ''}" aria-selected="${page === k}">${l}</button>`).join('')}</div>`;
     const list = settings().bondLook === 'list';
     if (page === 'web') return pager + (list ? threadsView(ch, n, u, ['web']) : webPage(ch, n, u));
-    if (page === 'story') return pager + threadsView(ch, n, u, ['away', 'lore', 'points', 'shelf']) + bondView({ ...args, page: 'story' });
+    if (page === 'story') return pager + storyLogView(ch, n, u) + threadsView(ch, n, u, ['away', 'lore', 'points', 'shelf']) + bondView({ ...args, page: 'story' });
     // 3.13.15: Where they stand sits on top while the chat is young, then folds under the heart map.
     const young = (args.list ?? []).length < 3;
     return pager + (young ? startCard(args, n, u, true) : '') + usTop(args, n, u, list) + (young ? '' : startCard(args, n, u, false)) + threadsView(ch, n, u, ['lore', 'clocks', 'strings', 'cycle']) + bondView({ ...args, page: 'us' });

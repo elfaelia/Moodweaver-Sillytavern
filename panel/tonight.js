@@ -20,6 +20,8 @@ import { loreActive, lorePeople, lorePlaces } from '../app/lore.js';
 import { writerState } from '../app/writer.js';
 import { icon } from './icons.js';
 import { planetOf } from './planets.js';
+import { beatPanel, maybePanels, sceneHead, sceneRoom } from './v2/scene.js';
+import { beat, leverage, possible, tension } from '../app/model.js';
 
 const NEED_TINT = { hunger: '#e8b36f', energy: '#b8a6e0', bladder: '#9fc6e8', hygiene: '#9fd3c9', comfort: '#e8936f', social: '#ef9fbe', fun: '#efd59c', health: '#e26d7a' };
 const tint = m => TONES[m?.category] ?? m?.color ?? '#c9b8f0';
@@ -107,23 +109,24 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     const near = d ? Math.max(d.f ?? 0, d.r ?? 0) : 0, nearWord = d ? ((d.r ?? 0) > (d.f ?? 0) ? d.romance : d.friend) : '';
     const w = (1.4 + Math.max(0, near) / 100 * 2.6).toFixed(1), cold = near < 0;
     const here = cast.filter(p => p.inScene).length, away = cast.length - here, stars = castStars(cast);
-    return `<section class="mw-tonight" data-sky="${esc(live?.sky?.time ?? '')}" data-weather="${esc(live?.sky?.weather ?? '')}">
+    // 4.0.1: the header, the arch and the room are drawn by panel/v2/scene.js.
+    const where = live?.found ? live.location ?? '' : '', place = where.split(',')[0].trim() || 'This scene', rest = where.includes(',') ? where.split(',').slice(1).join(',').trim() : '';
+    const when = [live?.found ? live.time : '', live?.sky?.time ? { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' }[live.sky.time] ?? '' : '', live?.sky?.weather && live.sky.weather !== 'clear' ? live.sky.weather : ''].filter(Boolean).join(' \u00b7 ');
+    const feelWord = (f, said) => f.top ? tagLabel(f.top).toLowerCase() : said[0] ?? '';
+    const all = [...cast].sort((x, y) => y.inScene - x.inScene);
+    return `<section class="mw-tonight v2-scene" data-sky="${esc(live?.sky?.time ?? '')}" data-weather="${esc(live?.sky?.weather ?? '')}">
+        ${sceneHead({ place, rest, when, dyn, under, hasBond: Boolean(d) })}
+        ${sceneRoom({ charName: ch.name, userName: playerName(), charWord: feelWord(a, body), userWord: feelWord(b, you), cast, hasBond: Boolean(d), near })}
+        ${beatPanel({ b: beat(ch), list: tension(ch), dyn: d ? dyn || 'Their dynamic' : '', cue: d?.dynamic?.cue ? `: ${d.dynamic.cue}` : '', near, nearWord: d ? nearWord : '', cold })}
+        ${d ? '' : '<button type="button" class="v2-dash v2-setup" data-dock="us"><span class="v2-tab is-o">Their bond</span>Tap to set up their bond.</button>'}
+        ${maybePanels(possible(ch), leverage(ch))}
+        ${moons.length ? `<p class="v2-scene-note">${esc(shortName(ch.name))}: ${esc(moons.map(m => m.t).join(', '))}</p>` : ''}
         ${song}
-        <div class="mw-card mw-tn-pair${heat >= 41 ? ' is-hot' : ''}" data-tone="${d?.dynamic?.tone ?? 'none'}" style="--ca:${ca};--cb:${cb}">
-            <div class="mw-tn-duo">
-                <svg class="mw-tn-thread${cold ? ' is-cold' : ''}${d ? '' : ' is-off'}" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="mw-tn-grad" x1="0" x2="1"><stop offset="0" stop-color="${ca}"/><stop offset=".5" stop-color="var(--dyn,#f0a7c8)"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>
-                    <path class="mw-tn-glow" d="M0 20 C20 4 30 36 50 20 S80 4 100 20" style="stroke-width:${(w * 3.4).toFixed(1)}px"/><path class="mw-tn-line" d="M0 20 C20 4 30 36 50 20 S80 4 100 20" style="stroke-width:${w}px"/></svg>
-                ${star('char', ch.name, charState, { moons, said: body })}
-                ${star('user', playerName(), userState, { said: you })}
-                <button type="button" class="mw-tn-tag" data-dock="us" aria-label="Open the two of them"><i aria-hidden="true"></i>${esc(dyn || (d ? 'Their dynamic' : 'No dynamic yet'))}</button>
-            </div>
-            <button type="button" class="mw-tn-dyn" data-dock="us" aria-label="Open the two of them">${d?.dynamic?.cue ? `<span class="mw-tn-dyn-cue">${esc(d.dynamic.cue.charAt(0).toUpperCase() + d.dynamic.cue.slice(1))}</span>` : `<span class="mw-tn-dyn-cue">${d ? 'Their bond is on. The dynamic shows once the story gives them one.' : 'Tap to set up their bond.'}</span>`}${under ? `<span class="mw-tn-under">Underneath: <b>${esc(under.toLowerCase())}</b></span>` : ''}${d ? `<span class="mw-tn-near${cold ? ' is-cold' : ''}"><span>${esc(nearWord)}</span><i aria-hidden="true"><b style="width:${Math.round((near + 100) / 2)}%"></b></i></span>` : ''}</button>
+        <div class="v2-cast-tools">
+            <button type="button" class="mw-tn-add" data-action="cast-new" aria-pressed="${ui.castAction === 'adding'}">${icon('plus')}<span>Add a side character</span></button>
+            ${all.length ? `<details class="mw-tn-away v2-cast-all" data-anchor="tonight-away"><summary>Side characters <small>${here} here${away ? ` \u00b7 ${away} off scene` : ''}</small></summary><div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters">${stars.here}${stars.away}</div></details>` : ''}
         </div>
-        <div class="mw-lab">In the scene${cast.length ? ` <small>${here} here</small>` : ''}</div>
-        <div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters in the scene">${stars.here}
-            <button type="button" class="mw-tn-add" data-action="cast-new" aria-pressed="${ui.castAction === 'adding'}">${icon('plus')}<span>Add a side character</span></button></div>
         ${ui.castAction === 'adding' ? '<div class="mw-cast-add mw-new-cast"><input type="text" data-cast-new maxlength="80" aria-label="New side character name" placeholder="Their name"><button data-action="cast-add">Add</button></div>' : ''}
-        ${stars.away ? `<details class="mw-tn-away" data-anchor="tonight-away"><summary>Off scene <small>${away}</small></summary><div class="mw-rows mw-tn-cast" role="group" aria-label="Side characters off scene">${stars.away}</div></details>` : ''}
         ${passingRow(ch, live)}${loreRow(ch, live)}
         ${writerRow()}
         ${directBlock(shortName(ch.name), shortName(playerName()))}

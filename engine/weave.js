@@ -87,17 +87,49 @@ function castOf(v) {
         return items.length ? { name: unquote(m[1]).slice(0, 60), items } : null;
     }).filter(Boolean).slice(0, 6);
 }
+// 4.1 readers. "[name]: [rest]" with the name optional (then it's the character's own).
+const items = v => NONE.test(String(v ?? '').trim()) ? [] : String(v ?? '').split(';').map(x => x.trim()).filter(x => x && !NONE.test(x)).slice(0, 6);
+const whoSplit = x => { const m = x.match(/^([^:"\u201c]{1,40}):\s*(.+)$/); return m ? { who: unquote(m[1]), rest: m[2].trim() } : { who: '', rest: x }; };
+// "Lamb: hurt at Easterman / he hit the wall"
+function unresolvedOf(v, withWhy) {
+    return items(v).map(x => {
+        const { who, rest } = whoSplit(x), [main, why = ''] = rest.split(/\s+\/\s+|\s+\u2014\s+|\s+-\s+(?=[a-z])/i);
+        const m = main.match(/^(.+?)(?:\s+(?:at|toward|towards|with|about)\s+(.+))?$/i);
+        return m ? { who, feeling: unquote(m[1]).toLowerCase().slice(0, 40), at: unquote(m[2] ?? '').slice(0, 40), ...(withWhy ? { why: unquote(why).slice(0, 80) } : {}) } : null;
+    }).filter(x => x?.feeling);
+}
+// "Easterman to Dr Hale: charming, deferential"
+function facesOf(v) {
+    return items(v).map(x => {
+        const m = x.match(/^(.{1,40}?)\s+to\s+(.{1,40}?):\s*(.+)$/i) ?? x.match(/^()to\s+(.{1,40}?):\s*(.+)$/i); if (!m) return null;
+        return { who: unquote(m[1]), to: unquote(m[2]), shows: m[3].split(',').map(unquote).filter(Boolean).slice(0, 2).map(s => s.toLowerCase().slice(0, 30)) };
+    }).filter(x => x?.to && x.shows.length);
+}
+// "Easterman: keep the marriage +2 (against keeping Lamb)"
+function motivesOf(v) {
+    return items(v).map(x => {
+        const { who, rest } = whoSplit(x), against = [...rest.matchAll(/\(\s*against\s+([^)]+)\)/gi)].map(m => unquote(m[1]).slice(0, 60));
+        const body = rest.replace(/\(\s*against\s+[^)]+\)/gi, '').replace(/[\u2212\u2013]/g, '-').trim(), m = body.match(/^(.+?)\s*\+\s*([1-3])\s*$/);
+        const label = unquote(m ? m[1] : body).slice(0, 60);
+        return label ? { who, label, strength: m ? 30 + 20 * Number(m[2]) : 50, against } : null;
+    }).filter(Boolean);
+}
+// 'Easterman: "I'm the one who keeps this together"'
+const selfOf = v => items(v).map(x => { const { who, rest } = whoSplit(x); const text = unquote(rest).slice(0, 140); return text ? { who, text } : null; }).filter(Boolean).slice(0, 2);
+// "Easterman: goes quiet when cornered likely"
+const patternsOf = v => items(v).map(x => { const { who, rest } = whoSplit(x), m = rest.match(/^(.+?)\s*\(?\b(likely|possible|possibly)\)?\.?$/i); const text = unquote(m ? m[1] : rest).slice(0, 90);
+    return text ? { who, text, sure: m && /likely/i.test(m[2]) ? 'likely' : 'possible' } : null; }).filter(Boolean).slice(0, 2);
 import { readSides } from './sides.js';
 import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
     for (const part of body.split('|')) {
         const x = part.trim().match(FIELDS); if (!x) continue;
-        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock');
+        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns');
         f[key] ??= x[2].trim();
     }
     const remember = unquote(f.remember ?? '');
@@ -143,6 +175,10 @@ function readLine(body) {
         remember: !remember || NONE.test(remember) ? '' : remember.slice(0, 160),
         // 2.0 arcs (engine/arcs.js): next, away, or the name of one the story has begun.
         arc: NONE.test(unquote(f.arc ?? '')) ? '' : unquote(f.arc ?? '').slice(0, 40),
+        // 4.1: people in depth (app/model.js). Each is a list split by ;, read leniently, and nothing breaks without them.
+        unresolved: unresolvedOf(f.unresolved, true), resolved: unresolvedOf(f.resolved, false),
+        faces: facesOf(f.faces), motives: motivesOf(f.motives), self: selfOf(f.self), readings: patternsOf(f.patterns),
+        offscreen: NONE.test(String(f.offscreen ?? '').trim()) ? [] : String(f.offscreen ?? '').split(';').map(unquote).filter(x => x && !NONE.test(x)).slice(0, 2).map(x => x.slice(0, 120)),
     };
 }
 // Every line in the reply is read and merged: meters add up, lists join, the newest need and memory win.
@@ -174,6 +210,7 @@ export function parseWeave(mes) {
         if (x.you) out.you = x.you;
         if (x.seems) out.seems = x.seems;
         if (x.arc) out.arc = x.arc;
+        for (const k of ['unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
     }
     return out;
 }
@@ -210,7 +247,7 @@ const SIZES = {
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
 // 3.0: the two sides (engine/sides.js). The player's side moves only from what the player wrote; with "I steer" it isn't asked for.
 const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
-export function weavePrompt({ web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null }) {
+export function weavePrompt({ people = false, web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
     // 2.0 brief: the shape uses [brackets] where words go and the fields say what they hold, with no sample words,
@@ -261,6 +298,12 @@ export function weavePrompt({ web = false, strings = false, clocks = null, shelf
         // 2.0.31: by meaning and by person, so a skill shown in speech counts (a guilt trip is manipulation even unnamed).
         ...(skills ? [`used: skills someone used or was tested on in this reply or in ${u}'s last message, judged by what they did and what they said, each as their name: skill.`] : []),
         ...(remember ? [`remember: a turning point between them, in one line, only when one really happens.`] : []),
+        // 4.1: people in depth. Each only when this reply's own prose shows it; the notes are background, not news.
+        ...(people ? [`unresolved: a feeling this reply left unresolved for someone, that stays until something deals with it (owning it, the truth coming out, getting even), as [name]: [feeling] at [name] / [why, a few words]; resolved: one an earlier reply left that this reply dealt with, as [name]: [feeling] at [name].`,
+            `face: when someone shows one face to one person and another to someone else, or shows something other than what they feel, as [name] to [name]: [what they show, one or two words].`,
+            `motive: what drove a choice someone made this reply, as [name]: [a want, fear or loyalty in a few words] +1 to +3 for how hard it pulled, adding (against [a few words]) when it pulled against another of theirs.`,
+            `self: only when someone says or plainly thinks something about who they are, as [name]: "[their words]". pattern: only when someone repeats something they have done before, as [name]: [what they tend to do] likely or possible. offscreen: only when this reply hints at something happening away from the scene, in a few words.`,
+            `All of these: split by ;, only what this reply's own prose shows. Anything in the notes is background, not news, so never repeat it here.`] : []),
         ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
         ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length ? `, from: ${clocks.join(', ')}` : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
         ...(web ? [`web: only when feelings or ties between other people changed this reply (anyone but ${n} and ${u} toward each other), as [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, split by ;.`] : []),

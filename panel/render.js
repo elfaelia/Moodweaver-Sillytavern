@@ -21,10 +21,11 @@ import { capturePanel, restorePanelFields, restorePanelPosition, savedPanel } fr
 import { PLUMBOB, dockBar, dockOf, pageHead, personCard, tabBar, tabsFor, usSides } from './header.js';
 import { icon } from './icons.js';
 import { tonightView } from './tonight.js';
+import { nowBlock } from './v2/now.js';
+import { whoBlock } from './v2/who.js';
 import { lorePage } from './lore-page.js';
 import { loadLoreBook } from '../app/lore.js';
 // 3.13.16: Scene has two pages, the scene and the lorebook (her ask: a page of its own, easy to see and link).
-const scenePager = () => `<div class="mw-pills mw-bond-pager mw-scene-pager" role="tablist" aria-label="Scene pages">${[['scene', 'Scene'], ['lore', 'Lorebook']].map(([k, l]) => { const on = (ui.scenePage === 'lore') === (k === 'lore'); return `<button type="button" role="tab" data-scene-page="${k}" class="${on ? 'is-on' : ''}" aria-selected="${on}">${l}</button>`; }).join('')}</div>`;
 // The whole book loads when the page opens (and again after a minute); the page redraws once it's in.
 function lorePageNow(ch) {
     if (!run.loreLoading && (!run.loreBook || Date.now() - run.loreBook.at > 60000)) { run.loreLoading = true; loadLoreBook(ch).catch(() => null).finally(() => { run.loreLoading = false; renderSoon(); }); }
@@ -111,6 +112,9 @@ export function renderSoon() {
 // A closed panel isn't drawn at all: opening it draws it fresh.
 export function render(background = false, force = false) {
     if (soon) { cancelAnimationFrame(soon); soon = 0; }
+    // Moving between pages (ui.nav, set by the dock, tabs and people) changes nothing, so the pages kept aside stay good.
+    if (!ui.nav) run.uiRev = (run.uiRev ?? 0) + 1;
+    ui.nav = false;
     if (!ui.panel || (!ui.panel.open && !force)) return;
     if (background && ui.panel.open && typingInPanel()) { ui.renderLater = true; return; }
     ui.renderLater = false;
@@ -125,6 +129,17 @@ export function render(background = false, force = false) {
             <div class="mw-footer">v${VERSION}</div>`;
     }
 }
+// 4.1: the pages kept aside (newest last), and what a page was drawn from: the change counter (every redraw that
+// isn't only moving between pages adds one) and the chat's last message.
+const pages = new Map(), PAGES_KEPT = 8;
+const chatStampNow = () => { const c = ctx().chat ?? [], m = c.at(-1); return `${c.length}:${m?.swipe_id ?? 0}:${m?.mes?.length ?? 0}`; };
+function panelSlots() {
+    let top = ui.panel.querySelector(':scope > [data-slot="top"]');
+    if (!top) { ui.panel.innerHTML = '<div class="v2-slot" data-slot="top"></div><div class="mw-pages" data-slot="page"></div><div class="v2-slot" data-slot="tail"></div>'; pages.clear(); top = ui.panel.querySelector(':scope > [data-slot="top"]'); }
+    return { top, page: ui.panel.querySelector(':scope > [data-slot="page"]'), tail: ui.panel.querySelector(':scope > [data-slot="tail"]') };
+}
+function morphSlot(el, html) { const tpl = document.createElement('template'); tpl.innerHTML = html; moonify(tpl.content); pillify(tpl.content); morphChildren(el, tpl.content); }
+export const forgetPages = () => pages.clear();
 function drawPanel() {
     capturePanel(ui.panel);
     const ch = target(), charState = getState(ch);
@@ -143,14 +158,14 @@ function drawPanel() {
     if (ui.tab === 'crime' && (!['char', 'user'].includes(ui.who) || settings().crimes === false)) ui.tab = 'mood';
     const kind = tabKind();
     // The faint "why" lines under rows and on chips (Settings \u203a Show why).
-    ui.why = state && charState && settings().whyOn !== false && ['char', 'user'].includes(ui.who) && ['mood', 'trait', 'psyche', 'intimacy', 'state'].includes(kind) ? whyMap(ch, ui.who) : new Map();
+    const whyNow = () => state && charState && settings().whyOn !== false && ['char', 'user'].includes(ui.who) && ['mood', 'trait', 'psyche', 'intimacy', 'state'].includes(kind) ? whyMap(ch, ui.who) : new Map();
     const active = state ? activeMoods(state) : [];
     const live = charState ? liveFor(ch) : null;
-    const relationshipCount = state && ui.who !== 'story' ? peers().reduce((n, p) => n + (p.relation?.enabled !== false && p.relation ? activeRelationshipTags(p.relation).length : 0) + (p.pair ? activeSharedTags(p.pair).length : 0), 0) : 0;
+    const countsNow = () => { const relationshipCount = state && ui.who !== 'story' ? peers().reduce((n, p) => n + (p.relation?.enabled !== false && p.relation ? activeRelationshipTags(p.relation).length : 0) + (p.pair ? activeSharedTags(p.pair).length : 0), 0) : 0;
     const counts = { mood: active.filter(m => sectionOf(m) === 'mood').length, trait: active.filter(m => sectionOf(m) === 'trait').length + activePersonalities(state).length, psyche: active.filter(m => sectionOf(m) === 'psyche').length, intimacy: active.filter(m => sectionOf(m) === 'intimacy').length, turn: Object.values(state?.prefs ?? {}).filter(Boolean).length,
         rel: relationshipCount, state: active.filter(m => m.kind === 'state' && sectionOf(m) === 'state').length,
         needs: ui.who === 'user' ? (settings().youTrack && ch ? reactions(ch).condition.length : 0) : live?.needs.filter(n => n.known && n.value <= 35).length ?? 0,
-        items: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 };
+        items: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 }; return counts; };
     const peer = state && ui.who !== 'story' ? currentPeer() : null;
     const view = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing, ui.tab === 'rel' ? peer?.key : '', ui.tab === 'rel' ? ui.pairView : '']);
     // Clearing the last thing set for someone can drop them from the people list, which used to count as
@@ -171,9 +186,9 @@ function drawPanel() {
     const order = ['tonight', ...tabsFor(ui.who).map(([k]) => k).filter(k => dockOf(k) === 'person'), 'rel', 'turn', 'intimacy', 'story', 'music'], at = ui.who === 'story' ? 'story' : ui.tab, was = ui.drawnTab ?? at;
     const anim = at === was ? '' : order.indexOf(at) > order.indexOf(was) ? 'next' : 'prev'; ui.drawnTab = at;
     // No chat open means no state: build nothing, or the person card throws and the panel never opens.
-    const body = !state ? '' : ui.settingsOpen ? settingsView(state)
-        : ui.tab === 'tonight' ? `${findView()}${scenePager()}<div class="mw-view" data-anim="${anim}">${ui.scenePage === 'lore' ? lorePageNow(ch) : tonightView(ch, charState, live)}</div>`
-        : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? usSides(ch) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? '' : tabBar(counts)}
+    const buildBody = () => !state ? '' : ui.settingsOpen ? settingsView(state)
+        : ui.tab === 'tonight' ? `${findView()}${ui.scenePage === 'lore' ? `<button type="button" class="v2-backlink" data-scene-page="scene">${icon('back')}<span>Scene</span></button><header class="mw-head v2-head"><span class="v2-eyb">Scene</span><h1 class="v2-title">Lorebook</h1></header>` : ''}<div class="mw-view" data-anim="${anim}">${ui.scenePage === 'lore' ? lorePageNow(ch) : tonightView(ch, charState, live)}</div>`
+        : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? usSides(ch) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? '' : tabBar()}
         <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + factsContent(state, ch, active)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
         : ui.who !== 'story' && ui.tab === 'music' ? musicView()
@@ -186,28 +201,42 @@ function drawPanel() {
         : ui.who !== 'story' && ui.tab === 'rel' ? skyOf(ch, peer) + (ui.who === 'char' && peer?.key === '{{user}}' ? '<div class="mw-bond-pages">' + bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) + '</div>' : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.
-        : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : kind === 'psyche' && ui.who === 'user' ? stressCard(userStressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(playerName()), true) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
-    const html = `<div class="mw-top" data-sky="${live?.sky.time ?? ''}" data-weather="${live?.sky.weather ?? ''}"><div class="mw-bar">${ui.settingsOpen ? `<button type="button" class="mw-back" data-action="settings-close">${icon('back')}<span>Back</span></button>` : PLUMBOB(plumbob)}
+        : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : kind === 'psyche' && ui.who === 'user' ? stressCard(userStressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(playerName()), true) : ''}${kind === 'mood' && ui.who !== 'story' ? nowBlock(ch) : kind === 'trait' && ui.who !== 'story' && ui.traitFace !== 'shows' ? whoBlock(ch) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
+    // 4.1 (new look): the panel is three slots. The top and the dock are small and redrawn by difference every time;
+    // each page is its own element, kept aside when you leave it. Going back to a page that nothing has changed since
+    // shows it as it was, with no building at all; a change (a tap that sets something, a reply) rebuilds only the
+    // page on screen, and the others are rebuilt the next time they're opened.
+    const topHtml = `<div class="mw-top" data-sky="${live?.sky.time ?? ''}" data-weather="${live?.sky.weather ?? ''}"><div class="mw-bar">${ui.settingsOpen ? `<button type="button" class="mw-back" data-action="settings-close">${icon('back')}<span>Back</span></button>` : '<span class="v2-bar-gap"></span>'}
         <div class="mw-top-actions"><button type="button" class="mw-token-pill" data-action="tokens" data-token-pill hidden>${icon('clock')}<b></b></button><button type="button" class="mw-icon-btn" data-action="find" aria-pressed="${Boolean(ui.findOpen)}" aria-label="Search every tab" title="Search every tab">${icon('search')}</button><button type="button" class="mw-icon-btn" data-action="${ui.settingsOpen ? 'settings-close' : 'settings'}" aria-pressed="${ui.settingsOpen}" aria-label="Settings and what\u2019s sent" title="Settings and what\u2019s sent">${icon('cog')}</button><button type="button" class="mw-icon-btn mw-close" data-action="close" aria-label="Close Moodweaver">${icon('x')}</button></div></div>
         ${state ? pageHead(ch, state, live) : '<header class="mw-head"><div class="mw-head-text"><h1 class="mw-title">Moodweaver</h1></div></header>'}</div>
-    ${!charState ? '<div class="mw-empty">Open a character chat to start weaving a mood.</div>' : `
-    ${members().length > 1 ? `<div class="mw-context"><label>Group chat \u00b7 main character<select data-field="character" aria-label="Main character">${members().map(m => `<option value="${esc(m.avatar)}" ${m.avatar === ch.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label></div>` : ''}
-    ${state ? body : ''}
-    ${state && !ui.settingsOpen ? dockBar(ch) : ''}`}
-    <div data-status role="status" class="mw-status">${esc(run.status)}</div><div class="mw-footer"><span data-token-mini></span>Small shifts. Complicated feelings. \u00b7 v${VERSION}</div><button class="mw-to-top" data-action="top" aria-label="Back to top" title="Back to top" hidden>\u2191</button>`;
-    // 2.0.40: built aside, then laid over what's on screen so only what changed is touched (panel/morph.js).
-    const tpl = document.createElement('template'); tpl.innerHTML = html; const fresh = tpl.content;
-    moonify(fresh); pillify(fresh); foldNotes(fresh);
-    // A folded group you've opened keeps its rows: they're drawn into the new page before it's laid over.
-    for (const body of fresh.querySelectorAll('details > [data-lazy]')) {
-        const d = body.parentElement, attr = [...d.attributes].find(a => a.name.startsWith('data-'));
-        const was = attr && ui.panel.querySelector(`details[${attr.name}="${CSS.escape(attr.value)}"]`);
-        if (was?.open) fillLazy(body);
+    ${charState && members().length > 1 ? `<div class="mw-context"><label>Group chat \u00b7 main character<select data-field="character" aria-label="Main character">${members().map(m => `<option value="${esc(m.avatar)}" ${m.avatar === ch.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label></div>` : ''}`;
+    // 4.0.1: the dock comes last, so on a short page it still sits on the bottom edge of the sheet.
+    const tailHtml = `<div data-status role="status" class="mw-status">${esc(run.status)}</div><div class="mw-footer"><span data-token-mini></span>Small shifts. Complicated feelings. \u00b7 v${VERSION}</div><button class="mw-to-top" data-action="top" aria-label="Back to top" title="Back to top" hidden>\u2191</button>
+    ${charState && state && !ui.settingsOpen ? dockBar(ch) : ''}`;
+    const slots = panelSlots();
+    morphSlot(slots.top, topHtml); morphSlot(slots.tail, tailHtml);
+    const stamp = chatStampNow(), cached = pages.get(view);
+    let page;
+    if (cached && cached.rev === run.uiRev && cached.stamp === stamp) { page = cached.el; ui.lazyBodies = cached.lazy; run.lastDraw = 'kept'; }
+    else {
+        page = cached?.el ?? Object.assign(document.createElement('section'), { className: 'mw-page' });
+        const tpl = document.createElement('template'); tpl.innerHTML = !charState ? '<div class="mw-empty">Open a character chat to start weaving a mood.</div>' : state ? (ui.why = whyNow(), buildBody()) : ''; const fresh = tpl.content;
+        moonify(fresh); pillify(fresh); foldNotes(fresh);
+        // A folded group you've opened keeps its rows: they're drawn into the new page before it's laid over.
+        for (const body of fresh.querySelectorAll('details > [data-lazy]')) {
+            const d = body.parentElement, attr = [...d.attributes].find(a => a.name.startsWith('data-'));
+            const was = attr && page.querySelector(`details[${attr.name}="${CSS.escape(attr.value)}"]`);
+            if (was?.open) fillLazy(body);
+        }
+        morphChildren(page, fresh);
+        pages.delete(view); pages.set(view, { el: page, rev: run.uiRev, stamp, lazy: ui.lazyBodies });
+        if (pages.size > PAGES_KEPT) pages.delete(pages.keys().next().value);
+        run.lastDraw = 'built';
     }
-    morphChildren(ui.panel, fresh);
+    if (slots.page.firstElementChild !== page || slots.page.childElementCount !== 1) slots.page.replaceChildren(page);
     restorePanelFields(ui.panel, snapshot); moonify(ui.panel); pillify(ui.panel); foldNotes(ui.panel); reglow(ui.panel);
-    filterRows(); filterRelationships(ui.panel.querySelector('[data-relation-search]')?.value ?? ''); filterLocalLists(); filterPersonality(ui.panel);
-    renderPreview(); filterSkills(); restorePanelPosition(ui.panel, snapshot, sameView); if (keepPlace && !ui.panel.querySelector(snapshot?.anchor || '[data-none]')) ui.panel.scrollTop = prevScroll; toggleTop();
+    if (run.lastDraw !== 'kept') { filterRows(); filterRelationships(ui.panel.querySelector('[data-relation-search]')?.value ?? ''); filterLocalLists(); filterPersonality(ui.panel); filterSkills(); }
+    renderPreview(); restorePanelPosition(ui.panel, snapshot, sameView); if (keepPlace && !ui.panel.querySelector(snapshot?.anchor || '[data-none]')) ui.panel.scrollTop = prevScroll; toggleTop();
 }
 // 3.3: the people this side knows, as a sky chart above the Bonds page (it replaces the old list of cards).
 function skyOf(ch, peer) {
@@ -454,7 +483,7 @@ export function openPanel() {
     if (run.suspended) { note('Moodweaver is switched off in Manage extensions.', true); globalThis.toastr?.info('Moodweaver is switched off. Turn it back on in Manage extensions.'); return; }
     let showError = '';
     try {
-        render(false, true);
+        ui.nav = true; render(false, true);
         if (ui.panel.hidden) ui.panel.hidden = false;
         if (!ui.panel.open) { ui.panel.show(); ui.panel.focus({ preventScroll: true }); } snapToPixels(ui.panel);
     } catch (err) {

@@ -1,11 +1,14 @@
 // What happens when you type, tap or change something in the panel.
+import { stepFeeling, toggleFeeling } from './v2/now.js';
+import { answerReading, confirmPossible } from '../app/model.js';
 import { cleanVoice } from '../engine/voice.js';
 import { currentPeer, ensureRelation, getCast, getKnowledge, getPair, getState, getStoryState, getUserState, keyForTarget, loadCastDefault, members, pairId, peers, persist, personKeyOfSubject, playerName, relationshipList, resolveRelationName, saveCastDefault, selectedCast, selectedRelation, subjectName, swapTarget, target, validRelationName, viewState } from '../app/chat.js';
 import { setLaunch } from '../app/launcher.js';
 import { switchWriter } from '../app/writer.js';
 import { syncPrompt } from '../app/note.js';
+import { leaveOut } from '../app/storylog.js';
 import { analyse, cancelAnalysis, readBond } from '../app/reader.js';
-import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, editBoard, editBond, feedsMeters, liveChat, liveFor, moodTarget, pronounsFor, untouchedMemory, userRelation } from '../app/replies.js';
+import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, editBoard, editBond, feedsMeters, liveChat, liveFor, moodTarget, reconcile, pronounsFor, untouchedMemory, userRelation } from '../app/replies.js';
 import { settings } from '../app/settings.js';
 import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
@@ -403,7 +406,7 @@ export async function onPanelChange(e) {
 const pressNow = (button, sel) => { for (const b of ui.panel.querySelectorAll(sel)) b.setAttribute('aria-pressed', String(b === button)); };
 function openTab(tab) {
     if (!tab) return;
-    ui.tab = tab; ui.lastTab = { ...(ui.lastTab ?? {}), [dockOf(tab)]: tab }; ui.search = ''; ui.browsing = false; ui.skillSheet = ''; ui.removingRelation = ''; renderSoon();
+    ui.tab = tab; ui.lastTab = { ...(ui.lastTab ?? {}), [dockOf(tab)]: tab }; ui.search = ''; ui.browsing = false; ui.skillSheet = ''; ui.removingRelation = ''; ui.nav = true; renderSoon();
 }
 // Swiping sideways on the panel walks through the tabs (not on sliders, text or lists that scroll sideways).
 // Only a clear, quick, flat swipe counts: across at least a third of the panel (and 90px), within 0.7 s, never
@@ -413,7 +416,7 @@ export function onPanelSwipe(start, end) {
     const dx = end.x - start.x, far = Math.max(90, (start.width || 360) / 3);
     if (settings().swipeTabs === false || Math.abs(dx) < far || (start.maxDy ?? Math.abs(end.y - start.y)) > Math.abs(dx) * 0.35 || start.scrolled
         || (end.at && start.at && end.at - start.at > 700) || ui.settingsOpen || ui.who === 'story') return;
-    if (start.target?.closest?.('input, textarea, select, .mw-tabbar, .mw-people, .mw-cast-row, .mw-moons, [data-noswipe]')) return;
+    if (start.target?.closest?.('input, textarea, select, .mw-tabbar, .v2-tabs, .v2-seg, .v2-dock, .mw-people, .mw-cast-row, .mw-moons, [data-noswipe]')) return;
     const next = tabStep(dx < 0 ? 1 : -1); if (next && next !== ui.tab) openTab(next);
 }
 export async function onPanelClick(e) {
@@ -435,11 +438,16 @@ export async function onPanelClick(e) {
     if (button.dataset.rangeMoon !== undefined) { tapRangeMoon(button); return; }
     if (button.dataset.rangeStep !== undefined) { stepRangeMoon(button); return; }
     if (button.dataset.pill !== undefined) { tapPill(button); return; }
+    if (button.dataset.v2Open !== undefined) { toggleFeeling(button); return; }
+    if (button.dataset.v2Step) { stepFeeling(button); return; }
+    if (button.dataset.v2Answer) { const was = button.getAttribute('aria-pressed') === 'true'; answerReading(target(), button.dataset.reading, was ? null : button.dataset.v2Answer).then(() => render()); return; }
+    if (button.dataset.v2Readings !== undefined) { ui.v2AllReadings = button.dataset.v2Readings; render(); return; }
+    if (button.dataset.v2Confirm) { confirmPossible(target(), button.dataset.v2Confirm).then(() => render()); return; }
     if (button.dataset.who) {
         if (button.closest('.mw-board')) ui.tab = 'mood';
         if (ui.tab === 'tonight' || ui.who === 'story') { const tabs = tabsFor(button.dataset.who).map(([k]) => k).filter(k => dockOf(k) === 'person'); ui.tab = tabs.includes(ui.lastTab?.person) ? ui.lastTab.person : 'mood'; }
         ui.who = button.dataset.who; ui.browsing = false; ui.skillSheet = ''; ui.settingsOpen = false; ui.boardFocus = ''; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId;
-        ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = ''; run.status = ''; render(); return;
+        ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = ''; run.status = ''; ui.nav = true; render(); return;
     }
     if (button.dataset.boardTile) { ui.boardFocus = ui.boardFocus === button.dataset.boardTile ? '' : button.dataset.boardTile; render(); return; }
     if (button.dataset.boardKeep || button.dataset.boardCut) {
@@ -483,6 +491,9 @@ export async function onPanelClick(e) {
     if (button.dataset.loreSave) { const offer = loreOffers(target()).find(o => o.key === button.dataset.loreSave); if (!offer) return; button.disabled = true; try { run.status = await saveOffer(target(), offer); } catch (err) { run.status = `Couldn\u2019t save: ${err?.message ?? err}`; } renderStatus(); render(); return; }
     if (button.dataset.loreSkip) { await skipOffer(button.dataset.loreSkip); return; }
     if (button.dataset.clockLand) { await editClock(button.dataset.clockLand, c => { c.approved = liveChat().length - 1; }); return; }
+    // 4.0: Story log.
+    if (button.dataset.logOut !== undefined) { const m = ctx().chat?.[Number(button.dataset.logOut)]; if (!m) return; const off = button.dataset.logOn !== '1'; leaveOut(m, off); reconcile(); run.status = off ? 'Left out of the story: what that reply changed is taken back. It stays in the chat.' : 'Back in the story: that reply counts again.'; await persist(); void syncPrompt(); render(); return; }
+    if (button.dataset.action === 'log-more') { ui.logMore = !ui.logMore; render(); return; }
     if (button.dataset.clockGone) { const key = button.dataset.clockGone; await editBond(b => { b.clocks = (b.clocks ?? []).filter(c => clockKey(c.key ?? c.label) !== key); b.clocksGone = [...new Set([...(b.clocksGone ?? []), key])].slice(-40); }); return; }
     if (button.dataset.action === 'clock-add') {
         const box = ui.panel.querySelector('[data-clock-new]'), label = box?.value.trim(); if (!label) return; const key = clockKey(label);
@@ -739,9 +750,9 @@ export async function onPanelClick(e) {
     if (button.dataset.dock) {
         const key = button.dataset.dock; if (dockHere() === key) { toTop(); return; }
         ui.settingsOpen = false; ui.browsing = false; ui.skillSheet = ''; pressNow(button, '[data-dock]');
-        if (key === 'story') { if (ui.who !== 'story') ui.lastWho = ui.who; ui.who = 'story'; renderSoon(); return; }
+        if (key === 'story') { if (ui.who !== 'story') ui.lastWho = ui.who; ui.who = 'story'; ui.nav = true; renderSoon(); return; }
         if (ui.who === 'story') ui.who = ui.lastWho && ui.lastWho !== 'story' ? ui.lastWho : 'char';
-        if (key === 'tonight' || key === 'music') { ui.tab = key; renderSoon(); return; }
+        if (key === 'tonight' || key === 'music') { ui.tab = key; ui.nav = true; renderSoon(); return; }
         if (key === 'us') { if (!['char', 'user', 'cast'].includes(ui.who)) ui.who = 'char'; const t = ui.lastTab?.us; openTab(['dyn', 'rel', 'turn', 'intimacy'].includes(t) && !(t === 'dyn' && ui.who === 'cast') ? t : ui.who === 'cast' ? 'rel' : 'dyn'); return; }
         ui.who = key; ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = '';
         const tabs = tabsFor(ui.who).map(([k]) => k).filter(k => dockOf(k) === 'person');
@@ -749,7 +760,7 @@ export async function onPanelClick(e) {
     }
     if (button.dataset.storyDials) { const key = button.dataset.storyDials, v = Number(button.dataset.step); await changeState(s => { s.dials = { ...s.dials, [key]: v }; }); return; }
     if (button.dataset.storyDial !== undefined) { const v = Number(button.dataset.storyDial); await changeState(s => { s.dial = v; }); return; }
-    if (button.dataset.usSide) { ui.who = button.dataset.usSide; if (ui.who === 'cast' && ui.tab === 'dyn') ui.tab = 'rel'; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId; ui.selectedPeer = ''; ui.removingRelation = ''; render(); return; }
+    if (button.dataset.usSide) { ui.who = button.dataset.usSide; if (ui.who === 'cast' && ui.tab === 'dyn') ui.tab = 'rel'; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId; ui.selectedPeer = ''; ui.removingRelation = ''; ui.nav = true; render(); return; }
     // A moon on a row: its strength, or the dark new moon (and the brightest lit one tapped again) for 0.
     // In dynamic mode a hand-set feeling is pinned so the story leaves it alone; set to 0 it's let go.
     if (button.dataset.moon) {

@@ -195,6 +195,25 @@ Don't change an `id`. To retire one, add it to `MERGED_MOODS` in `data/catalogue
 - First names: whichName (engine/util.js) and namedIn(text, name, others).
 - Ledger keys: ledgerKey (weave + prose). Old records keyed by weaveKey still match.
 
+## 4.0: the Story log
+- engine/storylog.js: eventsOf(weave) turns a hidden line into [{k, sig, text, who}]; pointOf() packs the values after a reply (v:1, c/u feelings, sc/su dials, p, l, s, dy/df/du dynamics); pointDiff() for swipe compare. Pure, no state.
+- app/storylog.js: storyLog() (memoised on chatStamp), recordPoint() (called by reconcile for the newest own reply; writes message.extra.moodweaver_pt and the swipe's own swipe_info extra), fillPoint() (the note fills the dynamic in, since it works it out anyway; pend marks a point waiting for it), swipesOf(), leaveOut() (extra.moodweaver_out; sysMsg() treats it as not counting; putting back sets moodweaver_redo so reconcile reads it again), dynamicsSeen().
+- engine/discovery.js: discover(rows) weighs dynamics from the points. No sign counts anywhere; keep it that way.
+- Tests: tests/qa/t25-storylog.mjs, t26-seen.mjs.
+
+## 4.0.1: app/model.js
+- The data layer for the new pages: read-only functions (memoised on chatStamp) and actions (setFeeling, answerReading, keepChange/softenChange/undoChange, confirmPossible) that save and update the note. The panel reads only these; keep the shapes stable and tell the UI side when one changes.
+- Hidden-line fields unresolved/resolved/face/motive/self/pattern/offscreen (engine/weave.js readers, asked in weavePrompt when settings().deepPeople isn't false). Story log events for each.
+- chatMetadata.moodweaver.model = { answers, changes, possible, rev }: your answers and choices, nothing derived.
+- Tests: tests/qa/t27-model.mjs, t28-people.mjs.
+
+## 4.0.2: the new look (panel/v2)
+- panel/render.js draws three slots: top (bar + page header), page, tail (status, footer, then the dock last). Pages are kept in an LRU map (8) keyed by the view; a page is reused when run.uiRev and the chat stamp haven't changed. render() bumps run.uiRev unless ui.nav is set (dock, tabs, people, Us side, opening the panel). A tap that draws its own change (stepFeeling) bumps uiRev itself after saving, so the next visit rebuilds.
+- panel/header.js: v2 headers (pageHead), word tabs with GROUPS (now/who/has/wants) and a .v2-seg switch, the flat .v2-dock. TABS order is the swipe order.
+- panel/v2/: art.js (image URLs, drawn stars), scene.js (header + arch, the room plate, the beat, Possible/Leverage), now.js (seam card, feelings rows, toggleFeeling/stepFeeling), who.js (self-image oval, readings, motive fields, rows). They read app/model.js only.
+- Art in art/v2 (WebP, loaded only by the page that shows it) and Instrument Serif in art/v2/fonts (OFL). The CSS layer is the last part of style.css, every selector starting #moodweaver-panel so it wins without !important. Keep it free of backdrop-filter and endless animations.
+- SVG ids in pages (mw-v2-ap, mw-v2-rt, mw-v2-rb, mw-v2-ov) are unique per page; only one page is in the document at a time.
+
 ## Checking a change
 
 `node tests/dynamics.mjs` checks the main dynamic still follows scenes and the one underneath stays slower.

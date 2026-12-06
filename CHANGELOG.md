@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.0.2
+The new look, first part (round thirteen). The frame, Scene, a person's Now and Who pages are new; every other page wears the new surfaces and will be redrawn in the next parts. Nothing sent to Claude changes.
+- Only what changed is redrawn. Each page is kept aside when you leave it; going back to one that nothing has changed since shows it at once, with no rebuilding. A tap that sets something rebuilds only the page on screen, and the − / + on a feeling changes just that row and saves a moment later.
+- The frame: a woven canvas ground, titles in Instrument Serif (included, no download from the web), the phone's own font for everything you read and tap, small squared controls, and the main action on pale paper. No glass or blur anywhere, which keeps scrolling light on Safari. On a phone the sheet keeps one height, so it no longer jumps between pages, and the dock sits on its bottom edge.
+- The dock: Scene, the two main people as their own small planets, Dynamics, Story and Music (Close stays if it's on in Settings).
+- A person's chapters are four words along the top, Now, Who, Has and Wants, with the page you're on marked by a small star. A group with more than one chapter shows them as a squared switch under the words (Now: Feelings, Body; Who: Traits, Mind, Skills; Has: Facts, Things, Setting, Crime). A swipe still walks through them in order.
+- Scene: the place and time beside an arch holding the dynamic (tap it for Dynamics), what runs underneath under it, then the room as a plate. The two main people sit on it as their planets with a dotted thread between them; side characters in the scene sit on it as small moons, the ones off scene around it. Every body opens its page. The beat shows what kind of moment it is and its tension as ten stars: solid where it stood over the last few replies, pale violet what it has risen by, hollow what it has fallen by. Offscreen possibilities (with Confirm) and leverage show when the story has them.
+- Now: the person's name set large across their own planet; a split card of what they show (to whom) against what they feel; then the feelings, each in its colour, with where it settles. Tap one for why, what layer it is (unresolved, built up), and − / + over the moon steps.
+- Who: their self-image in their own words in an oval plate, Moodweaver's reading on a dashed card that you answer Yes, Partly or No, the motives that pull on them as overlapping fields (size is strength, none winning), and what they want now, fear and value. Each part shows once the story has given it.
+- Lorebook opens from its row on Scene, with a back link.
+
+## 4.0.1
+People in depth, the systems side. The new pages (coming in the new look) read all of this; the current look shows the new events in Bond › Story's log.
+- The hidden line can now report, only when the reply shows it: a feeling left unresolved for someone (it stays until something deals with it: owning it, the truth coming out, getting even) and one resolved; the face someone shows to a particular person; what drove a choice and what it pulled against; something someone says about who they are; a pattern they repeat (likely or possible); and a hint of something happening away from the scene. All of it is per swipe and follows swipes, edits, deletes and Leave out of the story.
+- The guide asks for these once (about 300 tokens more, cached and stable reply after reply), and says the notes are background, never news, so nothing is reported twice.
+- The note now sends the unresolved feelings of the people in the scene, which can shape choices without showing.
+- Moodweaver's readings of a person (how they handle pressure, what runs underneath, feelings that built up, the patterns Claude noticed) each say how sure they are, and you answer Yes, Partly or No. Readings are never sent to Claude until you agree with one; a No is never sent; Partly is sent as partly. The story can still prove them wrong.
+- Feelings now have layers: of the moment (fades toward where it settles), unresolved, built up over many replies, and standing tendencies from core traits. Each has its reason (the reply that last raised it) and where it settles.
+- The relationship dials have a right-now value and a settled one: the last few replies count fully now and less once the scene has passed, except a reply where something major happened.
+- A big change one reply made to a dial can be kept, softened or undone.
+- Behind the scenes for the new pages: tension per reply by kind (romantic, conflict, under strain, danger, suspense, social stakes), turning points with what changed, open threads, secrets with who knows, leverage, the current beat, offscreen possibilities with "this happened", motives that pull against each other, faces per person present.
+
+## 4.0.0
+The Story log: the backbone the rest of 4.x builds on. It shows in the current look for now; the new design will use the same data.
+- Every reply's hidden line is read as a short list of what happened, biggest first (major, notable, small), and kept with the reply itself, per swipe. Swipes, edits and deletes change it with nothing to undo, and reading it never changes anything.
+- Each reply also keeps the values it left behind on its own swipe: his strongest feelings, yours, both sides of the bond, control, pull, stress and the dynamic. These are the points for the Story graphs and for comparing swipes.
+- Bond › Story: Swipes side by side, for the newest reply with more than one swipe. Each swipe shows its opening words, what happened in it and, for the ones not on show, what would be different if you swiped to it (feelings, dials, dynamic).
+- Bond › Story: Story log, the last 8 replies (Show more for 40), each with what it changed. "Leave out of the story" keeps a reply in the chat and in what Claude reads, but takes back what it changed and stops it counting; "Put back into the story" reads it again. Hiding a message in SillyTavern still does the opposite (Claude doesn't see it, but it counts).
+- Bond › Story: Dynamics in the story. Dynamics are no longer judged by a count of signs. Every reply is evidence, weighed by how much happened in it, how recent it is, whether it keeps coming back across the story and whether the story has pulled the other way. Each one shows as now, underneath, also there, emerging or fading, with a few plain words, and opens to the replies it showed most in. It is Moodweaver's reading and can be wrong. Older chats get a rough reading from the meters for their last 60 replies, until new replies fill in.
+- No new calls and nothing extra sent to Claude: the prompt is unchanged.
+
 ## 3.14.0
 Money, reliability and speed. No new systems yet; this is the base the 4.x work builds on.
 - The cached guide now stays the same reply after reply. It used to change almost every reply (a secret named in your message, a side character walking in, a feeling running high, a stress condition, a first board, a first hold or clock), and each change made the whole top of the prompt cost full price again. Everything that moves now goes in the fresh note; the guide depends only on your settings and who is set up.

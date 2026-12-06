@@ -18,6 +18,7 @@ import { bondAxes, bondData, bondList, editBond, liveChat, secretsNow, stressNow
 import { clocksNow, cyclesNow, pointsNow, shelfNow, stringsNow } from './story-threads.js';
 import { dynamicsSeen, storyLog } from './storylog.js';
 import { syncPrompt } from './note.js';
+import { readingLine, readingsNow, rulesFor } from '../engine/readings.js';
 
 const lab = id => String(BY_ID[id]?.label ?? id).split('/')[0].trim();
 const isFeeling = id => BY_ID[id]?.kind === 'mood' && sectionOf(BY_ID[id]) === 'mood';
@@ -419,6 +420,7 @@ export function noteLines(ch, chat = liveChat()) {
     for (const w of ['char', 'user']) for (const e of expectations(ch, w, chat)) if (e.state === 'holds' || (chat.length - e.pos) <= 12) exp.push(`${shortName(w === 'char' ? ch.name : playerName())}: ${e.text}${e.state === 'broken' ? ' (broken lately)' : ''}`);
     if (exp.length) out.push(`What they have come to expect: ${exp.slice(0, 4).join('; ')}.`);
     const known = beliefLine(ch, chat, who.map(([, name]) => name)); if (known) out.push(known);
+    const takes = takesNow(ch, chat); if (takes.length) out.push(readingLine(takes, shortName(ch.name), shortName(playerName())));
     const answered = Object.values(readModel().answers ?? {}).some(a => a === 'yes' || a === 'partly');
     const agreed = !answered ? [] : readings(ch, 'char', chat).filter(r => r.answer === 'yes' || r.answer === 'partly');
     if (agreed.length) out.push(`Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
@@ -510,6 +512,22 @@ function beliefLine(ch, chat, present) {
     }
     const pick = out.sort((a, c) => c.odd - a.odd || c.pos - a.pos).slice(0, 4);
     return pick.length ? `Who knows what, as the story has shown it (people only learn from what they see, hear, find or work out): ${pick.map(x => x.text).join('; ')}.` : '';
+}
+// ---- Readings by trait (4.1.0) ----
+// takesNow(ch): how the character tends to take what the player's newest message did, from their strong traits and
+// feelings: [{ trait, label, trigger, text }], at most two, none for a trigger already met in her previous two messages.
+// readingRules(ch, who): every rule this person's strong traits carry, for a "How they take things" list:
+// [{ trait, label, rules: [{ trigger, label, text }] }].
+export function takesNow(ch, chat = liveChat()) {
+    const st = holderState(ch, 'char'); if (!ch || !st) return [];
+    const said = chat.filter(m => m?.is_user && !sysMsg(m)).map(m => String(m.mes ?? '')), last = chat.filter(m => !sysMsg(m)).at(-1);
+    if (!last?.is_user) return [];
+    return readingsNow(st.moods, said.at(-1), said.slice(0, -1), shortName(ch.name), shortName(playerName()));
+}
+export function readingRules(ch, who = 'char') {
+    const st = holderState(ch, who); if (!ch || !st) return [];
+    const [n, u] = who === 'char' ? [ch.name, playerName()] : [holderName(ch, who), who === 'user' ? ch.name : playerName()];
+    return rulesFor(st.moods, shortName(n), shortName(u));
 }
 const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has(x.id) && seen.add(x.id)); };
 // expectations(ch, who): what this person has come to expect (4.0.3 hidden line `expects`): newest state per expectation.

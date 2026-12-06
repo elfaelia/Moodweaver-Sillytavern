@@ -6,7 +6,7 @@ import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
 import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
-import { refreshStart, autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
+import { askAlready, refreshStart, autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
 import { actBreak } from '../engine/act-break.js';
 import { evidenceLines, evidenceNear, keepsTrophies } from '../engine/evidence.js';
 import { copeLabels, easyFor, stressLines, youStressLines } from '../engine/stress.js';
@@ -46,7 +46,7 @@ import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks
 import { dialEffects } from '../engine/dials.js';
 import { stripWeave, weavePrompt } from '../engine/weave.js';
 import { computeSides, sideWords, undertows } from '../engine/sides.js';
-import { historyLine } from '../engine/starts.js';
+import { ALREADY_WORDS, historyLine } from '../engine/starts.js';
 import { rejectedTakes, swipeLine } from '../engine/swipes.js';
 import { readScene } from '../engine/scene.js';
 import { clocksNow, cyclesNow, movesNow, pointsNow, dropOrphanClocks, shapeClockFor, shelfNow, stringsNow, webClockFor } from './story-threads.js';
@@ -134,7 +134,10 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // Picks are listed in the hidden line only up to 25 (about 3 tokens each). Past that the line names it in a
         // few words and the closest of your picks is used, so a big pick list costs nothing extra.
         const allowed = bd && bond.blocked?.length ? dynamicRows().map(r => r[0]).filter(x => x !== 'Strangers' && !bond.blocked.includes(x) && !SLOW_ONLY.has(x)) : [];
-        const storyNames = bd && bond.mode === 'story' && !bond.fixed ? { now: bd.dynamic.name.toLowerCase(), pool: allowed.length && allowed.length <= 25 ? allowed.map(name => fillDynamic(name, n, u)) : (bd.fits ?? []).filter(x => x.key !== bd.dynamic.key).map(x => x.name), fits: !(allowed.length && allowed.length <= 25) } : null;
+        // 4.1.1: Strangers is the fallback when nothing fits, not a reading: the story isn't told they're strangers.
+        // On the first reply or two of a new chat the story is asked where they already stand (app/replies.js).
+        const firstRead = askAlready(ch, bond, bondList0), fallback = bd?.dynamic?.key === 'Strangers' && !(bond.start?.id === 'strangers' && bond.start?.by === 'you');
+        const storyNames = bd && bond.mode === 'story' && !bond.fixed ? { now: fallback || firstRead ? '' : bd.dynamic.name.toLowerCase(), pool: allowed.length && allowed.length <= 25 ? allowed.map(name => fillDynamic(name, n, u)) : (bd.fits ?? []).filter(x => x.key !== bd.dynamic.key).map(x => x.name), fits: !(allowed.length && allowed.length <= 25) } : null;
         const covered = new Set(bd?.dynamic.covers ?? []);
         // One idea, one line. Whatever's doubled up is sent once, from the most specific place.
         const dropped = droppedIds(bondOverlaps(ch, history, bond, bondList0, bd));
@@ -180,7 +183,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             skills: true, arcOffer: seedNow % 3 === 0 };
         const stressCur = stressNow(ch, history);
         const settleNow = state.moodAuto !== false ? lingering(ch, history, state) : null;
-        const weave = bond.on ? weavePrompt({ people: settings().deepPeople !== false, now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
+        const weave = bond.on ? weavePrompt({ people: settings().deepPeople !== false, now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, already: firstRead ? ALREADY_WORDS : null, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { conds: (stressCur?.conditions ?? []).map(x => x.id), copes: copeLabels(state), easy: easyFor(state).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeListed.length ? `Listed: ${crimeListed.slice(-6).map(c => `${crimeName(c).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: settleNow, split,
             web: settings().web !== false && (split ? getCast(ch).some(p => p.name) : getCast(ch).some(p => p.inScene)), castOn: settings().castAuto !== false && bm.feed && getCast(ch).some(p => p.name && p.state?.enabled !== false), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
@@ -229,7 +232,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const count = async text => { try { const n = await c.getTokenCountAsync(text); return Number.isFinite(n) ? n : Math.ceil(text.length / 3.6); } catch { return Math.ceil(text.length / 3.6); } };
         const pairs = pairExtras(ch).map(p => pairDrop.size && p.names[0] === name && p.names[1] === player ? { ...p, moods: zero(p.moods, pairDrop) } : p);
         const storyNote = story && [...storyDrop].some(id => story.moods?.[id] > 0) ? { ...story, moods: zero(story.moods, storyDrop) } : story;
-        const links = sceneLinks({ ch, state, mine, story, bond, bd, n, u });
+        const links = sceneLinks({ ch, state, mine, story, bond, bd, n, u, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
         // 2.3.1: every combo line going out this reply, by kind and whose, for the Scene page's "Combos now".
         run.combosNow = { avatar: ch.avatar, items: [
             ...(bd && settings().layerCombos !== false ? (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2).map(c => ({ kind: 'Dynamic layers', text: `${c.name}: ${c.line}` })) : []),
@@ -279,8 +282,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
         const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
-            standing: bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [] });
+            standing: firstRead && !bond.fixed && bond.start?.by !== 'you' && !/^the intro/.test(bond.start?.why ?? '') ? null : bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [] });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -442,20 +445,24 @@ export function holderOf(shape, bd, sides) {
     if (shape.holder === 'want' && sides) return (sides.u.a + sides.u.d) > (sides.c.a + sides.c.d) + 10 ? 'u' : 'n';
     return 'n';
 }
-function betweenLines(ch, bond, bd, n, u, links = [], list = [], story = null) {
+function betweenLines(ch, bond, bd, n, u, links = [], list = [], story = null, firstRead = false) {
+    // 4.1.1: a start guessed from words (or none) isn't sent while the first reply reads the intro for itself, and the
+    // Strangers fallback is never sent as the dynamic: only a dynamic you picked, or a start you picked, still goes.
+    const fromIntro = /^the intro/.test(bond?.start?.why ?? ''), guessed = firstRead && !bond?.fixed && !fromIntro, fallback = bd?.dynamic?.key === 'Strangers' && !bond?.fixed && !(bond?.start?.id === 'strangers' && bond?.start?.by === 'you');
+    if (bd && (guessed || fallback)) bd = { ...bd, dynamic: { ...bd.dynamic, key: 'Strangers' }, under: guessed ? null : bd.under, combos: guessed ? [] : bd.combos, second: null, hide: true };
     const vamp = bd && vampiric(ch, story), named = d => d && vamp && VAMPIRE_NAMES[d.key] ? { ...d, name: VAMPIRE_NAMES[d.key] } : d;
     const second = bd && settings().secondCard !== false ? named(bd.second) : null;
     const view = bd ? { ...bd, dynamic: named(bd.dynamic), under: named(bd.under), combos: settings().layerCombos === false ? [] : (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2) } : bd;
-    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = bondBetween(view, n, u, roles);
+    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = bondBetween(view, n, u, roles).filter(l => !(bd?.hide && l.startsWith('right now')));
     // 3.13.15: where they started, for the first replies after (so a pair with years behind them isn't played as strangers).
-    const past = bond?.on ? historyLine(bond.start, n, u, ctx().chat?.length ?? 0) : '';
+    const past = bond?.on && !(firstRead && bond.start?.by !== 'you' && !fromIntro) ? historyLine(bond.start, n, u, ctx().chat?.length ?? 0) : '';
     if (past) lines.splice(roles.length ? 1 : 0, 0, `their history: ${past}`);
     // The second card goes in right after the first, by name and its own line.
     if (second) lines.splice(lines.findIndex(l => l.startsWith('right now')) + 1, 0, `and also right now, ${second.name.toLowerCase()}: ${second.cue}`);
     // 3.0: the player's side, in words: how they feel toward the character, read from what they write (or held where
     // they steer it). Left out when nothing is strong either way.
     const sides = bond?.on ? computeSides(bond, list, paceOf(bond).cap) : null, mine = getUserState();
-    const yours = sides && mine?.enabled !== false ? sideWords(sides.u, undertows(sides.u, aimedAt(mine, yourRelation(ch, mine)))) : '';
+    const yours = sides && mine?.enabled !== false && !(guessed && !bond.start?.lean) ? sideWords(sides.u, undertows(sides.u, aimedAt(mine, yourRelation(ch, mine)))) : '';
     if (yours) lines.push(`${u} toward ${n}: ${yours}`);
     lines.push(...links);
     const shape = bd && bd.dynamic.key !== 'Strangers' ? SHAPE_BY_ID[bd.dynamic.shape] : null;
@@ -467,7 +474,7 @@ const LEADING_MOODS = ['demanding', 'commanding', 'taking_charge', 'controlling'
 const YIELDING_MOODS = ['submissive_longing', 'fawning', 'performing_obedience', 'wants_to_be_taken', 'indulgent', 'melting', 'worshipful', 'wants_praise', 'pleading', 'cowed', 'desperate_for_approval', 'devotion_quiet', 'helpful', 'soft'];
 // Feelings of the desire family, for telling whether a scene is sexual right now.
 const DESIRE = MOODS.filter(m => m.category === 'desire').map(m => m.id);
-function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
+function sceneLinks({ ch, state, mine, story, bond, bd, n, u, hideDyn = false }) {
     const g = pronounsFor(ch, bond), rel = userRelation(state), relMoods = { ...(bd ? meterTies(bd) : {}), ...(rel && rel.enabled !== false ? rel.moods ?? {} : {}) };
     // 1.86: feelings that became meters (possessive, trusts) are read back from the meters above, so the links still fire.
     const pair = ctx().chatMetadata?.[KEY]?.pairs?.[pairId(`char:${ch.avatar}`, 'user')], pairMoods = pair && pair.enabled !== false ? pair.moods ?? {} : {};
@@ -531,7 +538,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u }) {
     run.eraNow = { avatar: ch.avatar, lines: eraAll };
     const lenses = eraAll.filter(x => x.sent).map(x => x.text);
     const links = [], tagged = [], add = (kind, text) => { links.push(text); tagged.push({ kind, text }); };
-    if (bd) {
+    if (bd && !hideDyn) {
         const role = roleLink({ ...pairMoods, ...relMoods }, bd.dynamic, n, u); if (role) add('Who they are', pronounize(role, n, u));
         const tie = tieLink({ ...pairMoods, ...relMoods }, { ...pairMoods, ...yourSide }, bd.dynamic, n, u); if (tie) add('Ties and the dynamic', pronounize(tie, n, u));
         // Starred traits and beliefs bend the dynamic first; with Settings \u203a Combos \u203a "All clear traits", a strong

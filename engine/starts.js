@@ -126,6 +126,31 @@ export function leanFromText(text, n, u, personaText = '') {
     };
     return pick(personaText, false) ?? pick(text, true);
 }
+// 4.1.1: the first reply's own read of where they stand ("already: affair; Lamb obsessed with him"). The words the
+// hidden line is offered, and the start each one sets. Returns { id, word, rest } or null.
+export const ALREADY_WORDS = 'just met, know each other, friends, close, something there, lovers, affair, married, exes, family, rivals, enemies, captive';
+const ALREADY = [
+    ['captive', /\b(captive|captor|prisoner|kidnapp\w*|held)\b/], ['affair', /\b(affair|cheating|mistress)\b/], ['married', /\b(married|spouses?)\b/],
+    ['exes', /\b(exe?s|ex-\w+|former lovers)\b/], ['lovers', /\b(lovers?|together|couple|dating|in a relationship)\b/], ['family', /\b(family|siblings?|relatives?)\b/],
+    ['enemies', /\b(enem(?:y|ies))\b/], ['rivals', /\b(rivals?)\b/], ['spark', /\b(something there|spark|tension|flirt\w*)\b/], ['close', /\b(close|best friends?)\b/],
+    ['friends', /\b(friends?)\b/], ['know', /\b(know each other|acquaint\w*|colleagues?|known)\b/], ['strangers', /\b(just met|strangers?|never met)\b/],
+];
+export function startFromAlready(text) {
+    const [head, ...more] = String(text ?? '').split(/;|\n/), low = head.toLowerCase().trim();
+    if (!low) return null;
+    const hit = ALREADY.find(([, re]) => re.test(low));
+    return hit ? { id: hit[0], word: head.trim().slice(0, 40), rest: more.join(';').trim().slice(0, 140) } : null;
+}
+// The second half of that line ("Lamb obsessed with him"): the player's side, by the same five feelings as LEANS,
+// without needing them aimed by name (the line is about the two of them already).
+const LEAN_WORDS = [/\b(obsess\w*|fixat\w*|besotted|worships?)\b/, /\b(in love|loves?|adores?|devoted)\b/, /\b(crush|infatuat\w*|drawn|attract\w*|wants? (?:him|her|them))\b/,
+    /\b(terrified|afraid|scared|frightened|fears?)\b/, /\b(hates?|loathes?|despises?)\b/];
+export function leanFromWords(text) {
+    const low = String(text ?? '').toLowerCase(); if (!low) return null;
+    const i = LEAN_WORDS.findIndex(re => re.test(low)); if (i < 0) return null;
+    const [, side, word] = LEANS[i];
+    return { side: { ...side }, said: String(text).trim().slice(0, 140), word };
+}
 // Where each dial stands after a start: the values for both sides and the old meters.
 export const startValues = id => { const s = START_BY_ID[id]; return s ? { c: { ...s.c }, u: { ...s.u }, m: { ...s.m } } : null; };
 // The note's line about their past, for the first replies after a start (later the story itself carries it).

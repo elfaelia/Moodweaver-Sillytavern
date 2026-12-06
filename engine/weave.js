@@ -142,7 +142,7 @@ import { readSides } from './sides.js';
 import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
@@ -198,6 +198,8 @@ function readLine(body) {
         unresolved: unresolvedOf(f.unresolved, true), resolved: unresolvedOf(f.resolved, false),
         expects: expectsOf(f.expects), faces: facesOf(f.faces), motives: motivesOf(f.motives), self: selfOf(f.self), readings: patternsOf(f.patterns),
         knows: beliefsOf(f.knows),
+        // 4.1.1: where the two of them stand as the chat opens, read by the first reply from the intro (app/replies.js).
+        already: NONE.test(unquote(f.already ?? '')) ? '' : unquote(f.already ?? '').slice(0, 200),
         offscreen: NONE.test(String(f.offscreen ?? '').trim()) ? [] : String(f.offscreen ?? '').split(';').map(unquote).filter(x => x && !NONE.test(x)).slice(0, 2).map(x => x.slice(0, 120)),
     };
 }
@@ -215,6 +217,7 @@ export function parseWeave(mes) {
         out.feels = [...out.feels, ...x.feels].slice(0, 6); out.needs = { ...out.needs, ...x.needs };
         out.thinks = [...out.thinks, ...x.thinks].slice(0, 6); out.sparked = [...out.sparked, ...x.sparked].slice(0, 6); out.noticed = [...out.noticed, ...x.noticed].slice(0, 4);
         if (x.remember) out.remember = x.remember;
+        if (x.already && !out.already) out.already = x.already;
         for (const [k, d] of Object.entries(x.needDeltas ?? {})) out.needDeltas[k] = clamp((out.needDeltas[k] ?? 0) + d, -100, 100);
         out.wants = [...out.wants, ...x.wants].slice(0, 8); out.fears = [...out.fears, ...x.fears].slice(0, 6); out.pressed = [...out.pressed, ...x.pressed].slice(0, 6);
         if (x.newWant) out.newWant = x.newWant;
@@ -267,7 +270,7 @@ const SIZES = {
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
 // 3.0: the two sides (engine/sides.js). The player's side moves only from what the player wrote; with "I steer" it isn't asked for.
 const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
-export function weavePrompt({ people = false, web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null }) {
+export function weavePrompt({ people = false, web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null, already = null }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
     // 2.0 brief: the shape uses [brackets] where words go and the fields say what they hold, with no sample words,
@@ -280,7 +283,7 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
     // split: the format is the same every reply and goes near the top to be cached; the step sizes (which follow
     // hunger and tiredness), the feelings that have run high and the current dynamic come late, in live.
     const steps = `${mp.ordinary} usually, up to ${mp.step} for big moments`;
-    const live = split ? [`Hidden line this reply: mood steps ${steps}.${dynamic ? ` The dynamic is ${dynamic.now}: name a new one only if it's no longer that${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ', in two or three words'}.` : ''}`] : [];
+    const live = split ? [`Hidden line this reply: mood steps ${steps}.${dynamic ? (dynamic.now ? ` The dynamic is ${dynamic.now}: name a new one only if it's no longer that` : ' No dynamic is set between them yet: name the one there is') + `${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ', in two or three words'}.` : ''}`] : [];
     const settledText = settle?.length ? ` These have run high for many replies, so lower them unless this reply truly renews them: ${settle.join(', ')}.` : '';
     // 3.14: with the split note everything that moves reply to reply (long-running feelings, the stress conditions, the
     // secrets the player's message touches, who's in the scene) goes in the fresh part, so the cached guide stays the same.
@@ -291,6 +294,10 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
     if (split && stress?.conds?.length) live.push(`Stress conditions ${n} has now: ${stress.conds.join(', ')}.`);
     const castNames = split ? [] : cast;
     if (split && cast.length) live.push(`Side characters in the scene now: ${cast.join(', ')}.`);
+    // 4.1.1: only on the first reply or two of a new chat, until one says it: where they already stand, read by the
+    // story itself from the intro (keyword matching missed an affair the intro showed but never named).
+    const alreadyAsk = already ? `already: where ${n} and ${u} stand as this chat opens, read from the intro messages first, then the card, persona and lorebook, as one of: ${already}. Pick what the intro shows them to be, even where nobody names it. Then ; and in a few words how ${u} feels about ${n}.` : '';
+    if (split && alreadyAsk) live.push(`This chat has just started, so the hidden line also needs: ${alreadyAsk}`);
     const lines = [
         `End every reply with a hidden line for Moodweaver, holding only what changed for ${n} this reply, or <!-- weave: none -->:`,
         `<!-- weave: ${example.join(' | ')} -->`,
@@ -305,7 +312,7 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
         ...(bond ? [sidesAsk(n, u, size, sides),
             ...(extra ? [`control: who gained real power, as ${n} +3 or ${u} +3, up to ${size.range}; pull: who gained emotional hold, the same way.`] : []),
-            ...(dynamic ? [split ? 'dynamic: only if it has changed (see before the reply).' : `dynamic: only if it's no longer ${dynamic.now}, what it is now${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ' in two or three words'}.`] : []),
+            ...(dynamic ? [split ? 'dynamic: only if it has changed (see before the reply).' : `dynamic: ${dynamic.now ? `only if it's no longer ${dynamic.now}, what it is now` : 'what it is between them now'}${dynamic.pool?.length ? `, from: ${dynamic.pool.join(', ')}${dynamic.fits ? ' (the ones that fit now; any other in two or three words)' : ''}` : ' in two or three words'}.`] : []),
             `thinks: a plain word or two for the kind of person ${n} takes ${u} to be.`,
             `sparked: ${n}'s turn-ons, turn-offs or bedroom traits this reply touched, (off) for a turn-off.`,
             ...(notice ? [`noticed: ${u}'s turn-ons or turn-offs ${n} picked up from how ${u} reacted.`] : [])] : []),
@@ -317,6 +324,7 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
         ...(split ? (castOn ? [`cast: for the side characters in the scene (the notes name them) who changed this reply: name, one feeling with a step or off, and/or one lasting fact, people split by ; as [name]: [feeling] +10, [fact].`] : []) : cast.length ? [`cast: for ${castNames.join(', ')} while in the scene and changed this reply: name, one feeling with a step or off, and/or one lasting fact, people split by ; as [name]: [feeling] +10, [fact].`] : []),
         // 2.0.31: by meaning and by person, so a skill shown in speech counts (a guilt trip is manipulation even unnamed).
         ...(skills ? [`used: skills someone used or was tested on in this reply or in ${u}'s last message, judged by what they did and what they said, each as their name: skill.`] : []),
+        ...(alreadyAsk && !split ? [alreadyAsk] : []),
         ...(remember ? [`remember: a turning point between them, in one line, only when one really happens: something that changes what they are to each other (a confession, a betrayal, a first kiss, a line crossed), never a favour, a permission or an everyday kindness.`] : []),
         // 4.1: people in depth. Each only when this reply's own prose shows it; the notes are background, not news.
         ...(people ? [`unresolved: a feeling this reply left unresolved for someone, that stays until something deals with it (owning it, the truth coming out, getting even), as [name]: [feeling] at [name] / [why, a few words]; resolved: one an earlier reply left that this reply dealt with, as [name]: [feeling] at [name].`,

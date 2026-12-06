@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.1.1
+New chats start where the intro says they stand. In a fresh chat, Story put them in Glass box (the card said she's held captive) or in Strangers (nothing matched), even when the intro showed them already in an affair and her character obsessed with him.
+- Cause: the starting point came from matching words like "affair" or "captive" in the intro, card, persona and lorebook. An intro that shows an affair without ever naming it matched nothing, so the card's "held captive" won (Glass box), or nothing did and every meter sat at zero, which reads as Strangers.
+- Now the first reply (and the second, if the first leaves it out) is asked in its hidden line where the two of them already stand, reading the intro first and then the card, persona and lorebook: `already: affair; Lamb obsessed with him`. From the next reply on, that sets the start (as where they were before the first reply, so the first reply's own moves count on top) and her side of the feelings.
+- On that first reply, a start guessed only from the card or lorebook isn't sent as their history, dynamic or feelings, so it can't steer the reply against the intro. A start found in the intro itself is still sent.
+- Strangers is the fallback when nothing fits, so it is never sent as the dynamic any more (unless you picked Just met yourself). In Story mode the hidden line is asked to name the dynamic there is, instead of "only if it's no longer strangers".
+- A start you pick on Where they stand is never asked about or overridden. Old chats are unchanged.
+
+## 4.1.0
+Readings by trait: the first of the planned updates after tonight's fixes. Traits stop being only adjectives and become ways of reading what the other person does.
+- 64 traits and feelings now carry reaction rules for eleven kinds of thing the player's character can do: give attention to someone else, refuse or pull away, defy, mock or criticise, care for them, apologise, cry or show fear, question them, leave, praise them, or hide something. For example, possessive takes any attention she gives someone else as something taken from him; proud turns being laughed at into cold anger, never tears; anxious attachment takes her leaving, even for an hour, as the start of losing her; suspicious wonders what the kindness is for.
+- Only when your newest message does one of those things, the note adds how he tends to take it, from his strongest traits: at most two, worded as a lean and not a script, so the moment can still go another way. The same kind of thing never gets a reading two messages running, so it can't turn into a habit in every reply (the lesson from the moves).
+- Traits without rules still work exactly as before. The new pages get the full list of how each person takes things.
+
 ## 4.0.9
 From her new Easterman chat, which started mid-affair but got read as captor and captive.
 - A new chat now reads the intro: the card's greeting and the first few messages (her own setup), before the lorebook and the card. Where the intro says they're having an affair, they start as an affair even if the card mentions a ward or a facility.

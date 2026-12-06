@@ -31,7 +31,7 @@ import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
 import { sideStep, toMeters } from '../engine/sides.js';
-import { START_BY_ID, applyStart, leanFromText, startFromRoles, startFromText } from '../engine/starts.js';
+import { START_BY_ID, applyStart, leanFromText, leanFromWords, startFromAlready, startFromRoles, startFromText } from '../engine/starts.js';
 import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
@@ -718,21 +718,48 @@ function autoStart(ch, bond, list) {
     // A start found earlier whose reason has gone (the role was taken off) goes back to nothing.
     if (!found || !START_BY_ID[found.id]) { if (bond.start?.by === 'auto') { applyStart(bond, 'strangers', list, { setMeter, setMore }); bond.start = null; } }
     else if (found.id !== bond.start?.id) applyStart(bond, found.id, list, { by: 'auto', why: found.why, setMeter, setMore });
-    // 4.0.8: the player's own side, where the persona or the intro says how their character feels about this one.
-    const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {}, lean = leanFromText(introText(ch), ch?.name ?? '', playerName(), String(pu.persona_description ?? ''));
-    if (lean && bond.start?.lean !== lean.said) {
+    applyLean(ch, bond, list);
+}
+// 4.0.8: the player's own side, where the persona or the intro says how their character feels about this one.
+// 4.1.1: or where the first reply's read says it (given), which wins.
+function applyLean(ch, bond, list, given = null, force = false) {
+    const pu = ctx().powerUserSettings ?? globalThis.power_user ?? {}, lean = given ?? leanFromText(introText(ch), ch?.name ?? '', playerName(), String(pu.persona_description ?? ''));
+    if (lean && (force || bond.start?.lean !== lean.said)) {
         const pos = list.at(-1)?.pos ?? -1, sd = bond.sides ?? {}, set = { c: { ...(sd.set?.c ?? {}) }, u: { ...(sd.set?.u ?? {}) } };
         for (const [k, v] of Object.entries(lean.side)) set.u[k] = { v, pos };
         bond.sides = { ...sd, set };
         bond.start = { ...(bond.start ?? { id: 'strangers', by: 'auto', pos }), lean: lean.said };
     }
 }
+// 4.1.1: the first reply's own read of where they stand ("already:" in its hidden line), from the first few of the
+// character's replies. { id, word, rest, text } or null.
+export function alreadyOf(ch, chat = ctx().chat ?? []) {
+    const mine = writes(ch); let seen = 0;
+    for (const m of chat) {
+        if (!mine(m)) continue; if (++seen > 3) break;
+        const text = weaveOf(m)?.already; const found = text && startFromAlready(text);
+        if (found && START_BY_ID[found.id]) return { ...found, text };
+    }
+    return null;
+}
+// Ask for it while no reply has given it yet, for the first two replies, unless she picked the start herself.
+export const askAlready = (ch, bond, list) => Boolean(bond?.on && bond.start?.by !== 'you' && list.length < 2 && !alreadyOf(ch));
 // 4.0.8: until the first reply, the start follows the intro too (her own setup message comes after the chat opened).
+// 4.1.1: once the first reply has said where they stand, that sets the start (as where they were before that reply,
+// so its own moves count on top), over anything matched from the intro, card, persona or lorebook.
 export function refreshStart(ch) {
-    const bond = bondData(ch); if (!ch || !bond.on || bond.start?.by === 'you' || (ctx().chat?.length ?? 0) > 6) return false;
-    const list = bondList(ch); if (list.length) return false;
+    const bond = bondData(ch); if (!ch || !bond.on || bond.start?.by === 'you') return false;
+    const read = (ctx().chat?.length ?? 0) <= 12 ? alreadyOf(ch) : null, list = bondList(ch);
     const before = JSON.stringify([bond.start, bond.sides?.set]);
-    autoStart(ch, bond, list);
+    if (read) {
+        const why = `the first reply's read of the intro: \u201c${read.text.slice(0, 100)}\u201d`;
+        if (bond.start?.why === why) return false;
+        applyStart(bond, read.id, [], { by: 'auto', why, setMeter, setMore });
+        applyLean(ch, bond, [], leanFromWords(read.rest), true);
+    } else {
+        if (list.length || (ctx().chat?.length ?? 0) > 6) return false;
+        autoStart(ch, bond, list);
+    }
     if (JSON.stringify([bond.start, bond.sides?.set]) === before) return false;
     ctx().chatMetadata[KEY].bond[`char:${ch.avatar}`] = cleanBond(bond, settings().bondTrack);
     return true;

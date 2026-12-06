@@ -1,0 +1,44 @@
+// 4.3.3 (new look, part 2): Story > Note, from round thirteen. What the last note sent to Claude, as a paper
+// receipt: its tokens (cached guide and fresh part), the last sends as bars (a rose bar is a send where the cache
+// broke early), then the lines it sent by kind, what you pinned, and what it left out with the reason, each with
+// what you can do about it: send it anyway (a pin) or bring back something you removed.
+import { isPinned, noteLedger, pinned } from '../../app/model.js';
+import { costLog } from '../../app/cost-check.js';
+import { run, ui } from '../../app/state.js';
+import { escapeHtml as esc } from '../../engine/util.js';
+
+const safe = (f, d = null) => { try { return f() ?? d; } catch { return d; } };
+const KIND = { unresolved: 'Unresolved feelings', expects: 'What they expect', readings: 'Readings', takes: 'How they take things', beliefs: 'Who knows what', things: 'Things in play', side: 'Side characters',
+    belief: 'Who knows what', thing: 'Things', expect: 'What they expect', reading: 'Readings', removed: 'You removed', budget: 'Over your target', cycle: 'Taking turns', outside: 'From outside', start: 'How it began' };
+const COL = { unresolved: '#f2a9c6', expects: '#e9cf92', readings: '#c3b4ff', takes: '#c3b4ff', beliefs: '#93cfdc', things: '#f0a983', side: '#a8d6a0' };
+const grand = n => Number(n || 0).toLocaleString('en-US');
+// "Who knows what: Vic knows ..." -> the part after the label, since the group already says it.
+// The note's own heading (and its bracketed rule) comes first; the group says it, so show what follows.
+const body = (kind, t) => { const s = String(t ?? ''), i = s.indexOf('): '), j = s.indexOf(': '); return i > 0 && i < 220 ? s.slice(i + 3) : j > 0 && j < 60 ? s.slice(j + 2) : s; };
+function bars() {
+    const log = safe(() => costLog(), []).slice(-9);
+    if (log.length < 2) return '';
+    const max = Math.max(...log.map(r => r.total || 0), 1);
+    return `<div class="v2-nbars" role="img" aria-label="The last ${log.length} sends">${log.map((r, i) => `<i class="${i === log.length - 1 ? 'is-now' : r.broke && !r.expected && r.broke !== 'new' ? 'is-off' : ''}" style="height:${Math.max(8, Math.round((r.total || 0) / max * 100))}%"></i>`).join('')}</div>`;
+}
+// The ledger is rebuilt after a note is sent, which can be after this page was drawn: renderPreview() compares
+// this stamp and redraws the page when it changed.
+export const noteStamp = () => { const L = safe(() => noteLedger(), {}); return `${L.at}:${L.tokens ?? ''}:${L.sent?.length ?? 0}:${L.left?.length ?? 0}:${safe(() => pinned(), []).length}`; };
+export function notePage() {
+    const L = safe(() => noteLedger(), { sent: [], left: [] }), info = run.promptInfo ?? {};
+    ui.noteDrawn = noteStamp();
+    const tokens = L.tokens ?? info.tokens ?? 0, guide = L.fixedTokens ?? info.fixedTokens ?? 0, fresh = L.liveTokens ?? info.liveTokens ?? tokens;
+    if (!tokens && !L.sent?.length && !L.left?.length) return '<div class="v2-story"><p class="v2-empty">The note shows here after the next reply is sent.</p></div>';
+    const last = safe(() => costLog(), []).at(-1);
+    const sub = [guide ? `${grand(guide)} cached guide` : '', `${grand(fresh)} fresh`, info.target ? `target ${grand(info.target)}` : '', last?.pct != null && last.broke ? `${last.pct}% same as the send before` : ''].filter(Boolean).join(' \u00b7 ');
+    const receipt = `<section class="v2-receipt"><span class="v2-eyb">This reply</span><div class="v2-rnum"><b>${grand(tokens)}</b><span>tokens</span></div><p>${esc(sub)}</p>${info.overBudget ? `<p class="is-over">${grand(info.overBudget)} over your target</p>` : ''}${bars()}</section>`;
+    const groups = new Map(); for (const s of L.sent ?? []) { if (!groups.has(s.kind)) groups.set(s.kind, []); groups.get(s.kind).push(s); }
+    const sent = groups.size ? `<section class="v2-panel v2-nsent"><span class="v2-tab">Sent from the story</span>${[...groups].map(([k, list]) => `<div class="v2-ngrp" style="--k:${COL[k] ?? '#c9bfff'}"><b>${esc(KIND[k] ?? k)}</b><small>${list.length} ${list.length === 1 ? 'line' : 'lines'}</small>${list.slice(0, 6).map(s => `<p>${esc(body(k, s.text))}</p>`).join('')}</div>`).join('')}</section>` : '';
+    const pins = safe(() => pinned(), []);
+    const pinBox = pins.length ? `<section class="v2-dash v2-npins"><span class="v2-tab is-o">Always sent</span>${pins.map(p => `<div class="v2-held-row"><p>${esc(p.text || p.token)}</p><button type="button" class="v2-held-back" data-v2-unpin="${esc(p.token)}">Stop</button></div>`).join('')}</section>` : '';
+    const left = L.left ?? [];
+    const act = x => x.kind === 'removed' && x.token ? `<button type="button" class="v2-held-back" data-v2-unforget="${esc(x.token)}">Bring back</button>`
+        : x.token ? (isPinned(x.token) ? '<small class="v2-npin-on">pinned</small>' : `<button type="button" class="v2-held-back" data-v2-pin="${esc(x.token)}" data-label="${esc(x.text)}">Send anyway</button>`) : '';
+    const leftBox = left.length ? `<details class="v2-fold v2-nleft" data-anchor="v2-note-left"${ui.noteLeftOpen ? ' open' : ''}><summary>Left out <small>${left.length}</small></summary>${left.map(x => `<div class="v2-held-row"><p>${esc(x.text)}<small>${['budget', 'cycle', 'removed'].includes(x.kind) ? '' : `${esc(KIND[x.kind] ?? x.kind)} \u00b7 `}${esc(x.why)}</small></p>${act(x)}</div>`).join('')}</details>` : '';
+    return `<div class="v2-story v2-note">${receipt}${sent}${pinBox}${leftBox}<button type="button" class="v2-more" data-action="note-full">The whole note and cost check \u203a</button></div>`;
+}

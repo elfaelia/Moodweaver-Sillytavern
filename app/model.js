@@ -19,6 +19,9 @@ import { clocksNow, cyclesNow, pointsNow, shelfNow, stringsNow } from './story-t
 import { dynamicsSeen, storyLog } from './storylog.js';
 import { syncPrompt } from './note.js';
 import { readingLine, readingsNow, rulesFor } from '../engine/readings.js';
+import { webNow } from './web.js';
+import { edgeWords, nodeKey } from '../engine/web.js';
+import { loreFor, loreKey } from './lore.js';
 
 const lab = id => String(BY_ID[id]?.label ?? id).split('/')[0].trim();
 const isFeeling = id => BY_ID[id]?.kind === 'mood' && sectionOf(BY_ID[id]) === 'mood';
@@ -37,6 +40,27 @@ const stamp = (ch, chat, extra = '') => `${ch?.avatar}|${chatStamp(chat)}|${extr
 // reply after it was removed (a newer pos). Every removable item carries its own token in .forget.
 const goneOf = () => readModel().gone ?? {};
 const kept = (list, at = x => x.pos) => { const g = goneOf(); return list.filter(x => { const e = x.forget && g[x.forget]; return !e || (at(x) ?? -1) > e.at; }); };
+// 4.3.1: pins (her ask: keep sending something even when it isn't in play). model.pins[token] = { text, at }: a pinned
+// item goes to Claude every reply, past the in-play filters. Same tokens as the x (item.forget).
+const pinsOf = () => readModel().pins ?? {};
+export const isPinned = token => Boolean(token && pinsOf()[token]);
+export const pinned = () => Object.entries(pinsOf()).map(([token, e]) => ({ token, text: e.text }));
+export async function pin(ch, token, text = '') {
+    const m = modelMeta(); if (!m || !token) return;
+    (m.pins ??= {})[token] = { text: short(text, 90), at: ctx().chat?.length ?? 0 }; m.rev = (m.rev ?? 0) + 1;
+    await saved(null);
+}
+export async function unpin(ch, token) {
+    const m = modelMeta(); if (!m?.pins?.[token]) return;
+    delete m.pins[token]; m.rev = (m.rev ?? 0) + 1;
+    await saved(null);
+}
+// 4.3.1: the note's ledger, for the Note page: what this reply's note sent from these systems and what it left out, and
+// why. Rebuilt with every note. { at, sent: [{ kind, text }], left: [{ kind, text, why, token }] }.
+let ledger = { at: -1, sent: [], left: [] };
+export const noteLedger = () => ledger;
+export const ledgerAdd = (part, item) => { (ledger[part] ??= []).push(item); };
+export const resetLedger = (at = -1) => { ledger = { at, sent: [], left: [] }; };
 const modelStamp = () => { const m = readModel(); return JSON.stringify([m.answers ?? {}, m.changes ?? {}, m.possible ?? {}]).length + ':' + (m.rev ?? 0); };
 
 export function holderState(ch, who = 'char') {
@@ -277,8 +301,40 @@ export function tension(ch, chat = liveChat()) {
         if (stress !== null) by.psychological = (by.psychological ?? 0) + stress * 0.25;
         const kind = Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'psychological';
         // Saturating, so a reply crowded with small things doesn't read as a climax: 30 points ~ 39, 60 ~ 63, 100 ~ 81.
-        return { pos: r.pos, value: clamp(Math.round(100 * (1 - Math.exp(-Object.values(by).reduce((a, v) => a + v, 0) / 60)))), kind };
+        // 4.3.0: each of the six kinds on its own too (0-100, same curve), since they don't add up into one number.
+        const sat = v => clamp(Math.round(100 * (1 - Math.exp(-v / 60))));
+        return { pos: r.pos, value: sat(Object.values(by).reduce((a, v) => a + v, 0)), kind, kinds: Object.fromEntries(TENSION_KINDS.map(k => [k, sat(by[k] ?? 0)])),
+            why: Object.fromEntries(TENSION_KINDS.map(k => [k, short(r.events.filter(e => kindOf(e) === k && e.sig !== 'small').map(e => e.text)[0] ?? '', 60)]).filter(([, t]) => t)) };
     }));
+}
+export const TENSION_KINDS = ['romantic', 'conflict', 'psychological', 'danger', 'suspense', 'social'];
+// tensionKinds(ch): the six kinds as they stand over the last three replies, strongest first:
+//   [{ kind, label, level 0-10, rising, why: the latest notable thing of that kind, or '' }]. Read only: it never sets
+//   the pace; it decides which optional seeds the note may offer (seedGate).
+export function tensionKinds(ch, chat = liveChat()) {
+    const t = tension(ch, chat); if (!t.length) return [];
+    const last = t.slice(-3), before = t.slice(-6, -3), avg = (rows, k) => rows.length ? rows.reduce((a, r) => a + (r.kinds?.[k] ?? 0), 0) / rows.length : 0;
+    return TENSION_KINDS.map(k => ({ kind: k, label: KIND_WORD[k], level: clamp(Math.round(avg(last, k) / 10), 0, 10), rising: before.length > 0 && avg(last, k) > avg(before, k) + 8,
+        why: [...last].reverse().map(r => r.why?.[k]).find(Boolean) ?? '' })).sort((a, c) => c.level - a.level);
+}
+// seedGate(ch): whether the note may offer something new from outside (a pressure from their life, a wildcard).
+//   { hold: you switched Hold normal life on, dangerRun: danger led two of the last six replies, flat: replies in a
+//   row where every kind stayed low, open: hold and dangerRun are both off }
+// After a run of danger nothing new comes in from outside; romance, strain and suspense can keep running through a
+// quiet scene, and only a stretch that is flat on all six kinds counts as quiet.
+export function seedGate(ch, chat = liveChat()) {
+    const t = tension(ch, chat), hold = holdingNormal();
+    const dangerRun = t.slice(-6).filter(r => r.kind === 'danger' && r.value >= 25).length >= 2;
+    let flat = 0; for (let i = t.length - 1; i >= 0 && t[i].value < 25; i--) flat++;
+    return { hold, dangerRun, flat, open: !hold && !dangerRun };
+}
+// Hold normal life (her switch): stops every seed until it's lifted, for when ordinary life is the point.
+export const holdingNormal = () => Boolean(readModel().holdNormal);
+export async function setHoldNormal(ch, on) {
+    const m = modelMeta(); if (!m) return;
+    if (on) m.holdNormal = { at: ctx().chat?.length ?? 0 }; else delete m.holdNormal;
+    m.rev = (m.rev ?? 0) + 1;
+    await saved(null);
 }
 // turningPoints(ch): replies where something major happened, with what changed by system.
 export function turningPoints(ch, chat = liveChat()) {
@@ -413,17 +469,27 @@ export async function confirmPossible(ch, id) {
 export function noteLines(ch, chat = liveChat()) {
     if (!ch || settings().deepPeople === false) return [];
     const out = [], who = [['char', ch.name], ['user', playerName()], ...getCast(ch).filter(p => p.inScene && p.name).map(p => [p.id, p.name])];
+    const sent = (kind, line) => { if (line) { out.push(line); ledger.sent.push({ kind, text: line }); } };
+    const left = (kind, text, why, token = '') => ledger.left.push({ kind, text: short(text, 90), why, token });
     const open = [];
     for (const [w, name] of who) for (const x of unresolvedOf(ch, w, chat).slice(-3)) open.push(`${shortName(name)}: ${lab(x.id).toLowerCase()}${x.at ? ` at ${x.at}` : ''}${x.why ? ` (${x.why})` : ''}`);
-    if (open.length) out.push(`Unresolved (stays until something in the story deals with it; it can shape choices without showing): ${open.slice(-6).join('; ')}.`);
+    if (open.length) sent('unresolved', `Unresolved (stays until something in the story deals with it; it can shape choices without showing): ${open.slice(-6).join('; ')}.`);
     const exp = [];
-    for (const w of ['char', 'user']) for (const e of expectations(ch, w, chat)) if (e.state === 'holds' || (chat.length - e.pos) <= 12) exp.push(`${shortName(w === 'char' ? ch.name : playerName())}: ${e.text}${e.state === 'broken' ? ' (broken lately)' : ''}`);
-    if (exp.length) out.push(`What they have come to expect: ${exp.slice(0, 4).join('; ')}.`);
-    const known = beliefLine(ch, chat, who.map(([, name]) => name)); if (known) out.push(known);
-    const takes = takesNow(ch, chat); if (takes.length) out.push(readingLine(takes, shortName(ch.name), shortName(playerName())));
-    const answered = Object.values(readModel().answers ?? {}).some(a => a === 'yes' || a === 'partly');
-    const agreed = !answered ? [] : readings(ch, 'char', chat).filter(r => r.answer === 'yes' || r.answer === 'partly');
-    if (agreed.length) out.push(`Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
+    for (const w of ['char', 'user']) for (const e of expectations(ch, w, chat)) {
+        if (e.state === 'holds' || (chat.length - e.pos) <= 12 || isPinned(e.forget)) exp.push(`${shortName(w === 'char' ? ch.name : playerName())}: ${e.text}${e.state === 'broken' ? ' (broken lately)' : ''}`);
+        else left('expects', e.text, 'broken a while ago', e.forget);
+    }
+    if (exp.length > 4) for (const t of exp.slice(4)) left('expects', t, 'four at most a reply');
+    if (exp.length) sent('expects', `What they have come to expect: ${exp.slice(0, 4).join('; ')}.`);
+    const names = who.map(([, name]) => name);
+    sent('beliefs', beliefLine(ch, chat, names, left));
+    sent('things', thingLine(ch, chat, names, left));
+    sent('side', awayLine(ch, chat, names, left));
+    const takes = takesNow(ch, chat); if (takes.length) sent('takes', readingLine(takes, shortName(ch.name), shortName(playerName())));
+    const all = readings(ch, 'char', chat), agreed = all.filter(r => r.answer === 'yes' || r.answer === 'partly');
+    for (const r of all) if (!r.answer) left('reading', r.text, 'waiting for your answer'); else if (r.answer === 'no') left('reading', r.text, 'you said no');
+    if (agreed.length) sent('readings', `Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
+    for (const f of forgotten().slice(0, 12)) left('removed', f.text || f.token, 'you removed it', f.token);
     return out;
 }
 
@@ -436,7 +502,8 @@ export function noteLines(ch, chat = liveChat()) {
 //   between: secrets(ch) rows that involve the other one. direction: [{ id, key, label, text, delta }] over the last
 //   30 of the character's replies, key = dial id (d desire, a attachment, g regard, t trust, x fear).
 export function profile(ch, from = 'char', chat = liveChat()) {
-    if (!ch || !['char', 'user'].includes(from)) return null;
+    if (ch && !['char', 'user'].includes(from)) return sideProfile(ch, from, chat);
+    if (!ch) return null;
     const b = bondNow(ch, chat); if (!b) return null;
     return memo(`profile:${from}`, stamp(ch, chat, JSON.stringify(b.bond).length), () => {
         const n = shortName(ch.name), u = shortName(playerName()), me = from === 'char' ? n : u, other = from === 'char' ? u : n, side = from === 'char' ? 'c' : 'u';
@@ -500,18 +567,108 @@ export function knowsOf(ch, name, chat = liveChat()) {
 }
 // The note's line: for the people in the scene, what they suspect or wrongly believe and anything learned lately, up to
 // four, so Claude keeps who-knows-what straight. "Knows" that are old and shared by everyone present are left out.
-function beliefLine(ch, chat, present) {
+function beliefLine(ch, chat, present, left = () => {}) {
     const now = chat.length, out = [];
-    for (const b of beliefs(ch, chat)) for (const h of b.holders) {
-        if (!present.some(p => nameHit(p, h.name)) || h.stance === 'drops') continue;
+    for (const b of beliefs(ch, chat)) {
+    const pin = isPinned(b.forget), before = out.length;
+    for (const h of b.holders) {
+        if ((!present.some(p => nameHit(p, h.name)) && !pin) || h.stance === 'drops') continue;
         const fresh = now - h.pos <= 12, odd = h.stance !== 'knows' || h.wrong;
-        if (!fresh && !odd) continue;
+        if (!fresh && !odd && !pin) continue;
         const what = h.wrong && h.stance !== 'denies' ? `wrongly believes ${b.claim}` : `${h.stance === 'knows' ? 'knows' : h.stance} ${b.claim}`;
         const others = present.filter(p => !nameHit(p, h.name) && !b.holders.some(o => nameHit(o.name, p) && o.stance !== 'drops'));
-        out.push({ pos: h.pos, odd, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(shortName).join(' or ')} learning it` : ''}` });
+        out.push({ pos: h.pos, odd: odd || pin, pin, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(shortName).join(' or ')} learning it` : ''}` });
     }
-    const pick = out.sort((a, c) => c.odd - a.odd || c.pos - a.pos).slice(0, 4);
+    if (out.length === before) left('belief', b.claim, b.holders.some(h => present.some(p => nameHit(p, h.name))) ? 'old news to everyone here' : 'nobody who holds it is in the scene', b.forget);
+    }
+    const sorted = out.sort((a, c) => c.pin - a.pin || c.odd - a.odd || c.pos - a.pos), pick = sorted.slice(0, Math.max(4, sorted.filter(x => x.pin).length));
+    for (const x of sorted.slice(pick.length)) left('belief', x.text, 'four at most a reply');
     return pick.length ? `Who knows what, as the story has shown it (people only learn from what they see, hear, find or work out): ${pick.map(x => x.text).join('; ')}.` : '';
+}
+// ---- Things in the story (4.2.0) ----
+// things(ch): objects that matter, from the hidden line's `things` field, per swipe: where each was left and its state.
+//   { id, name, where, state, pos, moves: [{ pos, where, state }] oldest first,
+//     believed: [{ name, stance, claim, wrong, stale, pos }] (beliefs that name it; stale = formed before it last moved
+//     and not about where it is now), forget }
+// A report that repeats where it already is (an echo of the note) is not a move.
+const THING_STOP = new Set(['the', 'his', 'her', 'their', 'its', 'own', 'old', 'new', 'one', 'and', 'with', 'from', 'some', 'little', 'small', 'big']);
+const thingWords = t => new Set((String(t).toLowerCase().match(/[a-z']{3,}/g) ?? []).filter(w => !THING_STOP.has(w) && !/'s$/.test(w)).map(w => w.replace(/s$/, '')));
+const sameThing = (a, b) => { const x = thingWords(a), y = thingWords(b), k = Math.min(x.size, y.size); if (!k) return false; const hit = [...x].filter(w => y.has(w)).length; return hit >= Math.max(1, Math.ceil(k * 0.7)); };
+const mentions = (text, name) => { const w = [...thingWords(name)]; const t = ` ${String(text).toLowerCase().replace(/[^a-z']+/g, ' ')} `; return w.length > 0 && w.every(x => new RegExp(`\\b${x}s?\\b`).test(t)); };
+export function things(ch, chat = liveChat()) {
+    if (!ch) return [];
+    const rows = memo('things', stamp(ch, chat), () => {
+        const out = [];
+        for (const r of replies(ch, chat)) for (const x of r.w.things ?? []) {
+            let row = out.find(o => sameThing(o.name, x.name));
+            if (!row) { const id = `thing:${[...thingWords(x.name)].sort().join(' ').slice(0, 40)}`; out.push(row = { id, name: short(x.name, 40), where: '', state: '', pos: r.pos, moves: [], forget: `thing|${id}` }); }
+            const where = x.where || row.where, state = x.state || (x.where ? '' : row.state);
+            if (where.toLowerCase() === row.where.toLowerCase() && state.toLowerCase() === row.state.toLowerCase()) continue;
+            Object.assign(row, { where, state, pos: r.pos }); row.moves.push({ pos: r.pos, where, state });
+        }
+        return out.sort((a, c) => c.pos - a.pos).slice(0, 24);
+    });
+    const all = beliefs(ch, chat);
+    return kept(rows).map(t => ({ ...t, believed: all.filter(b => mentions(b.claim, t.name)).flatMap(b => b.holders.filter(h => h.stance !== 'drops').map(h => ({ name: h.name, stance: h.stance, claim: b.claim, wrong: h.wrong,
+        stale: h.pos < t.pos && Boolean(t.where) && ![...thingWords(t.where)].some(w => thingWords(b.claim).has(w)), pos: h.pos }))) }));
+}
+// The note's line: things that are in play right now (named in the last two messages, or moved in the last six), up to
+// three, with where they were left and anyone present whose idea of it is from before it moved.
+function thingLine(ch, chat, present, left = () => {}) {
+    const now = chat.length, recent = chat.filter(m => !sysMsg(m)).slice(-2).map(m => String(m.mes ?? '')).join(' ');
+    const all = things(ch, chat), inPlay = t => isPinned(t.forget) || mentions(recent, t.name) || now - t.pos <= 6;
+    const live = all.filter(inPlay).sort((a, c) => isPinned(c.forget) - isPinned(a.forget)).slice(0, Math.max(3, all.filter(t => isPinned(t.forget)).length));
+    for (const t of all) if (!live.includes(t)) left('thing', `${t.name}: ${[t.where, t.state].filter(Boolean).join(', ')}`, inPlay(t) ? 'three at most a reply' : 'not named lately and not moved in the last six messages', t.forget);
+    if (!live.length) return '';
+    const parts = live.map(t => {
+        const old = t.believed.filter(b => b.stale && present.some(p => nameHit(p, b.name))).map(b => `${b.name} still ${b.stance === 'knows' ? 'thinks' : b.stance} ${b.claim}, from before it moved`);
+        return `${t.name}: ${[t.where, t.state].filter(Boolean).join(', ')}${old.length ? ` (${old.slice(0, 2).join('; ')})` : ''}`;
+    });
+    return `Things in play, where the story last left them (they stay there until a reply moves them): ${parts.join('; ')}.`;
+}
+// ---- Side characters, lighter (4.2.1) ----
+// sideProfile(ch, id) (also profile(ch, castId)): the same blocks as the leads, at a lighter level of detail.
+//   { id, name, present, lore: [entry titles], about: first lines of their lorebook text or null,
+//     ties: [{ with, words: [..], way: 'to' | 'from' }] (from the web of everyone's feelings), feelings: [{ id, label, about }],
+//     unresolved, motives, expectations, faces (as for the leads), knows: knowsOf rows, holds: [thing names],
+//     mentioned: the last message position that names them, or -1 }
+const firstLines = (t, n = 160) => short(String(t ?? '').replace(/\{\{[^}]*\}\}/g, '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' '), n) || null;
+export function sideProfile(ch, id, chat = liveChat()) {
+    const person = getCast(ch).find(p => p.id === id); if (!ch || !person?.name) return null;
+    const name = person.name, key = nodeKey(name), lore = Array.isArray(person.lore) ? person.lore.filter(Boolean) : [];
+    const book = run.loreBook?.list ?? [], text = lore.map(t => book.find(e => loreKey(e.name) === loreKey(t))?.text ?? '').filter(Boolean).join(' ') || loreFor(name);
+    const web = webNow(ch, chat)?.web, ties = [];
+    for (const e of web?.edges?.values?.() ?? []) {
+        if (e.a !== key && e.b !== key) continue;
+        // The web's own words, or for ties still building (a step or two in), the same words without the thresholds.
+        const words = edgeWords(e).length ? edgeWords(e) : [e.w >= 10 ? 'wants' : e.w <= -10 ? 'cold to' : '', e.g >= 10 ? 'admires' : e.g <= -10 ? 'scorns' : '', e.t >= 10 ? 'trusts' : e.t <= -10 ? 'distrusts' : '', e.x >= 10 ? 'fears' : ''].filter(Boolean).slice(0, 3);
+        if (!words.length) continue;
+        ties.push({ with: web.nodes.get(e.a === key ? e.b : e.a)?.name ?? (e.a === key ? e.b : e.a), words, way: e.a === key ? 'to' : 'from' });
+    }
+    let mentioned = -1; (chat ?? []).forEach((m, pos) => { if (!sysMsg(m) && nameHit(String(m.mes ?? '').match(new RegExp(`\\b${key}\\b`, 'i'))?.[0], name)) mentioned = pos; });
+    return { id, name, present: Boolean(person.inScene), lore, about: firstLines(text), ties: ties.slice(0, 6),
+        feelings: feelings(ch, id, chat).slice(0, 3).map(f => ({ id: f.id, label: f.label, about: f.about ?? null })),
+        unresolved: unresolvedOf(ch, id, chat), motives: motives(ch, id, chat).slice(0, 3), expectations: expectations(ch, id, chat), faces: faces(ch, id, chat),
+        knows: knowsOf(ch, name, chat).slice(0, 6), holds: things(ch, chat).filter(t => new RegExp(`\\b${key}\\b`, 'i').test(t.where)).map(t => t.name), mentioned };
+}
+// The note's line for side characters who are out of the scene but named in the player's newest message (the same
+// rule as the who-is-here line, so nobody absent is kept in front of Claude): what ties them to the people here, what
+// they know or suspect about them, and what's still open for them. At most two people, only what involves the scene.
+function awayLine(ch, chat, present, left = () => {}) {
+    const said = String([...chat].reverse().find(m => m?.is_user && !sysMsg(m))?.mes ?? '');
+    const here = present.map(nodeKey), out = [], away = getCast(ch).filter(x => x.name && !x.inScene);
+    const named = x => new RegExp(`\\b${nodeKey(x.name)}\\b`, 'i').test(said), pin = x => isPinned(`side|${x.id}`);
+    for (const x of away) if (!named(x) && !pin(x)) left('side', x.name, 'out of the scene and not named in your newest message', `side|${x.id}`);
+    for (const p of away.filter(x => named(x) || pin(x)).sort((a, c) => pin(c) - pin(a)).slice(0, Math.max(2, away.filter(pin).length))) {
+        const sp = sideProfile(ch, p.id, chat); if (!sp) continue;
+        const parts = [];
+        const ties = sp.ties.filter(t => here.includes(nodeKey(t.with)) && t.way === 'to').map(t => `${t.words.join(', ')} ${t.with}`); if (ties.length) parts.push(ties.slice(0, 2).join('; '));
+        for (const k of sp.knows.filter(k => present.some(n => k.claim.toLowerCase().includes(nodeKey(n)))).slice(0, 2)) parts.push(`${k.wrong && k.stance !== 'denies' ? 'wrongly believes' : k.stance} ${k.claim}`);
+        const open = sp.unresolved.slice(-1)[0]; if (open) parts.push(`still ${lab(open.id).toLowerCase()}${open.at ? ` at ${open.at}` : ''}`);
+        if (sp.holds.length) parts.push(`has ${sp.holds.slice(0, 2).join(' and ')}`);
+        if (parts.length) out.push(`${shortName(sp.name)}: ${parts.join('; ')}`);
+    }
+    return out.length ? `Named but not in this scene (background for when they come up; they stay out of the room unless the story brings them in): ${out.join('. ')}.` : '';
 }
 // ---- Readings by trait (4.1.0) ----
 // takesNow(ch): how the character tends to take what the player's newest message did, from their strong traits and

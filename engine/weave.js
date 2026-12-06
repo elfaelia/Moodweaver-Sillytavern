@@ -117,6 +117,20 @@ function beliefsOf(v) {
         return { who: unquote(m[1]), stance, claim, wrong, how: how.replace(/^worked it out$/, 'worked out').replace(/^rumou?r$/, 'rumour'), from: told ? unquote(told[1]) : '' };
     }).filter(Boolean).slice(0, 4);
 }
+// 4.2.0 things: "the ward pass: in Lamb's coat pocket (hidden); his letter: torn up (destroyed)". Where it is now (or
+// with whom), and its state when that changed. Only objects that matter; the note tracks where each one was left.
+export const THING_STATES = /\b(hidden|lost|broken|destroyed|burnt|burned|torn|empty|used up|spent|missing|stolen|found|given|returned|locked|unlocked|loaded|unloaded|opened|sealed|smashed|ruined|gone)\b/i;
+function thingsOf(v) {
+    return items(v).map(x => {
+        const m = x.match(/^(.{2,50}?)\s*(?::|\u2014|-{1,2}|=)\s*(.+)$/); if (!m) return null;
+        const name = unquote(m[1]).replace(/^(?:the|a|an)\s+/i, '').toLowerCase().slice(0, 40), marks = [...m[2].matchAll(/\(([^)]*)\)/g)].map(p => p[1].trim().toLowerCase());
+        let where = unquote(m[2].replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '')).slice(0, 80);
+        let state = marks.find(t => t && t.length <= 30) ?? '';
+        // "destroyed" or "lost" given as where is the state; it has no place any more.
+        if (!state && THING_STATES.test(where) && where.split(' ').length <= 3) { state = where.toLowerCase(); where = ''; }
+        return name && (where || state) ? { name, where, state } : null;
+    }).filter(Boolean).slice(0, 3);
+}
 // "Easterman to Dr Hale: charming, deferential"
 function facesOf(v) {
     return items(v).map(x => {
@@ -142,13 +156,13 @@ import { readSides } from './sides.js';
 import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already|things?|objects?)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
     for (const part of body.split('|')) {
         const x = part.trim().match(FIELDS); if (!x) continue;
-        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns').replace(/^expectations?$/, 'expects').replace(/^beliefs?$/, 'knows');
+        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns').replace(/^expectations?$/, 'expects').replace(/^beliefs?$/, 'knows').replace(/^(?:thing|objects?)$/, 'things');
         f[key] ??= x[2].trim();
     }
     const remember = unquote(f.remember ?? '');
@@ -197,7 +211,7 @@ function readLine(body) {
         // 4.1: people in depth (app/model.js). Each is a list split by ;, read leniently, and nothing breaks without them.
         unresolved: unresolvedOf(f.unresolved, true), resolved: unresolvedOf(f.resolved, false),
         expects: expectsOf(f.expects), faces: facesOf(f.faces), motives: motivesOf(f.motives), self: selfOf(f.self), readings: patternsOf(f.patterns),
-        knows: beliefsOf(f.knows),
+        knows: beliefsOf(f.knows), things: thingsOf(f.things),
         // 4.1.1: where the two of them stand as the chat opens, read by the first reply from the intro (app/replies.js).
         already: NONE.test(unquote(f.already ?? '')) ? '' : unquote(f.already ?? '').slice(0, 200),
         offscreen: NONE.test(String(f.offscreen ?? '').trim()) ? [] : String(f.offscreen ?? '').split(';').map(unquote).filter(x => x && !NONE.test(x)).slice(0, 2).map(x => x.slice(0, 120)),
@@ -233,7 +247,7 @@ export function parseWeave(mes) {
         if (x.you) out.you = x.you;
         if (x.seems) out.seems = x.seems;
         if (x.arc) out.arc = x.arc;
-        for (const k of ['expects', 'unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen', 'knows']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
+        for (const k of ['expects', 'unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen', 'knows', 'things']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
     }
     return out;
 }
@@ -270,7 +284,7 @@ const SIZES = {
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
 // 3.0: the two sides (engine/sides.js). The player's side moves only from what the player wrote; with "I steer" it isn't asked for.
 const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
-export function weavePrompt({ people = false, web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null, already = null }) {
+export function weavePrompt({ people = false, web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null, already = null, things = false }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
     // 2.0 brief: the shape uses [brackets] where words go and the fields say what they hold, with no sample words,
@@ -337,6 +351,7 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
         ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
         ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length ? `, from: ${clocks.join(', ')}` : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
         ...(web ? [`web: only when feelings or ties between other people changed this reply (anyone but ${n} and ${u} toward each other), as [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, split by ;.`] : []),
+        ...(things ? [`things: only when something that matters to the story or to someone in it (a key, a letter, a weapon, a gift, a photo, a pass, money) changes hands, is moved, hidden, found, lost, broken or used up this reply, as [object]: [where it is now, or who has it] ([its new state, if it changed]). Not props or everyday handling, and not where the notes already have it.`] : []),
         ...(shelf ? [`planted: a detail this reply set up that could matter later (an object, a threat, a promise), in a few words. paid: if this reply already resolved one planted earlier, its few words. Both only record what the reply did; the story goes where the scene takes it.`] : []),
         // arc: { running: true } while one runs, { names: [...] } to let the story name one it has clearly begun.
         ...(arc?.running ? ['arc: next when this reply reached the arc\'s next stage, away when the story turned from it.']
@@ -346,7 +361,7 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
     // asked for only while the scene can use them. Everything already stored stays stored, and a field comes back
     // the reply the scene turns its way. With the split note they go in the fresh part, so the cached guide holds.
     if (now) {
-        const SITU = [['crimes:', 'crimes'], ['evidence:', 'crimes'], ['used:', 'skills'], ['strings:', 'strings'], ['clock:', 'clocks'], ['planted:', 'shelf'], ['arc: only if', 'arcOffer']];
+        const SITU = [['crimes:', 'crimes'], ['evidence:', 'crimes'], ['used:', 'skills'], ['strings:', 'strings'], ['clock:', 'clocks'], ['planted:', 'shelf'], ['things:', 'things'], ['arc: only if', 'arcOffer']];
         const kindOf = l => SITU.find(([pre]) => String(l).startsWith(pre))?.[1];
         const keep = lines.filter(l => !kindOf(l)), situ = lines.filter(l => kindOf(l) && now[kindOf(l)]);
         if (split) { if (situ.length) live.push(`Also in the hidden line this reply, when it happens:\n${situ.join('\n')}`); keep.live = live; return keep; }

@@ -33,6 +33,11 @@ function lorePageNow(ch) {
 }
 import { TONES, moodTone } from '../engine/tone.js';
 import { factsContent, profileCard, sectionContent, tabKind } from './sections.js';
+import { dynBody, dynHero } from './v2/dyn.js';
+import { knowPage, storyLogPage, storyNav, storyPage } from './v2/story.js';
+import { swipesPage } from './v2/swipes.js';
+import { notePage, noteStamp } from './v2/notepage.js';
+import { storyLogView } from './storylog-card.js';
 import { settingsView } from './settings-sheet.js';
 import { morphChildren } from './morph.js';
 import { filterSkills, skillsView } from './skills-tab.js';
@@ -63,6 +68,8 @@ const kTokens = n => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 export function renderPreview() {
     if (!ui.panel) return;
     const info = run.promptInfo, guide = info.fixedTokens ?? 0, fresh = info.liveTokens ?? info.tokens;
+    // 4.3.3: the Note page shows the ledger, which is rebuilt after the note is sent: redraw it once it changed.
+    if (ui.who === 'story' && storyPage() === 'note' && !ui.settingsOpen && ui.noteDrawn !== noteStamp()) { ui.nav = true; render(); }
     const pill = ui.panel.querySelector('[data-token-pill]');
     if (pill) { pill.hidden = !info.tokens; pill.querySelector('b').textContent = kTokens(info.tokens || 0); pill.title = guide ? `About ${info.tokens} tokens a reply: ${guide} in the cached guide, ${fresh} sent fresh. Tap for details.` : `About ${info.tokens} tokens a reply. Tap for details.`; pill.classList.toggle('is-over', Boolean(info.overBudget)); }
     const mini = ui.panel.querySelector('[data-token-mini]');
@@ -167,7 +174,7 @@ function drawPanel() {
         needs: ui.who === 'user' ? (settings().youTrack && ch ? reactions(ch).condition.length : 0) : live?.needs.filter(n => n.known && n.value <= 35).length ?? 0,
         items: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 }; return counts; };
     const peer = state && ui.who !== 'story' ? currentPeer() : null;
-    const view = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing, ui.tab === 'rel' ? peer?.key : '', ui.tab === 'rel' ? ui.pairView : '']);
+    const view = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing, ui.tab === 'rel' ? peer?.key : '', ui.tab === 'rel' ? ui.pairView : '', ui.tab === 'dyn' ? ui.dynSub ?? '' : '', ui.who === 'story' ? [ui.storyPage, ui.storyKind, ui.knowSel, Boolean(ui.v2AllTps), ui.swipeSel, ui.storyPage === 'note' ? noteStamp() : ''] : '']);
     // Clearing the last thing set for someone can drop them from the people list, which used to count as
     // a new view and jump to the top. If you didn't pick another person or side, the redraw keeps your place.
     const coarse = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing]);
@@ -188,9 +195,13 @@ function drawPanel() {
     // No chat open means no state: build nothing, or the person card throws and the panel never opens.
     const buildBody = () => !state ? '' : ui.settingsOpen ? settingsView(state)
         : ui.tab === 'tonight' ? `${findView()}${ui.scenePage === 'lore' ? `<button type="button" class="v2-backlink" data-scene-page="scene">${icon('back')}<span>Scene</span></button><header class="mw-head v2-head"><span class="v2-eyb">Scene</span><h1 class="v2-title">Lorebook</h1></header>` : ''}<div class="mw-view" data-anim="${anim}">${ui.scenePage === 'lore' ? lorePageNow(ch) : tonightView(ch, charState, live)}</div>`
-        : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? usSides(ch) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? '' : tabBar()}
+        : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? (ui.tab === 'dyn' && ['char', 'user'].includes(ui.who) ? dynHero(ch) : usSides(ch)) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? storyNav() : tabBar()}
         <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + factsContent(state, ch, active)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
+        : ui.who === 'story' && storyPage() === 'log' ? storyLogPage(ch, () => storyLogView(ch, shortName(ch.name), shortName(playerName())))
+        : ui.who === 'story' && storyPage() === 'know' ? knowPage(ch)
+        : ui.who === 'story' && storyPage() === 'swipes' ? swipesPage(ch)
+        : ui.who === 'story' && storyPage() === 'note' ? notePage()
         : ui.who !== 'story' && ui.tab === 'music' ? musicView()
         : ui.who !== 'story' && ui.tab === 'profile' ? profileCard(state, ch)
         : ui.who !== 'story' && ui.tab === 'wants' ? wantsView(state, ch)
@@ -198,7 +209,7 @@ function drawPanel() {
         : ['char', 'user'].includes(ui.who) && ui.tab === 'items' ? inventoryView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
-        : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynamicsView({ bond: bondData(ch), traits: { n: getState(ch)?.moods ?? {}, u: getUserState()?.enabled ? getUserState().moods ?? {} : {} }, n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch), opposites: bondData(ch).opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0 })
+        : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynBody(ch, () => dynamicsView({ bond: bondData(ch), traits: { n: getState(ch)?.moods ?? {}, u: getUserState()?.enabled ? getUserState().moods ?? {} : {} }, n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch), opposites: bondData(ch).opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0 }))
         : ui.who !== 'story' && ui.tab === 'rel' ? skyOf(ch, peer) + (ui.who === 'char' && peer?.key === '{{user}}' ? '<div class="mw-bond-pages">' + bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) + '</div>' : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.
@@ -217,6 +228,7 @@ function drawPanel() {
     const slots = panelSlots();
     morphSlot(slots.top, topHtml); morphSlot(slots.tail, tailHtml);
     const stamp = chatStampNow(), cached = pages.get(view);
+    if (ui.who === 'story' && storyPage() === 'note') ui.noteDrawn = noteStamp();
     let page;
     if (cached && cached.rev === run.uiRev && cached.stamp === stamp) { page = cached.el; ui.lazyBodies = cached.lazy; run.lastDraw = 'kept'; const bar = page.querySelector('[data-tabbar]'); if (bar) morphSlot(bar, tabBar()); }
     else {

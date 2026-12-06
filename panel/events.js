@@ -14,7 +14,7 @@ import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
 import { loadLoreBook, loreFeelings, loreFor, loreGroupMembers, loreGroups, setLoreKind, toggleLoreKind } from '../app/lore.js';
 import { castLoreNames, castLoreText, filterCastLore } from './v2/castlore.js';
-import { forget, unforget } from '../app/model.js';
+import { forget, holdingNormal, keepChange, pin, setHoldNormal, softenChange, undoChange, unforget, unpin } from '../app/model.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, paceOf, setDesire, setMeter } from '../engine/bond.js';
@@ -446,6 +446,20 @@ export async function onPanelClick(e) {
     if (button.dataset.v2Forget) { forget(target(), button.dataset.v2Forget, button.dataset.label ?? '').then(() => render()); return; }
     if (button.dataset.v2Unforget) { unforget(target(), button.dataset.v2Unforget).then(() => render()); return; }
     if (button.dataset.v2HeldAll) { (ui.v2HeldAll ??= {})[button.dataset.v2HeldAll] = true; render(); return; }
+    // 4.1.2: the Dynamics views, and big changes kept, softened or undone.
+    // 4.2.3: the Story dock's pages, the tension kind on its graph, the claim on the Who knows what plate.
+    if (button.dataset.storyPage) { ui.storyPage = button.dataset.storyPage; ui.nav = true; render(); return; }
+    if (button.dataset.storyKind) { ui.storyKind = button.dataset.storyKind; ui.nav = true; render(); return; }
+    if (button.dataset.knowSel) { ui.knowSel = button.dataset.knowSel; ui.nav = true; render(); return; }
+    if (button.dataset.swipeSel) { ui.swipeSel = Number(button.dataset.swipeSel); ui.nav = true; render(); return; }
+    // 4.3.3: the Note page: send a left-out item anyway (a pin, same token as its x), or stop.
+    if (button.dataset.v2Pin) { pin(target(), button.dataset.v2Pin, button.dataset.label ?? '').then(() => render()); return; }
+    if (button.dataset.v2Unpin) { unpin(target(), button.dataset.v2Unpin).then(() => render()); return; }
+    if (button.dataset.v2AllTps !== undefined) { ui.v2AllTps = true; ui.nav = true; render(); return; }
+    // 4.3.0: Hold normal life (Scene, under the beat): no new pressures from outside until it's lifted.
+    if (button.dataset.v2Hold !== undefined) { setHoldNormal(target(), !holdingNormal()).then(() => render()); return; }
+    if (button.dataset.dynSub) { ui.dynSub = button.dataset.dynSub; ui.nav = true; render(); return; }
+    if (button.dataset.v2Change) { const f = { keep: keepChange, soften: softenChange, undo: undoChange }[button.dataset.v2Change]; if (f) f(target(), button.dataset.id).then(() => render()); return; }
     // 4.0.4: link a side character to lorebook entries (panel/v2/castlore.js).
     if (button.dataset.castLoreOpen !== undefined) { const person = selectedCast(); if (!person) return;
         ui.castLoreOpen = ui.castLoreOpen === person.id ? '' : person.id; render();
@@ -1005,7 +1019,9 @@ export async function onPanelClick(e) {
         case 'settings': ui.settingsOpen = true; render(); ui.panel.scrollTo({ top: 0 }); break;
         case 'settings-panel': { ui.settingsOpen = true; render(); const box = ui.panel.querySelector('[data-settings="panel"]'); if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); } break; }
         // The token pill opens Settings at What is sent, where the meter splits the count.
-        case 'tokens': { ui.settingsOpen = true; render(); renderPreview(); const sent = ui.panel.querySelector('[data-settings="sent"]'); if (sent) { sent.open = true; sent.scrollIntoView({ block: 'start' }); } break; }
+        // 4.3.3: the token pill opens the Note page (Story > Note); its link opens the whole note in Settings as before.
+        case 'tokens': { ui.settingsOpen = false; ui.storyPage = 'note'; if (ui.who !== 'story') ui.lastWho = ui.who; ui.who = 'story'; ui.nav = true; render(); break; }
+        case 'note-full': { ui.settingsOpen = true; render(); renderPreview(); const sent = ui.panel.querySelector('[data-settings="sent"]'); if (sent) { sent.open = true; sent.scrollIntoView({ block: 'start' }); } break; }
         case 'launch-reset': setLaunch({ x: null, y: null, show: true }); render(); break;
         case 'board-memories-delete': {
             const ch = target(), pair = getPair(`char:${ch?.avatar}`, 'user'), n = boardMemoryCount(ch); if (!pair || !n) break;

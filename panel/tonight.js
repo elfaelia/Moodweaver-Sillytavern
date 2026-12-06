@@ -21,7 +21,7 @@ import { writerState } from '../app/writer.js';
 import { icon } from './icons.js';
 import { planetOf } from './planets.js';
 import { beatPanel, maybePanels, sceneHead, sceneRoom } from './v2/scene.js';
-import { beat, leverage, possible, tension } from '../app/model.js';
+import { beat, holdingNormal, leverage, possible, tension, tensionKinds } from '../app/model.js';
 
 const NEED_TINT = { hunger: '#e8b36f', energy: '#b8a6e0', bladder: '#9fc6e8', hygiene: '#9fd3c9', comfort: '#e8936f', social: '#ef9fbe', fun: '#efd59c', health: '#e26d7a' };
 const tint = m => TONES[m?.category] ?? m?.color ?? '#c9b8f0';
@@ -117,7 +117,7 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     return `<section class="mw-tonight v2-scene" data-sky="${esc(live?.sky?.time ?? '')}" data-weather="${esc(live?.sky?.weather ?? '')}">
         ${sceneHead({ place, rest, when, dyn, under, hasBond: Boolean(d) })}
         ${sceneRoom({ charName: ch.name, userName: playerName(), charWord: feelWord(a, body), userWord: feelWord(b, you), cast, hasBond: Boolean(d), near })}
-        ${beatPanel({ b: beat(ch), list: tension(ch), dyn: d ? dyn || 'Their dynamic' : '', cue: d?.dynamic?.cue ? `: ${d.dynamic.cue}` : '', near, nearWord: d ? nearWord : '', cold })}
+        ${beatPanel({ b: beat(ch), list: tension(ch), kinds: tensionKinds(ch), hold: holdingNormal(), dyn: d ? dyn || 'Their dynamic' : '', cue: d?.dynamic?.cue ? `: ${d.dynamic.cue}` : '', near, nearWord: d ? nearWord : '', cold })}
         ${d ? '' : '<button type="button" class="v2-dash v2-setup" data-dock="us"><span class="v2-tab is-o">Their bond</span>Tap to set up their bond.</button>'}
         ${maybePanels(possible(ch), leverage(ch))}
         ${moons.length ? `<p class="v2-scene-note">${esc(shortName(ch.name))}: ${esc(moons.map(m => m.t).join(', '))}</p>` : ''}

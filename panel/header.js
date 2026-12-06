@@ -12,6 +12,7 @@ import { tagLabel } from './rows.js';
 import { isFull } from '../engine/cast.js';
 import { icon } from './icons.js';
 import { art } from './v2/art.js';
+import { storyPage } from './v2/story.js';
 import { castLoreRow } from './v2/castlore.js';
 
 // Sims plumbob: the top facets in the leading feeling's tone, the lower ones in the next feeling's.
@@ -25,8 +26,10 @@ const nowGroup = tab => ['mood', 'needs'].includes(tab);
 export function pageHead(ch, state, live) {
     if (ui.settingsOpen) return v2Head('settings', 'Moodweaver', 'Settings', `Most hold for every chat. Clearing and defaults are for ${esc(ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName())}.`);
     if (ui.tab === 'tonight') return '';
-    if (ui.who === 'story') return v2Head('story', 'Story', 'The story', 'Genre, authors, tone and rules for this chat');
+    if (ui.who === 'story') { const sp = storyPage(); return sp === 'know' ? v2Head('story', 'Story', 'Who knows what', '') : sp === 'swipes' ? v2Head('story', 'Story', 'Compare swipes', '') : sp === 'note' ? v2Head('story', 'Sent with the last reply', 'The note', '') : sp === 'writing' ? v2Head('story', 'Story', 'Writing', 'Genre, authors, tone and rules for this chat') : v2Head('story', 'Story', 'The story', ''); }
     if (dockOf(ui.tab) === 'music') return v2Head('music', 'Music', 'Music', 'Songs that follow the scene');
+    // 4.1.2: Dynamics draws its own dome (panel/v2/dyn.js).
+    if (ui.tab === 'dyn' && ['char', 'user'].includes(ui.who)) return '';
     if (dockOf(ui.tab) === 'us') return v2Head('us', 'Dynamics', `${esc(shortName(ch.name))} <span>and</span> ${esc(shortName(playerName()))}`, '', '', ' is-us');
     const person = ui.who === 'cast' ? selectedCast() : null, name = subjectName();
     const top = activeMoods(state).filter(m => sectionOf(m) === 'mood' && m.category !== 'masks').sort((a, b) => (state.moods[b.id] ?? 0) - (state.moods[a.id] ?? 0))[0];

@@ -49,16 +49,23 @@ export function sceneRoom({ charName, userName, charWord, userWord, cast, hasBon
     </div>`;
 }
 
-// The beat: what kind of moment this is, and its tension as a row of ten drawn stars. Solid stars are where it
-// stood over the last few replies; pale violet ones are what it has risen by, hollow ones what it has fallen by.
-export function beatPanel({ b, list, dyn, cue, near, nearWord, cold }) {
-    const last = list.at(-1)?.value ?? 0, prev = list.slice(-4, -1), was = prev.length ? prev.reduce((a, x) => a + x.value, 0) / prev.length : last;
-    const now = last / 10, before = was / 10, dir = now > before + 0.5 ? 'rising' : now < before - 0.5 ? 'falling' : 'steady';
-    const stars = Array.from({ length: 10 }, (_, i) => { const v = i + 1, c = v <= Math.min(now, before) + 0.25 ? 'on' : dir === 'rising' && v <= now + 0.25 ? 'new' : dir === 'falling' && v <= before + 0.25 ? 'was' : 'off'; return star4(14, `v2-ts is-${c}`); }).join('');
-    const words = `Tension ${Math.round(now)} of 10, ${dir}${dir === 'steady' ? '' : ` from ${Math.round(before)}`}`;
+// The beat: what kind of moment this is, and its tension as a row of ten drawn stars. 4.3.0: tension is six kinds
+// (romantic, conflict, under strain, danger, suspense, social stakes) and never one number, so the stars are the
+// strongest kind now; solid = where it stood the three replies before, pale violet = what it has risen by, hollow =
+// what it has fallen by. The next kinds that are up at all sit under it as small words. Hold normal life is her
+// switch: nothing new comes in from outside until it's lifted.
+export function beatPanel({ b, list, kinds = [], hold = false, dyn, cue, near, nearWord, cold }) {
+    const lead = kinds[0], prev = list.slice(-6, -3);
+    const now = lead?.level ?? 0, before = lead && prev.length ? Math.round(prev.reduce((a, x) => a + (x.kinds?.[lead.kind] ?? 0), 0) / prev.length / 10) : now;
+    const dir = now > before ? 'rising' : now < before ? 'falling' : 'steady';
+    const stars = Array.from({ length: 10 }, (_, i) => { const v = i + 1, c = v <= Math.min(now, before) ? 'on' : dir === 'rising' && v <= now ? 'new' : dir === 'falling' && v <= before ? 'was' : 'off'; return star4(14, `v2-ts is-${c}`); }).join('');
+    const words = lead && now > 0 ? `${lead.label} ${now} of 10, ${dir}${dir === 'steady' ? '' : ` from ${before}`}` : 'Quiet';
+    const more = kinds.slice(1).filter(k => k.level > 0).slice(0, 3).map(k => `<span><b>${esc(k.label)}</b> ${k.level}${k.rising ? '\u2191' : ''}</span>`).join('');
     return `<section class="v2-panel v2-beat"><span class="v2-tab">The beat</span><b class="v2-beat-name">${esc(b.title)}</b>
-        <div class="v2-beat-t"><small>${words}</small><span class="v2-trow" role="img" aria-label="${words}">${stars}</span></div>
-        ${dyn ? `<button type="button" class="v2-beat-dyn" data-dock="us"><span><b>${esc(dyn)}</b>${cue ? `${esc(cue)}` : ''}</span>${nearWord ? `<span class="v2-beat-near${cold ? ' is-cold' : ''}"><small>${esc(nearWord)}</small><i aria-hidden="true"><b style="width:${Math.round((near + 100) / 2)}%"></b></i></span>` : ''}</button>` : ''}</section>`;
+        <div class="v2-beat-t"><small>${esc(words)}</small><span class="v2-trow" role="img" aria-label="${esc(words)}">${stars}</span></div>
+        ${more ? `<div class="v2-beat-more">${more}</div>` : ''}
+        ${dyn ? `<button type="button" class="v2-beat-dyn" data-dock="us"><span><b>${esc(dyn)}</b>${cue ? `${esc(cue)}` : ''}</span>${nearWord ? `<span class="v2-beat-near${cold ? ' is-cold' : ''}"><small>${esc(nearWord)}</small><i aria-hidden="true"><b style="width:${Math.round((near + 100) / 2)}%"></b></i></span>` : ''}</button>` : ''}
+        <button type="button" class="v2-hold" data-v2-hold aria-pressed="${hold}"><i aria-hidden="true"></i><span><b>Hold normal life</b><small>${hold ? 'On: nothing new from outside' : 'Off'}</small></span></button></section>`;
 }
 // What may have happened off scene (until it's confirmed) and the holds someone has over someone.
 export function maybePanels(pos, lev) {

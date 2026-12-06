@@ -1,5 +1,84 @@
 # Changelog
 
+## 4.3.6
+Prompt wording only, from the preset and research review (no new settings, nothing in the panel changes).
+- Dark people are no longer pushed harder as the story goes on. The guide's "hard people harden rather than soften" is replaced by "menace has reasons": a dark or dangerous person can be tender, funny, attached, scared, petty or contradictory, or slip back into old ways, without it redeeming them or wearing away what makes them dangerous; nobody hardens or softens just because the story goes on, only when something in it changes them.
+- Talk: people don't only talk to get something (they chat, think aloud, tease, ramble, get bored); a plain person talks plainly and a sharp one can be sharp (the old "the ordinary thing rather than a composed or clever one" flattened clever characters); humour comes from each person's own nature, so no two people are funny the same way and some aren't funny at all. The Cleaner writing "Speech" group no longer asks for "most lines forgettable".
+- Voice: the profile's sample lines still lead, and where a moment calls for something they don't show (fear, grief, fury, desire, talking up to a boss or down to a child), Claude works out how that person would sound from their background, schooling, work, intelligence, era and company.
+- Period: talk keeps its time's manners, formality and ways of putting things, so nobody sounds like they're from a later time (it still never turns into a regional or folksy accent).
+- Continue: when you continue a reply that already has its hidden line, the new hidden line now holds only what changes in the new part, so the same changes aren't counted twice. Test t39-continue.
+
+## 4.3.5
+Note page: **Send anyway** now shows on the kinds that took their turn off or went over your token target too (period lines, combos and so on), since 4.3.4 made those pins work. Pinned kinds show under Always sent with Stop. Built on 4.3.4.
+
+## 4.3.4
+Small fix for the Note page's pins.
+- Pinning a budget kind (period lines, combos, plan before writing, tastes...) now works: it counts as always sent, so it's never cut for the token target and never rests its turn. Before, only beliefs, things, expectations and side characters could be pinned, so the Note page couldn't offer "Send anyway" on those rows.
+- The Note page no longer lists "a guess from the card, held back" when a new chat had no guessed start at all.
+
+## 4.3.3
+New look, part 2 finished: Swipe compare and the Note page, both under Story. Built on 4.3.2.
+- **Story** now has five pages along the top: Story, Who knows, Swipes, Note, Writing.
+- **Swipes**: the newest reply with more than one swipe. Your message sits on a paper slip, and two swipes sit side by side under matching arches: the one on show, and the one you pick from the numbers above. Under them, "What turns out differently" lists what would change between the two (feelings, dials, power, stress, the dynamic), then what happens in each. Neither arch is favoured; the one on show only carries its tag. Swipe in the chat to switch.
+- **Note**: what the last note sent to Claude, as a paper receipt: tokens, the cached guide and the fresh part against your target, and the last sends as bars (rose = the cache broke early). Then the lines sent from the story by kind, **Always sent** (your pins, with Stop), and **Left out**, each with its reason and **Send anyway** (pins it, using the same token as its x) or **Bring back** for something you removed. "The whole note and cost check" opens the full text in Settings as before.
+- The token pill at the top now opens the Note page.
+- Speed at 1,061 messages, 4x slower CPU: Swipes 77 ms, Note 126 ms, token pill 94 ms.
+
+## 4.3.2
+New look, part 2 continued: the Story dock, Who knows what, and the six kinds of tension. Built on 4.3.1.
+- **Story** has three pages along the top: Story, Who knows what, Writing (the old story settings, unchanged).
+- **Story page**: a deep window with the six kinds of tension (Under strain, Danger, Romantic, Conflict, Suspense, Social stakes) as a row of squares, each with its level now and an arrow when it's rising. Tap one to draw it over the last 40 replies; the strongest is drawn first. Turning points sit as stars under the line, and the latest thing that raised that kind shows under it. Kinds are never added into one number.
+- The newest turning point is a plum ticket with what it changed; earlier ones and the open threads are rows with their x (an open thread that is also a turning point shows once). Every reply's log (what each changed, leave out, swipes) is folded under "Every reply".
+- **Who knows what**: one claim at a time on the plate, the people round its rim with where they stand (knows, suspects, believes it, wrong, no longer believes; "from Vic" when they were told), "not true" on a false claim. The claims are a list to pick from, each with its x; things in the story show where they are and who still thinks they're somewhere else.
+- **Scene**: the beat's stars are now the strongest kind of tension (rising or falling from the three replies before), with the next kinds that are up as small words under it. **Hold normal life** is a switch under the beat: while it's on, nothing new comes in from outside.
+- Speed at 1,061 messages, 4x slower CPU: Story 129 ms, Who knows what 110 ms, kind taps 79 ms.
+
+## 4.3.1
+Note preview data: what each reply's note sent, what it left out and why, and pins to send something anyway. The last item on the roadmap. The Note page that shows it is the look thread's next part.
+- Every note now keeps a ledger. **Sent** lists each line from the newer systems (unresolved feelings, expectations, who knows what, things in play, side characters, trait readings, readings you agreed with), and the token counts. **Left out** lists each thing that wasn't sent, with a plain reason:
+  - a belief: "nobody who holds it is in the scene", or "old news to everyone here"
+  - a thing: "not named lately and not moved in the last six messages"
+  - a side character: "out of the scene and not named in your newest message"
+  - an expectation: "broken a while ago"
+  - a reading: "waiting for your answer" or "you said no"
+  - anything with the x: "you removed it"
+  - a budget kind (period lines, combos...): "over your token target, so it took its turn off", or "takes turns: resting this reply"
+  - an outside pressure that would have come: "Hold normal life is on" or "held back after a run of danger"
+  - a start guessed from the card: "held back while the first reply reads the intro"
+- Pins: pin a belief, a thing, an expectation or a side character and it goes to Claude every reply, whether or not it's in play. Unpin and it goes back to the usual filter. Pinned items go first and don't count toward the per-reply caps. (Period lines, combos and the other budget kinds already have their own "always send" switches in Settings.)
+
+## 4.3.0
+Six kinds of tension, and Hold normal life. Tension is read in six kinds that don't add up into one number, and it only decides which optional extras the note may offer. It never sets the story's pace.
+- Each reply's tension is now kept per kind (romantic, conflict, under strain, danger, suspense, social stakes), with the latest notable thing of each kind. The pages get the six as they stand over the last three replies, strongest first, with whether each is rising.
+- Nothing new from outside after a run of danger: once danger led two of the last six replies, the note offers no outside pressure from his life (a call, a debt, an old face) and no wildcard. Romance, strain and suspense can keep running through a quiet scene.
+- A quiet stretch now means quiet on all six kinds. Before, only his stress counted, so a long romantic or suspenseful scene with low stress could get an outside interruption. Now only a stretch that's flat on every kind can bring one in.
+- Hold normal life (your switch): while it's on, no outside pressure and no wildcards, and the note tells Claude plainly that nothing new comes in from outside unless you bring it in, while whatever is between them can still run under the everyday. It stays on until you lift it. The switch goes on Scene in the look thread's next release.
+
+## 4.2.2
+The new look, part 2 begins: Dynamics redrawn (round thirteen). Nothing sent to Claude changes.
+- Dynamics opens with a dome: the two of them as their planets on one orbit, the dynamic's name and how many replies in a row it has held, cut flat by a was / now / underneath strip.
+- Under the words a squared switch picks Us, Patterns, History or Choose.
+- Us: what each wants, the five dials mirrored (his on the left, hers on the right; each bar grows from the dial's name, hollow below zero, the small line is where it settles), who power leans to and what it rests on, and what each has come to expect, each with an x to stop sending it.
+- Patterns: the newest pattern in a medallion (first seen at which message, and the line that showed it), then Now, Changing and Underneath, each pattern with a small moon for its state.
+- History: big changes from one reply that you can keep, soften or undo; which way each dial has been heading over the last 30 replies; and the moments attachment and fear came from.
+- Choose: the controls from before (who they are, who names the dynamic, underneath, by nature, how it moves). The catalogue of every dynamic stays folded there until you open it, so the page never lists them all.
+
+## 4.2.1
+Side characters, lighter: the same blocks as the two leads, at less detail, and a short line when one comes up while they're away.
+- A side character who is out of the scene but named in your newest message gets one background line in the note, built only from what involves the people in the room: their ties to them (wants Easterman; scorns Lamb), what they know or suspect about them (suspects Easterman is sleeping with Lamb), what's still open for them (still jealous at Lamb), and anything they're holding (has his cufflink). At most two people. It says plainly they stay out of the room unless the story brings them in, and someone who isn't named gets nothing, so an absent character isn't kept in front of Claude (the old Chloe-in-the-barn problem).
+- Their lorebook text isn't repeated in the note, since SillyTavern sends the entry itself when they come up.
+- For the pages: profile(ch, castId) now returns a lighter profile for a side character (their lorebook links and first lines, ties to everyone, feelings, unresolved feelings, motives, expectations, faces, what they know, what they hold, when they were last named) instead of nothing.
+- Ties still building (a step or two in) get words too, not only strong ones.
+
+## 4.2.0
+Things in the story: objects that matter now have a place and a state, and Moodweaver remembers where the story left them.
+- New hidden-line field `things`, asked only on replies whose newest messages name an object (a key, a letter, a pass, a gun, a photo, money...) or one already tracked, else one reply in three: `things: the ward pass: in Lamb's coat pocket (hidden); his letter: destroyed`. Only when something changes hands, moves, is hidden, found, lost, broken or used up; never props or everyday handling.
+- Each thing keeps where it is (or who has it), its state, and every move. A report that repeats where it already is doesn't count as a move.
+- Beliefs about things: anything in Who knows what that names the object is tied to it. When someone's idea of it is from before it moved ("Vic knows the pass is in his desk drawer", then Lamb takes it), Moodweaver marks it as out of date.
+- The note gets one line for things in play (named in the last two messages or moved in the last six, at most three): where each was left, and anyone in the scene whose idea of it is from before it moved. Nothing is sent when no tracked thing is in play.
+- Things carry the same x as other remembered points, so you can remove one without undoing a reply.
+- The Carrying list you fill in yourself is unchanged; this is for objects the story moves around.
+
 ## 4.1.1
 New chats start where the intro says they stand. In a fresh chat, Story put them in Glass box (the card said she's held captive) or in Strangers (nothing matched), even when the intro showed them already in an affair and her character obsessed with him.
 - Cause: the starting point came from matching words like "affair" or "captive" in the intro, card, persona and lorebook. An intro that shows an affair without ever naming it matched nothing, so the card's "held captive" won (Glass box), or nothing did and every meter sat at zero, which reads as Strangers.

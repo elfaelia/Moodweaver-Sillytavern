@@ -6,11 +6,16 @@ import { secretStep } from './secrets.js';
 // memories all update from the reply it was already writing. No tool call, no extra request.
 //   <!-- weave: moods desperate -10, relieved +20 | needs hunger low | toward obsessed +5 | friendship +1 | romance +2 | trust -3 | power +2 | thinks: stubborn, his | sparked: her defiance | remember: none -->
 // Older chats wrote <!-- bond: \u2026 --> (1.33.0); both are read, and both are stripped from the prompt.
-const LINE = /<!--\s*(?:weave|bond)\b\s*:?([\s\S]*?)-->/i;
-const LINES = /<!--\s*(?:weave|bond)\b\s*:?([\s\S]*?)-->/gi;
-const LINE_ALL = /[ \t]*<!--\s*(?:weave|bond)\b\s*:?[\s\S]*?-->[ \t]*\n?/gi;
+// 4.3.7 (audit): a line never runs across another comment's opening. A reply cut off inside its hidden line (token
+// limit, Stop) leaves an opener with no closing -->; before, the next hidden line (Add the hidden line, or Continue
+// writing a fresh one) was swallowed into it and read as garbage, and the cut-off opener stayed in what was sent
+// back to Claude. Now that half line is never read (its last field may be cut short) and is always stripped.
+const LINE = /<!--\s*(?:weave|bond)\b\s*:?((?:(?!<!--)[\s\S])*?)-->/i;
+const LINES = /<!--\s*(?:weave|bond)\b\s*:?((?:(?!<!--)[\s\S])*?)-->/gi;
+const LINE_ALL = /[ \t]*<!--\s*(?:weave|bond)\b\s*:?(?:(?!<!--)[\s\S])*?-->[ \t]*\n?/gi;
+const LINE_CUT = /[ \t]*<!--\s*(?:weave|bond)\b(?:(?!-->|<!--)[\s\S])*(?=<!--|$)/gi;
 export const hasWeave = text => typeof text === 'string' && LINE.test(text);
-export const stripWeave = text => String(text ?? '').replace(LINE_ALL, '').replace(/\s+$/, '');
+export const stripWeave = text => String(text ?? '').replace(LINE_ALL, '').replace(LINE_CUT, '').replace(/\s+$/, '');
 // Every weave line in a reply, in order. A continued reply can end up with two: the first
 // reply's line and the continuation's. Both count, so nothing the first part changed is lost.
 export const weaveLines = text => [...String(text ?? '').matchAll(LINES)].map(m => m[1].trim());
@@ -33,7 +38,8 @@ function changes(v, max = 5) {
         // Who it's about: "angry +10 at his wife" or "angry at his wife +10".
         // Who it's about, after the number: "angry +10 at his wife". (Before the number, app/replies.js splits it
         // off only when the whole phrase isn't a feeling's name.)
-        return { name: unquote(m[1]).toLowerCase(), raw: unquote(m[1]), delta: /off|gone/i.test(m[2]) ? -100 : clamp(num(m[2]), -40, 40), about: unquote(m[3] ?? '').slice(0, 40) };
+        const nm = unquote(m[1].replace(/[\u2190-\u21ff\u27f6=>:]+\s*$/, ''));
+        return { name: nm.toLowerCase(), raw: nm, delta: /off|gone/i.test(m[2]) ? -100 : clamp(num(m[2]), -40, 40), about: unquote(m[3] ?? '').slice(0, 40) };
     }).filter(x => x && x.name && x.delta).slice(0, max);
 }
 const NEED_WORDS = { critical: 10, low: 30, okay: 55, ok: 55, fine: 85, full: 95, met: 90 };
@@ -103,9 +109,25 @@ const expectsOf = v => items(v).map(x => { const { who, rest } = whoSplit(x), ma
     return text ? { who, text, broken } : null; }).filter(Boolean).slice(0, 3);
 // 4.0.6 beliefs: "Mae suspects Easterman is sleeping with Lamb (overheard); Easterman believes the letters are in his
 // desk (wrong); Vic knows Lamb took the pass (told by Mae)". stance: knows, suspects, believes, denies, drops.
-const STANCE = [[/^(?:knows|learns|learned|found out|finds out|realises|realizes|sees|saw)$/i, 'knows'], [/^(?:suspects|wonders|doubts)$/i, 'suspects'],
+const STANCE = [[/^(?:explains away|explains it away|rationali[sz]es)$/i, 'denies'], [/^tells (?:himself|herself|themself|themselves)$/i, 'believes'], [/^(?:knows|learns|learned|found out|finds out|realises|realizes|sees|saw)$/i, 'knows'], [/^(?:suspects|wonders|doubts)$/i, 'suspects'],
     [/^(?:believes|thinks|is sure|assumes)$/i, 'believes'], [/^(?:denies|refuses to believe)$/i, 'denies'], [/^(?:no longer believes|stops believing|stopped believing|knows better)$/i, 'drops']];
-const STANCE_RX = /^(.{1,40}?)\s+(no longer believes|stops believing|stopped believing|knows better|refuses to believe|knows|learns|learned|found out|finds out|realises|realizes|sees|saw|suspects|wonders|doubts|believes|thinks|is sure|assumes|denies)\b\s*(?:that\s+|about\s+)?(.+)$/i;
+const STANCE_RX = /^(.{1,40}?)\s+(explains away|explains it away|tells (?:himself|herself|themself|themselves)|rationali[sz]es|no longer believes|stops believing|stopped believing|knows better|refuses to believe|knows|learns|learned|found out|finds out|realises|realizes|sees|saw|suspects|wonders|doubts|believes|thinks|is sure|assumes|denies)\b\s*(?:that\s+|about\s+)?(.+)$/i;
+// 4.4.0: the hidden line's catch-all, "other: [name]: [what changed]; ...", sorted into the structured records where
+// it plainly belongs and kept as plain events otherwise. Returns { knows: 'raw;raw', things: 'raw;raw', rest: [{ who, text }] }.
+const KNOW_RX = /^(.{1,40}?)\s+(knows|suspects|believes|denies|found out|worked out|learns|learned|realises|realizes)\b\s*(?:that\s+)?(.+)$/i;
+const KNOW_VERB = /^(knows|suspects|believes|denies|found out|worked out|learns|learned|realises|realizes)\b\s*(?:that\s+)?(.+)$/i;
+const PLACE_RX = /^(?:in|on|at|under|inside|behind|beside|with|by|into|onto|hidden|left|taken|gone|lost|broken|now in|now with)\b/i;
+function otherOf(v) {
+    const out = { knows: [], things: [], rest: [] };
+    for (const x of items(v)) {
+        const { who, rest } = whoSplit(x), body = unquote(rest), whole = who ? `${who} ${body}` : body;
+        const own = who ? body.match(KNOW_VERB) : null, k = own ? [null, who, own[1], own[2]] : whole.match(KNOW_RX);
+        if (k) { const stance = /suspects/i.test(k[2]) ? 'suspects' : /believes/i.test(k[2]) ? 'believes' : /denies/i.test(k[2]) ? 'denies' : 'knows'; out.knows.push(`${k[1]} ${stance} ${k[3]}`); continue; }
+        if (who && PLACE_RX.test(body) && who.split(/\s+/).length <= 4) { out.things.push(`${who}: ${body}`); continue; }
+        const text = body.slice(0, 120); if (text) out.rest.push({ who, text });
+    }
+    return { knows: out.knows.join('; '), things: out.things.join('; '), rest: out.rest.slice(0, 4) };
+}
 function beliefsOf(v) {
     return items(v).map(x => {
         const m = x.replace(/^[^:]{1,40}:\s*(?=\S+\s+(?:knows|suspects|believes|thinks|denies))/, '').match(STANCE_RX); if (!m) return null;
@@ -114,7 +136,10 @@ function beliefsOf(v) {
         const stance = STANCE.find(([rx]) => rx.test(m[2].trim()))?.[1] ?? 'believes', wrong = marks.some(t => /\b(?:wrong|false|mistaken|untrue)\b/i.test(t));
         const told = marks.map(t => t.match(/^(?:told by|from|heard from|via)\s+(.{1,40})$/i)).find(Boolean);
         const how = told ? 'told' : marks.map(t => (t.toLowerCase().match(/\b(saw|overheard|heard|found|worked (?:it )?out|guessed|read|rumou?r)\b/) ?? [])[1]).find(Boolean) ?? '';
-        return { who: unquote(m[1]), stance, claim, wrong, how: how.replace(/^worked it out$/, 'worked out').replace(/^rumou?r$/, 'rumour'), from: told ? unquote(told[1]) : '' };
+        // 4.4.0: explaining it away and telling oneself a story (rationalising), and evidence that cuts against it.
+        const excuse = /^(?:explains|rationali)/i.test(m[2].trim()) ? 'explains it away' : /^tells /i.test(m[2].trim()) ? 'tells themself' : '';
+        const against = marks.map(t => t.match(/^(?:against|but|despite)[:\s]+(.{2,60})$/i)).find(Boolean);
+        return { who: unquote(m[1]), stance, claim, wrong, how: excuse || how.replace(/^worked it out$/, 'worked out').replace(/^rumou?r$/, 'rumour'), from: told ? unquote(told[1]) : '', ...(against ? { against: unquote(against[1]) } : {}) };
     }).filter(Boolean).slice(0, 4);
 }
 // 4.2.0 things: "the ward pass: in Lamb's coat pocket (hidden); his letter: torn up (destroyed)". Where it is now (or
@@ -153,10 +178,12 @@ const selfOf = v => items(v).map(x => { const { who, rest } = whoSplit(x); const
 const patternsOf = v => items(v).map(x => { const { who, rest } = whoSplit(x), m = rest.match(/^(.+?)\s*\(?\b(likely|possible|possibly)\)?\.?$/i); const text = unquote(m ? m[1] : rest).slice(0, 90);
     return text ? { who, text, sure: m && /likely/i.test(m[2]) ? 'likely' : 'possible' } : null; }).filter(Boolean).slice(0, 2);
 import { readSides } from './sides.js';
+import { handledOf } from './repertoire.js';
+import { staysOf } from './freedom.js';
 import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already|things?|objects?)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already|things?|objects?|handled|stays|other|else)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
@@ -211,7 +238,14 @@ function readLine(body) {
         // 4.1: people in depth (app/model.js). Each is a list split by ;, read leniently, and nothing breaks without them.
         unresolved: unresolvedOf(f.unresolved, true), resolved: unresolvedOf(f.resolved, false),
         expects: expectsOf(f.expects), faces: facesOf(f.faces), motives: motivesOf(f.motives), self: selfOf(f.self), readings: patternsOf(f.patterns),
-        knows: beliefsOf(f.knows), things: thingsOf(f.things),
+        knows: [...beliefsOf(f.knows), ...beliefsOf(otherOf(f.other ?? f.else).knows)], things: [...thingsOf(f.things), ...thingsOf(otherOf(f.other ?? f.else).things)],
+        // 4.4.0: the catch-all. Items that read as who-knows-what or a thing's whereabouts go to those records; the rest
+        // are kept as they are, as story events of their own.
+        other: otherOf(f.other ?? f.else).rest,
+        // 4.6.0: how someone dealt with a feeling this reply (engine/repertoire.js), "[name]: [what they felt] -> [what they did]".
+        handled: handledOf(items(f.handled).map(whoSplit)),
+        // 4.7.0: what keeps someone with the other (engine/freedom.js), "[name]: [what keeps them] / [chose it, no choice or both] / [could leave, can't, thinks they can't...]".
+        stays: staysOf(items(f.stays).map(whoSplit)),
         // 4.1.1: where the two of them stand as the chat opens, read by the first reply from the intro (app/replies.js).
         already: NONE.test(unquote(f.already ?? '')) ? '' : unquote(f.already ?? '').slice(0, 200),
         offscreen: NONE.test(String(f.offscreen ?? '').trim()) ? [] : String(f.offscreen ?? '').split(';').map(unquote).filter(x => x && !NONE.test(x)).slice(0, 2).map(x => x.slice(0, 120)),
@@ -247,7 +281,7 @@ export function parseWeave(mes) {
         if (x.you) out.you = x.you;
         if (x.seems) out.seems = x.seems;
         if (x.arc) out.arc = x.arc;
-        for (const k of ['expects', 'unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen', 'knows', 'things']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
+        for (const k of ['expects', 'unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen', 'knows', 'things', 'handled', 'stays', 'other']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
     }
     return out;
 }
@@ -283,7 +317,8 @@ const SIZES = {
 };
 // dynamic: { now, pool } when the story names the dynamic. pace: the chat's pace (bond.js PACE).
 // 3.0: the two sides (engine/sides.js). The player's side moves only from what the player wrote; with "I steer" it isn't asked for.
-const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
+const sidesAsk = (n, u, size, mode = 'auto') => `sides: how ${n}'s feelings toward ${u}${mode === 'steer' ? '' : ` and ${u}'s toward ${n}`} moved this reply, each as the name then dials, people split by ;. Dials: desire (the body), attach (the heart, needing them), regard, trust, fear. -${size.range} to +${size.range}, ${size.ordinary} usually, ${size.turn} for turning points, scored on this reply alone. After each step, its reason in a few words from this reply's own events, in brackets, no ; inside: trust -6 (he lied about Thursday). If what someone meant and how it landed differ, give both: fear +4 (meant to calm her, it frightened her). A reason that stays open until something settles it gets [until what would settle it]; one that holds gets [lasting]; one that changes them for good gets [formative]; one that settles an earlier open reason gets [resolved]; a passing one needs no mark. Reasons in the notes are history, never this reply's.${mode === 'steer' ? '' : ` ${u}'s side only from what the player wrote.`}`;
+const TIER_NAME = { crimes: 'crimes and evidence', skills: 'used', strings: 'strings', clocks: 'clock', shelf: 'planted', things: 'things' };
 export function weavePrompt({ people = false, web = false, strings = false, clocks = null, shelf = false, sides = 'auto', n, u, bond = true, extra = true, moods = true, feelings = true, moodPace = null, moodNames = null, remember = true, wants = false, fears = false, buttons = false, suggest = false, you = false, stress = false, secrets = null, crimes = null, desire = false, meters = [], skills = false, pace = 'steady', dynamic = null, notice = false, settle = null, split = false, cast = [], castOn = false, arc = null, now = null, already = null, things = false }) {
     const size = SIZES[pace] ?? SIZES.steady, mp = moodPace ?? { step: 20, ordinary: '5 to 10' };
     if (!bond && !moods && !remember) return [];
@@ -319,8 +354,8 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
             `needs: hunger, energy, bladder, hygiene, comfort, social, fun or health as critical, low, okay or fine, or a change, only when this reply shows it unmet or met, and each reply it stays unmet.`,
             `facts: what started or stopped being true of ${n}: lasting things, and anything ${n} drank, smoked or took this reply, by its plain name; off when it ends.`,
             ...(secrets ? [`secrets: one that moved, as suspected, known, out or used. ${secretAsk}`] : []),
-            ...(crimes ? [`crimes: only for a crime ${n} commits this reply, as kind and what / who would come looking for the victim (nobody, someone or many, by who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped.${crimes === true ? '' : ' Or a listed one with suspected, known or caught, once the story plainly shows it.'} Two go with ; between.${crimes === true ? '' : ` ${crimes}`}`] : []),
-            ...(crimes ? [`evidence: only when this reply leaves, moves or gets rid of evidence of a crime (photos, a weapon, a keepsake, remains, papers, tools, traces), or ${u} finds or takes some, as left, found, taken, moved, destroyed or police and what it is / where; add "${n} knows" when ${n} realises ${u} found it; visited when ${n} goes back to a keepsake.`] : []),
+            ...(crimes ? [`crimes: only for a crime ${n} commits this reply, as kind and what / who would come looking for the victim (nobody, someone or many, by who would miss them) / loose ends (clean, loose or evidence) / ${u}: unaware, suspects, knows or helped.${crimes === true && !split ? '' : ` Or a listed one${split ? ' (the notes list them)' : ''} with suspected, known or caught, once the story plainly shows it.`} Two go with ; between.${crimes === true || split ? '' : ` ${crimes}`}`] : []),
+            ...(crimes ? [`evidence: only when this reply leaves, moves or gets rid of evidence of a crime (photos, a weapon, a keepsake, remains, papers, tools, traces), or ${u} finds or takes some, as left, found, taken, moved, destroyed or police and what it is / where; add "${n} knows" when ${n} works out ${u} found it; visited when ${n} goes back to a keepsake.`] : []),
             ...(stress ? [`stress: +2 to +4 for everyday friction, +5 to +20 for real strain or for acting against what ${n} believes, wants or feels about someone (the dynamic included); a minus for release or comfort.${split ? ` Add cleared and the condition when ${n} does what clears one of the stress conditions the notes list.` : stress.conds?.length ? ` Add cleared and the condition (${stress.conds.join(', ')}) when ${n} does what clears it.` : ''} Add chose for restraint ${n} chose for a reason ${n} believes in; coped and the way when ${n} leans on one of ${n}'s own ways through strain, not everyday habit${stress.copes?.length ? ` (${stress.copes.join(', ')})` : ''}${stress.slip ? '; harmful when it was turned on someone without their say, to control them or in anger' : ''}${stress.escalate ? '; further when it went further than before or somewhere new' : ''}.${stress.easy?.length ? ` No strain for ${n}: ${stress.easy.join('; ')}.` : ''}`] : []),
             bond ? `toward: a lasting stance of ${n}'s toward ${u} that moved, -30 to +30; desire, attachment, regard, trust and fear go in sides instead.`
                 : `toward: how ${n}'s stance toward ${u} moved, -30 to +30.`] : []),
@@ -339,23 +374,27 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
         // 2.0.31: by meaning and by person, so a skill shown in speech counts (a guilt trip is manipulation even unnamed).
         ...(skills ? [`used: skills someone used or was tested on in this reply or in ${u}'s last message, judged by what they did and what they said, each as their name: skill.`] : []),
         ...(alreadyAsk && !split ? [alreadyAsk] : []),
-        ...(remember ? [`remember: a turning point between them, in one line, only when one really happens: something that changes what they are to each other (a confession, a betrayal, a first kiss, a line crossed), never a favour, a permission or an everyday kindness.`] : []),
+        ...(remember ? [`remember: a turning point between them, in one line, only when one really happens: something that changes what they are to each other (a confession, a betrayal, a first kiss, a line crossed), never a good turn, a permission or an everyday kindness.`] : []),
         // 4.1: people in depth. Each only when this reply's own prose shows it; the notes are background, not news.
         ...(people ? [`unresolved: a feeling this reply left unresolved for someone, that stays until something deals with it (owning it, the truth coming out, getting even), as [name]: [feeling] at [name] / [why, a few words]; resolved: one an earlier reply left that this reply dealt with, as [name]: [feeling] at [name].`,
             `face: when someone shows one face to one person and another to someone else, or shows something other than what they feel, as [name] to [name]: [what they show, one or two words].`,
             `expects: when someone has come to expect something of another (from it happening again and again, or from one big moment), as [name]: [what they expect, a few words]; add (broken) when this reply broke one they had.`,
             `motive: what drove a choice someone made this reply, as [name]: [a want, fear or loyalty in a few words] +1 to +3 for how hard it pulled, adding (against [a few words]) when it pulled against another of theirs.`,
+            `handled: only when someone in this reply deals with jealousy, rejection, being left, being cared for, humiliation, defiance, guilt, fear, anger, pressure or betrayal in a way that shows how they handle it, as [name]: [what they felt] -> [what they did with it, a few words].`,
+            `stays: only when this reply shows or changes what keeps someone with the other (love, need, money, the job, papers, a secret, a threat, a locked door), as [name]: [what keeps them, a few words] / [chose it, no choice, or both] / [could leave, can't leave, thinks they can't, or thinks they could]; or [name]: free, when it ends.`,
             `self: only when someone says or plainly thinks something about who they are, as [name]: "[their words]". pattern: only when someone repeats something they have done before, as [name]: [what they tend to do] likely or possible. offscreen: only when this reply hints at something happening away from the scene, in a few words.`,
-            `knows: only when someone in this reply sees, hears, is told, finds or works out something, or comes to believe something false, as [name] knows / suspects / believes / denies [what, a few words] ([saw, overheard, found, worked out, or told by [name]]), adding (wrong) when what they now believe isn't true. Nobody learns anything just by being in the room, and what the notes already list is old news.`,
+            `knows: only when someone in this reply sees, hears, is told, finds or works out something, or comes to believe something false, as [name] knows / suspects / believes / denies [what, a few words] ([saw, overheard, found, worked out, or told by [name]]), adding (wrong) when what they now believe isn't true, and (against: [a few words]) when this reply gave them reason to doubt it. Someone who sees it and won't have it explains away [what]; someone talking themself into it tells themself [what]. Nobody learns anything just by being in the room, and what the notes already list is old news.`,
             `All of these: split by ;, only what this reply's own prose shows. Anything in the notes is background, not news, so never repeat it here.`] : []),
         ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
-        ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length ? `, from: ${clocks.join(', ')}` : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
+        ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length && !split ? `, from: ${clocks.join(', ')}` : split ? ' (the notes name the running ones)' : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
         ...(web ? [`web: only when feelings or ties between other people changed this reply (anyone but ${n} and ${u} toward each other), as [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, split by ;.`] : []),
         ...(things ? [`things: only when something that matters to the story or to someone in it (a key, a letter, a weapon, a gift, a photo, a pass, money) changes hands, is moved, hidden, found, lost, broken or used up this reply, as [object]: [where it is now, or who has it] ([its new state, if it changed]). Not props or everyday handling, and not where the notes already have it.`] : []),
         ...(shelf ? [`planted: a detail this reply set up that could matter later (an object, a threat, a promise), in a few words. paid: if this reply already resolved one planted earlier, its few words. Both only record what the reply did; the story goes where the scene takes it.`] : []),
         // arc: { running: true } while one runs, { names: [...] } to let the story name one it has clearly begun.
         ...(arc?.running ? ['arc: next when this reply reached the arc\'s next stage, away when the story turned from it.']
             : arc?.names?.length ? [`arc: only if the story has clearly begun one of these, its name: ${arc.names.join(', ')}.`] : []),
+        // 4.4.0: the catch-all, so something no field is asked for this reply still gets recorded (engine/weave.js otherOf).
+        ...(bond ? [`other: anything else this reply changed for good that no field here holds, as [name]: [what changed, a few words], split by ;. Only what the reply's own prose did.`] : []),
     ];
     // 3.4.0: fields only some scenes can fill (a crime, a hold, a clock, a planted detail, a skill, a new arc) are
     // asked for only while the scene can use them. Everything already stored stays stored, and a field comes back
@@ -364,7 +403,15 @@ export function weavePrompt({ people = false, web = false, strings = false, cloc
         const SITU = [['crimes:', 'crimes'], ['evidence:', 'crimes'], ['used:', 'skills'], ['strings:', 'strings'], ['clock:', 'clocks'], ['planted:', 'shelf'], ['things:', 'things'], ['arc: only if', 'arcOffer']];
         const kindOf = l => SITU.find(([pre]) => String(l).startsWith(pre))?.[1];
         const keep = lines.filter(l => !kindOf(l)), situ = lines.filter(l => kindOf(l) && now[kindOf(l)]);
-        if (split) { if (situ.length) live.push(`Also in the hidden line this reply, when it happens:\n${situ.join('\n')}`); keep.live = live; return keep; }
+        // 4.4.0 tiers. Split note: every field the story can fill only now and then is defined once in the cached guide,
+        // the fresh part names the ones likely this reply, and any of them goes in whenever a reply does it, asked or not.
+        if (split) {
+            const all = lines.filter(l => kindOf(l) && kindOf(l) !== 'arcOffer'), likely = [...new Set(situ.map(kindOf))].filter(k => k !== 'arcOffer');
+            if (all.length) keep.push(`Fields for when a reply does these things, asked for or not (the notes name the ones likely this reply):`, ...all);
+            if (likely.length) live.push(`Likely in the hidden line this reply, if it happens: ${likely.map(k => TIER_NAME[k] ?? k).join(', ')}.${clocks?.length && likely.includes('clocks') ? ` Running clocks: ${clocks.join(', ')}.` : ''}${typeof crimes === 'string' && likely.includes('crimes') ? ` ${crimes}` : ''}`);
+            const arcLine = situ.find(l => kindOf(l) === 'arcOffer'); if (arcLine) live.push(`Also in the hidden line this reply, if it happens: ${arcLine}`);
+            keep.live = live; return keep;
+        }
         return [...keep, ...situ];
     }
     if (split) lines.live = live;

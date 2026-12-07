@@ -87,7 +87,7 @@ const COMPULSIONS = [
 export function compulsionLine(st, level, n, u) {
     if (level < 2) return '';
     const best = COMPULSIONS.map(([ids, what]) => [what, Math.max(0, ...ids.map(id => st?.moods?.[id] ?? 0))]).filter(([, v]) => v >= 41).sort((a, b) => b[1] - a[1])[0];
-    return best ? `Compulsion: the strain has got hold of ${n}, and ${n} ${best[0](u)}. It drives what ${n} does until it's satisfied in the story, then it lets go.` : '';
+    return best ? `Compulsion: the strain has got hold of ${n}, and ${n} ${best[0](u)}. The pull stays until it's satisfied in the story, then lets go; how it shows, and whether ${n} gives in or fights it, is ${n}'s.` : '';
 }
 // The quiet-stretch line for the note.
 export const outsideLine = (what, n) => what ? `From outside, this reply: ${what}. It belongs to ${n}'s own life, stays a weight rather than a disaster, sits in the background unless ${n} brings it up, and the hidden line's stress counts it.` : '';

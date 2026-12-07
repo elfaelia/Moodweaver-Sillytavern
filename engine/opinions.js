@@ -65,5 +65,5 @@ export function opinionLines(list, n, scene = '') {
     const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z\u00e0-\u00ff' -]/g, ' ')} `;
     const fam = list.filter(o => [o.name.toLowerCase().split(' ')[0], ...(o.rel ? [o.rel] : [])].some(w => w && (t.includes(` ${w} `) || t.includes(` ${w}'s `))));
     if (!fam.length) return [];
-    return [`How ${pt(n)} has come to feel about others the scene brings up (from the story so far; let it colour how ${pt(n)} speaks of or to them): ${fam.slice(0, 4).map(o => `${pt(o.name)}: ${o.word}${o.feel.length ? ` (${o.feel.map(pt).join(', ')})` : ''}`).join('; ')}`];
+    return [`How ${pt(n)} has come to feel about others the scene brings up (from the story so far; let it shape how ${pt(n)} speaks of or to them): ${fam.slice(0, 4).map(o => `${pt(o.name)}: ${o.word}${o.feel.length ? ` (${o.feel.map(pt).join(', ')})` : ''}`).join('; ')}`];
 }

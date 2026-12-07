@@ -279,7 +279,7 @@ export function insightLines(people = [], scene = '', seed = 0) {
             const seen = first ? [first, ...(reader.level >= 9 ? pool.filter(m => m !== first).sort((a, b) => b.v - a.v).slice(0, 1) : [])] : [];
             if (!seen.length) return;
             const what = seen.map(m => `${midLabel(m.label)}${m.side ? ` (${m.side === 'light' ? 'healthy side' : 'unhealthy side'})` : ''}`).join(' and ');
-            (by[p.name] ??= []).push(`${pt(p.name)} ${reader.level >= 6 ? 'reads' : 'has a hunch about'} what's under ${pt(o.name)}'s behaviour right now: ${pt(what)}${reader.level >= 9 ? ', and roughly where it comes from' : ''}. It needn't be said aloud, and what ${pt(p.name)} does with it follows ${pt(p.name)}'s own nature; understanding a wound isn't the same as wanting it healed.`);
+            (by[p.name] ??= []).push(`${pt(p.name)} ${reader.level >= 6 ? 'reads' : 'has a hunch about'} what's behind what ${pt(o.name)} is doing right now: ${pt(what)}${reader.level >= 9 ? ', and roughly where it comes from' : ''}. It needn't be said aloud, and what ${pt(p.name)} does with it follows ${pt(p.name)}'s own nature; understanding a wound isn't the same as wanting it healed.`);
         });
     });
     return by;

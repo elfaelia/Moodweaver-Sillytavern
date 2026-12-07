@@ -431,7 +431,7 @@ export function namedIn(present, name, others = []) {
 }
 
 // ---- Prompt ----
-const HORNY_CUES = [[81, 'hard to think about anything else'], [61, 'pulling hard at what they say and do'], [21, 'on their mind and colouring how they look at people'], [1, 'barely on their mind'], [0, 'not on their mind at all']];
+const HORNY_CUES = [[81, 'hard to think about anything else'], [61, 'pulling hard at what they say and do'], [21, 'on their mind and shaping how they look at people'], [1, 'barely on their mind'], [0, 'not on their mind at all']];
 // What the newest board said, as one line, for when old boards are kept out of the prompt.
 // Corrected fields are left to the correction block below, so nothing is said twice.
 // The notes as a whole outrank the chat, which is right for feelings but wrong for a record of

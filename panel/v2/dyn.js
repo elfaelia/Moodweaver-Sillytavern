@@ -9,9 +9,10 @@
 //   Choose    the old controls: who they are, who names the dynamic, underneath, by nature, and the catalogue (which
 //             stays folded until opened, so the page never lists every dynamic).
 // All data from app/model.js (read only); the x and keep/soften/undo go through its actions, which bump run.uiRev.
-import { bigChanges, dials, dynamicNames, expectations, patterns, profile, wants } from '../../app/model.js';
+import { bigChanges, dials, dynamicNames, expectations, patterns, profile, reasons, setDial, wants, repertoire, freedom, powerNow, recurring } from '../../app/model.js';
+import { freedomPart, powerPart } from '../../engine/freedom.js';
 import { storyLog } from '../../app/storylog.js';
-import { playerName } from '../../app/chat.js';
+import { playerName, target } from '../../app/chat.js';
 import { ui } from '../../app/state.js';
 import { dynamicRows } from '../../engine/bond.js';
 import { fill } from '../../engine/dynamics.js';
@@ -55,11 +56,18 @@ export function dynSeg() {
 // Each bar grows out from the dial's name by how strong it is; below zero (scorn, distrust) it's drawn hollow.
 const pct = v => Math.min(100, Math.abs(v));
 const ten = v => Math.round(v / 10);
-function dialRows(rows, n, u) {
+function dialRows(rows, n, u, rs = { c: [], u: [] }) {
     if (!rows.length) return '';
     const neg = v => v < 0 ? ' class="is-neg"' : '';
-    const row = d => `<div class="v2-dl"><span class="v">${ten(d.char.now)}</span><span class="v2-trk is-l"><i${neg(d.char.now)} style="width:${pct(d.char.now)}%"></i><b style="right:${pct(d.char.settles)}%"></b></span><span class="lb">${esc(d.label)}</span><span class="v2-trk is-r"><i${neg(d.user.now)} style="width:${pct(d.user.now)}%"></i><b style="left:${pct(d.user.settles)}%"></b></span><span class="v">${ten(d.user.now)}</span></div>`;
-    return `<section class="v2-well v2-dials"><div class="v2-dk"><span class="him">${esc(n)}</span><span><i class="kn"></i>now <i class="ks"></i>settles</span><span class="her">${esc(u)}</span></div>${rows.map(row).join('')}</section>`;
+    // 4.4.0: tap a dial to set it yourself (minus/plus for each side); the story carries on from what you set.
+    const open = ui.v2DialOpen ?? new Set();
+    const step = (who, d, side, name) => `<div class="v2-dside"><small>${esc(name)}${side.set ? ' \u00b7 set by you' : ''}</small><div class="v2-stp" role="group" aria-label="${esc(d.label)} for ${esc(name)}"><button type="button" data-v2-dstep="${who}|${d.key}|-1" aria-label="Less">\u2212</button><span data-dv="${who}">${ten(side.now)}</span><button type="button" data-v2-dstep="${who}|${d.key}|1" aria-label="More">+</button></div>${side.set ? `<button type="button" class="v2-more v2-dfree" data-v2-dfree="${who}|${d.key}">Undo my setting</button>` : ''}</div>`;
+    // 4.5.0: why it stands there, per side: the live reasons for this dial, newest first, with how long each lasts.
+    const STATE = { raw: 'raw', fading: 'fading', 'left a mark': 'left a mark', open: 'still open', settled: 'settled', lasting: 'lasting', formative: 'formative' };
+    const why = (k, who, name) => { const l = (rs[who] ?? []).filter(r => r.key === k && r.why && STATE[r.state]).slice(0, 4); return l.length ? `<ul class="v2-dwhy" aria-label="Why, for ${esc(name)}">${l.map(r => `<li><b>${r.d > 0 ? '+' : '\u2212'}${Math.abs(r.d)}</b> ${esc(r.why)} <small>${esc(STATE[r.state])}${r.state === 'open' && r.until ? ` until ${esc(r.until)}` : ''} \u00b7 ${esc(name)}</small></li>`).join('')}</ul>` : ''; };
+    const row = d => `<div class="v2-dlw" data-dial="${d.key}" data-open="${open.has(d.key)}"><button type="button" class="v2-dl" data-v2-dial aria-expanded="${open.has(d.key)}"><span class="v">${ten(d.char.now)}</span><span class="v2-trk is-l"><i${neg(d.char.now)} style="width:${pct(d.char.now)}%"></i><b style="right:${pct(d.char.settles)}%"></b></span><span class="lb">${esc(d.label)}</span><span class="v2-trk is-r"><i${neg(d.user.now)} style="width:${pct(d.user.now)}%"></i><b style="left:${pct(d.user.settles)}%"></b></span><span class="v">${ten(d.user.now)}</span></button>
+        <div class="v2-dx">${step('c', d, d.char, n)}${step('u', d, d.user, u)}${why(d.key, 'c', n)}${why(d.key, 'u', u)}<p class="v2-dnote">Starts from here; the next replies move it on as the story goes.</p></div></div>`;
+    return `<section class="v2-well v2-dials"><div class="v2-dk"><span class="him">${esc(n)}</span><span><i class="kn"></i>now <i class="ks"></i>settles</span><span class="her">${esc(u)}</span></div>${rows.map(row).join('')}<p class="v2-dhint">Tap a dial to set it yourself.</p></section>`;
 }
 function usView(ch, n, u) {
     const w = safe(() => wants(ch), {}), pc = safe(() => profile(ch, 'char'), null), pu = safe(() => profile(ch, 'user'), null);
@@ -71,7 +79,17 @@ function usView(ch, n, u) {
         ${(pc.power.sources ?? []).slice(-4).reverse().map(s => `<p class="v2-src"><i class="is-${s.who}"></i>${esc(s.text)}</p>`).join('')}</section>` : '';
     const exp = [['char', n], ['user', u]].flatMap(([who, name]) => safe(() => expectations(ch, who)).map(e => [name, e]));
     const expBox = exp.length ? `<section class="v2-dash v2-exp"><span class="v2-tab is-o">What they expect</span>${exp.map(([name, e]) => `<div class="v2-held-row"><p><b>${esc(name)}</b> ${esc(e.text)}${e.state === 'broken' ? ' <em class="v2-broken">broken</em>' : ''}</p>${forgetBtn(e.forget, `${name}: ${e.text}`)}</div>`).join('')}</section>` : '';
-    return `<div class="v2-wants">${want('char', n, w.char)}${want('user', u, w.user)}</div>${dialRows(safe(() => dials(ch)), n, u)}${power}${expBox}`;
+    // 4.6.0: the character's own ways of handling what they feel (app/model.js repertoire), from who they are and what
+    // the story has shown them do. Sent to Claude only when one of these comes up, a few at a time.
+    const rep = safe(() => repertoire(ch, 'char'));
+    const repBox = rep.length ? `<section class="v2-dash v2-exp v2-rep"><span class="v2-tab is-o">How ${esc(n)} handles things</span>${rep.map(r => `<div class="v2-held-row"><p><b>${esc(r.label[0].toUpperCase() + r.label.slice(1))}</b> ${esc(r.ways.slice(0, 3).map(x => x.text).join('; '))}${r.last ? ` <em class="v2-last">last time: ${esc(r.last.did)}</em>` : ''}</p></div>`).join('')}</section>` : '';
+    // 4.7.0: what keeps each of them, and which way power runs (circumstances vs sway). Read only: the story moves it.
+    const keep = [freedomPart(n, safe(() => freedom(ch, 'char'), null)), freedomPart(u, safe(() => freedom(ch, 'user'), null))].filter(Boolean), pk = safe(() => powerNow(ch), null), pw = pk ? powerPart(n, u, pk) : '';
+    const keepBox = keep.length || pw ? `<section class="v2-dash v2-exp v2-rep"><span class="v2-tab is-o">What keeps them</span>${keep.map(t => `<div class="v2-held-row"><p>${esc(t)}</p></div>`).join('')}${pw ? `<div class="v2-held-row"><p><b>Power</b> ${esc(pw)}</p></div>` : ''}</section>` : '';
+    // 4.8.0: what keeps happening between them (history; fades when it stops).
+    const rec = safe(() => recurring(ch)).slice(0, 6), REC = { active: 'keeps happening', forming: 'twice so far', fading: 'not lately' };
+    const recBox = rec.length ? `<section class="v2-dash v2-exp v2-rep"><span class="v2-tab is-o">What keeps happening</span>${rec.map(x => `<div class="v2-held-row"><p>${esc(x.text)} <em class="v2-last">${REC[x.state] ?? ''}</em></p></div>`).join('')}</section>` : '';
+    return `<div class="v2-wants">${want('char', n, w.char)}${want('user', u, w.user)}</div>${dialRows(safe(() => dials(ch)), n, u, { c: safe(() => reasons(ch, 'c')), u: safe(() => reasons(ch, 'u')) })}${power}${recBox}${keepBox}${expBox}${repBox}`;
 }
 
 // ---- Patterns ----
@@ -81,10 +99,13 @@ function patternsView(ch, n, u) {
     const list = safe(() => patterns(ch));
     if (!list.length) return '<p class="v2-empty">Patterns show once the story has a few replies read.</p>';
     const fresh = [...list].filter(p => p.state === 'emerging').sort((a, b) => (b.firstSeen ?? 0) - (a.firstSeen ?? 0))[0] ?? list.find(p => p.state === 'active') ?? list[0];
-    const row = p => `<div class="v2-pr"><img src="${art(`ph-${PHASE[p.state] ?? 'full'}`)}" alt="" decoding="async"><div><b>${esc(p.name)}</b><small>${esc(cueOf(p.name, n, u) || p.words || '')}</small></div><span class="v2-sw">${STATE[p.state] ?? ''}</span></div>`;
+    // 4.9.0: the signs that matched what's known, and how sure the reading is.
+    const READ = { early: 'too early to tell', alongside: 'two things at once', 'another reading': 'another way to read it', 'not now': 'doesn\u2019t fit what\u2019s known now' };
+    const signLine = p => (p.signs?.length || READ[p.reading]) ? `<small class="v2-signs">${esc([...(p.signs ?? []).slice(0, 3), READ[p.reading] ?? ''].filter(Boolean).join(' \u00b7 '))}</small>` : '';
+    const row = p => `<div class="v2-pr"><img src="${art(`ph-${PHASE[p.state] ?? 'full'}`)}" alt="" decoding="async"><div><b>${esc(p.name)}</b><small>${esc(cueOf(p.name, n, u) || p.words || '')}</small>${signLine(p)}</div><span class="v2-sw">${STATE[p.state] ?? ''}</span></div>`;
     const grp = (cls, tab, rows) => rows.length ? `<section class="${cls} v2-grp"><span class="v2-tab${cls === 'v2-panel' ? '' : ' is-o'}">${tab}</span>${rows.map(row).join('')}</section>` : '';
     const medal = `<section class="v2-sight"><figure class="v2-medal" style="--w:url(${art('medal')})">${star4(54, 'v2-medal-star')}${fresh.state === 'emerging' ? '<span class="v2-new">New</span>' : ''}</figure>
-        <div class="v2-stx"><span class="v2-eyb">${fresh.firstSeen != null ? `First seen \u00b7 message ${fresh.firstSeen + 1}` : 'Pattern'}</span><b>${esc(fresh.name)}</b><small>${esc(cueOf(fresh.name, n, u) || fresh.words || '')}</small>${fresh.why ? `<p class="v2-why">\u201c${esc(fresh.why)}\u201d</p>` : ''}</div></section>`;
+        <div class="v2-stx"><span class="v2-eyb">${fresh.firstSeen != null ? `First seen \u00b7 message ${fresh.firstSeen + 1}` : 'Pattern'}</span><b>${esc(fresh.name)}</b><small>${esc(cueOf(fresh.name, n, u) || fresh.words || '')}</small>${signLine(fresh)}${fresh.why ? `<p class="v2-why">\u201c${esc(fresh.why)}\u201d</p>` : ''}</div></section>`;
     return medal + grp('v2-panel', 'Now', list.filter(p => ['active', 'secondary'].includes(p.state)))
         + grp('v2-dash', 'Changing', list.filter(p => ['emerging', 'fading'].includes(p.state)))
         + grp('v2-well', 'Underneath', list.filter(p => p.state === 'underlying'));
@@ -107,3 +128,22 @@ export function dynBody(ch, choose) {
     const body = at === 'patterns' ? patternsView(ch, n, u) : at === 'history' ? historyView(ch, n, u) : at === 'choose' ? choose() : usView(ch, n, u);
     return `${dynSeg()}<div class="v2-dyn v2-dyn-${at}">${body}</div>`;
 }
+
+// 4.4.0: open a dial row in place, and the \u2212 / + on it: show the new number at once, save a moment later.
+export function toggleDial(button) {
+    const r = button.closest('.v2-dlw'), on = r.dataset.open !== 'true';
+    r.dataset.open = String(on); button.setAttribute('aria-expanded', String(on));
+    ui.v2DialOpen ??= new Set(); on ? ui.v2DialOpen.add(r.dataset.dial) : ui.v2DialOpen.delete(r.dataset.dial);
+}
+const dialWaits = new Map();
+export function stepDial(button) {
+    const [who, k, d] = button.dataset.v2Dstep.split('|'), r = button.closest('.v2-dlw'), el = r.querySelector(`[data-dv="${who}"]`);
+    const next = Math.max(k === 'x' ? 0 : -10, Math.min(10, Number(el.textContent) + Number(d)));
+    el.textContent = String(next);
+    const v = r.querySelector(who === 'c' ? '.v2-dl .v:first-child' : '.v2-dl .v:last-child'); if (v) v.textContent = String(next);
+    const bar = r.querySelector(who === 'c' ? '.v2-trk.is-l i' : '.v2-trk.is-r i'); if (bar) { bar.style.width = `${Math.abs(next) * 10}%`; bar.classList.toggle('is-neg', next < 0); }
+    const ch = target(), key = `${who}|${k}`;
+    clearTimeout(dialWaits.get(key));
+    dialWaits.set(key, setTimeout(() => { dialWaits.delete(key); setDial(ch, who, k, next * 10).catch(err => console.error('[Moodweaver] could not set the dial', err)); }, 450));
+}
+export function freeDial(button) { const [who, k] = button.dataset.v2Dfree.split('|'); return setDial(target(), who, k, null); }

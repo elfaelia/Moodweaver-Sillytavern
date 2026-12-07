@@ -24,27 +24,55 @@ const zero = () => Object.fromEntries(DIALS.map(k => [k, 0]));
 export const USER_MODES = ['auto', 'pins', 'steer'];
 
 // One hidden-line "sides" field: "Damien desire +2, fear -1; Ellie regard +3". Returns [{ who, steps }], who as written.
+// 4.5.0: each step can carry its reason and lifespan: "Lily trust -6 (he lied about Thursday) [until he owns it]".
+// The reason is a few words of why, from this reply's own events; the tag says how long it lasts:
+//   none or [passing]  felt strongly now, fades by itself and leaves a little behind
+//   [lasting]          a sentiment that holds
+//   [until ...]        stays open, at full strength, until something settles it (the words say what would)
+//   [formative]        changes them for good
+//   [resolved]         this step settles an earlier open reason on the same dial
+// Returns [{ who, steps, why: { k: text }, life: { k: 'p'|'l'|'u'|'f'|'r' }, until: { k: text } }].
+const STEP_RX = /([a-z]+)\s*([+\-\u2212])\s*(\d+)\s*(?:\(([^()]{1,160})\))?\s*(?:\[([^\]]{1,80})\])?/gi;
+export function lifeOf(tag = '') {
+    const t = String(tag).trim().toLowerCase();
+    if (!t) return '';
+    if (/^(resolved|resolves|settled|settles|healed|made up)\b/.test(t)) return 'r';
+    if (/^until\b/.test(t) || /\bopen\b|unresolved/.test(t)) return 'u';
+    if (/formative|for good|for ever|forever|changed them/.test(t)) return 'f';
+    if (/lasting|lasts|sentiment|holds|deep/.test(t)) return 'l';
+    if (/passing|brief|moment|fades/.test(t)) return 'p';
+    return '';
+}
 export function readSides(raw) {
     const out = [];
     for (const part of String(raw ?? '').split(';')) {
-        const m = part.trim().match(/^([^\d+\-\u2212:]+?)\s*[:]?\s+((?:[a-z]+\s*[+\-\u2212]\s*\d+[\s,]*)+)$/i);
-        if (!m) continue;
-        const steps = {};
-        for (const x of m[2].matchAll(/([a-z]+)\s*([+\-\u2212])\s*(\d+)/gi)) {
-            const k = DIAL_WORDS[x[1].toLowerCase()]; if (!k) continue;
+        const text = part.trim(), first = text.search(/[a-z]+\s*[+\-\u2212]\s*\d/i);
+        if (first <= 0) continue;
+        const who = text.slice(0, first).replace(/[:\s]+$/, '').trim().replace(/^the\s+/i, '');
+        if (!who || /[\d()[\]]/.test(who)) continue;
+        const steps = {}, why = {}, life = {}, until = {};
+        for (const x of text.slice(first).matchAll(STEP_RX)) {
+            const k = DIAL_WORDS[x[1].toLowerCase()]; if (!k || k in steps) continue;
             steps[k] = clamp((x[2] === '+' ? 1 : -1) * Number(x[3]), -25, 25);
+            if (x[4]?.trim()) why[k] = x[4].trim().slice(0, 120);
+            const l = lifeOf(x[5]); if (l) life[k] = l;
+            if (l === 'u') until[k] = String(x[5]).trim().replace(/^until\s+/i, '').slice(0, 80);
         }
-        if (Object.keys(steps).length) out.push({ who: m[1].trim().replace(/^the\s+/i, '').slice(0, 40), steps });
+        if (Object.keys(steps).length) out.push({ who: who.slice(0, 40), steps, ...(Object.keys(why).length || Object.keys(life).length ? { why, life, until } : {}) });
     }
     return out.slice(0, 4);
 }
-// The step for each side from one reply's sides field: c is the character, u the player.
+// The step for each side from one reply's sides field: c is the character, u the player. 4.5.0: r holds the reasons
+// ({ c: { k: { why, life, until } }, u: ... }) when the line gave any, so computeSides knows these steps have lifespans.
 export function sideStep(items, charName, userName) {
-    const out = {};
-    for (const { who, steps } of items) {
-        const key = { a: 'c', b: 'u' }[whichName(who, charName, userName)] ?? '';
-        if (key && !out[key]) out[key] = steps;
+    const out = {}, r = {};
+    for (const x of items) {
+        const key = { a: 'c', b: 'u' }[whichName(x.who, charName, userName)] ?? '';
+        if (!key || out[key]) continue;
+        out[key] = x.steps;
+        if (x.why || x.life) r[key] = Object.fromEntries(Object.keys(x.steps).map(k => [k, { why: x.why?.[k] ?? '', life: x.life?.[k] ?? '', until: x.until?.[k] ?? '' }]));
     }
+    if (Object.keys(r).length) out.r = r;
     return out;
 }
 // An older reply's friendship, romance and trust, as a move on the character's side.
@@ -64,18 +92,58 @@ export function cleanSides(raw = {}, base = {}) {
         set: { c: set(raw.set?.c), u: set(raw.set?.u) }, user: USER_MODES.includes(raw.user) ? raw.user : 'auto' };
 }
 // Where both sides stand after the replies in list ([{ s }] oldest first, from replies.js bondList).
-export function computeSides(bond, list = [], cap = 10) {
+// 4.5.0: steps that came with reasons have lifespans. A passing one is felt in full now and fades toward a quarter
+// of itself (what it leaves behind) at the pair's pace; lasting and formative ones hold; one left open [until ...]
+// holds in full until a later [resolved] step on the same side and dial settles it, then fades from there. Older
+// replies, written before reasons, count in full as they always did, so existing chats keep their values.
+// opts.settled: where things settle, so passing steps count only for what they leave behind.
+export const LIFE_HALF = { slow: 16, steady: 10, quick: 6, volatile: 4 };
+export const RESIDUE = 0.25;
+export function stepWeight(life, age, half, settled = false) {
+    if (life === 'l' || life === 'f' || life === 'u' || life === 'r') return 1;
+    if (settled) return RESIDUE;
+    return RESIDUE + (1 - RESIDUE) * Math.pow(0.5, Math.max(0, age) / half);
+}
+// The lifespan a step with reasons gets: the tag if there is one, else lasting for a turning-point-sized step or
+// one in a reply marked major, else passing.
+const STOP = new Set(['that', 'this', 'with', 'from', 'when', 'they', 'them', 'their', 'have', 'into', 'about', 'again', 'after', 'over', 'just', 'what', 'were', 'been', 'still']);
+export const reasonWords = t => new Set(String(t ?? '').toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !STOP.has(w)) ?? []);
+export const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.min(a.size, b.size); };
+export const defaultLife = (d, major = false) => (major || Math.abs(d) >= 8 ? 'l' : 'p');
+export function computeSides(bond, list = [], cap = 10, opts = {}) {
     const sides = cleanSides(bond?.sides, bond?.base), v = { c: { ...sides.base.c }, u: { ...sides.base.u } }, recent = { c: zero(), u: zero() };
     for (const who of ['c', 'u']) for (const [k, a] of Object.entries(sides.set[who])) v[who][k] = a.v;
-    const tail = Math.max(0, list.length - 6);
+    const tail = Math.max(0, list.length - 6), half = LIFE_HALF[bond?.pace] ?? LIFE_HALF.steady, last = list.length - 1;
+    // Where each open reason was settled: index of the resolving reply, per side and dial (first [resolved] after it).
+    const closedAt = new Map();
+    const open = { c: {}, u: {} };
+    list.forEach((x, i) => { const r = x.s?.sd?.r; if (!r) return; for (const who of ['c', 'u']) for (const [k, y] of Object.entries(r[who] ?? {})) {
+        if (y.life === 'u') (open[who][k] ??= []).push(i);
+        else if (y.life === 'r' && open[who][k]?.length) closedAt.set(`${open[who][k].shift()}|${who}|${k}`, i);
+    } });
+    // A reason that repeats a recent one on the same side and dial (the same words, a few replies on) counts for a
+    // quarter: Claude echoing the notes, or the same thing happening again, which wears thinner each time.
+    const seen = { c: {}, u: {} }, echo = new Set();
+    list.forEach((x, i) => { const r = x.s?.sd?.r; if (!r) return; for (const who of ['c', 'u']) for (const [k, y] of Object.entries(r[who] ?? {})) {
+        const words = reasonWords(y.why); if (!words.size) continue;
+        const prev = (seen[who][k] ??= []);
+        if (prev.some(p => i - p.i <= 8 && overlap(words, p.words) >= 0.5)) echo.add(`${i}|${who}|${k}`);
+        prev.push({ i, words });
+    } });
     list.forEach((x, i) => {
         const sd = x.s?.sd;
         const steps = { c: sd?.c ?? (sd ? null : fromMeters(x.s ?? {})), u: sides.user === 'steer' ? null : sd?.u ?? null };
         for (const who of ['c', 'u']) {
             const st = steps[who]; if (!st) continue;
+            const rs = sd?.r ? sd.r[who] ?? {} : null;
             for (const k of DIALS) {
                 const a = sides.set[who][k]; if (a && Number.isFinite(x.pos) && x.pos <= a.pos) continue;
-                const d = clamp(Number(st[k]) || 0, -cap, cap); if (!d) continue;
+                let d = clamp(Number(st[k]) || 0, -cap, cap); if (!d) continue;
+                if (rs) {
+                    let life = rs[k]?.life || defaultLife(d, x.s?.major), age = last - i;
+                    if (life === 'u' && closedAt.has(`${i}|${who}|${k}`)) { life = 'p'; age = last - closedAt.get(`${i}|${who}|${k}`); }
+                    d *= stepWeight(life, age, half, opts.settled) * (echo.has(`${i}|${who}|${k}`) ? 0.25 : 1);
+                }
                 v[who][k] = clamp(v[who][k] + d, low(k), 100);
                 if (i >= tail) recent[who][k] += d;
             }

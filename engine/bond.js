@@ -179,6 +179,7 @@ const ROW_WORDS = new Map();
 const rowWords = row => { let w = ROW_WORDS.get(row); if (!w) ROW_WORDS.set(row, w = new Set(String(row[4] ?? '').toLowerCase().split(/[^a-z']+/).filter(x => x.length > 3).map(keyStem))); return w; };
 // How far context can lift a row: a fully favoured kind can beat rows up to this share of the list ahead of it,
 // at Steady pace. Quicker paces let the moods of the moment steer more, slower ones less (lean.weight).
+import { sigScore, SIG_WEIGHT } from './signatures.js';
 const LEAN_WEIGHT = 0.55, TIE_WEIGHT = 0.3, PICK_WEIGHT = 2, WORD_WEIGHT = 0.1, ORDER_WEIGHT = 0.7, ROTATE_MARGIN = 0.3;
 // fixed: a dynamic the player chose; it replaces the automatic reading. pool: names the player picked for
 // this pair; those come first. lean: dynamicLean(). skip: a group to leave out (the secondary dynamic).
@@ -193,10 +194,15 @@ export function rankDynamics(d, pool = [], lean = null, skip = '', ban = null) {
         if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (lean?.noGroups?.has(group) && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || noThreat(name, lean?.words) || !test(d)) return;
         // Strangers is the fallback when nothing else fits: the scene never lifts it over a row that does.
         const ctx = name === 'Strangers' ? null : lean;
+        // 4.9.0: the dynamic's signature against what is known about the pair. Ruled out only when what it rests on
+        // is known to be absent (and never when you picked it yourself); otherwise it leans the score.
+        const sg = name === 'Strangers' ? null : sigScore(name, group, lean?.sig);
+        if (sg && !sg.ok && !picked.has(name)) return;
         // 2.3.0: list order counts for less (ORDER_WEIGHT) and the scene's own words for more, so the scene steers.
         const score = (picked.has(name) ? PICK_WEIGHT : 0) + (1 - i / len) * ORDER_WEIGHT + (ctx?.groups?.[group] ?? 0) * LEAN_WEIGHT * (ctx?.weight ?? 1)
             + ((covers ?? []).some(id => ctx?.ties?.has(id)) ? TIE_WEIGHT : 0)
-            + (ctx?.words?.size ? Math.min(4, [...rowWords(row)].filter(w => ctx.words.has(w)).length) * WORD_WEIGHT : 0);
+            + (ctx?.words?.size ? Math.min(4, [...rowWords(row)].filter(w => ctx.words.has(w)).length) * WORD_WEIGHT : 0)
+            + (sg ? sg.lean * SIG_WEIGHT : 0);
         out.push({ row, score: name === 'Strangers' ? -1 : score });
     });
     return out.sort((a, b) => b.score - a.score);
@@ -235,8 +241,10 @@ function storyCall(bond, all = []) {
 // 2.0.69: hard no's that hold even when the story names the dynamic: it can't call someone obsessed or possessive
 // "secure in them".
 const VETO = { 'Secure in them': d => d.ob >= 40 || d.po >= 40 || d.dp >= 40 };
-function resolveCall(text, n, u, pool = [], slept = true, ban = null, d = null, words = null) {
-    const hit = d ? matchDynamic(text, dynamicRows(), n, u) : null; if (hit && (VETO[hit[0]]?.(d) || noThreat(hit[0], words))) return null;
+function resolveCall(text, n, u, pool = [], slept = true, ban = null, d = null, words = null, sig = null) {
+    // 4.9.0: the story can't call it a captivity dynamic once the story itself has said nobody is held (signatures).
+    const gated = name => { const r = dynamicRows().find(x => x[0] === name); return Boolean(sig && r && !pool.includes(name) && !sigScore(name, r[3], sig).ok); };
+    const hit = d ? matchDynamic(text, dynamicRows(), n, u) : null; if (hit && (VETO[hit[0]]?.(d) || noThreat(hit[0], words) || gated(hit[0]))) return null;
     const rows = dynamicRows().filter(r => (slept || !NEEDS_SEX.has(r[0])) && !ban?.has(r[0]) && !(d && VETO[r[0]]?.(d))), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
     const row = matchDynamic(text, picked, n, u);
     if (row) return asDynamic(row, n, u);
@@ -403,7 +411,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // story names a new one, so one old call can't hold the dynamic for the rest of the chat.
     const call0 = bond.mode === 'story' && !bond.fixed ? storyCall(bond, all) : null, call = call0 && call0.ago < (STORY_HOLD[bond.pace] ?? STORY_HOLD.steady) ? call0 : null;
     // A story call for a dynamic that assumes they've slept together, before they have, doesn't count (1.96).
-    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan, axesNow, ctxLean.words) : null;
+    const slept = axes?.slept === true, called = call && (slept || !NEEDS_SEX.has(matchDynamic(call.text, dynamicRows(), n, u)?.[0])) ? resolveCall(call.text, n, u, bond.pool, slept, sceneBan, axesNow, ctxLean.words, ctxLean.sig) : null;
     // No flicker. A dynamic read from the meters takes over once it has won two replies running; until
     // then the last one holds and the card says what it's moving toward. Volatile switches straight away.
     let shown = meters;
@@ -513,12 +521,13 @@ export function bondStanding({ bond, chatLength, n, u, axes = null, list = null,
 
 // 2.0.51: the layers of what's between them, for the note's "Between them" lines, from a computeBond() result:
 // who they are (fixed), the scene's dynamic, and the slower one underneath. By nature comes with the scene links.
-export function bondBetween(d, n, u, roles = []) {
-    const low = s => s.toLowerCase();
+// 4.4.0: names: false sends what the dynamic right now is like without its name.
+export function bondBetween(d, n, u, roles = [], { names = true } = {}) {
+    const low = s => s.toLowerCase(), swing = d?.swing ? `. Lately the upper hand keeps changing hands, so either of them can take it` : '';
     return [
         ...(roles.length ? [`who they are to each other, which holds whatever the mood: ${roles.map(r => pt(r.text)).join('; ')}`] : []),
-        ...(d ? [`right now, ${low(d.dynamic.name)}: ${pt(d.dynamic.cue)}${d.swing ? `. Lately the upper hand keeps changing hands, so either of them can take it` : ''}`] : []),
-        ...(d?.under ? [`underneath, slower to change, ${low(d.under.name)}: ${pt(d.under.cue)}. It colours the dynamic above rather than replacing it`] : []),
+        ...(d ? [names ? `right now, ${low(d.dynamic.name)}: ${pt(d.dynamic.cue)}${swing}` : `what they have right now: ${pt(d.dynamic.cue)}${swing}`] : []),
+        ...(d?.under ? [`underneath, slower to change, ${low(d.under.name)}: ${pt(d.under.cue)}. It tints the dynamic above rather than replacing it`] : []),
         ...(d?.combos ?? []).map(c => `together, ${low(c.name)}: ${pt(c.line)}`),
     ];
 }

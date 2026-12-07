@@ -9,6 +9,7 @@ import { ERA_LOCALE, LOCALE_RULES, LOCALE_SPEAKERS, toAmerican } from './locale.
 import { patternLines } from './patterns.js';
 import { WILDCARDS } from '../data/catalogue/story.js';
 import { DIAL_WILD, dialParagraph, stepOf, talkLine } from './dials.js';
+import { paceLine } from './pacing.js';
 import { SKILL_RULE } from './skills.js';
 import { activePersonalities, activePersonality, personalityCue } from './personality.js';
 import { pronounize } from './pronouns.js';
@@ -25,7 +26,7 @@ function directedCue(id, value, state, people) {
     if (id === 'comparing_people') {
         const first = targets.compareA ? name(targets.compareA) : 'another person in the scene';
         const second = targets.compareB ? name(targets.compareB) : name(player);
-        return `compares ${first} with ${second}; their differences colour attention, judgments and treatment, using what ${name(subject)} could know`;
+        return `compares ${first} with ${second}; their differences shape attention, judgments and treatment, using what ${name(subject)} could know`;
     }
     let target = id === 'hates_user' ? player : id === 'hates_char' ? focus : targets.hate;
     if (id === 'hates_other') {
@@ -135,6 +136,7 @@ const DARK_STORY_IDS = new Set([
 // Story settings that get their own paragraph instead of a line in the list.
 // The story dial, Calm to Chaos: Steady says nothing, so the default costs no tokens.
 // One wildcard for this reply, or '': the seed (reply number) decides both whether and which.
+export const wildcardNow = (storyState, seed = 0) => storyState?.enabled ? wildcardOf(DIAL_WILD[stepOf(storyState, 'turns')], seed) : '';
 function wildcardOf(strength = 0, seed = 0) {
     const h = Math.imul((Number(seed) || 0) + 11, 0x9E3779B9) >>> 0;
     return h % 100 < strength ? WILDCARDS[(h >>> 8) % WILDCARDS.length] : '';
@@ -278,13 +280,13 @@ function blendLines(st, n, list) {
     const share = BLEND_SHARE.find(([max]) => val(mind) < max)?.[1] ?? BLEND_SHARE.at(-1)[1];
     if (!traits.length && !act.length) return [];
     const t = traits.length ? and(traits) : `${n}'s other traits`;
-    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ['drop', 'off'].includes(ACT.mode)) ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest colour it, so ${n} stays sharp rather than averaged.`];
+    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ['drop', 'off'].includes(ACT.mode)) ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest tint it, so ${n} stays sharp rather than averaged.`];
 }
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
     const text = profileText(st);
     const said = m => { const t = moodName(m, other, Math.max(61, st.moods[m.id]), st, people), name = lowerLabel(m.label);
         return t.toLowerCase().startsWith(name.toLowerCase()) ? bracket(t) : `${name} (${t})`; };
-    // Who they are underneath leads; the profile and the small things (favourites, family, pet names) come after.
+    // Who they are underneath leads; the profile and the small things (tastes, family, pet names) come after.
     return { core: [...maskLines(st, pt(shortName(people?.subject ?? 'they'))), ...(beliefs.length ? [`What they believe most and act on, even against a passing feeling: ${beliefs.map(said).join('; ')}.`] : []),
         ...(core.length ? [`Under any mood: ${core.map(said).join('; ')}.`] : [])],
     rest: [...(text ? [`Profile: ${pt(text)}.`] : []), ...eyeLine(st, scene, all), ...favLine(st, scene, all), ...famLine(st, scene, all), ...voiceLines(st, pt(shortName(people?.subject ?? 'they')), pt(shortName(other)))] };
@@ -518,6 +520,11 @@ const LOCALE_MARK = '\u0000dialect\u0000';
 // extras: { player: { state, name, knowledge }, story, cast, pairs, signs: { char, user } (turn-ons each one shows of the other's) }.
 // The usual ways a dark scene gets dodged, named so the note can rule them out.
 const DODGES = 'an interruption or rescue, luck, a change of heart, a milder act swapped in, a cut to later, a one-line summary, a fade-out, judging narration, a bluff that never lands, or stopping on the threshold to hand the choice to the player';
+// 4.4.0: how the guide reads the Between them lines. With names sent as one or none, the dynamic is the background of
+// how they deal with each other, and what each wants is a want for this scene, not a script.
+const betweenRule = mode => mode === 'all'
+    ? `the right-now dynamic is how things stand between them in this scene and affects how they deal with each other; the one underneath and their natures tint it too; what they're caught in gives each of them a want for this scene.`
+    : `the line on right now says how things stand between them in this scene, as background to how they deal with each other; what each wants from the other is a want for this scene, not a script.`;
 function composePrompt(state, name, extras = {}) {
     // The story as the dials set it (engine/dials.js): their rows at the step's strength.
     const { player = null, story: storyState = null } = extras;
@@ -647,7 +654,7 @@ function composePrompt(state, name, extras = {}) {
     // 3.3.2: also whenever turn-ons are set, not only once someone's aroused: a turn-on or a combo sent in a bar was
     // being read as a cue to start something there. A little steam is welcome; the rest waits for privacy.
     if (inPublic && !gate.intimate && [state, player?.state].some(st => st?.enabled && (aroused(st) || livePrefs(st).some(([, v]) => v > 0)))) out.push('',
-        `They're out among other people right now, so heat stays at the level ${n} would show with others around: glances, teasing, closeness, a touch that stops short. Turn-ons and desire colour how ${n} looks at and talks to ${u} here, with bodily arousal kept out of the prose and talk; anything more waits until they're somewhere private.`);
+        `They're out among other people right now, so heat stays at the level ${n} would show with others around: glances, teasing, closeness, a touch that stops short. Turn-ons and desire shape how ${n} looks at and talks to ${u} here, with bodily arousal kept out of the prose and talk; anything more waits until they're somewhere private.`);
     // 3.3.2: in private but not an intimate moment, a turn-on is interest, not a body reacting out of nowhere.
     else if (!inPublic && !gate.intimate && ![state, player?.state].some(st => st?.enabled && aroused(st)) && [state, player?.state].some(st => st?.enabled && livePrefs(st).some(([, v]) => v > 0))) out.push('',
         `Outside an intimate moment, turn-ons show as attention: what ${n} notices, lingers on or teases about. ${n}'s body stays out of it until the scene itself turns that way.`);
@@ -710,12 +717,12 @@ function composePrompt(state, name, extras = {}) {
         }
         if (standing.length && !placed) out.push(`${n} toward ${u}: ${standingText()}`);
         if (split) out.push('</relationships>');
-        if (!split) out.push('', `both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; the right-now dynamic is how things stand between them in this scene and colours how they deal with each other; the one underneath and their natures colour it too; what they\'re caught in gives each of them a want for this scene. The player\'s message and the scene\'s own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
+        if (!split) out.push('', `both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; ${betweenRule(extras.dynNames)} The player\'s message and the scene\'s own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
         if (!split) out.push('</relationships>');
     }
     // 3.14: with the split note, the relationships rule is the whole rule, sent whenever the bond is on, so what the block
     // happens to hold this reply (a memory, the dynamic, a "how it shows" line) doesn't change the cached guide.
-    if (split && (weaveOn || extras.bondOn)) fx.push('', `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Between them comes first: who they are to each other is the frame and doesn't change; the right-now dynamic is how things stand between them in this scene and colours how they deal with each other; the one underneath and their natures colour it too; what they're caught in gives each of them a want for this scene. The player's message and the scene's own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out. Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`);
+    if (split && (weaveOn || extras.bondOn)) fx.push('', `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Between them comes first: who they are to each other is the frame and doesn't change; ${betweenRule(extras.dynNames)} The player's message and the scene's own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out. Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`);
     // 3.14: split: set up anywhere (the player and the whole cast too) means the full rule, so it holds reply to reply.
     if (split ? [state, player?.state, ...castAll].some(st => st?.enabled && livePrefs(st).length) : signed || [state, ...cast.map(p => p.state)].some(st => st?.enabled && livePrefs(st).length)) guide('',
         `Turn-ons and turn-offs draw someone in or put them off; they aren't personality. One lands whenever the scene holds it and changes what they do next.${split || signed ? ` One marked \u201cin [name]\u201d belongs to that person, so it's in play whenever they're together and builds over time.` : ''}`);
@@ -744,7 +751,10 @@ function composePrompt(state, name, extras = {}) {
     const rules = story.filter(m => m.category === 'craft' && m.id !== 'pattern_breaker' && (!STEAM_RULES.has(m.id) || gate.intimate)).sort((x, y) => storyState.moods[y.id] - storyState.moods[x.id]);
     const houseOn = extras.houseStyle !== false && rules.length > 0, rowOn = id => rules.some(m => m.id === id);
     const patternsLeft = houseOn ? (extras.patterns ?? []).filter(p => !(p.row && rowOn(p.row))) : extras.patterns;
-    const breaker = [...patternLines(patternsLeft, story.some(m => m.id === 'pattern_breaker') ? storyState.moods.pattern_breaker : 20),
+    // 4.4.0: one correction budget a reply for the player's caught rows and the pattern breaker together (her own
+    // rules first); whatever doesn't fit waits for a later reply.
+    const budget = extras.habitBudget ?? 4, caughtN = houseOn ? Math.min(budget, rules.filter(m => (extras.craftHits ?? new Map()).get(m.id)?.recent).length) : 0;
+    const breaker = [...patternLines(patternsLeft, story.some(m => m.id === 'pattern_breaker') ? storyState.moods.pattern_breaker : 20, Math.max(caughtN ? 1 : 2, budget - caughtN)),
         // 2.0.66: the "not X, it's Y" shapes still in the last replies, quoted, while that rule is on.
         ...(!houseOn && story.some(m => m.id === 'prose_no_signposts') && extras.tics?.length ? [`The last replies still used signposting or shop-tag fragments here: ${extras.tics.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply; just say it, in full sentences.`] : []),
         ...(!houseOn && story.some(m => m.id === 'prose_no_not_but') && extras.contrasts?.length ? [`The last replies still used the not-this-but-that shape (what isn\u2019t, or what someone doesn\u2019t do, before what is) here: ${extras.contrasts.map(q => `\u201c${q}\u201d`).join(', ')}. None of it in this reply, in any form; say what things are.`] : [])];
@@ -786,7 +796,8 @@ function composePrompt(state, name, extras = {}) {
     if (extras.threadRules?.length) (split ? fx : out).push('', ...extras.threadRules);
     const wildAt = storyState?.enabled ? DIAL_WILD[stepOf(storyState, 'turns')] : 0;
     // 4.3.0: no wildcard after a run of danger or while Hold normal life is on (app/model.js seedGate).
-    const wild = wildAt && !extras.noSeeds ? wildcardOf(wildAt, extras.seed) : '';
+    // 4.4.0: app/note.js picks the wildcard (one intervention a reply) and passes it in; '' means none this reply.
+    const wild = typeof extras.wild === 'string' ? extras.wild : wildAt && !extras.noSeeds ? wildcardOf(wildAt, extras.seed) : '';
     if (wild) out.push('', `Wildcard for this reply: ${wild}. Grow it from something already in the scene so it makes sense looking back.`);
     // Follow-through: the player asked for harm and decline to land, so say so plainly and early enough to steer planning.
     const stakesPeak = peakOf(stakes);
@@ -848,8 +859,8 @@ function composePrompt(state, name, extras = {}) {
     if (split ? weaveLines.live?.length : weaveLines.length) out.push('', ...(split ? weaveLines.live : weaveLines));
     if (top.length) out.push('', `Strongest right now, so these land hard: ${top.join('; ')}.${top.length > 1 || top[0].includes(',') ? ' They hit at once and change each other.' : ''}`);
     if (extras.blendPlan !== false) out.push('',
-        ROT.plan + `Before writing, settle ${n}'s moment from these notes: what ${n} wants from ${u} right now, what ${n} is keeping back, and what stands in the way. What ${n} says and does is aimed at that want, and the strongest settings colour how, several at once in the same actions and lines.`);
-    out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? ' Keep the scene moving, and leave it open: it ends when something in the story ends it.' : ''} End the story mid-moment on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, as plain as the lines before it, not a summary of feelings or a closing zinger, and never mention these notes in it.`);
+        ROT.plan + `Before writing, settle ${n}'s moment from these notes: what ${n} wants from ${u} right now, what ${n} is keeping back, and what stands in the way. What ${n} says and does is aimed at that want, and the strongest settings shape how, several at once in the same actions and lines.`);
+    out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? paceLine(extras.pace) : ''} End the story mid-moment on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, as plain as the lines before it, not a summary of feelings or a closing zinger, and never mention these notes in it.`);
     // Dark, crude and explicit settings, named once more near the end so they land as instructions (1.97).
     const darkOn = story.filter(m => darkRow(m) && storyState.moods[m.id] >= 41).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 8);
     if (darkOn.length) out.push('', `On the page wherever the scene allows: ${darkOn.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);
@@ -884,7 +895,7 @@ function composePrompt(state, name, extras = {}) {
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only
     // when its habit turned up in the last replies (quoted) or, for rows text can't show, by rotation.
-    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), Number(extras.seed) || 0, cueOf, m => storyState.moods[m.id] ?? 0).flatMap((l, i) => i ? ['', l] : [l]));
+    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), Number(extras.seed) || 0, cueOf, m => storyState.moods[m.id] ?? 0, extras.habitBudget ?? 4).flatMap((l, i) => i ? ['', l] : [l]));
     else {
         if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
         if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);

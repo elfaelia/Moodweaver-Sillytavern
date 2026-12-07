@@ -1,0 +1,23 @@
+// 4.4.0: the cache report names the piece that changed, keeps observed and likely apart, and tells trimming from edits.
+import { C } from './sim.mjs';
+const K = await import('../../app/cost-check.js');
+let bad = 0; const ok = (c, m, got) => { if (!c) { bad++; console.log('FAIL', m, got === undefined ? '' : JSON.stringify(got)); } else console.log('ok  ', m); };
+const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+C.chatId = 'cachechat';
+const send = chat => K.onPromptReady({ chat });
+const sys = t => ({ role: 'system', content: t }), u = t => ({ role: 'user', content: t }), a = t => ({ role: 'assistant', content: t });
+const guide = sys('<moodweaver_guide>rules</moodweaver_guide>'), noteM = t => u(`<moodweaver>${t}</moodweaver>`);
+const hist = ['m1 hello', 'r1 he nods', 'm2 we walk', 'r2 he walks', 'm3 rain', 'r3 he looks up'];
+const mk = (h, top = 'Preset. Today is Sunday 10:41.') => [sys(top), guide, ...h.map((t, i) => i % 2 ? a(t) : u(t))];
+send([...mk(hist), noteM('a')]);
+send([...mk([...hist, 'm4 more']), noteM('b')]);
+let last = K.costLog().at(-1); ok(last.expected && !last.why, 'a normal turn breaks only at the note');
+send([...mk(hist.slice(2).concat(['m4 more', 'r4 ok'])), noteM('c')]);
+last = K.costLog().at(-1); ok(/dropped from the start/.test(last.why?.cause ?? ''), 'trimming is named as trimming', last.why);
+const edited = hist.slice(2).concat(['m4 more', 'r4 ok']); edited[1] = 'r2 he runs';
+send([...mk(edited), noteM('d')]);
+last = K.costLog().at(-1); ok(/edited, swiped/.test(last.why?.cause ?? '') && /walks/.test(last.why.before) && /runs/.test(last.why.after), 'an edit is named, with before and after', last.why);
+send([...mk(edited, 'Preset. Today is Sunday 10:52.'), noteM('e')]);
+last = K.costLog().at(-1); ok(/time, date or random macro/.test(last.why?.cause ?? ''), 'a time macro at the top is spotted', last.why);
+const html = K.costCheckHtml(); ok(/Likely cause/.test(html) && /Confirmed cache use only comes from the provider/.test(html), 'report keeps observed, likely and confirmed apart');
+process.exit(bad ? 1 : 0);

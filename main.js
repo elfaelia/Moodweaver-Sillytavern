@@ -9,7 +9,8 @@ import { analyse, cancelAnalysis } from './app/reader.js';
 import { queueBoard, reconcile } from './app/replies.js';
 import { queueFillIn } from './app/fill-in.js';
 import { settings } from './app/settings.js';
-import { SELF, VERSION, clearNotes, ctx, generationSnapshots, run, ui } from './app/state.js';
+import { PROMPT_KEY, SELF, VERSION, clearNotes, ctx, generationSnapshots, run, ui } from './app/state.js';
+import { impersonationNote } from './app/impersonate.js';
 import { hasBoard, stripBoard } from './engine/board.js';
 import { onPanelChange, onPanelClick, onPanelInput, onPanelKeydown, onPanelSwipe } from './panel/events.js';
 import { onGroupToggle, openPanel, render, renderPreview, tapGlow, toggleTop, typingInPanel } from './panel/render.js';
@@ -37,7 +38,10 @@ globalThis.moodweaverBeforeGeneration = async (chat, _contextSize, _abort, type)
     // Adding a missing hidden line (app/fill-in.js) is a quiet request that needs the note and its line format.
     if (!run.suspended && type === 'quiet' && run.fillIn) { await syncPrompt(true, chat, type); return; }
     if (run.suspended || ['quiet', 'impersonate'].includes(type)) {
-        ++run.promptVersion; clearNotes(ctx()); return;
+        ++run.promptVersion; clearNotes(ctx());
+        // 4.4.0: impersonation gets physical continuity only (app/impersonate.js).
+        if (!run.suspended && type === 'impersonate') impersonateNote(ctx());
+        return;
     }
     // Settle the chat first. A regenerate deletes the old reply a moment before this runs and a
     // swipe still holds the old swipe's text, so without this the new reply would be written with the
@@ -55,6 +59,10 @@ globalThis.moodweaverBeforeGeneration = async (chat, _contextSize, _abort, type)
     if (generationSnapshots.size > 20) generationSnapshots.delete(generationSnapshots.keys().next().value);
     renderPreview();
 };
+function impersonateNote(c) {
+    let text = ''; try { text = impersonationNote(target(true)); } catch (e) { console.warn('[Moodweaver] impersonation note', e); }
+    if (text) c.setExtensionPrompt(PROMPT_KEY, text, 1, 0, false, 1);
+}
 function setup() {
     if (SAFE_OFF) return;
     const existing = document.getElementById('moodweaver-panel');
@@ -128,7 +136,7 @@ function setup() {
     // 3.14: the Cost check reads each finished prompt as it goes out (no extra calls).
     if (c.eventTypes.CHAT_COMPLETION_PROMPT_READY) c.eventSource.on(c.eventTypes.CHAT_COMPLETION_PROMPT_READY, data => { onPromptReady(data); if (ui.panel?.open) renderPreview(); });
     c.eventSource.on(c.eventTypes.GENERATION_AFTER_COMMANDS, (type, _args, dryRun) => {
-        if (['quiet', 'impersonate'].includes(type) && !(type === 'quiet' && run.fillIn)) { ++run.promptVersion; clearNotes(c); }
+        if (['quiet', 'impersonate'].includes(type) && !(type === 'quiet' && run.fillIn)) { ++run.promptVersion; clearNotes(c); if (type === 'impersonate' && !run.suspended) impersonateNote(c); }
         // 2.0.41: a dry run is SillyTavern counting tokens, which it does after every change in its own settings. The
         // note already in place is counted as it is; building a fresh one each time made those settings slow.
         else if (dryRun) return;

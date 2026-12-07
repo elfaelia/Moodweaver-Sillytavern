@@ -1,5 +1,87 @@
 # Changelog
 
+## 4.9.0
+Dynamics, step 5a of the overhaul: signatures. Each of the 841 named dynamics is now checked against what is actually known about the two of them, not only the meters. The same numbers can be a steamy affair or a Stockholm turn, and this is what tells them apart.
+- **What a dynamic is checked against.**
+  - Whether anyone is held (captive, committed, someone else signing for them, or the story saying they're trapped or can't leave).
+  - Whether it's kept hidden (an affair named in a secret or a reason).
+  - Whether one of them is married.
+  - Work or clinic between them.
+  - Where the feelings came from (harm, care, need, secrets).
+  - What keeps happening (step 4).
+  - Which way power runs, including the one in charge being the one who needs.
+- **Gates and leans, not recipes.** A dynamic is ruled out only when what it rests on is known to be absent. Captivity dynamics drop out once the story has said "chose it / could leave" and nothing holds them, but they're still possible when nobody has said anything yet. Everything else just moves the odds, and the scene, the meters and the story still decide. Your own picks are never ruled out. The story can't call it a captivity dynamic once the story itself has said nobody is held.
+- **Variety kept.** Signatures come from each dynamic's group and what its own name says it is, so all 841 keep their place without 841 hand-written recipes. Examples: trauma bonds fit hurt-then-mending with harm behind it; "Earn my approval" and the like fit the powerful one needing the other; chases fit one reaching while the other pulls back; little rituals fit repeated warm moments; tender ones lean away (never out) when the feelings came mostly from harm.
+- **Dynamics > Patterns** shows, under each dynamic, the signs that matched ("someone is held", "hurt, then mending", "the one in charge needs the other"). It also says how sure the reading is: too early to tell, two things at once, another way to read it, or doesn't fit what's known now.
+
+## 4.8.0
+Dynamics, step 4 of the overhaul: what keeps happening between them, the "active behavioural patterns" layer from the round-two plan. It's read from what each reply did to each side and why, so it is history, never a plan. Patterns fade when they stop, and nothing here pushes the next round.
+- **Patterns it can see.**
+  - One reaches while the other pulls back, or "push and pull, both ways" when they take turns.
+  - It hurts, then it mends. When the trauma-bond cycle is running for that side, it's called that instead.
+  - Someone keeps coming back to the same grievance. The same words in the very next reply count as an echo, not a pattern.
+  - Rituals of sorts: the same warm thing again, spread out (their midnight tea).
+  - Each round going a little further, counted separately for hurt and for tenderness.
+  - One side warming or cooling a little at a time.
+- **Recent, not all-time.** A pattern is counted over the last 30 replies, so a long chat doesn't turn everything that ever happened into one. Twice is "forming", three times is "keeps happening", and one that stopped shows "not lately" for a while before it goes.
+- **What Claude reads.** "What has kept happening between them (history, not a plan; patterns break, and plenty of scenes are just ordinary)". A pattern goes in the reply it first becomes one. After that, active ones go one reply in eight, at most two at a time. The trauma-bond cycle keeps its own line, so it isn't said twice.
+- **Dynamics > Us** has a "What keeps happening" box.
+- **Just for this character**: "What keeps happening between them" can be switched off per character.
+
+## 4.7.0
+Dynamics, step 3 of the overhaul: freedom and power in depth. These stay underneath: there are no new meters and nothing to set.
+- **What keeps each of them.** Ties are sorted three ways. The heart (love, need, approval, desire, guilt, hope, habit) "keeps" them. Circumstances (the job, money, home, family, marriage) "tie" them. Force and papers (a locked door, being committed, someone else signing for them, a secret held over them if they leave, a threat, a supply) "hold" them. One person can have all three at once. They come from a new optional hidden-line field, `stays: Lamb: the research and his approval / chose it / thinks she can't leave`, from facts like captive, committed, kept, in debt or on parole, and from where their feelings came from (captivity, dependence, threat, secrets...). "Lamb: free" ends it.
+- **Chosen or not, actual or believed.** Whether they chose it, didn't, or chose some of it and not the rest. Whether they could leave, and whether they believe they could, kept apart: "could leave, but doesn't believe it", or "believes leaving is possible, and it isn't".
+- **Wanting to stay and to go.** When the heart pulls one way and fear, mistrust or being held pulls the other, both are said, never averaged.
+- **Two kinds of power.** Power over circumstances (the control meter) and emotional sway (the pull meter plus who is more attached). When they run opposite ways, the note says so: "Easterman holds the circumstances, but Lamb has a sway over Easterman the circumstances don't show, maybe more than Lamb knows."
+- **What Claude reads.** One line, "What keeps them, and who holds what (circumstances, not a script; it can shift)". It goes only when it can matter: within six replies of a `stays:`, when your newest message is about leaving, or one reply in five while something real holds them (held by force or papers, wanting to stay and go, believing something about leaving that isn't so, or power running opposite ways). Otherwise it waits, and the Note page says why.
+- **Dynamics > Us** has a "What keeps them" box. "How [name] handles things" rows are spaced out for easier reading.
+- **Just for this character**: "What keeps them, and who holds what" can be switched off per character.
+- A hold someone has over the other (a secret, a debt) counts as leverage, not as a reason to stay, unless it plainly reads as one ("would tell his wife if she left").
+
+## 4.6.0
+Dynamics, step 2 of the overhaul: each person's own ways of handling what they feel. Two people can feel almost exactly the same jealousy and deal with it completely differently.
+- **Ways, from who they are.** For jealousy, being turned down, being left, being cared for, humiliation, being defied, guilt, fear, anger, pressure and betrayal, each person has their own ways: going colder, tightening control, turning too sweet, getting back at them in small ways, pulling away, clinging, pleading, lashing out, turning it inward, joking it away, pushing them away before it gets closer, spoiling the very thing they want, coming apart, making them pay, saying plainly what they feel, letting themself have it, and more. They come from strong traits and feelings, defences (projecting, displacing, reaction formation...), attachment, and their own ways of coping. Contradictions stay side by side and are never averaged: someone stoic and explosive keeps both.
+- **Context shifts them.** With other people watching, hiding it and putting on a face come first and coming apart less. Deep attachment makes pleading, clinging and breaking down more likely. Bad strain makes lashing out and turning it inward more likely. Nothing is ever switched off.
+- **They grow from the story.** A new optional hidden-line field, `handled:`, records how someone actually dealt with a feeling ("Easterman: jealousy -> made her pay for it, crying while he did it"). What they have done before counts for more when it's recent, but is capped, so one habit can't swallow the rest. Their exact words are kept.
+- **What Claude reads.** Only when a situation is live: something you just did that you haven't done in your last five messages (attention to someone else, refusing, leaving, caring, mocking, defying, questioning, hiding something), or a feeling of theirs that has just risen. One line, at most three ways, their order turning reply to reply, plus what they did last time if it was at least four replies ago. It ends "Any of these, a mix, or something new; whether it shows at all is the moment's." It sits beside the "how they tend to take it" reading, which is about how they read what you did. This is about what they do with the feeling.
+- **Dynamics > Us** has a new list, "How [name] handles things": the ways for each situation, and what they did last time.
+- **Just for this character**: "Their own ways of handling feelings" can be switched off per character.
+- Swipes, edits and deletes are safe, because everything is read from the messages themselves.
+
+## 4.5.0
+Dynamics, step 1 of the overhaul: feelings each way now carry their reasons, and each reason has its own lifespan.
+- **Reasons in the hidden line.** Each dial step Claude reports now comes with a few words of why, from that reply's own events: "Lamb trust -6 (he lied about Thursday)". When what someone meant and how it landed differ, both go in: "(meant to calm her, it frightened her)".
+- **Lifespans.** A passing reason is felt in full now and fades at the chat's pace, leaving about a quarter behind, so a fight changes the mood, not the marriage. [lasting] holds. [formative] changes them for good. [until ...] stays open at full strength until something settles it, and [resolved] settles it, after which the wound fades. A step in a reply with a turning point lasts by default, and so does a turning-point-sized one.
+- **Repeats wear thinner.** The same reason again within a few replies counts for a quarter, whether Claude is echoing the note or the same thing really happened again.
+- **Settled values follow the lifespans.** Passing reasons count only for what they leave behind; lasting, formative and open ones count in full.
+- **Where a feeling came from.** Every reason is sorted by what kind of thing it came from (care, harm, captivity, dependence, betrayal, secrets, desire, admiration, protection and more), so later steps can tell attachment born of dependence from attachment born of shared secrets.
+- **What Claude reads.** One line per side, "Why Lamb feels this way toward Easterman: trust down because he lied about Thursday, still open until he owns it; ...". Open reasons always go, then what holds, then what's still raw, at most four. The turns in each person's own history now use these reasons too.
+- **Dynamics > Us.** Tap a dial and you see its reasons for each side, with how long each lasts (raw, fading, left a mark, still open, settled, lasting, formative).
+- **Older replies** without reasons count exactly as before, so existing chats keep their values. Swipes, edits and deletes work as usual, because everything is read from the messages themselves.
+
+## 4.4.0
+Round two from your 22:19 list, plus dynamic names going back to being yours. Built on 4.3.7.
+- **Dynamic names are for you, not Claude** (the original plan from the rethink). Settings > What is sent > "Dynamic names sent to Claude": **One** (new default) sends the dynamic right now by name, and the one underneath only when it's a different kind, one reply in four; no second card, no combos, no "what they're caught in" label (what each wants still goes), and at most one line about a trait or mood meeting the dynamic. **None** sends no names at all, only what it's like right now, who they are, what each wants and how each feels. **All layers** is the old stack. Claude is no longer asked to name the dynamic in its hidden line unless you pick All layers; the Dynamics page still finds and names it from the story. The guide now calls the dynamic background, and what each wants "a want for this scene, not a script".
+- **Just for this character**: Settings has a "Just for [name]" card with Default / On / Off for 19 systems (stress, aftermath, contagion, mood clashes, things from outside, crimes, consequences for you, clocks, strings, their own history, echoes, the web, dice, skill combos, needs, sameness alarm, dynamic names and more). Saved with the character, so every chat with them follows it.
+- **One Moodweaver intervention a reply**: outside pressure, wildcards and landing clocks take turns; one that has to wait is checked again against the scene before it goes. **Scene pace** tells a quiet scene (fine to stay quiet) from a stuck one (the same actions or words over and over, or you asking for something to happen), from the scene itself, never from how short your messages are.
+- **Impersonate**: Claude gets your character's physical continuity (where you are, who's there, what you're wearing and carrying, any injuries), and is told your feelings, wants and choices come from your own messages and persona, not from Moodweaver.
+- **Hidden line**: fields that only matter now and then (crimes, evidence, holds, clocks, things, planted) are explained once in the cached guide instead of every reply; the note names the ones likely this reply. A new catch-all `other:` takes anything else that changed for good, and Moodweaver files it into who-knows-what, things or the story log.
+- **Cost check in plain words**: what changed in the prompt, a before/after snippet, the likely cause (trimming, a new insert, an edit, a time macro) and what would fix it. It keeps "what I saw" apart from "what probably caused it"; only OpenRouter can confirm real cache use.
+- **Habit checks**: two new tells (abstract things acting as people, hedging), a person's own sayings, pet names, voice lines, planted details and things in play are never flagged, each family of checks can be switched off, a sensitivity choice, and at most a few corrections a reply so they don't pile up.
+- **Their own history**: a line per person on how each part of what they feel got where it is (trust, desire, fear... each moving on its own), with the turn that changed it and what was formative versus recent.
+- **Beliefs**: how sure someone is, what they've done since (from suspecting to knowing), doubts, explaining things away and talking themself into things, and beliefs that fade when nothing touches them for a long time.
+- Wording: the "No softening" row now says people stay who they are and nobody gets sweeter for the mood, while their own tenderness, humour or fear can still show; compulsions say how they show and whether the person gives in is theirs; stress clears in broader ways. A few prompt words that were British-only now read the same in any English (UI spelling untouched).
+
+## 4.3.7
+You can set the dials yourself now, and the story carries on from what you set. Plus fixes from the technical audit.
+- Dynamics > Us: tap any of the five dials (Desire, Attachment, Regard, Trust, Fear). It opens a minus/plus for each side. Set the number you want; from the next reply on, the story moves it from there exactly as it would have moved it from its own value. "Undo my setting" puts it back to what the story had. A dial you set says "set by you".
+- Fixed: a skill contest could get a standing "odds" line that contradicted the dice roll for the same contest. The dice now settle it alone.
+- Fixed: a hidden line cut off mid-way (token limit or Stop) could swallow the next line and leak into what Claude reads. Cut-off lines are now stripped too.
+- Fixed: arrow symbols written after a feeling's name (calm → +5) ended up inside the name.
+- Fixed: the pattern breaker could quote the same example twice.
+- Checked and confirmed correct (new tests): Continue, swipes and regenerate keep the right state; edits and deletes of older replies update who-knows-what, things and expectations.
+
 ## 4.3.6
 Prompt wording only, from the preset and research review (no new settings, nothing in the panel changes).
 - Dark people are no longer pushed harder as the story goes on. The guide's "hard people harden rather than soften" is replaced by "menace has reasons": a dark or dangerous person can be tender, funny, attached, scared, petty or contradictory, or slip back into old ways, without it redeeming them or wearing away what makes them dangerous; nobody hardens or softens just because the story goes on, only when something in it changes them.

@@ -1,5 +1,6 @@
 // What happens when you type, tap or change something in the panel.
 import { stepFeeling, toggleFeeling } from './v2/now.js';
+import { freeDial, stepDial, toggleDial } from './v2/dyn.js';
 import { answerReading, confirmPossible } from '../app/model.js';
 import { cleanVoice } from '../engine/voice.js';
 import { currentPeer, ensureRelation, getCast, getKnowledge, getPair, getState, getStoryState, getUserState, keyForTarget, loadCastDefault, members, pairId, peers, persist, personKeyOfSubject, playerName, relationshipList, resolveRelationName, saveCastDefault, selectedCast, selectedRelation, subjectName, swapTarget, target, validRelationName, viewState } from '../app/chat.js';
@@ -9,7 +10,7 @@ import { syncPrompt } from '../app/note.js';
 import { leaveOut } from '../app/storylog.js';
 import { analyse, cancelAnalysis, readBond } from '../app/reader.js';
 import { arcNow, boardMemoryCount, bondAxes, bondData, bondList, bondOverlaps, editBoard, editBond, feedsMeters, liveChat, liveFor, moodTarget, reconcile, pronounsFor, untouchedMemory, userRelation } from '../app/replies.js';
-import { settings } from '../app/settings.js';
+import { setCharSystem, settings } from '../app/settings.js';
 import { applyCard, readCard } from '../app/card-read.js';
 import { applyDirect, directScene } from '../app/direct.js';
 import { loadLoreBook, loreFeelings, loreFor, loreGroupMembers, loreGroups, setLoreKind, toggleLoreKind } from '../app/lore.js';
@@ -275,7 +276,9 @@ export async function onPanelChange(e) {
         const own = key === 'date' ? raw.day : raw[key] ?? '';
         await editBoard(b => { if (!value || value === own) delete b.fix[key]; else b.fix[key] = { text: value, on: found?.key ?? NO_BOARD, pos: found?.index ?? liveChat().length }; }); return;
     }
+    if (input.dataset.charSys) { setCharSystem(target(), input.dataset.charSys, input.value === 'on' ? true : input.value === 'off' ? false : undefined); await syncPrompt(); render(); return; }
     if (input.dataset.settingBool) { settings()[input.dataset.settingBool] = input.checked; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
+    if (input.dataset.habitFam) { const off = { ...(settings().habitOff ?? {}) }; if (input.checked) delete off[input.dataset.habitFam]; else off[input.dataset.habitFam] = true; settings().habitOff = off; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.webShape) { const off = { ...(settings().webShapesOff ?? {}) }; if (input.checked) delete off[input.dataset.webShape]; else off[input.dataset.webShape] = true; settings().webShapesOff = off; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.settingChoice) { settings()[input.dataset.settingChoice] = input.value; ctx().saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.wantText !== undefined || input.dataset.wantValue !== undefined) {
@@ -441,6 +444,9 @@ export async function onPanelClick(e) {
     if (button.dataset.rangeMoon !== undefined) { tapRangeMoon(button); return; }
     if (button.dataset.rangeStep !== undefined) { stepRangeMoon(button); return; }
     if (button.dataset.pill !== undefined) { tapPill(button); return; }
+    if (button.dataset.v2Dial !== undefined) { toggleDial(button); return; }
+    if (button.dataset.v2Dstep) { stepDial(button); return; }
+    if (button.dataset.v2Dfree) { await freeDial(button); render(); return; }
     if (button.dataset.v2Open !== undefined) { toggleFeeling(button); return; }
     // 4.0.8: stop sending one kept item, or bring it back (panel/v2/held.js; app/model.js forget/unforget bump uiRev).
     if (button.dataset.v2Forget) { forget(target(), button.dataset.v2Forget, button.dataset.label ?? '').then(() => render()); return; }

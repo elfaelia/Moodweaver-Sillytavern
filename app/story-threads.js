@@ -5,7 +5,7 @@ import { sysMsg } from '../engine/util.js';
 import { bondData, bondList, crimesNow, liveChat, secretsNow, weaveOf, writes } from './replies.js';
 import { getCast, getState, getStoryState, getUserState, playerName } from './chat.js';
 import { dialEffects } from '../engine/dials.js';
-import { settings } from './settings.js';
+import { settingsFor as settings } from './settings.js';
 import { paceOf } from '../engine/bond.js';
 import { computeSides } from '../engine/sides.js';
 import { crimeName } from '../engine/crimes.js';

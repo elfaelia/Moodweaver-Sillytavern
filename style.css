@@ -2596,3 +2596,27 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 #moodweaver-panel .v2-note>.v2-more{margin-top:14px}
 #moodweaver-panel .v2-story>.v2-swt{margin-top:36px}
 #moodweaver-panel .v2-nleft .v2-held-row{padding:6px 0}
+/* 4.4.0: dials you can set by tap (Dynamics > Us). */
+#moodweaver-panel button.v2-dl{width:100%;margin:0;border:0;border-radius:8px;background:none;box-shadow:none;color:inherit;cursor:pointer;min-height:44px}
+#moodweaver-panel button.v2-dl:hover{background:none}
+#moodweaver-panel button.v2-dl:active{background:rgba(214,208,255,.08)}
+#moodweaver-panel .v2-dlw .v2-dx{display:none}
+#moodweaver-panel .v2-dlw[data-open="true"] .v2-dx{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:6px 2px 12px;border-bottom:1px solid rgba(214,208,255,.12);margin-bottom:4px}
+#moodweaver-panel .v2-dside{display:flex;flex-direction:column;align-items:center;gap:6px}
+#moodweaver-panel .v2-dside small{font:500 12px -apple-system,system-ui,sans-serif;color:var(--v2-ink-2,#bdb6d6);text-align:center}
+#moodweaver-panel .v2-dside .v2-dfree{font-size:12px;padding:4px 6px;min-height:32px}
+#moodweaver-panel .v2-dnote{grid-column:1/-1;margin:0;text-align:center;font:400 12px -apple-system,system-ui,sans-serif;color:var(--v2-ink-2,#bdb6d6)}
+#moodweaver-panel .v2-dhint{margin:8px 0 0;text-align:center;font:400 12px -apple-system,system-ui,sans-serif;color:var(--v2-ink-2,#bdb6d6)}
+/* 4.5.0: reasons under an open dial */
+#moodweaver-panel .v2-dwhy{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;grid-column:1/-1}
+#moodweaver-panel .v2-dwhy li{font-size:13px;line-height:1.35;color:var(--v2-ink,inherit)}
+#moodweaver-panel .v2-dwhy b{font-variant-numeric:tabular-nums;margin-right:4px}
+#moodweaver-panel .v2-dwhy small{opacity:.7;margin-left:4px}
+/* 4.6.0 How they handle things (Dynamics > Us) */
+.v2-rep .v2-held-row p { line-height: 1.4; }
+.v2-rep em.v2-last { display: block; font-style: italic; opacity: .75; font-size: .92em; margin-top: 2px; }
+#moodweaver-panel .v2-rep .v2-held-row{padding:7px 0;margin:0;border-bottom:1px solid rgba(236,230,242,.07)}
+#moodweaver-panel .v2-rep .v2-held-row:last-child{border-bottom:0}
+/* 4.9.0 signs that matched a dynamic (Dynamics > Patterns) */
+#moodweaver-panel .v2-pr small.v2-signs{display:block;margin-top:3px;font-style:italic;opacity:.72;font-size:.86em}
+#moodweaver-panel .v2-stx small.v2-signs{display:block;margin-top:6px;font-style:italic;opacity:.75;font-size:.9em}

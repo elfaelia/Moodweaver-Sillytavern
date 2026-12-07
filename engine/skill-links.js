@@ -129,14 +129,21 @@ function mindLink(a, b, x, seed = 0) {
 }
 
 // people: [{ name, all, lit, moods, mind, masked }]. Returns { name: [line] }, one line per person at most.
-export function skillLinkLines(people = [], seed = 0, cap = 1) {
+// 4.3.7 (audit): the dice (engine/checks.js) already settle this reply's contests. A standing odds line for the same
+// two people and the same kind of contest said something different ("could go either way" next to "Lamb believes
+// it"), so a contest line is left out where a roll between those two covers the same kind of thing.
+const FAMILY = id => [...(CON.includes(id) ? ['deceiving', 'persuading'] : []), ...(CHARM.includes(id) || ARGUE.includes(id) ? ['persuading'] : []),
+    ...(SCARE.includes(id) ? ['pressuring'] : []), ...(HOLD.includes(id) ? ['holding'] : []), ...(FIGHT.includes(id) ? ['attacking'] : []),
+    ...(SNEAK.includes(id) ? ['sneaking past'] : []), ...(['reading_people', 'intuition'].includes(id) ? ['deceiving', 'sneaking past', 'persuading'] : [])];
+const rolledOver = (rolled, a, b, id) => rolled.some(r => r?.kind === 'contest' && ((r.a === a && r.d === b) || (r.a === b && r.d === a)) && FAMILY(id).includes(r.what));
+export function skillLinkLines(people = [], seed = 0, cap = 1, rolled = []) {
     const by = {};
     people.forEach((a, i) => {
         const lines = [];
         for (const b of people) {
             if (b === a) continue;
             for (const x of (a.lit ?? []).filter(k => k.level > 0)) {
-                lines.push(...[mindLink(a, b, x, seed + i), contest(a, b, x), fit(a, b, x), shared(a, b, x)].filter(Boolean));
+                lines.push(...[mindLink(a, b, x, seed + i), rolledOver(rolled, a.name, b.name, x.id) ? '' : contest(a, b, x), fit(a, b, x), shared(a, b, x)].filter(Boolean));
             }
         }
         // 2.3.1: up to cap different lines (Settings \u203a Combos), taking turns from reply to reply.

@@ -3,7 +3,7 @@ import { chatStamp, sysMsg } from '../engine/util.js';
 // takes its share with it: hidden-line "web" steps, offscreen lives at each time skip, and the sliders as they are.
 import { bondData, liveChat, opinionsNow, weaveOf, writes } from './replies.js';
 import { getCast, getState, getUserState, playerName, resolveRelationName } from './chat.js';
-import { settings } from './settings.js';
+import { settingsFor as settings } from './settings.js';
 import { KEY, ctx } from './state.js';
 import { computeSides } from '../engine/sides.js';
 import { paceOf } from '../engine/bond.js';

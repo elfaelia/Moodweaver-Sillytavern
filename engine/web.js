@@ -181,4 +181,4 @@ export function offscreenAt(web, shapes, present, { mode = 'subtle', hours = 0, 
     while (pool.length && pick.length < (mode === 'lively' ? 2 : 1)) pick.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
     return pick;
 }
-export const awayLine = items => items.length ? `Offscreen since the last scene: ${items.map(i => pt(i.text)).join('; ')}. It colours how they are when they next turn up on their own; they stay where they are for now.` : '';
+export const awayLine = items => items.length ? `Offscreen since the last scene: ${items.map(i => pt(i.text)).join('; ')}. It shapes how they are when they next turn up on their own; they stay where they are for now.` : '';

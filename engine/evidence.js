@@ -146,7 +146,7 @@ export function evidenceLines({ items = [], crimes = [], n, u, said = '', scene 
     for (const e of items) {
         if (e.coverAt >= 0 && now - e.coverAt <= RECENT) push(e, e.cover === 'clean' ? `${N} dealt with ${pt(e.t)}, and it was clean: nothing of it is left to find.` : `${N} dealt with ${pt(e.t)}, but in a hurry: it left traces${e.where ? ` at ${pt(e.where)}` : ''} that ${N} may not have noticed.`);
         else if (['found', 'taken'].includes(e.state) && now - e.at <= RECENT) push(e, `${U} has ${e.state === 'taken' ? 'taken' : 'found'} evidence: ${what(e)}. ${e.heKnows ? `${N} knows, and it changes how ${N} watches and handles ${U}, the way ${N} would.` : `${N} doesn't know yet, so ${N} acts as if it is still safe.`}`);
-        else if (e.heKnows && e.knowsAt >= 0 && now - e.knowsAt <= RECENT) push(e, `${N} has realised ${U} found ${what(e)}. It changes how ${N} watches and handles ${U}, the way ${N} would.`);
+        else if (e.heKnows && e.knowsAt >= 0 && now - e.knowsAt <= RECENT) push(e, `${N} has worked out ${U} found ${what(e)}. It changes how ${N} watches and handles ${U}, the way ${N} would.`);
         else if (e.state === 'police' && now - e.at <= RECENT) push(e, `The police have ${what(e)}. It brings them closer, at the pace the story sets.`);
     }
     for (const e of items.filter(isLive)) {

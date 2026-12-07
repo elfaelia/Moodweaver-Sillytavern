@@ -4,7 +4,7 @@ import { persist, personKeyOfSubject, playerName, subjectName, target } from '..
 import { launchSettings } from '../app/launcher.js';
 import { syncPrompt } from '../app/note.js';
 import { bondList } from '../app/replies.js';
-import { settings } from '../app/settings.js';
+import { CHAR_SYSTEMS, charSystem, settings } from '../app/settings.js';
 import { KEY, ctx, ui } from '../app/state.js';
 import { cleanBoardMeta } from '../engine/board.js';
 import { METERS, cleanBond, setMeter } from '../engine/bond.js';
@@ -15,6 +15,7 @@ import { freshState } from '../engine/state.js';
 import { changeState, render } from './render.js';
 import { writerChoices, writerName } from '../app/writer.js';
 import { WEB_SHAPES } from '../engine/web.js';
+import { HABIT_FAMILIES } from '../engine/patterns.js';
 
 // 2.0: Settings as an observatory. A small sky at the top, then one card per subject, each folded to a line that
 // says what's inside. Switches sit on the right like every other switch in the panel; long explanations fold to an
@@ -23,6 +24,17 @@ const on = k => settings()[k] !== false, yes = k => settings()[k] === true;
 const sw = (attr, checked, title, note = '') => `<label class="mw-toggle mw-set-row"><input type="checkbox" ${attr} ${checked ? 'checked' : ''}><span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span></label>`;
 const choice = (key, title, options, note = '') => `<label class="mw-field mw-set-row mw-set-choice"><span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span><select data-setting-choice="${key}" aria-label="${title}">${options.map(([v, l]) => `<option value="${v}" ${String(settings()[key]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 const card = (key, icon, color, title, sub, body, open = false) => `<details class="mw-advanced mw-set-card" data-settings="${key}" style="--mw-set:${color}"${open ? ' open' : ''}><summary><span class="mw-set-icon" aria-hidden="true">${icon}</span><span class="mw-set-title"><b>${title}</b><small>${sub}</small></span></summary><div class="mw-set-body">${body}</div></details>`;
+// 4.4.0: Default / On / Off for one character, saved with the character (every chat with them follows it).
+const globalOn = ([key, , , offV]) => offV !== undefined ? (settings()[key] ?? '') !== offV : settings()[key] !== false;
+function charSystemsCard() {
+    const ch = target(); if (!ch?.avatar) return '';
+    const who = shortName(ch.name ?? 'this character'), set = CHAR_SYSTEMS.filter(r => charSystem(ch, r[0]) !== undefined).length;
+    const row = r => { const v = charSystem(ch, r[0]), d = globalOn(r) ? 'on' : 'off';
+        return `<label class="mw-field mw-set-row mw-set-choice"><span><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span><select data-char-sys="${r[0]}" aria-label="${esc(r[1])} for ${esc(who)}"><option value="" ${v === undefined ? 'selected' : ''}>Default (${d})</option><option value="on" ${v === true ? 'selected' : ''}>On</option><option value="off" ${v === false ? 'selected' : ''}>Off</option></select></label>`; };
+    return card('character', '\u2609', '#e7c3a0', `Just for ${esc(who)}`, set ? `${set} set differently for ${esc(who)}` : 'Everything follows the settings below', `
+            <p class="mw-fine mw-keep">Some systems suit one character and get in the way with another. These are saved with ${esc(who)}, so every chat with them follows them. Default follows the switch further down.</p>
+            ${CHAR_SYSTEMS.map(row).join('')}`);
+}
 export function settingsView(state) {
     const whose = ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName();
     const n = pinCounts(), words = n ? pinWords(n) : '';
@@ -30,6 +42,7 @@ export function settingsView(state) {
     const threadsOn = ['clocks', 'strings', 'traumaBonds', 'turningPoints', 'echoes', 'shelf', 'web'].filter(on).length;
     const feelingsOn = ['aftermath', 'actBreaks', 'snaps', 'stress', 'opinions', 'secrets', 'factOpposites'].filter(on).length;
     return `<section class="mw-settings">
+        ${charSystemsCard()}
         ${card('sent', '\u25f7', '#efd59c', 'Tokens and the note', 'What goes to Claude each reply, and where', `
             <div data-token-count class="mw-token-count"></div><p data-budget-warning class="mw-fine" hidden></p>
             <div data-cost-check></div>
@@ -45,11 +58,14 @@ export function settingsView(state) {
             ${settings().budgetMode !== 'warn' ? `<p class="mw-fine">Always send, even over the target:</p>${ROTATE_KINDS.map(([k, label]) => { const key = `always${k[0].toUpperCase()}${k.slice(1)}`; return sw(`data-setting-bool="${key}"`, on(key), label, ''); }).join('')}` : ''}
             <label class="mw-set-num">Price per million input tokens, in dollars <input type="number" data-setting="pricePerM" min="0" max="200" step="0.01" value="${settings().pricePerM || ''}" placeholder="from OpenRouter" aria-label="Price per million input tokens"></label>
             <p class="mw-fine">From your model\u2019s page on OpenRouter. With it, the meter above shows what Moodweaver\u2019s part costs a reply.</p>
-            ${sw('data-field="sceneBreathing"', state.sceneBreathing !== false, 'Keep scenes moving', 'Tells Claude to move each scene along rather than linger in it.')}
+            ${sw('data-field="sceneBreathing"', state.sceneBreathing !== false, 'Scene pace', 'Lets a quiet scene stay quiet, with the people in it still wanting things and acting on them. When the last replies keep circling the same beat and the same actions, or you ask to move on, it says so. Your short messages never count as boredom.')}
+            ${sw('data-setting-bool="impersonateContext"', settings().impersonateContext !== false, 'Continuity when Claude writes for you', 'When you ask Claude to write your character\u2019s message, one short line says where things physically stand: place, time, who is there, what you are wearing and carrying, what the story has left on you. Never your feelings, intentions or choices.')}
             ${sw('data-setting-bool="swipeMemory"', on('swipeMemory'), 'Swipe memory', 'When you swipe, Claude hears in a line how the take you threw away opened and went, so the new one goes somewhere else. Only on swipes.')}
             ${sw('data-setting-bool="wovenMoods"', on('wovenMoods'), 'Moods as one blend', 'Each person\u2019s feelings go as one woven state: the strongest lead, the middle ones edge them, the faint ones sit under it. Off sends them as a list by strength.')}
             ${sw('data-setting-bool="houseStyle"', settings().houseStyle !== false, 'Cleaner writing as a house style', 'Your Cleaner writing rows go as one short paragraph every reply. A row\u2019s full rule goes only when its habit turns up in the last replies, quoted, so nothing you banned can quietly come back. Rows that text can\u2019t show come up in full now and then. Off sends every rule in full every reply, as before.')}
             ${sw('data-setting-bool="samenessAlarm"', on('samenessAlarm'), 'Sameness alarm', 'Reads Claude\u2019s last five replies for repeated pet names, phrases and sentence shapes, and names them only when it finds some. The Pattern breaker switch in Caught lately on Story makes it stricter.')}
+            ${choice('habitSensitivity', 'Habit checks', [['gentle', 'Gentle'], ['normal', 'Normal'], ['strict', 'Strict']], 'How much evidence the sameness alarm and Cleaner writing need before they correct a habit, and how many corrections go in one reply (3, 4 or 6). Your own Cleaner writing rows come first; the rest wait their turn. Repeats tied to things in the story (a thing in play, a planted detail, their own pet names, sayings and sample lines) are left alone as motifs.')}
+            <details class="mw-advanced"><summary>Kinds of habit it looks for</summary>${HABIT_FAMILIES.map(([id, label]) => sw(`data-habit-fam="${id}"`, !settings().habitOff?.[id], label)).join('')}</details>
             ${sw('data-setting-bool="fillInChip"', on('fillInChip'), 'Offer to add a missing hidden line', 'When Claude forgets the hidden line Moodweaver reads after a reply, a button under that reply adds it in one tap.')}
             ${sw('data-setting-bool="blendPlan"', yes('blendPlan'), 'Ask Claude to plan before writing', 'Asks Claude to work out how your strongest settings fit together before it writes. Opus 5.5 does this anyway, so best off.')}
             <details class="mw-sent-full"><summary>What\u2019s sent, in full</summary><pre data-audit></pre><b class="mw-pre-label">Ready to send</b><pre data-preview></pre><b class="mw-pre-label">Last reply</b><pre data-last-prompt></pre></details>
@@ -118,6 +134,7 @@ export function settingsView(state) {
             ${choice('skillCap', 'Skill combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'Per person. A skill meeting the other person\u2019s skill, traits or Mind.')}
             ${choice('bendCap', 'Traits bending the dynamic, at most', [['1', '1'], ['2', '2'], ['3', '3']], 'A trait (starred first) colouring the dynamic they\u2019re in. When more fit, they take turns.')}
             ${choice('moodClash', 'When their moods meet', [['off', 'Off'], ['sometimes', 'Now and then'], ['often', 'Often']], 'Mood combos: your strongest mood against theirs, whether it fits, leads or rubs. Shown on Bonds as Right now. Traits never count.')}
+            ${choice('dynamicNames', 'Dynamic names sent to Claude', [['one', 'One'], ['none', 'None'], ['all', 'All layers']], 'The names are for you, on the Dynamics page. One: the dynamic right now by name (the one underneath only when it\u2019s a different kind, now and then). None: no names, only who they are, what each wants and how each feels. All layers: the old stack (a second card, underneath, combos). The two switches below only work with All layers. Each character can have its own under \u201cJust for\u201d.')}
             ${choice('layerCap', 'Dynamic combos a reply, at most', [['1', '1'], ['2', '2'], ['3', '3']])}
             ${sw('data-setting-bool="layerCombos"', on('layerCombos'), 'Dynamic combos', 'Who they are to each other, the dynamic now and underneath, and their natures lining up into one story (a professor who is also a lover). Sent as \u201ctogether, \u2026\u201d.')}
             ${sw('data-setting-bool="secondCard"', on('secondCard'), 'A second card right now', 'Next to the main dynamic, one from another group that fits the scene too, light or dark. Sent as \u201cand also right now, \u2026\u201d.')}

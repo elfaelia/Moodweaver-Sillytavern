@@ -53,7 +53,7 @@ export const CRAFT_SHORT = {
     prose_people_misread: 'people who guess and sometimes misread',
     prose_ordinary: 'ordinary life where it would really come up',
     prose_no_parroting: 'answers in people\u2019s own words',
-    prose_no_softening: 'people as hard as they are, with tenderness earned',
+    prose_no_softening: 'no softening for the mood: people as hard as they are, with their own tenderness shown their own way',
     prose_loose_ends: 'fights and feelings left open',
 };
 // 3.7.1: the short forms go out grouped, each group with one reason, so the paragraph reads as a few principles
@@ -69,7 +69,7 @@ const HOUSE_GROUPS = [
 ];
 // rules: the Cleaner writing rows on, strongest first. hits: craftHits(). seed: the reply number. cueOf: a row's full
 // rule. Returns the paragraphs, in order: the house style, then the rules caught or due this reply.
-export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue, strength = () => 0) {
+export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue, strength = () => 0, cap = 6) {
     if (!rules.length) return [];
     const on = new Set(rules.map(m => m.id).filter(id => CRAFT_SHORT[id]));
     const parts = [];
@@ -84,7 +84,7 @@ export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = 
     // At most six caught rows a reply, the most persistent first, so a messy stretch doesn't flood the note.
     // 3.13.8: rows with an edit in the last step quote their slips there instead, so they aren't quoted twice.
     const said = (m, h) => `${cueOf(m)}${h.quotes.length && !FIX[m.id] ? ` Seen here: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')}.` : ''}`;
-    const hit = rules.map(m => [m, hits.get(m.id)]).filter(([, h]) => h?.recent).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
+    const hit = rules.map(m => [m, hits.get(m.id)]).filter(([, h]) => h?.recent).sort((a, b) => b[1].n - a[1].n).slice(0, Math.max(1, cap));
     const again = hit.filter(([, h]) => h.n >= 3).map(([m, h]) => said(m, h)), caught = hit.filter(([, h]) => h.n < 3).map(([m, h]) => said(m, h));
     // Rows that can't be read from the text come up in full about one reply in four each, on their own beat.
     const blind = rules.filter(m => CRAFT_SHORT[m.id] && !CRAFT_CHECKS[m.id]);

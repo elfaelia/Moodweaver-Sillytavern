@@ -258,11 +258,11 @@ function breakOf(st, families, seed) {
 // Each one held keeps some stress from easing, and all five at once is a breaking point.
 // [id, label, what clears it, coping ways that clear it].
 export const CONDITIONS = [
-    ['afraid', 'Afraid', 'gets away from what\u2019s frightening', ['avoidance', 'alone', 'numbing', 'driving', 'reckless']],
-    ['angry', 'Angry', 'lashes out, breaks something or hurts someone', ['fight', 'lashing', 'cruelty', 'revenge', 'exercise']],
-    ['guilty', 'Guilty', 'makes amends or gives something up for someone', ['penance', 'caring', 'crying', 'talk', 'faith']],
-    ['hopeless', 'Hopeless', 'grabs some easy comfort or escape', ['drink', 'drugs', 'smoke', 'comfort_food', 'sleep', 'distraction', 'partying', 'spending', 'bingeing', 'sex']],
-    ['insecure', 'Insecure', 'does something reckless to prove something', ['reckless', 'throw_self', 'flirting', 'gambling', 'driving', 'stealing']],
+    ['afraid', 'Afraid', 'gets away from what\u2019s frightening, or somewhere it can\u2019t reach', ['avoidance', 'alone', 'numbing', 'driving', 'reckless']],
+    ['angry', 'Angry', 'lets it out somehow: a fight, harsh words, hard physical work or getting even', ['fight', 'lashing', 'cruelty', 'revenge', 'exercise']],
+    ['guilty', 'Guilty', 'makes amends, confesses or gives something up for someone', ['penance', 'caring', 'crying', 'talk', 'faith']],
+    ['hopeless', 'Hopeless', 'finds some comfort or escape', ['drink', 'drugs', 'smoke', 'comfort_food', 'sleep', 'distraction', 'partying', 'spending', 'bingeing', 'sex']],
+    ['insecure', 'Insecure', 'proves something, to themselves or someone else, often recklessly', ['reckless', 'throw_self', 'flirting', 'gambling', 'driving', 'stealing']],
 ];
 export const COND_BY = Object.fromEntries(CONDITIONS.map(c => [c[0], c]));
 const COND_OF_FAMILY = { scared: 'afraid', angry: 'angry', sad: 'hopeless' };
@@ -389,7 +389,7 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
 // what the player's character says and does about it stays the player's.
 export function youStressLines(s, u) {
     if (!s || !(s.level >= 1 || s.breaking || s.after)) return [];
-    if (s.breaking || s.level >= 3) return [`${pt(u)} is at breaking point, and anyone who knows ${pt(u)} can see it: it colours how each of them treats ${pt(u)} this reply, in their own way. What ${pt(u)} does with it is the player\u2019s to write.`];
+    if (s.breaking || s.level >= 3) return [`${pt(u)} is at breaking point, and anyone who knows ${pt(u)} can see it: it shapes how each of them treats ${pt(u)} this reply, in their own way. What ${pt(u)} does with it is the player\u2019s to write.`];
     if (s.after) return [`${pt(u)} is drained and raw after reaching breaking point, and it shows. The player writes how ${pt(u)} carries it.`];
     return [`${pt(u)} is ${s.word}, and it shows on ${pt(u)} enough for the others to notice, each in their own way. The player writes what ${pt(u)} says and does about it.`];
 }
@@ -404,7 +404,7 @@ export function stressLines(s, n) {
         : s.costOf ? `After the ${s.costOf}: the cost shows over the next reply or so, in ${pt(n)}\u2019s body, mood or choices, the way it would for ${pt(n)}.`
         : need && s.level >= 1 ? `The ${need.label} takes more now: when ${pt(n)} reaches for it, it goes a step further than last time, or somewhere new, to feel the same. Not more often, just further.` : '';
     // 3.13.9: conditions held, each with what clears it, so the story can carry them and let one go when it fits.
-    const conds = (s.conditions ?? []).length ? `${pt(n)} is carrying ${s.conditions.map(c => `${c.label.toLowerCase()} (until ${pt(n)} ${c.clear})`).join(' and ')}: it colours what ${pt(n)} does and how ${pt(n)} takes things, without being named.` : '';
+    const conds = (s.conditions ?? []).length ? `${pt(n)} is carrying ${s.conditions.map(c => `${c.label.toLowerCase()} (until ${pt(n)} ${c.clear})`).join(' and ')}: it shapes what ${pt(n)} does and how ${pt(n)} takes things, without being named.` : '';
     if (s.level < 1) return [conds, extra].filter(Boolean);
     const how = s.level >= 2 ? 'It shows more than they want: in their temper, hands and choices.' : 'It leaks into small things and doesn\u2019t need naming.';
     return [...(conds ? [conds] : []), `Stress: ${pt(n)} is ${s.word}. ${pt(n)} copes the way ${pt(n)} does: ${s.coping}. One of these at a time, not several together. ${how}`, ...(extra ? [extra] : [])];

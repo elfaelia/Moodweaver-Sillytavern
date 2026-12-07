@@ -203,8 +203,9 @@ export const VAMPIRE_NAMES = { 'Defanged': 'Chipped', 'Maker and made': 'Sire an
 // who: 'n' or 'u', the holder. 4.0.7: the moves are no longer sent at all. Even offered as optional (4.0.5), a listed
 // tactic reads to Opus as an instruction, and the scene ends up bent around it. Each side's want is the whole line;
 // the moves stay in the data for the panel to show.
-export function shapeLine(id, n, u, who = 'n') {
+// 4.4.0: label: false sends only what each of them wants, without naming the shape.
+export function shapeLine(id, n, u, who = 'n', { label = true } = {}) {
     const s = SHAPE_BY_ID[id]; if (!s) return '';
     const [a, b] = who === 'u' ? [u, n] : [n, u];
-    return `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.`;
+    return label ? `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.` : `what each wants from the other: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.`;
 }

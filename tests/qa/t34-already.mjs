@@ -13,7 +13,7 @@ const b0 = () => Object.values(meta().bond)[0];
 check(b0().start?.id === 'captive', 'before the first reply: the card guess (captive)', b0().start);
 check(/already: where Damien and Lily stand/.test(all), 'first reply is asked where they already stand');
 check(!/holding Lily for some time/.test(n.note), 'the card guess is not sent as their history');
-check(!/right now, /.test(n.note), 'no dynamic from the card guess on the first reply');
+check(!/right now, /i.test(n.note), 'no dynamic from the card guess on the first reply');
 // the first reply says it
 bot('He smiles against her mouth.' + w('moods fond +5 | already: affair; Lily obsessed with him')); rec(); user('Again.'); rec();
 n = await note(); all = n.guide + n.note;
@@ -22,7 +22,7 @@ check(/first reply/.test(b0().start?.why ?? ''), 'why names the first reply', b0
 check(b0().sides?.set?.u?.a?.v === 85 && b0().sides.set.u.x?.v === 0, 'her side: obsessed', b0().sides?.set?.u);
 check(/having an affair/.test(n.note), 'their history is sent from the second reply');
 check(!/already: where/.test(all), 'not asked again');
-check(/right now, /.test(n.note), 'the dynamic is sent again');
+check(/right now, /i.test(n.note), 'the dynamic is sent again');
 // a later note doesn't reapply or change it
 await note(); check(b0().start?.id === 'affair', 'stays');
 // a fresh chat with nothing to go on: never told they're strangers

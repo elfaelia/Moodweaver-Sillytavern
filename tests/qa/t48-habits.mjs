@@ -1,0 +1,20 @@
+// 4.4.0: structural habit checks: new tells, motifs left alone, families switchable, correction budget.
+import { findPatterns, patternLines } from '../../engine/patterns.js';
+let bad = 0; const ok = (c, m, got) => { if (!c) { bad++; console.log('FAIL', m, got === undefined ? '' : JSON.stringify(got)); } else console.log('ok  ', m); };
+const fill = 'He crossed the kitchen and set the kettle on the stove, then stood by the window while the rain came down over the yard and the gate.';
+const r = i => `${fill} The silence stretched between them for a while. Something shifted in the room as he turned. He almost smiled, a little tired, and seemed to wait. She held the brass key from the drawer ${i}. ${fill.replace('kettle', 'pan')}`;
+const texts = [1, 2, 3, 4, 5].map(r);
+const all = findPatterns(texts, { names: ['Damien', 'Lily'], max: 20 });
+ok(all.some(p => /abstract things acting/.test(p.label)), 'abstract things acting in place of people', all.map(p => p.label));
+ok(all.some(p => /hedging/.test(p.label)), 'hedging in the narration');
+const grams = p => all.find(x => /phrases repeated/.test(x.label))?.examples ?? [];
+const withKey = findPatterns(texts, { names: ['Damien', 'Lily'], exempt: new Set(['brass', 'key', 'drawer']) });
+const ex = withKey.find(x => /phrases repeated/.test(x.label))?.examples ?? [];
+ok(!ex.some(e => /brass key|key from the drawer/.test(e)), 'a repeated image tied to a thing in play is a motif, not a habit', ex);
+ok(all.every(p => p.fam), 'every habit has a family');
+const noTells = findPatterns(texts, { names: ['Damien', 'Lily'], off: { tells: true } });
+ok(!noTells.some(p => p.fam === 'tells'), 'a family switched off is not reported');
+const lines = patternLines(all, 90, 2); ok(lines.length === 4, 'the budget caps how many habits one reply corrects', lines.length);
+ok(!/break every one/.test(lines[0]), 'softer wording');
+ok(patternLines(all, 90, 0).length === 0, 'no budget left, no pattern breaker');
+process.exit(bad ? 1 : 0);

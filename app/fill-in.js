@@ -16,7 +16,7 @@ const CHIP = 'mw-fillin';
 // Opus 5.5 takes instructions literally: one job, the exact shape, and nothing else to write.
 const ASK = '[Moodweaver, out of character: your last reply above ended without its hidden line. Write that line now, for that reply only, exactly as the Moodweaver notes describe: one line starting <!-- weave: and ending -->, with only what that reply changed. Write nothing else: no story, no comments, no explanation.]';
 const FILL_LENGTH = 4000;
-const FOUND = /<!--\s*(?:weave|bond)\b\s*:?[\s\S]*?-->/i;
+const FOUND = /<!--\s*(?:weave|bond)\b\s*:?(?:(?!<!--)[\s\S])*?-->/i;
 
 // Who wrote the newest message, when it's a character's reply that should have had a line.
 function missing() {

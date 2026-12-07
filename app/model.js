@@ -6,19 +6,24 @@
 // Text here is short and plain: names of things, never commentary.
 import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { computeBond, paceOf } from '../engine/bond.js';
-import { computeSides, DIALS, DIAL_LABELS } from '../engine/sides.js';
+import { computeSides, DIALS, DIAL_LABELS, dialWord, LIFE_HALF, stepWeight, defaultLife, reasonWords, overlap } from '../engine/sides.js';
 import { feelingId } from '../engine/board.js';
 import { chatStamp, clamp, shortName, sysMsg } from '../engine/util.js';
 import { pointDiff } from '../engine/storylog.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID } from '../engine/relationships.js';
 import { ctx, KEY, run } from './state.js';
-import { settings } from './settings.js';
+import { settings, settingsFor } from './settings.js';
 import { getCast, getState, getUserState, persist, playerName } from './chat.js';
 import { bondAxes, bondData, bondList, editBond, liveChat, secretsNow, stressNow, weaveOf, writes } from './replies.js';
 import { clocksNow, cyclesNow, pointsNow, shelfNow, stringsNow } from './story-threads.js';
 import { dynamicsSeen, storyLog } from './storylog.js';
 import { syncPrompt } from './note.js';
-import { readingLine, readingsNow, rulesFor } from '../engine/readings.js';
+import { readingLine, readingsNow, rulesFor, triggersIn } from '../engine/readings.js';
+import { SITUATIONS, SITUATION_IDS, situationOf, waysFor, repertoireLine, WAY_MIN } from '../engine/repertoire.js';
+import { copesOf } from '../engine/stress.js';
+import { freedomOf, powerKinds, freedomPart, powerPart } from '../engine/freedom.js';
+import { recurring as recurringOf, patternText } from '../engine/recurring.js';
+import { sigScore } from '../engine/signatures.js';
 import { webNow } from './web.js';
 import { edgeWords, nodeKey } from '../engine/web.js';
 import { loreFor, loreKey } from './lore.js';
@@ -222,7 +227,7 @@ export function whoRows(ch, who = 'char', chat = liveChat()) {
 // ---- Dynamics ----
 function bondNow(ch, chat) {
     const bond = bondData(ch); if (!ch || !bond.on) return null;
-    return memo('bond', stamp(ch, chat, JSON.stringify(bond).length), () => {
+    return memo('bond', stamp(ch, chat, JSON.stringify(bond)), () => {
         const list = bondList(ch, chat);
         let bd = null; try { if (bond.extra) bd = computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), list); } catch { bd = null; }
         return { bond, list, bd };
@@ -247,20 +252,35 @@ export function wants(ch) {
 //   count fully now but less once the scene is over, except a reply where something major happened, which counts fully.
 export function dials(ch, chat = liveChat()) {
     const b = bondNow(ch, chat); if (!b) return [];
-    return memo('dials', stamp(ch, chat, JSON.stringify(b.bond.sides ?? {}).length), () => {
+    return memo('dials', stamp(ch, chat, JSON.stringify(b.bond.sides ?? {})), () => {
         const cap = paceOf(b.bond).cap, now = computeSides(b.bond, b.list, cap);
         const major = new Set(storyLog(ch, chat).filter(r => r.events.some(e => e.sig === 'major')).map(r => r.pos));
-        const tail = b.list.length - 6, slow = b.list.map((x, i) => i < tail || major.has(x.pos) || !x.s?.sd ? x : { ...x, s: { ...x.s, sd: scale(x.s.sd, 0.4) } });
-        const settled = computeSides(b.bond, slow, cap);
+        // 4.5.0: steps with reasons settle by their lifespans (computeSides settled); older ones the old way, the last
+        // six ordinary replies counted at 0.4.
+        const tail = b.list.length - 6, slow = b.list.map((x, i) => i < tail || major.has(x.pos) || !x.s?.sd || x.s.sd.r ? x : { ...x, s: { ...x.s, sd: scale(x.s.sd, 0.4) } });
+        const settled = computeSides(b.bond, slow, cap, { settled: true });
         const r = v => Math.round(v);
-        return DIALS.map(k => ({ key: k, label: DIAL_LABELS[k], char: { now: r(now.c[k]), settles: r(settled.c[k]) }, user: { now: r(now.u[k]), settles: r(settled.u[k]) } }));
+        const set = b.bond.sides?.set ?? {}, mine = (who, k) => Boolean(set[who]?.[k]);
+        return DIALS.map(k => ({ key: k, label: DIAL_LABELS[k], char: { now: r(now.c[k]), settles: r(settled.c[k]), set: mine('c', k) }, user: { now: r(now.u[k]), settles: r(settled.u[k]), set: mine('u', k) } }));
     });
 }
 const scale = (sd, f) => Object.fromEntries(Object.entries(sd).map(([who, s]) => [who, s ? Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'number' ? v * f : v])) : s]));
 // patterns(ch): dynamicsSeen plus, for each, when it was first seen and why (the reply that weighed most).
+// 4.9.0: each comes with its signature against what's known (signs: plain words that matched, fit: -1..1) and a
+// reading: 'early' (too little story to tell), 'alongside' (it and another both fit: two things at once),
+// 'another reading' (the same replies can be read this way, but what's known leans against it), 'not now'
+// (what it rests on is known to be absent now, so it no longer comes up), or '' (nothing to add).
 export function patterns(ch, chat = liveChat()) {
     const log = new Map(storyLog(ch, chat).map(r => [r.pos, r]));
-    return dynamicsSeen(ch, chat).map(d => ({ ...d, firstSeen: d.moments.length ? Math.min(...d.moments) : null, why: d.moments[0] !== undefined ? short(log.get(d.moments[0])?.said ?? '', 70) || null : null }));
+    let sig = null; try { sig = bondAxes(ch)?.lean?.sig ?? null; } catch { sig = null; }
+    const list = dynamicsSeen(ch, chat).map(d => {
+        const sg = sigScore(d.name, d.group, sig);
+        return { ...d, firstSeen: d.moments.length ? Math.min(...d.moments) : null, why: d.moments[0] !== undefined ? short(log.get(d.moments[0])?.said ?? '', 70) || null : null, signs: sg.signs, fit: sg.ok ? sg.lean : -1, ruledOut: !sg.ok };
+    });
+    const live = list.filter(d => d.state !== 'fading' && !d.ruledOut), strong = live.filter(d => d.fit >= 0.3);
+    for (const d of list) d.reading = d.ruledOut ? 'not now' : !sig || sig.n < 8 ? (d.state === 'emerging' ? 'early' : '')
+        : d.fit < 0 && strong.some(x => x !== d) ? 'another reading' : d.fit >= 0 && live.filter(x => x !== d && x.fit >= 0 && x.group !== d.group && ['active', 'secondary'].includes(x.state)).length && ['active', 'secondary'].includes(d.state) ? 'alongside' : '';
+    return list;
 }
 // bigChanges(ch): one reply that moved a dial a long way (a major moment), recent, not yet kept: [{ id, text }].
 export function bigChanges(ch, chat = liveChat()) {
@@ -277,6 +297,109 @@ export function bigChanges(ch, chat = liveChat()) {
         }
         return out.slice(-3).map(({ id, text }) => ({ id, text }));
     });
+}
+
+// 4.4.0 history(ch, who 'c'|'u'): one person's own history of how they've come to feel about the other, aspect by
+// aspect. Several can move at once (attachment up while trust falls) and there is no overall score.
+//   [{ key, label, was, now, wasWord, nowWord, trend: 'rising'|'falling'|'steady', turn: { pos, d, why, ago } | null,
+//      formative: bool }]. formative: the biggest turn came from a major moment, or is older than ten replies and has held.
+const lvl = (k, v) => dialWord(k, v) || (k === 'x' ? 'no fear' : 'neutral');
+export function history(ch, who = 'c', chat = liveChat()) {
+    const b = bondNow(ch, chat); if (!b || !b.list.length) return [];
+    return memo(`hist${who}`, stamp(ch, chat, JSON.stringify(b.bond.sides ?? {})), () => {
+        // The last sixty replies (a long chat's earlier part is folded into where they stood sixty replies ago).
+        const cap = paceOf(b.bond).cap, log = new Map(storyLog(ch, chat).map(r => [r.pos, r])), from = Math.max(0, b.list.length - 60), list = b.list.slice(from), last = list.length - 1;
+        const series = list.map((_, i) => computeSides(b.bond, b.list.slice(0, from + i + 1), cap)[who]);
+        const start = computeSides(b.bond, b.list.slice(0, from), cap)[who];
+        const out = [];
+        for (const k of DIALS) {
+            const vals = series.map(v => v[k]), now = vals.at(-1), was = start[k];
+            // A turn is one reply that moved it a lot, or a reply with a real turning point in it; a slow drift has none.
+            const big = Math.max(8, cap * 0.8), marked = x => { const r = log.get(x.pos); return Boolean(r?.events.some(e => e.sig === 'major') || r?.w?.remember); };
+            let best = null; list.forEach((x, i) => { const d = (vals[i] ?? 0) - (i ? vals[i - 1] : was); if ((Math.abs(d) >= big || (marked(x) && Math.abs(d) >= 4 && Math.abs(d) >= Math.abs(now - was) / 4)) && (!best || Math.abs(d) > Math.abs(best.d))) best = { i, pos: x.pos, d }; });
+            const recent = (vals.at(-1) ?? 0) - (vals.at(-5) ?? was);
+            if (Math.abs(now - was) < 15 && !best) continue;
+            const row = best ? log.get(best.pos) : null, major = Boolean(best && marked(list[best.i]));
+            const before = best ? (best.i ? vals[best.i - 1] : was) : was;
+            const held = best ? Math.sign(now - before) === Math.sign(best.d) || Math.abs(now - before) <= Math.abs(best.d) / 2 : false;
+            const ago = best ? last - best.i : 0;
+            out.push({ key: k, label: DIAL_LABELS[k], was: Math.round(was), now: Math.round(now), wasWord: lvl(k, was), nowWord: lvl(k, now), beforeWord: lvl(k, before),
+                trend: recent >= 6 ? 'rising' : recent <= -6 ? 'falling' : 'steady', turn: best ? { pos: best.pos, d: Math.round(best.d), why: short(list[best.i]?.s?.sd?.r?.[who]?.[k]?.why || reasonOf({ row }), 70), ago } : null, formative: Boolean(best && major && held && ago >= 6), recent: Boolean(best && ago < 6) });
+        }
+        return out.sort((x, y) => Math.abs(y.now - y.was) - Math.abs(x.now - x.was)).slice(0, 3);
+    });
+}
+// The note's line for it: the character's own history, was / turned when / now, with what's formative marked so it can
+// shape how they take things without being brought up.
+export function historyLine(ch, chat = liveChat(), avoid = '') {
+    const h = history(ch, 'c', chat); if (!h.length) return '';
+    const n = shortName(ch.name), u = shortName(playerName());
+    const still = a => a.trend === 'steady' ? '' : `, still ${a.trend}`;
+    const one = a => a.turn ? `${a.label.toLowerCase()}: ${a.beforeWord} until ${a.turn.why || 'one reply turned it'} (${a.turn.ago <= 1 ? 'just now' : `${a.turn.ago} replies ago`}), ${a.nowWord} now${still(a)}`
+        : `${a.label.toLowerCase()}: ${a.now > a.was ? 'grew' : 'wore down'} slowly from ${a.wasWord} to ${a.nowWord}${still(a)}`;
+    const formative = h.filter(a => a.formative && a.turn?.why && !String(avoid).toLowerCase().includes(a.turn.why.toLowerCase().replace(/\u2026$/, ''))).map(a => a.turn.why);
+    return `${n}'s own history with ${u}, as ${n} lived it (each part moves on its own): ${h.map(one).join('; ')}.${formative.length ? ` Formative for ${n}: ${[...new Set(formative)].join('; ')}. It sits under how ${n} takes ${u} now, without needing to come up.` : ''}`;
+}
+
+// ---- Reasons (4.5.0) ----
+// reasons(ch, who): every dial step that came with a reason, on one side ('c' the character toward the player, 'u'
+// the player toward the character), newest first:
+//   [{ key, label, d, why, life, until, pos, ago, state, weight, origin, echo }]
+//   life: p passing | l lasting | u open until settled | f formative | r settles an earlier open one
+//   state: 'raw' (passing, still strong) | 'fading' | 'left a mark' (passing, mostly gone) | 'open' | 'settled'
+//          (was open, since settled) | 'lasting' | 'formative' | 'settles'
+//   weight: how much of it counts now (0..1); origin: what kind of thing it came from (originOf).
+export { ORIGINS, originOf } from '../engine/origins.js';
+import { ORIGINS, originOf } from '../engine/origins.js';
+export function reasons(ch, who = 'c', chat = liveChat()) {
+    const b = bondNow(ch, chat); if (!b || !b.list.length) return [];
+    return memo(`reasons${who}`, stamp(ch, chat, JSON.stringify(b.bond.sides ?? {})), () => {
+        const half = LIFE_HALF[b.bond.pace] ?? LIFE_HALF.steady, last = b.list.length - 1, out = [], open = {}, seen = {};
+        b.list.forEach((x, i) => {
+            const r = x.s?.sd?.r?.[who], st = x.s?.sd?.[who]; if (!r || !st) return;
+            for (const [k, y] of Object.entries(r)) {
+                const d = Number(st[k]) || 0; if (!d) continue;
+                const life = y.life || defaultLife(d, x.s?.major), words = reasonWords(y.why);
+                const echo = Boolean(words.size && (seen[k] ?? []).some(p => i - p.i <= 8 && overlap(words, p.words) >= 0.5)); (seen[k] ??= []).push({ i, words });
+                const row = { key: k, label: DIAL_LABELS[k], d, why: y.why, life, until: y.until, pos: x.pos, i, ago: last - i, origin: originOf(y.why), echo };
+                if (life === 'u') (open[k] ??= []).push(row);
+                if (life === 'r' && open[k]?.length) { const o = open[k].shift(); o.closed = i; o.closedBy = y.why; }
+                out.push(row);
+            }
+        });
+        for (const r of out) {
+            if (r.life === 'u' && r.closed !== undefined) { const age = last - r.closed; r.weight = stepWeight('p', age, half); r.state = 'settled'; }
+            else if (r.life === 'p') { r.weight = stepWeight('p', r.ago, half); r.state = r.weight > 0.7 ? 'raw' : r.weight > 0.35 ? 'fading' : 'left a mark'; }
+            else { r.weight = 1; r.state = { u: 'open', l: 'lasting', f: 'formative', r: 'settles' }[r.life]; }
+            if (r.echo) r.weight *= 0.25;
+            delete r.i;
+        }
+        return out.reverse();
+    });
+}
+// origins(ch, who, key): where a dial's feeling came from, by kind, strongest first: [{ origin, share, up }].
+export function origins(ch, who = 'c', key = 'a', chat = liveChat()) {
+    const by = new Map();
+    for (const r of reasons(ch, who, chat)) if (r.key === key && r.origin && r.state !== 'settles') { const v = by.get(r.origin) ?? 0; by.set(r.origin, v + r.d * r.weight); }
+    const total = [...by.values()].reduce((a, v) => a + Math.abs(v), 0) || 1;
+    return [...by.entries()].map(([origin, v]) => ({ origin, share: Math.round(Math.abs(v) / total * 100) / 100, up: v > 0 })).sort((a, b) => b.share - a.share);
+}
+// The note's line: why one side stands where it does, from its live reasons. Open ones always (they hold until
+// settled), then what holds (lasting, formative), then what's still raw from the last few replies. At most four, so
+// Claude gets the reasons as background, never a list to act out.
+const DIR = (k, d) => `${DIAL_LABELS[k].toLowerCase()} ${d > 0 ? 'up' : 'down'}`;
+export function reasonLine(ch, who = 'c', chat = liveChat(), avoid = '') {
+    const all = reasons(ch, who, chat).filter(r => r.why && r.state !== 'settles' && !r.echo); if (!all.length) return '';
+    const low = String(avoid).toLowerCase(), fresh = r => !low.includes(r.why.toLowerCase().slice(0, 30));
+    const pick = [], add = r => { if (pick.length < 4 && !pick.includes(r) && fresh(r)) pick.push(r); };
+    all.filter(r => r.state === 'open').slice(0, 2).forEach(add);
+    all.filter(r => r.state === 'formative' || r.state === 'lasting').sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2).forEach(add);
+    all.filter(r => r.state === 'raw' || (r.state === 'settled' && r.weight > 0.5)).slice(0, 2).forEach(add);
+    if (!pick.length) return '';
+    const n = shortName(who === 'c' ? ch.name : playerName()), u = shortName(who === 'c' ? playerName() : ch.name);
+    const when = r => r.ago <= 1 ? 'just now' : `${r.ago} replies ago`;
+    const tag = r => r.state === 'open' ? `still open${r.until ? ` until ${r.until}` : ''}` : r.state === 'settled' ? `settled since${r.closedBy ? ` (${r.closedBy})` : ''}` : r.state === 'raw' ? when(r) : `${r.state}, ${when(r)}`;
+    return `Why ${n} feels this way toward ${u}: ${pick.map(r => `${DIR(r.key, r.d)} because ${r.why}, ${tag(r)}`).join('; ')}.`;
 }
 
 // ---- Story ----
@@ -438,6 +561,18 @@ export async function answerReading(ch, id, answer) {
     m.rev = (m.rev ?? 0) + 1;
     await saved(null);
 }
+// 4.4.0 setDial(ch, who 'c'|'u', key, value -100..100): she sets where a dial stands right now; the story moves it on
+// from there with the next reply (an anchor at the newest reply, engine/sides.js). value null takes her setting away.
+export async function setDial(ch, who, k, value) {
+    if (!ch || !['c', 'u'].includes(who) || !DIALS.includes(k)) return;
+    await editBond((bond, l) => {
+        const pos = l.at(-1)?.pos ?? -1, sd = bond.sides ?? {}, set = { c: { ...(sd.set?.c ?? {}) }, u: { ...(sd.set?.u ?? {}) } };
+        if (value === null) delete set[who][k];
+        else set[who][k] = { v: Math.max(k === 'x' ? 0 : -100, Math.min(100, Math.round(Number(value) || 0))), pos };
+        bond.sides = { ...sd, set };
+    }, ch);
+    run.uiRev = (run.uiRev ?? 0) + 1;
+}
 // keepChange / softenChange / undoChange(ch, id): a big change one reply made to a dial.
 export const keepChange = (ch, id) => settleChange(ch, id, 'kept', 0);
 export const softenChange = (ch, id) => settleChange(ch, id, 'softened', 0.5);
@@ -486,6 +621,9 @@ export function noteLines(ch, chat = liveChat()) {
     sent('things', thingLine(ch, chat, names, left));
     sent('side', awayLine(ch, chat, names, left));
     const takes = takesNow(ch, chat); if (takes.length) sent('takes', readingLine(takes, shortName(ch.name), shortName(playerName())));
+    if (settingsFor(ch).repertoire !== false) sent('ways', repertoireNoteLine(ch, chat, takes));
+    if (settingsFor(ch).recurring !== false) { const rl = recurringLine(ch, chat); if (rl.line) sent('recurring', rl.line); else if (rl.text) left('recurring', rl.text, rl.why); }
+    if (settingsFor(ch).freedom !== false) { const fl = freedomLine(ch, chat); if (fl.line) sent('freedom', fl.line); else if (fl.why) left('freedom', fl.text, fl.why); }
     const all = readings(ch, 'char', chat), agreed = all.filter(r => r.answer === 'yes' || r.answer === 'partly');
     for (const r of all) if (!r.answer) left('reading', r.text, 'waiting for your answer'); else if (r.answer === 'no') left('reading', r.text, 'you said no');
     if (agreed.length) sent('readings', `Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
@@ -552,10 +690,12 @@ export function beliefs(ch, chat = liveChat()) {
             if (!row) { const id = `belief:${[...stems(x.claim)].sort().join(' ').slice(0, 40) || x.claim.toLowerCase().slice(0, 40)}`; rows.push(row = { id, claim: short(x.claim, 100), wrong: false, pos: r.pos, holders: [], forget: `belief|${id}` }); }
             row.wrong ||= x.wrong;
             const was = row.holders.find(h => nameHit(h.name, name)), src = x.from ? row.holders.find(h => nameHit(h.name, x.from)) : null;
-            const h = { name: shortName(name), stance: x.stance, how: x.how, from: x.from ? shortName(x.from) : '', wrong: x.wrong, grew: Boolean(src && FIRM[x.stance] > FIRM[src.stance]), pos: r.pos };
-            // An echo (the same stance repeated from the note) keeps its old date, so it doesn't stay "fresh" forever.
-            if (was && was.stance === h.stance && was.wrong === h.wrong) continue;
-            if (was) Object.assign(was, h); else row.holders.push(h);
+            const h = { name: shortName(name), stance: x.stance, how: x.how, from: x.from ? shortName(x.from) : '', wrong: x.wrong, grew: Boolean(src && FIRM[x.stance] > FIRM[src.stance]), pos: r.pos, last: r.pos, n: 1, against: x.against ? [x.against] : [] };
+            // An echo (the same stance repeated from the note) keeps its old date, so it doesn't stay "fresh" forever,
+            // but it counts as the belief being held again (4.4.0: conviction), and new doubts add up.
+            if (was && was.stance === h.stance && was.wrong === h.wrong) { was.n = (was.n ?? 1) + 1; was.last = r.pos; if (x.against) was.against = [...new Set([...(was.against ?? []), x.against])].slice(-3); if (x.how && !was.how) was.how = x.how; continue; }
+            // A change of stance keeps where it came from (was sure, now doubts), so reconsidering shows as a path.
+            if (was) Object.assign(was, h, { was: was.stance, against: x.against ? [x.against] : was.stance === 'knows' || was.stance === 'believes' ? was.against ?? [] : [] }); else row.holders.push(h);
             row.pos = r.pos;
         }
         return rows.sort((a, c) => c.pos - a.pos).slice(0, 24);
@@ -567,17 +707,33 @@ export function knowsOf(ch, name, chat = liveChat()) {
 }
 // The note's line: for the people in the scene, what they suspect or wrongly believe and anything learned lately, up to
 // four, so Claude keeps who-knows-what straight. "Knows" that are old and shared by everyone present are left out.
+// 4.4.0: how firmly someone holds it, read from what the story showed (no meter): how often it's come up for them,
+// what cut against it, where they came from, and whether it is still alive or has faded from not being touched.
+//   active: held or reinforced in the last twelve messages, or the scene touches it; fading: a suspicion or belief nobody
+//   has touched in twenty-five replies; it drops out of the note after forty unless the scene brings it back.
+const FADE = 50, GONE = 80; // chat positions: about twenty-five and forty replies
+export function conviction(h, now, touched = false) {
+    const age = now - (h.last ?? h.pos), base = h.stance === 'knows' ? 'certain' : h.stance === 'believes' ? (h.n >= 3 ? 'sure' : h.how === 'tells themself' ? 'telling themself' : 'believes') : h.stance === 'suspects' ? (h.n >= 3 ? 'more and more suspects' : 'suspects') : h.stance === 'denies' ? (h.how === 'explains it away' ? 'explains away' : 'denies') : h.stance;
+    const fading = !touched && h.stance !== 'knows' && h.stance !== 'denies' && age >= FADE;
+    return { word: base, active: touched || age <= 12, fading, gone: fading && age >= GONE, doubts: (h.against ?? []).length };
+}
 function beliefLine(ch, chat, present, left = () => {}) {
     const now = chat.length, out = [];
+    // The newest two messages: a claim they touch is live again, however old.
+    const recent = chat.slice(-2).map(m => String(m?.mes ?? '').toLowerCase()).join(' '), names = new Set(present.flatMap(p => [...stems(p)])), touches = claim => { const ws = [...stems(claim)].filter(w => !names.has(w)); return ws.length > 0 && ws.filter(w => recent.includes(w)).length >= Math.ceil(ws.length / 2); };
     for (const b of beliefs(ch, chat)) {
     const pin = isPinned(b.forget), before = out.length;
     for (const h of b.holders) {
         if ((!present.some(p => nameHit(p, h.name)) && !pin) || h.stance === 'drops') continue;
-        const fresh = now - h.pos <= 12, odd = h.stance !== 'knows' || h.wrong;
-        if (!fresh && !odd && !pin) continue;
-        const what = h.wrong && h.stance !== 'denies' ? `wrongly believes ${b.claim}` : `${h.stance === 'knows' ? 'knows' : h.stance} ${b.claim}`;
+        const touched = touches(b.claim), cv = conviction(h, now, touched), fresh = now - (h.last ?? h.pos) <= 12, odd = h.stance !== 'knows' || h.wrong;
+        if (!fresh && !odd && !pin && !touched) continue;
+        if (cv.gone && !pin) { left('belief', `${h.name}: ${b.claim}`, 'faded: nothing has touched it in a long while', b.forget); continue; }
+        const word = h.wrong && h.stance !== 'denies' ? (h.n >= 3 ? 'is sure, wrongly, that' : 'wrongly believes') : cv.word === 'certain' ? 'knows' : cv.word;
+        const path = h.was && h.was !== h.stance ? `, after ${h.was === 'knows' ? 'knowing' : h.was === 'believes' ? 'believing' : h.was === 'suspects' ? 'suspecting' : 'denying'} it` : '';
+        const doubts = (h.against ?? []).length ? `, though ${h.against.slice(-2).join(' and ')} cut against it` : '';
+        const what = `${word} ${b.claim}${path}${doubts}${cv.fading ? ' (half-forgotten now, unless something brings it back)' : ''}`;
         const others = present.filter(p => !nameHit(p, h.name) && !b.holders.some(o => nameHit(o.name, p) && o.stance !== 'drops'));
-        out.push({ pos: h.pos, odd: odd || pin, pin, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(shortName).join(' or ')} learning it` : ''}` });
+        out.push({ pos: h.pos, odd: odd || pin, pin, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how && !['explains it away', 'tells themself'].includes(h.how) ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(shortName).join(' or ')} learning it` : ''}` });
     }
     if (out.length === before) left('belief', b.claim, b.holders.some(h => present.some(p => nameHit(p, h.name))) ? 'old news to everyone here' : 'nobody who holds it is in the scene', b.forget);
     }
@@ -685,6 +841,136 @@ export function readingRules(ch, who = 'char') {
     const st = holderState(ch, who); if (!ch || !st) return [];
     const [n, u] = who === 'char' ? [ch.name, playerName()] : [holderName(ch, who), who === 'user' ? ch.name : playerName()];
     return rulesFor(st.moods, shortName(n), shortName(u));
+}
+// ---- Response repertoire (4.6.0) ----
+// Each person's own ways of handling what they feel (engine/repertoire.js), from their traits, defences, attachment,
+// ways of coping and what the story has shown them do (hidden-line `handled:`). Read from the chat, so swipes, edits
+// and deletes change it with nothing to undo.
+// handledSeen(ch, who): [{ situation, felt, did, way, pos }] oldest first, this person's only.
+export function handledSeen(ch, who = 'char', chat = liveChat()) {
+    if (!ch) return [];
+    return memo(`handled:${who}`, stamp(ch, chat), () => {
+        const name = holderName(ch, who), out = [];
+        for (const r of replies(ch, chat)) for (const x of r.w.handled ?? []) {
+            const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : nameHit(x.who, name);
+            if (mine) out.push({ ...x, pos: r.pos });
+        }
+        return out;
+    });
+}
+const waysOpts = (ch, who, chat, situation) => {
+    const st = holderState(ch, who), seen = handledSeen(ch, who, chat).filter(x => x.situation === situation);
+    let attached = 0, strain = 0;
+    if (who === 'char' || who === 'user') {
+        try { attached = dials(ch, chat).find(d => d.key === 'a')?.[who]?.settles ?? 0; } catch { /* no bond */ }
+        try { if (who === 'char') strain = stressNow(ch, chat)?.value ?? 0; } catch { /* no stress */ }
+    }
+    let copes = [];
+    try { copes = copesOf(st).ids.map(id => String(id).split(':')[0]); } catch { /* none */ }
+    return { copes, attached, strain, label: id => BY_ID[id]?.label ?? id, watched: getCast(ch).some(p => p.inScene && p.id !== who),
+        seen: seen.map(x => ({ way: x.way, did: x.did, age: chat.length - x.pos })) };
+};
+// repertoire(ch, who): every situation this person has known ways for, for a "How they handle things" list:
+// [{ id, label, ways: [{ id, text, weight, from }], last: { did, pos, ago } | null }].
+export function repertoire(ch, who = 'char', chat = liveChat()) {
+    const st = holderState(ch, who); if (!ch || !st) return [];
+    return SITUATION_IDS.map(id => {
+        const ways = waysFor(id, st.moods ?? {}, waysOpts(ch, who, chat, id)).filter(w => w.weight >= WAY_MIN).slice(0, 5);
+        const l = handledSeen(ch, who, chat).filter(x => x.situation === id).at(-1);
+        return { id, label: SITUATIONS[id].label, ways, last: l ? { did: l.did, pos: l.pos, ago: chat.length - l.pos } : null };
+    }).filter(x => x.ways.length || x.last);
+}
+// What the character is dealing with right now, if anything: a trigger in the player's newest message that wasn't in
+// her previous five, else a feeling of theirs that rose in the newest reply and in none of the four before. One at
+// most, so the same situation can't bring the line back reply after reply.
+export function situationNow(ch, chat = liveChat(), takes = null) {
+    if (!ch) return null;
+    const said = chat.filter(m => m?.is_user && !sysMsg(m)).map(m => String(m.mes ?? '')), last = chat.filter(m => !sysMsg(m)).at(-1);
+    if (last?.is_user) {
+        const fired = takes?.length ? takes.map(t => t.trigger) : [];
+        const recent = new Set(said.slice(-6, -1).flatMap(triggersIn)), now = [...fired, ...triggersIn(said.at(-1))].filter(t => !recent.has(t));
+        const hit = SITUATION_IDS.find(id => SITUATIONS[id].trigger && now.includes(SITUATIONS[id].trigger));
+        if (hit) return { id: hit, from: 'trigger' };
+    }
+    const mine = replies(ch, chat), rose = r => new Set((r?.w.moods ?? []).filter(x => x.delta >= 8 && !x.about).map(x => situationOf(x.name)).filter(Boolean));
+    const a = rose(mine.at(-1)), b = new Set(mine.slice(-5, -1).flatMap(r => [...rose(r)]));
+    const hit = [...a].find(id => !b.has(id));
+    return hit ? { id: hit, from: 'feeling' } : null;
+}
+function repertoireNoteLine(ch, chat, takes) {
+    const st = holderState(ch, 'char'); if (!st) return '';
+    const s = situationNow(ch, chat, takes); if (!s) return '';
+    const ways = waysFor(s.id, st.moods ?? {}, waysOpts(ch, 'char', chat, s.id));
+    const l = handledSeen(ch, 'char', chat).filter(x => x.situation === s.id).at(-1);
+    const last = l && chat.length - l.pos >= 4 ? { did: l.did, ago: chat.length - l.pos } : null;
+    return repertoireLine(shortName(ch.name), shortName(playerName()), s.id, ways, last, chat.length, s.from);
+}
+// ---- Freedom and power in depth (4.7.0) ----
+// What keeps each of them with the other, whether they chose it, could leave and believe they could, whether they want
+// to stay, go or both (engine/freedom.js). From the hidden line's `stays:`, facts (captive, committed, kept...), holds
+// the other one has, where their feelings came from, and the dials. Underlying only: no meters, nothing to set.
+export function staysSeen(ch, who = 'char', chat = liveChat()) {
+    if (!ch) return [];
+    return memo(`stays:${who}`, stamp(ch, chat), () => {
+        const name = holderName(ch, who), out = [];
+        for (const r of replies(ch, chat)) for (const x of r.w.stays ?? []) {
+            const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : nameHit(x.who, name);
+            if (mine) out.push({ ...x, pos: r.pos });
+        }
+        return out;
+    });
+}
+export function freedom(ch, who = 'char', chat = liveChat()) {
+    if (!ch || !['char', 'user'].includes(who)) return null;
+    const side = who === 'char' ? 'c' : 'u', st = holderState(ch, who);
+    let dial = {}; try { for (const d of dials(ch, chat)) dial[d.key] = d[who]?.now ?? 0; } catch { dial = {}; }
+    const origins = {}; try { for (const r of reasons(ch, side, chat)) if (r.origin && r.d > 0) origins[r.origin] = (origins[r.origin] ?? 0) + r.d * (r.weight ?? 1); } catch { /* none */ }
+    let holds = []; try { holds = (stringsNow(ch, chat) ?? []).filter(h => h.spent === null && h.holder === (who === 'char' ? 'u' : 'n')).map(h => h.text); } catch { holds = []; }
+    const seen = staysSeen(ch, who, chat);
+    return { ...freedomOf({ stays: seen, facts: st?.moods ?? {}, origins, holds, dials: dial }), since: seen.at(-1)?.pos ?? null };
+}
+export function powerNow(ch, chat = liveChat()) {
+    const b = bondNow(ch, chat); if (!b) return null;
+    let need = {}; try { for (const d of dials(ch, chat)) if (d.key === 'a') need = { c: d.char.now, u: d.user.now }; } catch { need = {}; }
+    return powerKinds({ p: b.bd?.p ?? 0, l: b.bd?.l ?? 0, needC: need.c ?? 0, needU: need.u ?? 0 });
+}
+// The note's line: only when it can matter. A `stays:` in the last six replies, your newest message about leaving, or
+// one reply in five while something real holds them (held by force, papers or a hold, or wanting to stay and go).
+export function freedomLine(ch, chat = liveChat()) {
+    const n = shortName(ch.name), u = shortName(playerName()), fc = freedom(ch, 'char', chat), fu = freedom(ch, 'user', chat), k = powerNow(ch, chat) ?? {};
+    const parts = [freedomPart(n, fc), freedomPart(u, fu)].filter(Boolean), pw = powerPart(n, u, k);
+    if (!parts.length && !k.crossed) return { line: '' };
+    const text = `${parts.join('. ')}${pw ? `${parts.length ? '. ' : ''}Power: ${pw}` : ''}`;
+    const fresh = [fc, fu].some(f => f?.since !== null && f?.since !== undefined && chat.length - f.since <= 6);
+    const last = chat.filter(m => !sysMsg(m)).at(-1), leaving = last?.is_user && triggersIn(last.mes).includes('leaving');
+    const deep = [fc, fu].some(f => f && (f.wants === 'both' || f.ties.some(t => t.sort === 'held') || f.can !== f.thinks)) || k.crossed;
+    if (!(fresh || leaving || (deep && chat.length % 5 === 0))) return { line: '', text, why: 'rests between changes (one reply in five)' };
+    return { line: `What keeps them, and who holds what (circumstances, not a script; it can shift): ${text}.` };
+}
+// ---- What keeps happening between them (4.8.0) ----
+// The active behavioural patterns layer (engine/recurring.js): pursuit and retreat, hurt then mending (the trauma-bond
+// cycle when that runs), coming back to the same thing, rituals of sorts, going further, warming or cooling. From the
+// side steps and their reasons, so it is history and it fades when it stops. [{ id, label, who: 'c'|'u'|'', count,
+// first, last, since (in replies), state: 'forming'|'active'|'fading', text }].
+export function recurring(ch, chat = liveChat()) {
+    const b = bondNow(ch, chat); if (!b) return [];
+    return memo('recurring', stamp(ch, chat, JSON.stringify(b.bond.sides ?? {}).length), () => {
+        const steps = b.list.map((x, i) => ({ i, pos: x.pos, c: x.s?.sd?.c ?? {}, u: x.s?.sd?.u ?? {}, why: { c: Object.fromEntries(Object.entries(x.s?.sd?.r?.c ?? {}).map(([k, r]) => [k, r.why]).filter(([, t]) => t)), u: Object.fromEntries(Object.entries(x.s?.sd?.r?.u ?? {}).map(([k, r]) => [k, r.why]).filter(([, t]) => t)) } }));
+        let cycles = null; try { cycles = cyclesNow(ch, chat); } catch { cycles = null; }
+        const n = shortName(ch.name), u = shortName(playerName());
+        return recurringOf(steps, { now: steps.length - 1, cycles }).map(x => ({ ...x, text: patternText(x, n, u) }));
+    });
+}
+// The note's line: a pattern goes when it has just become active (reached its count in the newest two replies), and
+// active ones that moved lately go one reply in eight. Two at most. The trauma-bond cycle has its own line already.
+export function recurringLine(ch, chat = liveChat()) {
+    const all = recurring(ch, chat).filter(x => x.state !== 'fading' && !x.cycle);
+    if (!all.length) return { line: '' };
+    const fresh = all.filter(x => x.state === 'active' && x.since <= 1 && x.count === (x.need ?? 3));
+    const pick = fresh.length ? fresh : chat.length % 8 === 0 ? all.filter(x => x.state === 'active' && x.since <= 6) : [];
+    const text = all.slice(0, 2).map(x => x.text).join('; ');
+    if (!pick.length) return { line: '', text, why: 'rests between changes (new ones go at once, the rest one reply in eight)' };
+    return { line: `What has kept happening between them (history, not a plan; patterns break, and plenty of scenes are just ordinary): ${pick.slice(0, 2).map(x => x.text).join('; ')}.` };
 }
 const uniq = list => { const seen = new Set(); return list.filter(x => !seen.has(x.id) && seen.add(x.id)); };
 // expectations(ch, who): what this person has come to expect (4.0.3 hidden line `expects`): newest state per expectation.

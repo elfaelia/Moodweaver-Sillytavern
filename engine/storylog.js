@@ -56,6 +56,9 @@ export function eventsOf(w, n = '', u = '') {
     for (const x of w.motives ?? []) add('motive', 'small', `${whoOr(x)}: ${x.label}${x.against?.length ? ` (against ${x.against.join(', ')})` : ''}`, whoOr(x));
     for (const x of w.faces ?? []) add('face', 'small', `${whoOr(x)} to ${x.to}: ${x.shows.join(', ')}`, whoOr(x));
     for (const x of w.offscreen ?? []) add('offscreen', 'small', `offscreen: ${x}`);
+    for (const x of w.other ?? []) add('other', 'small', x.who ? `${x.who}: ${x.text}` : x.text, x.who || '');
+    for (const x of w.stays ?? []) add('stays', 'notable', x.free ? `${whoOr(x)} is free of what kept them` : `${whoOr(x)} stays: ${x.why}${x.choice ? `, ${x.choice}` : ''}${x.can ? `, ${x.can.replace('_', ' ').replace('cant', 'can\u2019t')}` : ''}`, whoOr(x));
+    for (const x of w.handled ?? []) add('handled', 'small', `${whoOr(x)}: ${x.felt} -> ${x.did}`, whoOr(x));
     for (const x of w.things ?? []) add('thing', x.state ? 'notable' : 'small', `${x.name}: ${[x.where, x.state].filter(Boolean).join(', ')}`, '');
     for (const x of w.knows ?? []) add('belief', x.wrong || x.from ? 'notable' : 'small', `${whoOr(x)} ${x.stance} ${x.claim}${x.wrong ? ' (wrong)' : ''}${x.from ? ` (told by ${x.from})` : x.how ? ` (${x.how})` : ''}`, whoOr(x));
     const rank = { major: 0, notable: 1, small: 2 };

@@ -159,7 +159,15 @@ export function findContrasts(texts, max = 3, res = CONTRAST_RES) {
 
 // texts: the character's last replies, oldest first (raw message text is fine). names: words to ignore
 // (character and player names). Returns [{ label, examples, n }], strongest first.
-export function findPatterns(texts, { names = [], max = 8 } = {}) {
+// 4.4.0: families, so each can be switched off on its own, and a correction budget downstream (correction fatigue:
+// a long list of "don't"s gets followed worse than a short one).
+export const HABIT_FAMILIES = [['phrases', 'Repeated phrases and words'], ['sentences', 'Sentence shapes'], ['shape', 'Reply shape (openings, endings, length)'], ['speech', 'Speech habits'], ['body', 'Body and pain habits'], ['tells', 'Stock tells (abstract things acting, hedging)']];
+const famOf = l => /pet name|fragments|ending every reply on a line of dialogue/.test(l) ? 'speech' : /starting replies|ending replies on a question|paragraphs long|paragraphs ending/.test(l) ? 'shape'
+    : /body parts|ache|pain/.test(l) ? 'body' : /phrases repeated|distinctive words|in one ___|adjectives|stock/i.test(l) ? 'phrases' : /abstract|hedg/.test(l) ? 'tells' : 'sentences';
+// Things acting on their own in place of people (the silence stretched, something shifted, the words hung).
+const ABSTRACT_AGENT = /\b(?:the|a)\s+(?:silence|quiet|air|tension|moment|room|words?|question|truth|weight|realization|realisation|feeling|darkness|space|stillness|pause)\s+(?:stretch(?:es|ed)?|settle[sd]?|hang(?:s)?|hung|thicken(?:s|ed)?|shift(?:s|ed)?|crackle[sd]?|press(?:es|ed)?|curl(?:s|ed)?|swell(?:s|ed)?|hover(?:s|ed)?|linger(?:s|ed)?|sit(?:s)?|sat|bloom(?:s|ed)?|spread(?:s)?)\b|\bsomething\s+(?:shift(?:s|ed)?|crack(?:s|ed)?|break(?:s)?|broke|loosen(?:s|ed)?|tighten(?:s|ed)?|flicker(?:s|ed)?|settle[sd]?|twist(?:s|ed)?)\b/gi;
+const HEDGE = /\b(?:something like|almost(?! as)|a little|slightly|seem(?:s|ed)? to|sort of|kind of|a kind of|somehow|perhaps|maybe)\b/gi;
+export function findPatterns(texts, { names = [], max = 8, exempt = new Set(), sensitivity = 'normal', off = {} } = {}) {
     const replies = (texts ?? []).map(proseOf).filter(t => t.length > 40).slice(-5);
     if (replies.length < 2) return [];
     const ignore = new Set(names.flatMap(n => words(String(n))));
@@ -244,7 +252,7 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     const many = k => replies.length >= 3 && k >= Math.min(4, replies.length);
     const paras = replies.map(t => t.split(/\n\s*\n|\n/).map(x => x.trim()).filter(x => x.length > 20));
     const sims = replies.map(t => [...t.matchAll(/\b(?:like (?:a|an|the|some|his|her|their)|as if|as though)\b[^.,;!?"]{0,24}/gi)].map(m => tidy(m[0])));
-    if (many(sims.filter(x => x.length >= 2).length)) out.push({ label: 'comparisons in nearly every paragraph (like a\u2026, as if\u2026); use one at most this reply, or none', examples: sims.flat().slice(0, 3), n: 6, quoted: false });
+    if (many(sims.filter(x => x.length >= 2).length)) out.push({ label: 'comparisons in nearly every paragraph (like a\u2026, as if\u2026); use one at most this reply, or none', examples: [...new Set(sims.flat())].slice(0, 3), n: 6, quoted: false });
     const shortEnds = paras.flat().filter(pg => { const last = sentences(pg).at(-1) ?? ''; return sentences(pg).length > 1 && words(last).length <= 6; }).length, allParas = paras.flat().filter(pg => sentences(pg).length > 1).length;
     if (allParas >= 8 && shortEnds / allParas >= 0.5) out.push({ label: 'paragraphs ending on a short punchy sentence; end them mid-flow this reply', examples: [], n: 5 });
     const endTalk = paras.filter(ps => /^"/.test(ps.at(-1) ?? '')).length, endAsk = replies.filter(t => /\?["\u201d]?\s*$/.test(t)).length;
@@ -267,14 +275,26 @@ export function findPatterns(texts, { names = [], max = 8 } = {}) {
     if (pro.length >= 20 && proStart / pro.length >= 0.45) out.push({ label: `most sentences starting with he, she or a name (${Math.round(100 * proStart / pro.length)}%); vary how sentences open`, examples: [], n: 5 });
     const counts = paras.map(ps => ps.length), lastFour = counts.slice(-4);
     if (lastFour.length >= 4 && lastFour.every(k => k === lastFour[0])) out.push({ label: `every reply ${lastFour[0]} paragraphs long; change the shape and length this reply`, examples: [], n: 3 });
-    return out.sort((a, b) => b.n - a.n).slice(0, max);
+    // 4.4.0: abstract things acting in place of people, and hedging, each across most of the last replies.
+    const agents = replies.map(t => [...t.replace(/"[^"]*"/g, ' ').matchAll(ABSTRACT_AGENT)].map(m => tidy(m[0])));
+    if (many(agents.filter(x => x.length >= 1).length) && agents.flat().length >= 4) out.push({ label: 'abstract things acting in place of people (the silence stretches, something shifts); give the action to someone', examples: [...new Set(agents.flat())].slice(0, 3), n: 4 });
+    const hedges = replies.map(t => (t.replace(/"[^"]*"/g, ' ').match(HEDGE) ?? []).length), proseWords = replies.reduce((a, t) => a + words(t.replace(/"[^"]*"/g, ' ')).length, 0);
+    if (proseWords >= 300 && hedges.reduce((a, b) => a + b, 0) / proseWords >= 0.012 && many(hedges.filter(k => k >= 2).length)) out.push({ label: 'hedging in the narration (almost, a little, something like, seemed to); say it straight unless the doubt is the point', examples: [], n: 3 });
+    // Motifs and chosen words stay: a repeated phrase or word tied to something the story tracks (a thing in play, a
+    // planted detail, their own catchphrases or sample lines) is left alone.
+    const isMotif = x => { const ws = words(String(x).replace(/[\u201c\u201d"]/g, '')).filter(w => !plain(w)); return ws.length > 0 && ws.some(w => exempt.has(w)); };
+    for (const p of out) if (p.examples?.length && /phrases repeated|distinctive words|pet name/.test(p.label)) p.examples = p.examples.filter(x => !isMotif(x));
+    const strict = { gentle: 1, normal: 0, strict: -1 }[sensitivity] ?? 0;
+    return out.filter(p => !/phrases repeated|distinctive words|pet name/.test(p.label) || p.examples.length >= (p.label.startsWith('the same') ? 2 : 1))
+        .map(p => ({ ...p, fam: famOf(p.label) })).filter(p => !off[p.fam])
+        .filter(p => strict <= 0 || p.n >= 4).sort((a, b) => b.n - a.n).slice(0, strict < 0 ? max + 2 : max);
 }
 
 // The prompt block. strength: the Pattern breaker slider (1\u2013100).
-export function patternLines(found, strength = 60) {
-    if (!found?.length) return [];
-    const list = found.slice(0, strength >= 61 ? 8 : strength >= 21 ? 5 : 3);
-    return [`Pattern breaker. The last few replies fell into these habits; break every one of them in this reply:`,
+export function patternLines(found, strength = 60, cap = 99) {
+    if (!found?.length || cap <= 0) return [];
+    const list = found.slice(0, Math.min(cap, strength >= 61 ? 8 : strength >= 21 ? 5 : 3));
+    return [`Pattern breaker. The last few replies kept falling into these habits; do something different in their place this reply:`,
         ...list.map(p => `- ${p.label}${p.examples.length ? `: ${p.quoted ? p.examples.join(', ') : p.examples.map(e => `\u201c${e}\u201d`).join(', ')}` : ''}`),
         `Breaking a habit means doing something different in its place, not the same move in new words or a near lookalike. Only these habits are out; ordinary words and contractions stay as normal.${strength >= 81 ? ' Vary sentence length, sentence openings and paragraph shape across the whole reply too.' : ''}`];
 }

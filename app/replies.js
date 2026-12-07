@@ -3,7 +3,7 @@
 import { checkpoint, msgKey, rewind } from '../engine/rewind.js';
 import { getCast, getKnowledge, getPair, getState, getStoryState, getUserState, members, pairId, persist, playerName, resolveRelationName, target } from './chat.js';
 import { lastDynamic, movePace, syncPrompt, syncPromptNow, writingNow } from './note.js';
-import { settings } from './settings.js';
+import { settingsFor as settings } from './settings.js';
 import { KEY, ctx, newId, run, ui } from './state.js';
 import { knowledgeEntry, listAuto, pruneAuto, trimFeelings } from '../engine/state.js';
 import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn } from '../engine/board.js';
@@ -36,6 +36,7 @@ import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
+import { pairSignals } from '../engine/signatures.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
 import { pressureFrom } from '../engine/pressure.js';
 import { COPE_BY, computeStress, copesOf, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
@@ -501,10 +502,12 @@ function bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt) {
         if (!mine(m)) return;
         const w = weaveOf(m); if (!w) return;
         // A lit turn-on warms the romance a step and a lit turn-off cools it, when the line didn't move it itself.
-        const step = { f: w.f, r: w.r || sparkPull(w.sparked), t: w.t, p: w.pRaw ? powerChange(w.pRaw, ch.name, playerName()) : w.p, l: w.lRaw ? powerChange(w.lRaw, ch.name, playerName()) : 0, thinks: w.thinks, sparks: w.sparked, d: w.desire ?? null, m: w.meters ?? null, dy: w.dynamic || '' };
+        const step = { stays: w.stays ?? [], f: w.f, r: w.r || sparkPull(w.sparked), t: w.t, p: w.pRaw ? powerChange(w.pRaw, ch.name, playerName()) : w.p, l: w.lRaw ? powerChange(w.lRaw, ch.name, playerName()) : 0, thinks: w.thinks, sparks: w.sparked, d: w.desire ?? null, m: w.meters ?? null, dy: w.dynamic || '' };
         // 3.0: each side's dials (engine/sides.js). When the line scored sides but not the old meters, the character's
         // side gives friendship, romance and trust back, so the dynamics reading them keep working.
         const sd = sideStep(w.sides ?? [], ch.name, playerName());
+        // 4.5.0: a reply with a turning point is major, so its reasons without a tag last (engine/sides.js defaultLife).
+        if (w.remember) step.major = true;
         if (sd.c || sd.u) { step.sd = sd; if (sd.c && !w.f && !w.r && !w.t) { const old = toMeters(sd.c); step.f = old.f; step.r = old.r || step.r; step.t = old.t; } }
         // 3.1: a hold gained gives its holder pull, and spending one tugs a little more (engine/strings.js).
         for (const x of w.strings ?? []) { const who = whoOf(x.who, ch.name, playerName()); if (who) step.l = clamp((step.l ?? 0) + (who === 'n' ? 1 : -1) * (x.act === 'hold' ? 3 : 2), -25, 25); }
@@ -598,7 +601,29 @@ export function bondAxes(ch, bond = null) {
     const roles = (b?.roles ?? []).map(x => ROLE_BY_ID[x.id]).filter(Boolean), roleTies = Object.fromEntries(roles.flatMap(r => r[5]).map(id => [id, 61]));
     const lean = dynamicLean([hisNow, myMoods], { ...fromMeters, ...roleTies, ...shared, ...his, ...yours }, clash?.group ?? '', stripWeave(recent));
     for (const r of roles) lean.groups[r[4]] = Math.min(1, (lean.groups[r[4]] ?? 0) + 0.5);
+    lean.sig = b?.on ? sigFor(ch, b, roles.map(r => r[0])) : null;
     return { ...axes, r: axes.r + signsPull(chatSigns(ch, bond ?? bondData(ch)).char), lean, slept: sleptTogether({ ...shared, ...his, ...yours }), genders: b ? pronounsFor(ch, b) : {}, moment: clash ? { name: clash.name, line: clash.line, group: clash.group } : null, nature: natureNow(ch, st, me), shadow: shadowMeters(b, st, { ...shared, ...his }) };
+}
+// 4.9.0: what signatures are checked against (engine/signatures.js): who is held, kept hidden, where the feelings
+// came from, what keeps happening, which way power runs. Read from the chat, once per chat version.
+let sigMemo = { key: '', sig: null };
+function sigFor(ch, b, roleIds = []) {
+    const chat = liveChat(), key = `${ch.avatar}|${chatStamp(chat)}|${JSON.stringify(b.base ?? {})}|${JSON.stringify(b.pins ?? {})}|${roleIds.join(',')}`;
+    if (sigMemo.key === key) return sigMemo.sig;
+    let sig = null;
+    try {
+        const list = bondList(ch, chat), why = (x, w) => Object.fromEntries(Object.entries(x.s?.sd?.r?.[w] ?? {}).map(([k, r]) => [k, r?.why]).filter(([, t]) => t));
+        const steps = list.map((x, i) => ({ i, c: x.s?.sd?.c ?? {}, u: x.s?.sd?.u ?? {}, why: { c: why(x, 'c'), u: why(x, 'u') } }));
+        const stays = { c: [], u: [] };
+        for (const x of list) for (const y of x.s?.stays ?? []) stays[!y.who || y.who.toLowerCase().split(/\s+/)[0] === String(ch.name).toLowerCase().split(/\s+/)[0] ? 'c' : 'u'].push(y);
+        const st = getState(ch), me = getUserState(), rel = st ? userRelation(st) : null;
+        const secrets = [...secretList(st), ...secretList(me)].map(x => String(x?.text ?? x?.name ?? x ?? ''));
+        const p = b.pins?.p ?? (b.base?.p ?? 0) + list.reduce((t, x) => t + (x.s?.p ?? 0), 0), l = b.pins?.l ?? (b.base?.l ?? 0) + list.reduce((t, x) => t + (x.s?.l ?? 0), 0);
+        const sides = list.reduce((t, x) => ({ c: t.c + (x.s?.sd?.c?.a ?? 0), u: t.u + (x.s?.sd?.u?.a ?? 0) }), { c: 0, u: 0 });
+        sig = pairSignals({ steps, stays, facts: { c: st?.moods ?? {}, u: me?.moods ?? {} }, secrets, roles: roleIds, ties: { ...(rel?.moods ?? {}) }, p, l, need: sides });
+    } catch { sig = null; }
+    sigMemo = { key, sig };
+    return sig;
 }
 // 2.0.23: how their natures fit, from his traits and yours (core traits count most). Up to three pairings.
 // 2.3.1: Mind settings pair up too (with traits and with each other), under their own cap.

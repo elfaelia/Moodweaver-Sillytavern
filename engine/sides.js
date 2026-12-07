@@ -36,6 +36,13 @@ const STEP_RX = /([a-z]+)\s*([+\-\u2212])\s*(\d+)\s*(?:\(([^()]{1,160})\))?\s*(?
 export function lifeOf(tag = '') {
     const t = String(tag).trim().toLowerCase();
     if (!t) return '';
+    // 4.9.1: ways an open reason can end, which are not all the same. Resolved: dealt with, it fades. Forgiven: closed,
+    // but it leaves more behind (forgiving isn't trusting the same). Accepted: closed, it stays as a lasting mark.
+    // Eased (feels better for now) and buried (pushed down) close nothing: the open reason stays open underneath.
+    if (/^forgiv/.test(t)) return 'fg';
+    if (/^accept/.test(t)) return 'ac';
+    if (/^(buried|suppress|pushed down|swallowed)/.test(t)) return 'b';
+    if (/^(eased|easing|for now|soothed)/.test(t)) return 'e';
     if (/^(resolved|resolves|settled|settles|healed|made up)\b/.test(t)) return 'r';
     if (/^until\b/.test(t) || /\bopen\b|unresolved/.test(t)) return 'u';
     if (/formative|for good|for ever|forever|changed them/.test(t)) return 'f';
@@ -100,7 +107,7 @@ export function cleanSides(raw = {}, base = {}) {
 export const LIFE_HALF = { slow: 16, steady: 10, quick: 6, volatile: 4 };
 export const RESIDUE = 0.25;
 export function stepWeight(life, age, half, settled = false) {
-    if (life === 'l' || life === 'f' || life === 'u' || life === 'r') return 1;
+    if (life === 'l' || life === 'f' || life === 'u' || life === 'r' || life === 'fg' || life === 'ac') return 1;
     if (settled) return RESIDUE;
     return RESIDUE + (1 - RESIDUE) * Math.pow(0.5, Math.max(0, age) / half);
 }
@@ -110,24 +117,42 @@ const STOP = new Set(['that', 'this', 'with', 'from', 'when', 'they', 'them', 't
 export const reasonWords = t => new Set(String(t ?? '').toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !STOP.has(w)) ?? []);
 export const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.min(a.size, b.size); };
 export const defaultLife = (d, major = false) => (major || Math.abs(d) >= 8 ? 'l' : 'p');
+export const AGAIN = /\b(again|another|once more|second time|third time|yet again|one more time|keeps?|kept on)\b/i;
+export const CLOSING = new Set(['r', 'fg', 'ac']);
+// closingsOf(list): Map "i|who|k" of each open reason -> { at, kind, by } for the reply that closed it.
+export function closingsOf(list = []) {
+    const closed = new Map(), open = { c: [], u: [] };
+    list.forEach((x, i) => { const r = x.s?.sd?.r; if (!r) return; for (const who of ['c', 'u']) for (const [k, y] of Object.entries(r[who] ?? {})) {
+        if (y.life === 'u') { open[who].push({ i, k, words: reasonWords(`${y.why} ${y.until}`) }); continue; }
+        if (!CLOSING.has(y.life) || !open[who].length) continue;
+        const words = reasonWords(y.why);
+        let best = null, score = 0;
+        for (const o of open[who]) { const sc = overlap(words, o.words) + (o.k === k ? 0.05 : 0); if (sc > score) { best = o; score = sc; } }
+        if (!best || score < 0.25) best = [...open[who]].reverse().find(o => o.k === k) ?? null;
+        if (!best) continue;
+        open[who] = open[who].filter(o => o !== best);
+        closed.set(`${best.i}|${who}|${best.k}`, { at: i, kind: y.life, by: y.why });
+    } });
+    return closed;
+}
 export function computeSides(bond, list = [], cap = 10, opts = {}) {
     const sides = cleanSides(bond?.sides, bond?.base), v = { c: { ...sides.base.c }, u: { ...sides.base.u } }, recent = { c: zero(), u: zero() };
     for (const who of ['c', 'u']) for (const [k, a] of Object.entries(sides.set[who])) v[who][k] = a.v;
     const tail = Math.max(0, list.length - 6), half = LIFE_HALF[bond?.pace] ?? LIFE_HALF.steady, last = list.length - 1;
     // Where each open reason was settled: index of the resolving reply, per side and dial (first [resolved] after it).
-    const closedAt = new Map();
-    const open = { c: {}, u: {} };
-    list.forEach((x, i) => { const r = x.s?.sd?.r; if (!r) return; for (const who of ['c', 'u']) for (const [k, y] of Object.entries(r[who] ?? {})) {
-        if (y.life === 'u') (open[who][k] ??= []).push(i);
-        else if (y.life === 'r' && open[who][k]?.length) closedAt.set(`${open[who][k].shift()}|${who}|${k}`, i);
-    } });
+    // 4.9.1: the reason that closes is the one it is about (the most words in common with its reason or with what
+    // would settle it, on any of that person's dials: returning the ring settles the stolen ring, not the Thursday
+    // lie), else the newest open one on the same dial. Never simply the oldest.
+    const closedAt = closingsOf(list);
     // A reason that repeats a recent one on the same side and dial (the same words, a few replies on) counts for a
     // quarter: Claude echoing the notes, or the same thing happening again, which wears thinner each time.
     const seen = { c: {}, u: {} }, echo = new Set();
     list.forEach((x, i) => { const r = x.s?.sd?.r; if (!r) return; for (const who of ['c', 'u']) for (const [k, y] of Object.entries(r[who] ?? {})) {
         const words = reasonWords(y.why); if (!words.size) continue;
         const prev = (seen[who][k] ??= []);
-        if (prev.some(p => i - p.i <= 8 && overlap(words, p.words) >= 0.5)) echo.add(`${i}|${who}|${k}`);
+        // 4.9.1: "again", "another", "a second time" means a new instance of the same kind of thing (the line is asked
+        // to say so), which counts in full: betrayals and dependability both add up. Without it, it's an echo.
+        if (!AGAIN.test(y.why) && prev.some(p => i - p.i <= 8 && overlap(words, p.words) >= 0.5)) echo.add(`${i}|${who}|${k}`);
         prev.push({ i, words });
     } });
     list.forEach((x, i) => {
@@ -141,8 +166,14 @@ export function computeSides(bond, list = [], cap = 10, opts = {}) {
                 let d = clamp(Number(st[k]) || 0, -cap, cap); if (!d) continue;
                 if (rs) {
                     let life = rs[k]?.life || defaultLife(d, x.s?.major), age = last - i;
-                    if (life === 'u' && closedAt.has(`${i}|${who}|${k}`)) { life = 'p'; age = last - closedAt.get(`${i}|${who}|${k}`); }
-                    d *= stepWeight(life, age, half, opts.settled) * (echo.has(`${i}|${who}|${k}`) ? 0.25 : 1);
+                    let keep = 1;
+                    if (life === 'u' && closedAt.has(`${i}|${who}|${k}`)) {
+                        const c = closedAt.get(`${i}|${who}|${k}`);
+                        // Resolved fades to what it leaves behind; forgiven keeps half for good; accepted keeps three quarters.
+                        if (c.kind === 'fg') { life = 'l'; keep = 0.5; } else if (c.kind === 'ac') { life = 'l'; keep = 0.75; } else { life = 'p'; age = last - c.at; }
+                    }
+                    if (life === 'e' || life === 'b') life = 'p';
+                    d *= keep * stepWeight(life, age, half, opts.settled) * (echo.has(`${i}|${who}|${k}`) ? 0.25 : 1);
                 }
                 v[who][k] = clamp(v[who][k] + d, low(k), 100);
                 if (i >= tail) recent[who][k] += d;

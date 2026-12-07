@@ -7,15 +7,20 @@
 // Hidden line `stays:` "Lamb: the lab job and him / chose it / thinks she can't leave"; "Lamb: free" when what kept
 // them is gone. Each part is optional after the first.
 const CHOICE = [['both', /\bboth\b|half|partly|chose it,? then/i], ['trapped', /no choice|trapped|forced|made to|didn'?t choose|against (her|his|their) will/i], ['chose', /\bchose|choos|willing|wants? to|by choice/i]];
-const CAN = [['thinks_cant', /(thinks|believes|feels) (she|he|they)? ?(can'?t|cannot|couldn'?t)/i], ['thinks_can', /(thinks|believes|feels) (she|he|they)? ?(can|could)\b/i],
-    ['cant', /\b(can'?t|cannot|couldn'?t|no way out|not allowed|locked)/i], ['can', /\b(could|can|free to)\s+(leave|go)|door'?s open|free to go/i]];
+// 4.9.1: what is so and what they believe are read separately, so "could leave / thinks she can't" keeps both, and
+// "can't leave, though he thinks he could" too. Wanting to stay or go comes only from the story's own words.
+const BELIEF = /\b(thinks|believes|feels|is sure|convinced)\s+(that\s+)?(she|he|they|it)?\s*('?s\s+)?([^/;,.]*)/i;
+const CAN = [['cant', /\b(can'?t|cannot|couldn'?t|no way out|not allowed|locked|isn'?t (allowed|free)|unable)/i], ['can', /\b(could|can|free to)\s+(leave|go|walk)|door'?s open|free to go|\bcan\b|\bcould\b/i]];
+const WANTS = [['both', /\b(torn|wants? (both|to stay and (to )?go|to go and (to )?stay)|half wants)/i], ['go', /\bwants? (out|to (leave|go|get out|escape))|longs to leave/i], ['stay', /\bwants? to stay|doesn'?t want to (leave|go)|won'?t leave/i]];
 const pick = (rows, t) => rows.find(([, re]) => re.test(t))?.[0] ?? '';
 export function staysOf(items) {
     return (items ?? []).map(({ who, rest }) => {
         const parts = String(rest ?? '').split(/\s*\/\s*/).map(s => s.trim()).filter(Boolean); if (!parts.length) return null;
-        if (/^(free|nothing|gone|ended)\.?$/i.test(parts[0])) return { who, free: true, why: '', choice: '', can: 'can' };
+        if (/^(free|nothing|gone|ended|released|let go)\.?$/i.test(parts[0])) return { who, free: true, why: '', choice: '', can: 'can', thinks: 'can', wants: '' };
         const tail = parts.slice(1).join(' / ');
-        return { who, free: false, why: parts[0].slice(0, 90), choice: pick(CHOICE, tail), can: pick(CAN, tail) };
+        const b = tail.match(BELIEF), believed = b ? pick(CAN, b[5] || b[0]) : '', fact = pick(CAN, b ? tail.replace(b[0], ' ') : tail);
+        // A belief alone ("thinks she can't") says what is believed; what is so stays unknown unless it is said.
+        return { who, free: false, why: parts[0].slice(0, 90), choice: pick(CHOICE, tail), can: fact, thinks: believed || fact, wants: pick(WANTS, tail) };
     }).filter(Boolean).slice(0, 2);
 }
 
@@ -58,16 +63,15 @@ export function freedomOf({ stays = [], facts = {}, origins = {}, holds = [], di
     for (const h of holds) if (/\b(if (she|he|they) (left|leaves|goes)|leav|stay)/i.test(h)) { const t = tieOf(h); add(t?.[0] ?? 'secret', h, 'hold'); }
     for (const [o, w] of Object.entries(origins).sort((a, b) => b[1] - a[1])) if (w >= 6 && TIE_ORIGIN[o]) add(TIE_ORIGIN[o], `${o} between them`, 'reasons');
     const said = story.at(-1) ?? null;
-    const held = ties.some(t => t.sort === 'held'), heart = ties.some(t => t.sort === 'heart') || (dials.a ?? 0) >= 55 || (dials.d ?? 0) >= 60;
-    // Could they leave, really? The story's own word wins; else anything that holds them by force or papers says no.
-    // "thinks she can't" with nothing holding her by force or papers: she could. "thinks he could" while held: he can't.
-    const can = said?.can === 'cant' ? 'cant' : said?.can === 'can' ? 'can' : held ? 'cant' : said?.can === 'thinks_cant' ? 'can' : said?.can === 'thinks_can' ? '' : ties.length ? 'can' : '';
-    // What they believe about it, where it differs.
-    const thinks = said?.can === 'thinks_cant' ? 'cant' : said?.can === 'thinks_can' ? 'can' : can;
-    const choice = said?.choice || (held && heart ? 'both' : held ? 'trapped' : ties.length ? 'chose' : '');
-    // Wanting to stay and wanting to go at once: the pull of the heart against fear, mistrust or being held.
-    const pullIn = Math.max(dials.a ?? 0, dials.d ?? 0), pullOut = Math.max(dials.x ?? 0, -(dials.t ?? 0), held && !heart ? 50 : 0);
-    const wants = pullIn >= 45 && pullOut >= 40 ? 'both' : pullOut >= 45 ? 'go' : pullIn >= 45 ? 'stay' : '';
+    // 4.9.1: per person, from this person's own record only. Choosing it once says nothing about now; a release
+    // starts the story again (what came before stays history); wanting to stay or go is the story's word, never dials.
+    const held = ties.some(t => t.sort === 'held'), heart = ties.some(t => t.sort === 'heart');
+    // Could they leave, really? The story's own word wins; else anything that holds them by force or papers says no;
+    // a belief alone leaves the fact open unless nothing holds them at all.
+    const can = said?.can || (held ? 'cant' : said?.thinks === 'cant' ? 'can' : ties.length && !said?.thinks ? 'can' : '');
+    const thinks = said?.thinks || can;
+    const choice = said?.choice || (held && heart ? 'both' : held ? 'trapped' : '');
+    const wants = said?.wants || '';
     return { ties: ties.slice(0, 5), choice, can, thinks, wants, free: lastFree >= 0 && !story.length };
 }
 

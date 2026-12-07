@@ -63,7 +63,7 @@ export function fillPoint(ch, chat, bd) {
     const mine = writes(ch), m = chat.findLast(x => mine(x) && !sysMsg(x)), pt = m?.extra?.[PT];
     if (!pt?.pend) return;
     const r = v => typeof v === 'number' ? Math.round(v) : undefined;
-    const done = { ...pt, p: r(bd.p), l: r(bd.l), dy: bd.dynamic?.name || undefined, df: (bd.fits ?? []).map(x => x.name).filter(x => x && x !== bd.dynamic?.name).slice(0, 3), du: bd.under?.name && bd.under.name !== bd.dynamic?.name ? bd.under.name : undefined };
+    const done = { ...pt, p: r(bd.p), l: r(bd.l), dy: bd.dynamic?.name || undefined, df: (bd.fits ?? []).map(x => x.name).filter(x => x && x !== bd.dynamic?.name).slice(0, 3), du: bd.under?.name && bd.under.name !== bd.dynamic?.name ? bd.under.name : undefined, ...(bd.dynamic?.toward ? { dh: 1 } : {}) };
     delete done.pend;
     m.extra[PT] = done;
     run.uiRev = (run.uiRev ?? 0) + 1;

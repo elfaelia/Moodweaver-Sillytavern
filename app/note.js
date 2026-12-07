@@ -42,7 +42,15 @@ import { petNames, sayings } from '../engine/turns.js';
 import { storyLog } from './storylog.js';
 import { offstage, offstageLine } from '../engine/offstage.js';
 import { setPlaceContext } from '../engine/inventory.js';
-import { lorePlaces } from './lore.js';
+import { lorePlaces, loreYear } from './lore.js';
+// 4.9.1: the year the period rule names, the same way Music finds it (its own year, the board's date, a Setting entry).
+function yearOfStory() {
+    try {
+        const own = Number(ctx().extensionSettings?.[KEY]?.music?.storyYear); if (own >= 1800 && own <= 2100) return own;
+        const y = String(liveFor()?.date ?? '').match(/\b(1[89]\d\d|20\d\d)\b/); if (y) return Number(y[1]);
+        return loreYear()?.year ?? '';
+    } catch { return ''; }
+}
 import { compulsionLine, outsideLine, outsidePressure } from '../engine/pressure.js';
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillsOf, usedBy } from '../engine/skills.js';
@@ -333,7 +341,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
         const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { dynNames: settings().dynamicNames ?? 'one', trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: firstRead && !bond.fixed && bond.start?.by !== 'you' && !/^the intro/.test(bond.start?.why ?? '') ? null : bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false } }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead), ...(settings().history !== false && !firstRead ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead ? [reasonLine(ch, 'c', history), mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead), ...(settings().history !== false && !firstRead ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead ? [reasonLine(ch, 'c', history), mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: threads.lines, threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidNow), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidNow), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -513,9 +521,14 @@ function betweenLines(ch, bond, bd, n, u, links = [], list = [], story = null, f
     // four; 'none' sends no name at all, only what the dynamic right now is like.
     const mode = settings().dynamicNames ?? 'one', all = mode === 'all', at = ctx().chat?.length ?? 0;
     const second = bd && all && settings().secondCard !== false ? named(bd.second) : null;
-    const under = bd?.under && (all || (mode === 'one' && bd.under.group !== bd.dynamic?.group && at % 4 === 0)) ? named(bd.under) : null;
+    // 4.10.0: the layer underneath keeps its substance whatever the names setting. A different kind from the one right
+    // now (a sweet scene over something darker) goes every other reply, by name in One mode one reply in four; the
+    // same kind one reply in four, without its name. With names off it never has one.
+    const otherKind = bd?.under && bd.under.key !== bd.dynamic?.key && bd.under.group !== bd.dynamic?.group;
+    const underNow = bd?.under && bd.under.key !== bd.dynamic?.key && (all || (otherKind ? at % 2 === 0 : at % 4 === 0));
+    const under = underNow ? (all || (mode === 'one' && otherKind && at % 4 === 0) ? named(bd.under) : { ...bd.under, unnamed: true }) : null;
     const view = bd ? { ...bd, dynamic: named(bd.dynamic), under, combos: !all || settings().layerCombos === false ? [] : (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2) } : bd;
-    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = bondBetween(view, n, u, roles, { names: mode !== 'none' }).filter(l => !(bd?.hide && /^(right now|what they have right now)/.test(l)));
+    const roles = rolesOf(bond, n, u, pronounsFor(ch, bond)), lines = bondBetween(view, n, u, roles, { names: mode !== 'none', at }).filter(l => !(bd?.hide && /^(right now|what they have right now)/.test(l)));
     // 3.13.15: where they started, for the first replies after (so a pair with years behind them isn't played as strangers).
     const past = bond?.on && !(firstRead && bond.start?.by !== 'you' && !fromIntro) ? historyLine(bond.start, n, u, ctx().chat?.length ?? 0) : '';
     if (past) lines.splice(roles.length ? 1 : 0, 0, `their history: ${past}`);

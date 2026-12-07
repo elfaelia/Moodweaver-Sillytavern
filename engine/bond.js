@@ -179,7 +179,8 @@ const ROW_WORDS = new Map();
 const rowWords = row => { let w = ROW_WORDS.get(row); if (!w) ROW_WORDS.set(row, w = new Set(String(row[4] ?? '').toLowerCase().split(/[^a-z']+/).filter(x => x.length > 3).map(keyStem))); return w; };
 // How far context can lift a row: a fully favoured kind can beat rows up to this share of the list ahead of it,
 // at Steady pace. Quicker paces let the moods of the moment steer more, slower ones less (lean.weight).
-import { sigScore, SIG_WEIGHT } from './signatures.js';
+import { sigScore, signatureNeeds, SIG_WEIGHT } from './signatures.js';
+const EARLY_LEAN = 0.8, EARLY_PENALTY = 0.6;
 const LEAN_WEIGHT = 0.55, TIE_WEIGHT = 0.3, PICK_WEIGHT = 2, WORD_WEIGHT = 0.1, ORDER_WEIGHT = 0.7, ROTATE_MARGIN = 0.3;
 // fixed: a dynamic the player chose; it replaces the automatic reading. pool: names the player picked for
 // this pair; those come first. lean: dynamicLean(). skip: a group to leave out (the secondary dynamic).
@@ -191,19 +192,26 @@ export function rankDynamics(d, pool = [], lean = null, skip = '', ban = null) {
     const rows = dynamicRows(), picked = new Set(pool), len = rows.length, out = [];
     rows.forEach((row, i) => {
         const [name, test, , group, , covers] = row;
-        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (lean?.noGroups?.has(group) && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || noThreat(name, lean?.words) || !test(d)) return;
+        if (!test || (ban?.has(name) && name !== 'Strangers') || (skip && group === skip && name !== 'Strangers') || (lean?.noGroups?.has(group) && name !== 'Strangers') || (NEEDS_SEX.has(name) && !d.sx) || noThreat(name, lean?.words)) return;
+        const meterOk = test(d);
+        // Only rows whose description rests on two things or more can gather two signs, so the rest stop here.
+        if (!meterOk && (!lean?.sig || name === 'Strangers' || Object.keys(signatureNeeds(row)).length + (group === 'toxic' ? 1 : 0) < 2)) return;
         // Strangers is the fallback when nothing else fits: the scene never lifts it over a row that does.
         const ctx = name === 'Strangers' ? null : lean;
         // 4.9.0: the dynamic's signature against what is known about the pair. Ruled out only when what it rests on
         // is known to be absent (and never when you picked it yourself); otherwise it leans the score.
-        const sg = name === 'Strangers' ? null : sigScore(name, group, lean?.sig);
+        const sg = name === 'Strangers' ? null : sigScore(row, lean?.sig, d);
         if (sg && !sg.ok && !picked.has(name)) return;
+        // 4.10.0: the story can be ahead of the numbers. A row the meters don't reach yet still comes in when what
+        // is known fits it strongly (two signs or more, a strong lean), at a cost, so it wins only where nothing the
+        // meters reach fits the scene better. Marked early.
+        if (!meterOk && !(sg && sg.lean >= EARLY_LEAN && sg.signs.length >= 2)) return;
         // 2.3.0: list order counts for less (ORDER_WEIGHT) and the scene's own words for more, so the scene steers.
         const score = (picked.has(name) ? PICK_WEIGHT : 0) + (1 - i / len) * ORDER_WEIGHT + (ctx?.groups?.[group] ?? 0) * LEAN_WEIGHT * (ctx?.weight ?? 1)
             + ((covers ?? []).some(id => ctx?.ties?.has(id)) ? TIE_WEIGHT : 0)
             + (ctx?.words?.size ? Math.min(4, [...rowWords(row)].filter(w => ctx.words.has(w)).length) * WORD_WEIGHT : 0)
-            + (sg ? sg.lean * SIG_WEIGHT : 0);
-        out.push({ row, score: name === 'Strangers' ? -1 : score });
+            + (sg ? sg.lean * SIG_WEIGHT : 0) - (meterOk ? 0 : EARLY_PENALTY);
+        out.push({ row, score: name === 'Strangers' ? -1 : score, ...(meterOk ? {} : { early: true }) });
     });
     return out.sort((a, b) => b.score - a.score);
 }
@@ -218,11 +226,11 @@ function dynamicOf(d, n = 'one', u = 'the other', fixed = '', pool = [], lean = 
         const close = ranked.filter(x => x.score >= ranked[0].score - ROTATE_MARGIN && x.score > 0).slice(0, 4);
         if (close.length > 1) best = close[(Math.imul(lean.turn + 7, 0x9E3779B9) >>> 0) % close.length];
     }
-    return asDynamic(best.row, n, u);
+    return best.early ? { ...asDynamic(best.row, n, u), early: true } : asDynamic(best.row, n, u);
 }
 // The best-fitting dynamics right now, for the one-tap shortlist and the story's choices.
 export function dynamicShortlist(d, n, u, pool = [], lean = null, ban = null, k = 6, skip = '') {
-    return rankDynamics(d, pool, lean, skip, ban).filter(x => x.row[0] !== 'Strangers').slice(0, k).map(x => asDynamic(x.row, n, u));
+    return rankDynamics(d, pool, lean, skip, ban).filter(x => x.row[0] !== 'Strangers').slice(0, k).map(x => x.early ? { ...asDynamic(x.row, n, u), early: true } : asDynamic(x.row, n, u));
 }
 // The story's newest call on the dynamic (a hidden line's "dynamic:"), or the scene reader's if that's newer.
 // Read from the replies still in the chat, so a swipe takes its call with it.
@@ -243,7 +251,7 @@ function storyCall(bond, all = []) {
 const VETO = { 'Secure in them': d => d.ob >= 40 || d.po >= 40 || d.dp >= 40 };
 function resolveCall(text, n, u, pool = [], slept = true, ban = null, d = null, words = null, sig = null) {
     // 4.9.0: the story can't call it a captivity dynamic once the story itself has said nobody is held (signatures).
-    const gated = name => { const r = dynamicRows().find(x => x[0] === name); return Boolean(sig && r && !pool.includes(name) && !sigScore(name, r[3], sig).ok); };
+    const gated = name => { const r = dynamicRows().find(x => x[0] === name); return Boolean(sig && r && !pool.includes(name) && !sigScore(r, sig, d ?? {}).ok); };
     const hit = d ? matchDynamic(text, dynamicRows(), n, u) : null; if (hit && (VETO[hit[0]]?.(d) || noThreat(hit[0], words) || gated(hit[0]))) return null;
     const rows = dynamicRows().filter(r => (slept || !NEEDS_SEX.has(r[0])) && !ban?.has(r[0]) && !(d && VETO[r[0]]?.(d))), picked = pool.length ? rows.filter(r => pool.includes(r[0])) : rows;
     const row = matchDynamic(text, picked, n, u);
@@ -522,12 +530,24 @@ export function bondStanding({ bond, chatLength, n, u, axes = null, list = null,
 // 2.0.51: the layers of what's between them, for the note's "Between them" lines, from a computeBond() result:
 // who they are (fixed), the scene's dynamic, and the slower one underneath. By nature comes with the scene links.
 // 4.4.0: names: false sends what the dynamic right now is like without its name.
-export function bondBetween(d, n, u, roles = [], { names = true } = {}) {
+// 4.10.0: 115 descriptions end in a list of concrete examples ("a near kiss, a joke to break it", "a door left
+// unlocked"); sent every reply, those become the same gestures again and again. The full description goes one reply in
+// four (at), the core before the list on the others, so the substance stays and the props don't repeat. The layer
+// underneath can go without its name (under.unnamed) so its substance isn't lost when names are off or one.
+const EXAMPLES = /\b(the|a|an|his|her|their|\w+'s) [a-z]+/gi;
+export function cueNow(cue, at = 0) {
+    const t = String(cue ?? ''), i = t.indexOf(':');
+    if (i < 0 || at % 4 === 1) return t;
+    const core = t.slice(0, i).trim(), list = t.slice(i + 1);
+    return core.split(/\s+/).length >= 6 && (list.match(EXAMPLES) ?? []).length >= 2 ? core : t;
+}
+export function bondBetween(d, n, u, roles = [], { names = true, at = 1 } = {}) {
     const low = s => s.toLowerCase(), swing = d?.swing ? `. Lately the upper hand keeps changing hands, so either of them can take it` : '';
+    const under = d?.under ? (d.under.unnamed ? `underneath, slower to change: ${pt(cueNow(d.under.cue, at))}. It tints what they have right now rather than replacing it, and a few good moments don't undo it` : `underneath, slower to change, ${low(d.under.name)}: ${pt(cueNow(d.under.cue, at))}. It tints the dynamic above rather than replacing it`) : '';
     return [
         ...(roles.length ? [`who they are to each other, which holds whatever the mood: ${roles.map(r => pt(r.text)).join('; ')}`] : []),
-        ...(d ? [names ? `right now, ${low(d.dynamic.name)}: ${pt(d.dynamic.cue)}${swing}` : `what they have right now: ${pt(d.dynamic.cue)}${swing}`] : []),
-        ...(d?.under ? [`underneath, slower to change, ${low(d.under.name)}: ${pt(d.under.cue)}. It tints the dynamic above rather than replacing it`] : []),
+        ...(d ? [names ? `right now, ${low(d.dynamic.name)}: ${pt(cueNow(d.dynamic.cue, at))}${swing}` : `what they have right now: ${pt(cueNow(d.dynamic.cue, at))}${swing}`] : []),
+        ...(under ? [under] : []),
         ...(d?.combos ?? []).map(c => `together, ${low(c.name)}: ${pt(c.line)}`),
     ];
 }

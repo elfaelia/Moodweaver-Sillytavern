@@ -1,5 +1,49 @@
 # Changelog
 
+## 4.10.1
+Prompt wording only (point 11 of the 4.9.0 review).
+- The Mind rule said "when two pull against each other, the stronger decides what they do and the weaker shows in how they do it", which settled every inner conflict in advance and sat oddly beside "when two pull different ways, write both". It now says nothing settles it in advance: who they are in that moment (what they believe about themselves, their self-control, shame, what is at stake, who is watching) decides which one leads, and the other still shows, in how they do it or in what slips out. This is in the cached guide, so the cache refreshes once.
+
+## 4.10.0
+How the layers reach Claude, and what discovery counts as evidence (points 1, 9 and 10 of the 4.9.0 review).
+- **The layer underneath keeps its substance.** With dynamic names set to One or None, the slower dynamic underneath used to vanish most of the time (One sent it by name one reply in four, and only when it was a different kind; None never sent it). Now:
+  - A different kind underneath (a sweet scene over something darker) goes every other reply. In One mode it's named one reply in four and unnamed otherwise.
+  - The same kind goes one reply in four, without its name.
+  - Unnamed it reads: "underneath, slower to change: [what it is]. It tints what they have right now rather than replacing it, and a few good moments don't undo it."
+  - All mode is unchanged.
+- **Props in descriptions rest.** 132 dynamic descriptions end in a list of concrete examples ("a near kiss, a joke to break it", "a door left unlocked", "waiting for his footsteps"). Sent every reply, those became the same gestures again and again. The full description now goes one reply in four, and the core before the list on the others, so the substance stays and the props don't repeat. Descriptions whose second half is substance (like Trauma bond) are always sent whole.
+- **The story can be ahead of the numbers.** A dynamic the meters don't reach yet can still come in when what's known fits it strongly: two signs or more and a strong lean. For example: she is held, her attachment grew out of it, and she seeks his approval. It comes in at a cost, so it only wins where nothing the meters reach fits the scene better. Dynamics › Patterns marks it "the story is ahead of the numbers".
+- **Discovery counts what the story showed.**
+  - A sweet scene while a darker dynamic still runs underneath no longer counts against the darker one.
+  - A dynamic only held over from the reply before (the no-flicker hold) is the engine's own past pick, so it now counts for a third and never as evidence against anything.
+- New test t58.
+
+## 4.9.1
+Fixes from the 4.9.0 review: the issues that were reproduced, plus one period fix.
+- **The right reason closes.** [resolved] used to close the oldest open reason on that dial, so returning the ring closed the Thursday lie. It now closes the open reason whose words match best (any dial, same person), else the newest on that dial.
+- **Kinds of closing.** [resolved] fades like a passing reason. [forgiven] keeps half the hurt as lasting, because trust doesn't simply come back. [accepted] keeps three quarters. [eased] and [buried] don't close anything: "eased for now" and "pushed down" show on the reasons list.
+- **Again vs echo.** Repeating the last reason still counts for a quarter (an echo of the note). A reason saying "again" or "another" is a new event and counts in full, so a second lie adds up.
+- **Origins in context, more than one.** "Kept her safe" is protection, not captivity. "Works at the facility" is nothing. "Never hurt her" is not harm. "Cried while he punished her" is vulnerability and harm. "Threatened her, then held her gently" is threat and care. Being frightened of a storm isn't a threat from him.
+- **Signatures read descriptions, with direction.**
+  - "Kept promise", "Kept out of it", "Kept at arm's length", "Second home", "The locked file" and others are no longer treated as captivity.
+  - "Earn my approval": the player seeks it and the character withholds it. It fits when the approval runs that way, and leans away when it runs the other way.
+  - Stockholm drift needs the held person's attachment to have grown from the captivity, dependence or protection, not just someone being held.
+  - Evidence counts once per event (one reply moving three dials is one event), weighed by lifespan and whether it was settled since. It is kept per person and per feeling.
+  - Power in signatures uses the same numbers as the page and the note.
+- **Freedom per person.**
+  - "Could leave" and "thinks she can't" are both kept.
+  - Choosing it once no longer means free now.
+  - "[name]: free" starts that person's story again.
+  - One person being free says nothing about the other.
+  - Wanting to stay, go or both now comes only from the story (a new optional part of `stays`), never from the dials.
+- **Patterns.**
+  - Pursuit is read from what they did (how they handled it, or a reason naming who pushed away or reached), not from feelings.
+  - Hurt-then-mending needs the hurt and the mending to be between them, so a storm doesn't count.
+  - A ritual needs a time, place or thing that comes round again ("missing her but avoiding her" isn't one).
+  - Warming and cooling now fade once the moves stop, instead of staying active after a hundred quiet replies.
+- **Period.** The period rule now says nobody knows what hasn't happened yet by the story's year: famous people, songs, films, news, slang and prices are as they were then. The exact year also falls back to the year Music follows (your Story year on Music, the info board's date, a Setting lorebook entry).
+- Tests t52-t56 updated; new t57 (right reason, forgiven, swipe away and back, again vs echo, one-sided, behaviour vs feeling).
+
 ## 4.9.0
 Dynamics, step 5a of the overhaul: signatures. Each of the 841 named dynamics is now checked against what is actually known about the two of them, not only the meters. The same numbers can be a steamy affair or a Stockholm turn, and this is what tells them apart.
 - **What a dynamic is checked against.**

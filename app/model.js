@@ -6,7 +6,7 @@
 // Text here is short and plain: names of things, never commentary.
 import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { computeBond, paceOf } from '../engine/bond.js';
-import { computeSides, DIALS, DIAL_LABELS, dialWord, LIFE_HALF, stepWeight, defaultLife, reasonWords, overlap } from '../engine/sides.js';
+import { computeSides, DIALS, DIAL_LABELS, dialWord, LIFE_HALF, stepWeight, defaultLife, reasonWords, overlap, closingsOf, AGAIN } from '../engine/sides.js';
 import { feelingId } from '../engine/board.js';
 import { chatStamp, clamp, shortName, sysMsg } from '../engine/util.js';
 import { pointDiff } from '../engine/storylog.js';
@@ -14,7 +14,7 @@ import { RELATIONSHIP_BY_ID, SHARED_BY_ID } from '../engine/relationships.js';
 import { ctx, KEY, run } from './state.js';
 import { settings, settingsFor } from './settings.js';
 import { getCast, getState, getUserState, persist, playerName } from './chat.js';
-import { bondAxes, bondData, bondList, editBond, liveChat, secretsNow, stressNow, weaveOf, writes } from './replies.js';
+import { bondAxes, bondData, bondList, editBond, liveChat, pronounsFor, secretsNow, stressNow, weaveOf, writes } from './replies.js';
 import { clocksNow, cyclesNow, pointsNow, shelfNow, stringsNow } from './story-threads.js';
 import { dynamicsSeen, storyLog } from './storylog.js';
 import { syncPrompt } from './note.js';
@@ -22,8 +22,9 @@ import { readingLine, readingsNow, rulesFor, triggersIn } from '../engine/readin
 import { SITUATIONS, SITUATION_IDS, situationOf, waysFor, repertoireLine, WAY_MIN } from '../engine/repertoire.js';
 import { copesOf } from '../engine/stress.js';
 import { freedomOf, powerKinds, freedomPart, powerPart } from '../engine/freedom.js';
-import { recurring as recurringOf, patternText } from '../engine/recurring.js';
+import { recurring as recurringOf, patternText, actsOf } from '../engine/recurring.js';
 import { sigScore } from '../engine/signatures.js';
+import { DYNAMICS } from '../data/catalogue/dynamics.js';
 import { webNow } from './web.js';
 import { edgeWords, nodeKey } from '../engine/web.js';
 import { loreFor, loreKey } from './lore.js';
@@ -273,12 +274,15 @@ const scale = (sd, f) => Object.fromEntries(Object.entries(sd).map(([who, s]) =>
 export function patterns(ch, chat = liveChat()) {
     const log = new Map(storyLog(ch, chat).map(r => [r.pos, r]));
     let sig = null; try { sig = bondAxes(ch)?.lean?.sig ?? null; } catch { sig = null; }
+    const bnow = bondNow(ch, chat);
     const list = dynamicsSeen(ch, chat).map(d => {
-        const sg = sigScore(d.name, d.group, sig);
+        const row = DYNAMICS.find(r => r[0] === d.name), sg = row ? sigScore(row, sig, { p: bnow?.bd?.p ?? 0, l: bnow?.bd?.l ?? 0 }) : { ok: true, lean: 0, signs: [] };
         return { ...d, firstSeen: d.moments.length ? Math.min(...d.moments) : null, why: d.moments[0] !== undefined ? short(log.get(d.moments[0])?.said ?? '', 70) || null : null, signs: sg.signs, fit: sg.ok ? sg.lean : -1, ruledOut: !sg.ok };
     });
     const live = list.filter(d => d.state !== 'fading' && !d.ruledOut), strong = live.filter(d => d.fit >= 0.3);
-    for (const d of list) d.reading = d.ruledOut ? 'not now' : !sig || sig.n < 8 ? (d.state === 'emerging' ? 'early' : '')
+    // 4.10.0: 'ahead': the dynamic right now came in on what is known before the meters reached it.
+    const ahead = new Set([bnow?.bd?.dynamic, ...(bnow?.bd?.fits ?? [])].filter(x => x?.early).map(x => x.name));
+    for (const d of list) d.reading = ahead.has(d.name) && !d.ruledOut ? 'ahead' : d.ruledOut ? 'not now' : !sig || sig.n < 8 ? (d.state === 'emerging' ? 'early' : '')
         : d.fit < 0 && strong.some(x => x !== d) ? 'another reading' : d.fit >= 0 && live.filter(x => x !== d && x.fit >= 0 && x.group !== d.group && ['active', 'secondary'].includes(x.state)).length && ['active', 'secondary'].includes(d.state) ? 'alongside' : '';
     return list;
 }
@@ -350,27 +354,35 @@ export function historyLine(ch, chat = liveChat(), avoid = '') {
 //          (was open, since settled) | 'lasting' | 'formative' | 'settles'
 //   weight: how much of it counts now (0..1); origin: what kind of thing it came from (originOf).
 export { ORIGINS, originOf } from '../engine/origins.js';
-import { ORIGINS, originOf } from '../engine/origins.js';
+import { ORIGINS, originOf, originsOfText } from '../engine/origins.js';
 export function reasons(ch, who = 'c', chat = liveChat()) {
     const b = bondNow(ch, chat); if (!b || !b.list.length) return [];
     return memo(`reasons${who}`, stamp(ch, chat, JSON.stringify(b.bond.sides ?? {})), () => {
-        const half = LIFE_HALF[b.bond.pace] ?? LIFE_HALF.steady, last = b.list.length - 1, out = [], open = {}, seen = {};
+        const half = LIFE_HALF[b.bond.pace] ?? LIFE_HALF.steady, last = b.list.length - 1, out = [], seen = {}, closed = closingsOf(b.list), held = {};
         b.list.forEach((x, i) => {
             const r = x.s?.sd?.r?.[who], st = x.s?.sd?.[who]; if (!r || !st) return;
             for (const [k, y] of Object.entries(r)) {
                 const d = Number(st[k]) || 0; if (!d) continue;
                 const life = y.life || defaultLife(d, x.s?.major), words = reasonWords(y.why);
-                const echo = Boolean(words.size && (seen[k] ?? []).some(p => i - p.i <= 8 && overlap(words, p.words) >= 0.5)); (seen[k] ??= []).push({ i, words });
-                const row = { key: k, label: DIAL_LABELS[k], d, why: y.why, life, until: y.until, pos: x.pos, i, ago: last - i, origin: originOf(y.why), echo };
-                if (life === 'u') (open[k] ??= []).push(row);
-                if (life === 'r' && open[k]?.length) { const o = open[k].shift(); o.closed = i; o.closedBy = y.why; }
+                // 4.9.1: "again" marks a new instance of the same kind of thing, not an echo.
+                const echo = Boolean(words.size && !AGAIN.test(y.why) && (seen[k] ?? []).some(p => i - p.i <= 8 && overlap(words, p.words) >= 0.5)); (seen[k] ??= []).push({ i, words });
+                const all = originsOfText(y.why);
+                const row = { key: k, label: DIAL_LABELS[k], d, why: y.why, life, until: y.until, pos: x.pos, i, ago: last - i, origin: all[0] ?? '', origins: all, echo };
+                const c = closed.get(`${i}|${who}|${k}`); if (life === 'u' && c) { row.closed = c.at; row.closedBy = c.by; row.closeKind = c.kind; }
+                // Eased or buried: the open reasons on this side stay open, but they show as eased for now or pushed down.
+                if (life === 'e' || life === 'b') held[life] = i;
                 out.push(row);
             }
         });
         for (const r of out) {
-            if (r.life === 'u' && r.closed !== undefined) { const age = last - r.closed; r.weight = stepWeight('p', age, half); r.state = 'settled'; }
-            else if (r.life === 'p') { r.weight = stepWeight('p', r.ago, half); r.state = r.weight > 0.7 ? 'raw' : r.weight > 0.35 ? 'fading' : 'left a mark'; }
-            else { r.weight = 1; r.state = { u: 'open', l: 'lasting', f: 'formative', r: 'settles' }[r.life]; }
+            if (r.life === 'u' && r.closed !== undefined) {
+                if (r.closeKind === 'fg') { r.weight = 0.5; r.state = 'forgiven'; }
+                else if (r.closeKind === 'ac') { r.weight = 0.75; r.state = 'accepted'; }
+                else { r.weight = stepWeight('p', last - r.closed, half); r.state = 'settled'; }
+            } else if (r.life === 'p' || r.life === 'e' || r.life === 'b') { r.weight = stepWeight('p', r.ago, half); r.state = r.weight > 0.7 ? 'raw' : r.weight > 0.35 ? 'fading' : 'left a mark'; }
+            else { r.weight = 1; r.state = { u: 'open', l: 'lasting', f: 'formative', r: 'settles', fg: 'settles', ac: 'settles' }[r.life]; }
+            if (r.state === 'open' && held.b > r.i) r.state = 'pushed down';
+            else if (r.state === 'open' && held.e > r.i && last - held.e <= 6) r.state = 'eased for now';
             if (r.echo) r.weight *= 0.25;
             delete r.i;
         }
@@ -380,7 +392,7 @@ export function reasons(ch, who = 'c', chat = liveChat()) {
 // origins(ch, who, key): where a dial's feeling came from, by kind, strongest first: [{ origin, share, up }].
 export function origins(ch, who = 'c', key = 'a', chat = liveChat()) {
     const by = new Map();
-    for (const r of reasons(ch, who, chat)) if (r.key === key && r.origin && r.state !== 'settles') { const v = by.get(r.origin) ?? 0; by.set(r.origin, v + r.d * r.weight); }
+    for (const r of reasons(ch, who, chat)) if (r.key === key && r.state !== 'settles') for (const o of r.origins ?? []) { const v = by.get(o) ?? 0; by.set(o, v + r.d * r.weight / (r.origins.length || 1)); }
     const total = [...by.values()].reduce((a, v) => a + Math.abs(v), 0) || 1;
     return [...by.entries()].map(([origin, v]) => ({ origin, share: Math.round(Math.abs(v) / total * 100) / 100, up: v > 0 })).sort((a, b) => b.share - a.share);
 }
@@ -392,13 +404,14 @@ export function reasonLine(ch, who = 'c', chat = liveChat(), avoid = '') {
     const all = reasons(ch, who, chat).filter(r => r.why && r.state !== 'settles' && !r.echo); if (!all.length) return '';
     const low = String(avoid).toLowerCase(), fresh = r => !low.includes(r.why.toLowerCase().slice(0, 30));
     const pick = [], add = r => { if (pick.length < 4 && !pick.includes(r) && fresh(r)) pick.push(r); };
-    all.filter(r => r.state === 'open').slice(0, 2).forEach(add);
+    all.filter(r => ['open', 'pushed down', 'eased for now'].includes(r.state)).slice(0, 2).forEach(add);
+    all.filter(r => r.state === 'forgiven' || r.state === 'accepted').slice(0, 1).forEach(add);
     all.filter(r => r.state === 'formative' || r.state === 'lasting').sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2).forEach(add);
     all.filter(r => r.state === 'raw' || (r.state === 'settled' && r.weight > 0.5)).slice(0, 2).forEach(add);
     if (!pick.length) return '';
     const n = shortName(who === 'c' ? ch.name : playerName()), u = shortName(who === 'c' ? playerName() : ch.name);
     const when = r => r.ago <= 1 ? 'just now' : `${r.ago} replies ago`;
-    const tag = r => r.state === 'open' ? `still open${r.until ? ` until ${r.until}` : ''}` : r.state === 'settled' ? `settled since${r.closedBy ? ` (${r.closedBy})` : ''}` : r.state === 'raw' ? when(r) : `${r.state}, ${when(r)}`;
+    const tag = r => r.state === 'pushed down' ? 'still open underneath, pushed down' : r.state === 'eased for now' ? 'still open, eased for now' : r.state === 'forgiven' ? 'forgiven, not forgotten' : r.state === 'accepted' ? 'accepted, it stays' : r.state === 'open' ? `still open${r.until ? ` until ${r.until}` : ''}` : r.state === 'settled' ? `settled since${r.closedBy ? ` (${r.closedBy})` : ''}` : r.state === 'raw' ? when(r) : `${r.state}, ${when(r)}`;
     return `Why ${n} feels this way toward ${u}: ${pick.map(r => `${DIR(r.key, r.d)} because ${r.why}, ${tag(r)}`).join('; ')}.`;
 }
 
@@ -955,7 +968,9 @@ export function freedomLine(ch, chat = liveChat()) {
 export function recurring(ch, chat = liveChat()) {
     const b = bondNow(ch, chat); if (!b) return [];
     return memo('recurring', stamp(ch, chat, JSON.stringify(b.bond.sides ?? {}).length), () => {
-        const steps = b.list.map((x, i) => ({ i, pos: x.pos, c: x.s?.sd?.c ?? {}, u: x.s?.sd?.u ?? {}, why: { c: Object.fromEntries(Object.entries(x.s?.sd?.r?.c ?? {}).map(([k, r]) => [k, r.why]).filter(([, t]) => t)), u: Object.fromEntries(Object.entries(x.s?.sd?.r?.u ?? {}).map(([k, r]) => [k, r.why]).filter(([, t]) => t)) } }));
+        let pr = {}; try { pr = pronounsFor(ch, b.bond) ?? {}; } catch { pr = {}; }
+        const names = { c: ch.name, u: playerName(), cp: pr.n, up: pr.u };
+        const steps = b.list.map((x, i) => { const st = { i, pos: x.pos, c: x.s?.sd?.c ?? {}, u: x.s?.sd?.u ?? {}, why: { c: Object.fromEntries(Object.entries(x.s?.sd?.r?.c ?? {}).map(([k, r]) => [k, r.why]).filter(([, t]) => t)), u: Object.fromEntries(Object.entries(x.s?.sd?.r?.u ?? {}).map(([k, r]) => [k, r.why]).filter(([, t]) => t)) }, hd: x.s?.hd ?? [] }; st.acts = actsOf(st, names); return st; });
         let cycles = null; try { cycles = cyclesNow(ch, chat); } catch { cycles = null; }
         const n = shortName(ch.name), u = shortName(playerName());
         return recurringOf(steps, { now: steps.length - 1, cycles }).map(x => ({ ...x, text: patternText(x, n, u) }));

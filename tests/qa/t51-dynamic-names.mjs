@@ -20,7 +20,7 @@ console.log('labels  one', count(one.note), ' all', count(all.note), ' none', co
 ok(!/and also right now|together, |what they're caught in/i.test(one.note), 'one: no second card, combos or caught-in label');
 ok((one.note.match(/right now, /gi) ?? []).length <= 1, 'one: at most one named dynamic right now');
 ok(count(all.note) >= count(one.note), 'all sends at least as many labels as one', [count(all.note), count(one.note)]);
-ok(!/right now, [a-z]/i.test(none.note) && !/underneath, slower|together, |caught in/i.test(none.note), 'none: no dynamic names');
+ok(!/right now, [a-z]/i.test(none.note) && !/underneath, slower to change, |together, |caught in/i.test(none.note), 'none: no dynamic names');
 ok(/what they have right now \(/i.test(none.note) || !/right now, /i.test(all.note), 'none: still says what it is like right now');
 ok(!/ inside (?!what they have)[a-z' ]+:/.test(none.note), 'none: link lines say what they have, not a name');
 const dynAsk = t => /\bdynamic: (only if|what it is)|The dynamic is [^.]*: name a new one|name the one there is/.test(t);

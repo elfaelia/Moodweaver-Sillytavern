@@ -12,7 +12,7 @@
 //   state: 'active' (the scene's now) | 'emerging' | 'secondary' | 'underlying' | 'fading'
 const HALF = { slow: 24, steady: 16, quick: 10, volatile: 6 };
 const BUCKET = 8;
-const WEIGHT = { dy: 1, df: [0.5, 0.3, 0.2], du: 0.6 };
+const WEIGHT = { dy: 1, df: [0.5, 0.3, 0.2], du: 0.6 }, HELD = 0.3;
 
 export function significance(events = []) {
     if (!events.length) return 0.6;
@@ -31,7 +31,9 @@ export function discover(rows = [], groupOf = () => '', pace = 'steady') {
         possible.now += decay * sig;
         const here = new Map();
         const add = (name, w) => { if (name && w > (here.get(name) ?? 0)) here.set(name, w); };
-        add(p.dy, WEIGHT.dy); (p.df ?? []).forEach((name, i) => add(name, WEIGHT.df[i] ?? 0.15)); add(p.du, WEIGHT.du);
+        // 4.10.0: a dynamic only held over from the reply before (the no-flicker hold, dh) is the engine's own past
+        // pick, not something this reply showed: it counts for little.
+        add(p.dy, p.dh ? HELD : WEIGHT.dy); (p.df ?? []).forEach((name, i) => add(name, WEIGHT.df[i] ?? 0.15)); add(p.du, WEIGHT.du);
         for (const [name, w] of here) {
             const e = get(name), c = w * sig;
             e.recent += c * decay; e.total += c;
@@ -40,8 +42,10 @@ export function discover(rows = [], groupOf = () => '', pace = 'steady') {
             e.top.push([c * (0.5 + 0.5 * decay), r.pos]);
         }
         // A reply that read as a different kind of dynamic, with nothing of this one in it, counts against it.
-        const shownGroup = groupOf(p.dy);
-        if (shownGroup) for (const e of ev.values()) if (!here.has(e.name) && e.group && e.group !== shownGroup) e.against += 0.3 * sig * decay;
+        // 4.10.0: not when this kind still runs underneath it: a sweet scene in a dark relationship isn't evidence
+        // against the dark one, and a held-over pick isn't evidence of anything.
+        const shownGroup = p.dh ? '' : groupOf(p.dy), underGroup = groupOf(p.du);
+        if (shownGroup) for (const e of ev.values()) if (!here.has(e.name) && e.group && e.group !== shownGroup && e.group !== underGroup) e.against += 0.3 * sig * decay;
     });
     const last = use.at(-1).point, out = [];
     for (const e of ev.values()) {

@@ -30,12 +30,13 @@ import { drawnTo, isRomance, kinGender } from '../engine/orientation.js';
 import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
-import { sideStep, toMeters } from '../engine/sides.js';
+import { sideStep, toMeters, computeSides, closingsOf, stepWeight, defaultLife, LIFE_HALF } from '../engine/sides.js';
 import { START_BY_ID, applyStart, leanFromText, leanFromWords, startFromAlready, startFromRoles, startFromText } from '../engine/starts.js';
 import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
+import { actsOf } from '../engine/recurring.js';
 import { pairSignals } from '../engine/signatures.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
 import { pressureFrom } from '../engine/pressure.js';
@@ -502,7 +503,7 @@ function bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt) {
         if (!mine(m)) return;
         const w = weaveOf(m); if (!w) return;
         // A lit turn-on warms the romance a step and a lit turn-off cools it, when the line didn't move it itself.
-        const step = { stays: w.stays ?? [], f: w.f, r: w.r || sparkPull(w.sparked), t: w.t, p: w.pRaw ? powerChange(w.pRaw, ch.name, playerName()) : w.p, l: w.lRaw ? powerChange(w.lRaw, ch.name, playerName()) : 0, thinks: w.thinks, sparks: w.sparked, d: w.desire ?? null, m: w.meters ?? null, dy: w.dynamic || '' };
+        const step = { stays: w.stays ?? [], hd: w.handled ?? [], f: w.f, r: w.r || sparkPull(w.sparked), t: w.t, p: w.pRaw ? powerChange(w.pRaw, ch.name, playerName()) : w.p, l: w.lRaw ? powerChange(w.lRaw, ch.name, playerName()) : 0, thinks: w.thinks, sparks: w.sparked, d: w.desire ?? null, m: w.meters ?? null, dy: w.dynamic || '' };
         // 3.0: each side's dials (engine/sides.js). When the line scored sides but not the old meters, the character's
         // side gives friendship, romance and trust back, so the dynamics reading them keep working.
         const sd = sideStep(w.sides ?? [], ch.name, playerName());
@@ -608,19 +609,34 @@ export function bondAxes(ch, bond = null) {
 // came from, what keeps happening, which way power runs. Read from the chat, once per chat version.
 let sigMemo = { key: '', sig: null };
 function sigFor(ch, b, roleIds = []) {
-    const chat = liveChat(), key = `${ch.avatar}|${chatStamp(chat)}|${JSON.stringify(b.base ?? {})}|${JSON.stringify(b.pins ?? {})}|${roleIds.join(',')}`;
+    const chat = liveChat(), key = `${ch.avatar}|${chatStamp(chat)}|${JSON.stringify(b.sides ?? {})}|${JSON.stringify(b.base ?? {})}|${roleIds.join(',')}`;
     if (sigMemo.key === key) return sigMemo.sig;
     let sig = null;
     try {
-        const list = bondList(ch, chat), why = (x, w) => Object.fromEntries(Object.entries(x.s?.sd?.r?.[w] ?? {}).map(([k, r]) => [k, r?.why]).filter(([, t]) => t));
-        const steps = list.map((x, i) => ({ i, c: x.s?.sd?.c ?? {}, u: x.s?.sd?.u ?? {}, why: { c: why(x, 'c'), u: why(x, 'u') } }));
+        const list = bondList(ch, chat), half = LIFE_HALF[b.pace] ?? LIFE_HALF.steady, last = list.length - 1, closed = closingsOf(list);
+        const why = (x, w) => Object.fromEntries(Object.entries(x.s?.sd?.r?.[w] ?? {}).map(([k, r]) => [k, r?.why]).filter(([, t]) => t));
+        let pr = {}; try { pr = pronounsFor(ch, b) ?? {}; } catch { pr = {}; }
+        const names = { c: ch.name, u: playerName(), cp: pr.n, up: pr.u };
+        const steps = list.map((x, i) => { const st = { i, c: x.s?.sd?.c ?? {}, u: x.s?.sd?.u ?? {}, why: { c: why(x, 'c'), u: why(x, 'u') }, hd: x.s?.hd ?? [] }; st.acts = actsOf(st, names); return st; });
+        // One event per reply and side, weighed by its strongest lifespan: open and lasting count in full, passing
+        // ones fade to what they leave behind, settled ones count for what's left (forgiven half, resolved a quarter).
+        const events = [];
+        list.forEach((x, i) => { for (const w of ['c', 'u']) {
+            const r = x.s?.sd?.r?.[w]; if (!r) continue;
+            let wt = 0;
+            for (const [k, y] of Object.entries(r)) {
+                const c = closed.get(`${i}|${w}|${k}`), life = y.life || defaultLife(Number(x.s?.sd?.[w]?.[k]) || 0, x.s?.major);
+                const one = c ? (c.kind === 'fg' ? 0.5 : c.kind === 'ac' ? 0.75 : stepWeight('p', last - c.at, half)) : stepWeight(life === 'e' || life === 'b' ? 'p' : life, last - i, half);
+                wt = Math.max(wt, one);
+            }
+            events.push({ i, who: w, d: x.s?.sd?.[w] ?? {}, why: why(x, w), w: Math.round(wt * 100) / 100 });
+        } });
         const stays = { c: [], u: [] };
         for (const x of list) for (const y of x.s?.stays ?? []) stays[!y.who || y.who.toLowerCase().split(/\s+/)[0] === String(ch.name).toLowerCase().split(/\s+/)[0] ? 'c' : 'u'].push(y);
         const st = getState(ch), me = getUserState(), rel = st ? userRelation(st) : null;
-        const secrets = [...secretList(st), ...secretList(me)].map(x => String(x?.text ?? x?.name ?? x ?? ''));
-        const p = b.pins?.p ?? (b.base?.p ?? 0) + list.reduce((t, x) => t + (x.s?.p ?? 0), 0), l = b.pins?.l ?? (b.base?.l ?? 0) + list.reduce((t, x) => t + (x.s?.l ?? 0), 0);
-        const sides = list.reduce((t, x) => ({ c: t.c + (x.s?.sd?.c?.a ?? 0), u: t.u + (x.s?.sd?.u?.a ?? 0) }), { c: 0, u: 0 });
-        sig = pairSignals({ steps, stays, facts: { c: st?.moods ?? {}, u: me?.moods ?? {} }, secrets, roles: roleIds, ties: { ...(rel?.moods ?? {}) }, p, l, need: sides });
+        const secrets = [...secretList(st), ...secretList(me)].map(x => String(x?.text ?? ''));
+        const now = computeSides(b, list, paceOf(b).cap);
+        sig = pairSignals({ events, steps, stays, facts: { c: st?.moods ?? {}, u: me?.moods ?? {} }, secrets, roles: roleIds, ties: { ...(rel?.moods ?? {}) }, need: { c: now.c?.a ?? 0, u: now.u?.a ?? 0 } });
     } catch { sig = null; }
     sigMemo = { key, sig };
     return sig;

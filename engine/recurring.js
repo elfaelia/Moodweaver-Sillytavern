@@ -6,6 +6,44 @@
 // steps: [{ i, pos, c: { d, a, g, t, x }, u: {...}, why: { c: { key: text }, u: {...} } }] oldest first, one per
 // reply that moved either side (i = the reply's index among the character's replies, so gaps are in replies).
 import { reasonWords, overlap } from './sides.js';
+import { originsOfText } from './origins.js';
+
+// 4.9.1: what someone DID, not what they felt. Pursuit is read from behaviour: Kenny pushing her away while his
+// attachment rises is retreat, her reaching for him while disappointed is reaching. From the hidden-line `handled`
+// (who, and a way) and from reasons that name the one who acted ("Kenny pushed her away").
+const REACH_WAYS = new Set(['cling', 'beg', 'open', 'comfort', 'sweet']), RETREAT_WAYS = new Set(['pushaway', 'withdraw', 'cold', 'indifferent']);
+const REACH_DID = /\b(reach(ed|es)? (for|out)|came (back|after|to (her|him|them))|called|kissed|held on|clung|begg|plead|followed|went after|waited (up )?for|asked (her|him|them) to stay|chased|sought (her|him|them)|confided|opened up|wouldn'?t let (her|him|them) go)/i;
+const RETREAT_DID = /\b(push(ed|es)? (her|him|them) away|pulled away|backed off|withdr[ae]w|avoid(ed|s)|ignor(ed|es)|walked out|went cold|shut (her|him|them) out|kept (his|her|their) distance|turned away|wouldn'?t look at|left (her|him|them)|drove (her|him|them) off|stayed away|stepped (away|back)|kept away)/i;
+const first = n => String(n ?? '').trim().split(/\s+/)[0].toLowerCase();
+const actOf = text => RETREAT_DID.test(text) ? 'retreat' : REACH_DID.test(text) ? 'reach' : '';
+// step: { hd: [{ who, did, way }], why: { c: {k: text}, u: {...} } }; names: { c, u }. -> { c: 'reach'|'retreat'|'', u }
+export function actsOf(step, names = {}) {
+    const out = { c: '', u: '' }, fc = first(names.c), fu = first(names.u);
+    for (const h of step?.hd ?? []) {
+        const w = !h.who || first(h.who) === fc ? 'c' : first(h.who) === fu ? 'u' : ''; if (!w) continue;
+        const a = RETREAT_WAYS.has(h.way) ? 'retreat' : REACH_WAYS.has(h.way) ? 'reach' : actOf(h.did);
+        if (a) out[w] = a;
+    }
+    // In the reasons: the one who acted, by first name, or by pronoun where theirs differ (he/she, never they).
+    const subj = { c: [fc], u: [fu] };
+    if (names.cp && names.up && names.cp !== names.up) { if (names.cp !== 'they') subj.c.push(names.cp); if (names.up !== 'they') subj.u.push(names.up); }
+    for (const t of [...Object.values(step?.why?.c ?? {}), ...Object.values(step?.why?.u ?? {})]) for (const w of ['c', 'u']) {
+        if (out[w]) continue;
+        for (const f of subj[w].map(x => String(x ?? '').replace(/[^a-z0-9]/g, '')).filter(Boolean)) {
+            for (const m of String(t).toLowerCase().matchAll(new RegExp(`\\b${f}\\b((?:\\s+[a-z']+){1,5})`, 'g'))) { const a = actOf(m[1]); if (a) { out[w] = a; break; } }
+            if (out[w]) break;
+        }
+    }
+    return out;
+}
+// Hurt between them and mending between them: the reasons have to be about each other, so a storm's fear and the
+// relief after it isn't "it hurts, then it mends". Steps without reasons (before 4.5.0) are read by the numbers.
+const HURT_FROM = new Set(['harm', 'threat', 'betrayal', 'rejection', 'jealousy', 'captivity']), MEND_FROM = new Set(['repair', 'care', 'protection', 'vulnerability']);
+const fromWhy = (s, p, keys, kinds) => { const why = s.why?.[p] ?? {}; if (!Object.keys(why).length) return true; return keys.some(k => why[k] && originsOfText(why[k]).some(o => kinds.has(o))); };
+// A ritual is something with a time, place or object that comes round again, not a feeling that keeps coming back
+// ("missing her but avoiding her" is not a ritual).
+const ANCHOR = /\b(every|each|always|nightly|morning|evening|night|sunday|saturday|friday|weekend|dinner|breakfast|lunch|supper|coffee|tea|drink|cigarette|song|record|radio|dance|walk|drive|letter|call(ed|s)?|bed|window|porch|table|chair|car|gift|flowers|the same|again at|ritual|routine|habit|after work|before (bed|sleep))\b/i;
+const AVOID = /\b(avoid|miss(es|ed|ing)?|away from|ignor|distance|won'?t see|without (her|him|them)|apart)\b/i;
 
 const warm = s => Math.max(0, s?.a ?? 0) + Math.max(0, s?.d ?? 0) + Math.max(0, s?.g ?? 0) / 2;
 const cool = s => Math.max(0, -(s?.a ?? 0)) + Math.max(0, -(s?.d ?? 0)) + Math.max(0, -(s?.g ?? 0)) / 2;
@@ -40,7 +78,9 @@ export function recurring(steps = [], { now = steps.at(-1)?.i ?? 0, cycles = nul
     };
     // Pursuit and retreat: one side reaches as the other pulls back, in the same reply.
     // When both do it about as often, it's one pattern of its own (push and pull, both ways), not two.
-    const reach = Object.fromEntries(['c', 'u'].map(p => [p, steps.filter(s => warm(s[p]) >= 3 && cool(s[OTHER[p]]) >= 3).map(s => s.i)]));
+    const acts = steps.map(s => ({ i: s.i, a: s.acts ?? { c: '', u: '' } }));
+    const near = (i, p, kind) => acts.some(x => Math.abs(x.i - i) <= 1 && x.a[p] === kind);
+    const reach = Object.fromEntries(['c', 'u'].map(p => [p, acts.filter(x => x.a[p] === 'reach' && near(x.i, OTHER[p], 'retreat')).map(x => x.i)]));
     const lately = p => reach[p].filter(i => i > now - WINDOW).length;
     if (lately('c') >= 3 && lately('u') >= 3 && Math.max(lately('c'), lately('u')) < 2 * Math.min(lately('c'), lately('u'))) push('pushpull', 'push and pull, both ways', '', [...reach.c, ...reach.u].sort((a, b) => a - b));
     else for (const p of ['c', 'u']) if (lately(p) >= 2 * lately(OTHER[p]) || lately(p) < 3) push(`pursue:${p}`, 'one reaches, the other pulls back', p, reach[p]);
@@ -50,8 +90,8 @@ export function recurring(steps = [], { now = steps.at(-1)?.i ?? 0, cycles = nul
         const hits = [];
         let open = null;
         for (const s of steps) {
-            if (hurt(s[p]) >= 5) { open = s.i; continue; }
-            if (open !== null && mend(s[p]) >= 4 && s.i - open <= 3) { hits.push(s.i); open = null; }
+            if (hurt(s[p]) >= 5 && fromWhy(s, p, ['x', 't', 'g', 'a'], HURT_FROM)) { open = s.i; continue; }
+            if (open !== null && mend(s[p]) >= 4 && s.i - open <= 3 && fromWhy(s, p, ['t', 'a', 'x', 'g'], MEND_FROM)) { hits.push(s.i); open = null; }
         }
         const cyc = cycles?.[p];
         push(`mend:${p}`, cyc?.on ? 'hurt, then making up, then calm, and round again' : 'it hurts, then it mends', p, hits, { need: 2, cycle: Boolean(cyc?.on) });
@@ -73,9 +113,9 @@ export function recurring(steps = [], { now = steps.at(-1)?.i ?? 0, cycles = nul
         const groups = [];
         for (const r of pos) {
             const g = groups.find(g => overlap(g.w, r.w) >= 0.5);
-            if (g) { if (r.i - g.hits.at(-1) >= 4) { g.hits.push(r.i); g.t = r.t; } } else groups.push({ w: r.w, t: r.t, hits: [r.i] });
+            if (g) { (g.all ??= []).push(r.t); if (r.i - g.hits.at(-1) >= 4) { g.hits.push(r.i); g.t = r.t; } } else groups.push({ w: r.w, t: r.t, hits: [r.i], all: [r.t] });
         }
-        for (const g of groups) push(`ritual:${p}:${[...g.w].slice(0, 3).join('-')}`, `something of a ritual: ${g.t}`, p, g.hits, { about: g.t, fade: 24 });
+        for (const g of groups.filter(g => ANCHOR.test(g.t) && !g.all?.some(t => AVOID.test(t)) && !AVOID.test(g.t))) push(`ritual:${p}:${[...g.w].slice(0, 3).join('-')}`, `something of a ritual: ${g.t}`, p, g.hits, { about: g.t, fade: 24 });
     }
     // Going further: how hard things move, rising window over window (three windows of six replies). Warm and hurt
     // are counted apart, so going further in tenderness isn't read as going further in harm.
@@ -85,12 +125,15 @@ export function recurring(steps = [], { now = steps.at(-1)?.i ?? 0, cycles = nul
         if (a >= 4 && b > a * 1.25 && c > b * 1.25) out.push({ id: `further:${kind}`, label, who: '', count: 3, first: now - 18, last: now, since: 0, state: 'active', kind });
     }
     // Thawing or cooling: one side's regard and trust moving the same way for most of their last ten moves.
+    // 4.9.1: only moves inside the window count, and it fades once the moves stop (it stayed "active" for a hundred
+    // quiet replies before). Warming is warming, nothing more: it says nothing about anything being fixed.
     for (const p of ['c', 'u']) {
-        const moves = steps.map(s => (s[p]?.g ?? 0) + (s[p]?.t ?? 0)).filter(v => v).slice(-10);
+        const moves = steps.filter(s => s.i > now - WINDOW).map(s => ({ i: s.i, v: (s[p]?.g ?? 0) + (s[p]?.t ?? 0) })).filter(x => x.v).slice(-10);
         if (moves.length >= 6) {
-            const up = moves.filter(v => v > 0).length, down = moves.filter(v => v < 0).length;
-            if (up >= moves.length * 0.8) out.push({ id: `thaw:${p}`, label: 'warming, a little at a time', who: p, count: up, first: now - 10, last: now, since: 0, state: 'active' });
-            else if (down >= moves.length * 0.8) out.push({ id: `cool:${p}`, label: 'cooling, a little at a time', who: p, count: down, first: now - 10, last: now, since: 0, state: 'active' });
+            const up = moves.filter(x => x.v > 0).length, down = moves.filter(x => x.v < 0).length, since = now - moves.at(-1).i;
+            const state = since <= 14 ? 'active' : 'fading';
+            if (up >= moves.length * 0.8) out.push({ id: `thaw:${p}`, label: 'warming, a little at a time', who: p, count: up, first: moves[0].i, last: moves.at(-1).i, since, state });
+            else if (down >= moves.length * 0.8) out.push({ id: `cool:${p}`, label: 'cooling, a little at a time', who: p, count: down, first: moves[0].i, last: moves.at(-1).i, since, state });
         }
     }
     // Newest-moving first; fading ones last.

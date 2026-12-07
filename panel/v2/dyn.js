@@ -100,7 +100,7 @@ function patternsView(ch, n, u) {
     if (!list.length) return '<p class="v2-empty">Patterns show once the story has a few replies read.</p>';
     const fresh = [...list].filter(p => p.state === 'emerging').sort((a, b) => (b.firstSeen ?? 0) - (a.firstSeen ?? 0))[0] ?? list.find(p => p.state === 'active') ?? list[0];
     // 4.9.0: the signs that matched what's known, and how sure the reading is.
-    const READ = { early: 'too early to tell', alongside: 'two things at once', 'another reading': 'another way to read it', 'not now': 'doesn\u2019t fit what\u2019s known now' };
+    const READ = { early: 'too early to tell', alongside: 'two things at once', 'another reading': 'another way to read it', 'not now': 'doesn\u2019t fit what\u2019s known now', ahead: 'the story is ahead of the numbers' };
     const signLine = p => (p.signs?.length || READ[p.reading]) ? `<small class="v2-signs">${esc([...(p.signs ?? []).slice(0, 3), READ[p.reading] ?? ''].filter(Boolean).join(' \u00b7 '))}</small>` : '';
     const row = p => `<div class="v2-pr"><img src="${art(`ph-${PHASE[p.state] ?? 'full'}`)}" alt="" decoding="async"><div><b>${esc(p.name)}</b><small>${esc(cueOf(p.name, n, u) || p.words || '')}</small>${signLine(p)}</div><span class="v2-sw">${STATE[p.state] ?? ''}</span></div>`;
     const grp = (cls, tab, rows) => rows.length ? `<section class="${cls} v2-grp"><span class="v2-tab${cls === 'v2-panel' ? '' : ' is-o'}">${tab}</span>${rows.map(row).join('')}</section>` : '';

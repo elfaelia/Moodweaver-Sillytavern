@@ -16,12 +16,12 @@ const SEE = ['reading_people', 'intuition', 'psychology', 'psychiatry', 'interro
 const FIGHT = ['violence', 'self_defence', 'boxing', 'martial_arts', 'knife_fighting', 'swordsmanship', 'soldiering', 'blunt_weapons', 'strangling', 'restraining', 'marksmanship', 'archery', 'ambush', 'murder'];
 const EASY = ['gullible', 'trusting_nature', 'sheltered', 'innocent', 'ditsy', 'oblivious', 'people_pleaser', 'dependent', 'self_doubting', 'sim_easily_impressed', 'hopeless_romantic', 'romanticising', 'earnest', 'ingenue', 'good_girl', 'slow'];
 const HARD = ['suspicious_nature', 'skeptical', 'cynical', 'jaded', 'cold_reader', 'manipulator', 'cunning', 'stubborn', 'thick_skinned', 'aloof', 'contrarian', 'paranoid'];
-const FRAGILE = ['sensitive', 'worrier', 'self_conscious', 'self_doubting', 'cowardly', 'sim_over_emotional', 'sim_neurotic', 'dependent', 'people_pleaser'];
+const FRAGILE = ['sensitive', 'worrier', 'self_conscious', 'self_doubting', 'cowardly', 'moody', 'worrier', 'dependent', 'people_pleaser'];
 const STURDY = ['resilient', 'thick_skinned', 'even_tempered', 'composed', 'stubborn', 'sim_brave', 'hot_headed', 'mature'];
 const CHARM = ['charisma', 'charm', 'seduction', 'courtship', 'wit', 'small_talk', 'showmanship', 'love_bombing', 'begging', 'texting', 'online_dating'];
 const CON = ['lying', 'manipulation', 'gaslighting', 'con_artistry', 'salesmanship', 'playing_victim', 'guilt_tripping', 'hot_and_cold', 'jealousy_games', 'forgery', 'disguise', 'faking_it', 'acting', 'hypnosis', 'conditioning', 'brainwashing', 'isolating'];
 const SCARE = ['intimidation', 'terrorising', 'mental_torture', 'interrogation', 'torture', 'silent_treatment', 'blackmail'];
-const SNEAK = ['stealth', 'hiding', 'stalking', 'surveillance', 'pickpocketing', 'sleight_of_hand', 'burglary', 'covering_tracks', 'drugging', 'poisoning', 'wiretapping', 'online_sleuthing'];
+const SNEAK = ['stealth', 'hiding', 'stalking', 'surveillance', 'pickpocketing', 'sleight_of_hand', 'burglary', 'body_disposal', 'drugging', 'poisoning', 'wiretapping', 'online_sleuthing'];
 const HOLD = ['captivity', 'restraining', 'kidnapping', 'rope_work'];
 const ARGUE = ['negotiation', 'debate', 'law', 'bribery', 'gambling', 'card_games'];
 const BODY = ['strength', 'endurance', 'fitness', 'pain_tolerance', 'climbing', 'parkour', 'swimming', 'holding_liquor'];
@@ -31,7 +31,7 @@ const FITS = [
     ['domination', 'submission', '{a} leads and {b} knows how to follow, so it runs deep and smooth'],
     ['topping', 'bottoming', '{a} tops and {b} knows how to take it, so they find a rhythm fast'],
     ['brat_taming', 'bratting', '{b} pushes and {a} knows exactly how to answer it, which is half the fun for both'],
-    ['disciplining', 'obedience', '{a} sets the rules and {b} is good at keeping them, or at being caught not keeping them'],
+    ['disciplining', 'submission', '{a} sets the rules and {b} is good at keeping them, or at being caught not keeping them'],
     ['praising', 'submission', '{a}\u2019s praise lands hard on {b}'],
     ['aftercare', 'submission', '{a} knows how to bring {b} back down after'],
     ['reading_limits', 'bratting', '{a} can tell {b}\u2019s real limit from the play-fighting'],
@@ -62,7 +62,7 @@ function contest(a, b, x) {
     }
     if (FIGHT.includes(id) || id === 'strength' || id === 'protecting') {
         const mine = Math.max(x.level, levelOf(a.all, ['strength']) - 2), theirs = Math.max(levelOf(b.all, FIGHT), levelOf(b.all, ['strength']) - 2);
-        const hot = has(a.moods, ['angry', 'seething', 'explosive_rage', 'humiliated_rage', 'protective_rage', 'bloodlust_haze'], 61).length;
+        const hot = has(a.moods, ['angry', 'seething', 'explosive_rage', 'humiliated_rage', 'protective_rage', 'seeing_red'], 61).length;
         const gap = mine - theirs, who = gap >= 3 ? `${A} is far the stronger and could overpower ${B}` : gap >= 1 ? `${A} has the edge on ${B}` : gap > -1 ? `they're evenly matched` : gap > -3 ? `${B} has the edge on ${A}` : `${B} is far the stronger`;
         return `${A}'s ${LABEL[id]} (${skillWord(x.level)}) against ${B}'s ${theirs > 0 ? skillWord(theirs) : 'lack of'} fighting: ${who}${hot ? `, and ${A} is angry, so holding back takes real effort` : ''}`;
     }
@@ -122,7 +122,7 @@ export function weightedMind(mind = [], reader = {}, seed = 0) {
 }
 function mindLink(a, b, x, seed = 0) {
     if (!MINDS.includes(x.id) || x.level < 5 || !b.mind?.length) return '';
-    const kind = has(a.moods, ['kind_hearted', 'nurturing', 'gentle', 'empathetic', 'soft_hearted'], 41).length, cruel = has(a.moods, ['manipulator', 'callous', 'cold_blooded', 'pragmatic_cruelty', 'soft_spoken_sadist', 'gaslighter', 'brainwasher', 'svengali', 'isolator', 'patient_breaker'], 41).length;
+    const kind = has(a.moods, ['kind_hearted', 'nurturing', 'gentle', 'empathetic', 'soft_hearted'], 41).length, cruel = has(a.moods, ['manipulator', 'callous', 'cold_blooded', 'pragmatic_villain', 'soft_spoken_sadist', 'gaslighter', 'brainwasher', 'evil_mentor', 'isolator', 'patient_breaker'], 41).length;
     const sore = weightedMind(b.mind, a, seed);
     const use = cruel ? 'and may press right on it' : kind ? 'and is more likely to ease it than use it' : 'and could use it either way';
     return `${a.name}'s ${LABEL[x.id]} (${skillWord(x.level)}) finds ${b.name}'s ${String(sore.label).toLowerCase()} ${use}`;

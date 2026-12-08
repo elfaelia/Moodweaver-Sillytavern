@@ -12,12 +12,12 @@ const line = n => (n.match(/What the story (has become|between them)[^\n]*/) ?? 
 user('Hi.'); rec(); bot('He locks the ward door behind her.' + w('moment: he locks her in the ward | propose: The Locked Ward (Lamb)')); rec();
 user('Let me out.'); rec();
 let { note: n1 } = await note();
-ok(!line(n1), 'named once: not sent yet');
+ok(/as a name, not a script: The Locked Ward\.$/.test(line(n1)), 'named once: sent from the first time (5.1.4)', line(n1));
 ok(/that the notes don't already give/.test((await note()).guide + n1), 'propose ask: not a name the notes give');
 bot('He keeps the key on him.' + w('moment: he pockets the key | propose: the locked ward')); rec();
 user('Please.'); rec();
 let { note: n2 } = await note();
-ok(/What the story has become, as a name, not a script: The Locked Ward\. It sets a key/.test(line(n2)), 'named twice: sent as a label', line(n2));
+ok(/What the story has become, as a name, not a script: The Locked Ward\./.test(line(n2)) && (line(n2).match(/Locked Ward/gi) ?? []).length === 1, 'named twice: still one label', line(n2));
 bot('She starts to like the routine.' + w('moment: she settles into the routine | propose: The Locked Ward, and liking it (Lamb)')); rec();
 let L = discoveries5(ch());
 const grown = L.find(d => /liking it/.test(d.name));

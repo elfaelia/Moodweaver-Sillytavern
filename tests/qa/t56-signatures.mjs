@@ -17,11 +17,11 @@ ok(Sg.signatureNeeds(row("Captive’s hold")).held === 'c', "Captive's hold: dir
 ok(Sg.signatureNeeds(row('Earn my approval')).seeker === 'u', 'Earn my approval: the player seeks it, the character withholds it');
 
 // Gates: absent vs not known yet, per person.
-ok(!score('Glass box', sig(s => { s.held.u = false; })).ok, 'captivity ruled out when the story says the held one is free');
-ok(score('Glass box', sig(s => { s.held.c = false; })).ok, 'the OTHER person being free says nothing about the one this is about');
-const unk = score('Glass box', sig());
+ok(!score('Comfortable cage', sig(s => { s.held.u = false; })).ok, 'captivity ruled out when the story says the held one is free');
+ok(score('Comfortable cage', sig(s => { s.held.c = false; })).ok, 'the OTHER person being free says nothing about the one this is about');
+const unk = score('Comfortable cage', sig());
 ok(unk.ok && unk.lean < 0, 'not known yet: still possible, leans a little against', unk);
-ok(score('Glass box', sig(s => { s.held.u = true; s.oa.u.care = 2; })).lean > 0.5, 'held, and attachment from care: leans in');
+ok(score('Stockholm drift', sig(s => { s.held.u = true; s.oa.u.care = 2; })).lean > 0.5, 'held, and attachment from care: leans in');
 ok(score('Kept out of it', sig(s => { s.held.u = false; s.held.c = false; })).ok, '"Kept out of it" is never gated by freedom');
 
 // Stockholm drift needs attachment grown from the captivity, not just someone held.

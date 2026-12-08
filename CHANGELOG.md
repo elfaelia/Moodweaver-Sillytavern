@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.1.4
+Your four answers, and the catalogue review applied.
+- **Discoveries are sent from the first time the story names one** (before, a discovery had to show up twice). The Discoveries panel says "Kept ones, and ones the story has named." Labels only, as before, unless you change what is sent.
+- **Combos are looser.** A pair now counts when one half is lit in the scene and the other is lit or something they own at level 2 or more. After one fires it rests about 5 replies on Normal (8 on the slowest pace, 2 on the fastest).
+- **Fewer hedges.** The note no longer repeats "none of it has to show" in several places. The guide says it once: what sits underneath drives what they want, notice and do, like real feelings and history, without being announced or ticked off. The darkness and content rules are untouched.
+- **Catalogue review: your "yes" rows are in** (262 of 370). 99 moods, 58 dynamics and 5 skills that said the same thing as another one are merged into it: the merged name and its words still find the one that stays, and anything a chat already had moves over by itself. Skills merged: Covering tracks into Body disposal (now called Covering tracks), Skincare into Grooming, Records into Music knowledge, Tailoring into Sewing, Obedience into Submission. 90 descriptions are reworded (stock gestures, "a beat too long", examples tied to one story, and dynamics that wrote your character's feelings now say his side).
+- **Kept as they were (your "no" rows):** every dynamic that is about your character (108), so "Stockholm drift", "Shy around", "Crush" and the rest still read your side. "Cleaned up after" and "Bargaining captive" stay their own dynamics.
+- **Fight facts become skills.** Facts like Boxing, Fencing, Firearms, Knife fighting, Restraint holds, Spellcasting and the three Sims-style ones (computer whiz, handy, natural cook) now also give the matching skill at +5 if the character doesn't have it yet. Nothing you set is lowered.
+- Tests updated for the merged names.
+
+## 5.1.3
+More places where Moodweaver 5 was too strict.
+- **Your feelings from before 5 are back as feelings.** When a continuing chat moved to 5, everything your character felt (including what you set yourself) was turned into "readings" and dropped off her Moods page. It now carries over as her feelings, the same as his.
+- **Your character's faces, how she sees herself and what she expects** are kept when the report reads them in your message (they were thrown away).
+- **Your coping picks work between scenes**, the same as his: over time skipped off the page, healthy ways ease your stress a little more. Only a breaking point still waits for you to let it out.
+- **Your weave** shows on the Us page (marked as yours, not sent).
+- **Feelings can build through a scene.** A feeling reported again for the same reason within a few replies counted as an echo and didn't move at all, even when it was clearly getting stronger. Now a stronger word lifts it; only the same word again is an echo.
+- Test t78 extended.
+
 ## 5.1.2
 Your character moves with the story again, from what you write.
 - **Your side of the bond** (desire, attachment, regard, trust, fear) now moves on its own from what your message shows: her words, thoughts and actions. Before, only his side moved and yours waited for your tap. "I steer" (Bonds) still keeps your side yours alone.

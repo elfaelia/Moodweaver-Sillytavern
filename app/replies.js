@@ -243,8 +243,9 @@ export function userStressNow(ch, chat = liveChat()) {
     const fx = dialEffects(getStoryState(ch));
     return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest,
         // 5: she can reach breaking point like anyone (the same roll, kept for the dice log), but the break is hers to
-        // write: a pop-up tells her, and the stress waits for her to let it out (owed). No habit easing between scenes
-        // for her, since only what she writes lets it out.
+        // write: a pop-up tells her, and the stress from a break waits for her to let it out (owed). 5.1.3: her coping
+        // picks ease her stress over time skipped off the page, the same as his (only a break waits for her).
+        ...(V5 ? { habits: settings().copeHabits !== false } : {}),
         ...(V5 && settings().youBreaks !== false ? { ease: settings().stressEase, tip: pos => tipDraw(chat[pos]), owed: true } : V5 ? { ease: settings().stressEase } : {}) });
 }
 // 5: when her character reaches breaking point on the newest reply, a pop-up tells her once (never the note: Claude

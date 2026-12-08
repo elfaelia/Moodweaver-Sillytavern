@@ -14,7 +14,7 @@ const v = dialEffects(S({ danger: 4, ending: 4, drive: 3, rolls: 3, body: 3 }, 4
 ok(v.dc === 16 && v.swing === 2 && Math.abs(v.heal - 0.28) < 0.001 && v.worse === 2 && v.cost === true, 'v5 top steps bite harder (dice bar from the Dice dial only)', v);
 ok(dialEffects(S({ danger: 4, ending: 4 }), v5).dc === 12, 'danger and ending no longer move the dice bar in v5');
 ok(v.clocks > dialEffects(S({ drive: 1 }, 4), v5).clocks, 'the world leading speeds clocks in v5');
-ok(dialEffects(S({}, 0), v5).comboRest === 12 && dialEffects(S({}, 4), v5).comboRest === 4, 'combo rest follows the first dial');
+ok(dialEffects(S({}, 0), v5).comboRest === 8 && dialEffects(S({}, 4), v5).comboRest === 2, 'combo rest follows the first dial');
 // Worse: the same rolls give more clear failures at Anything goes; cost: passes become paid.
 const people = [{ name: 'Easterman', lit: [{ id: 'medicine', prompt: 'medicine', level: 0 }] }];
 const tiers = fx => Array.from({ length: 400 }, (_, i) => checkLines(people, i, { ...fx, char: 'Easterman', player: 'Lamb' }).rolls[0]?.tier).filter(Boolean);

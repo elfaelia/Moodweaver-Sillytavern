@@ -81,7 +81,9 @@ export function landFeeling(p, x, pos, pace = 1, src = 'story', about = '') {
     // "strongly" doesn't make it overwhelming. Above that level it only creeps (up to 15 more); an echo (the same feeling
     // for a cause it already has, within the last few replies: the notes said it, the reply showed it, the report saw
     // it) doesn't move it at all. Easing (a minus) takes off the full step.
-    const echo = raw > 0 && f && pos - f.at <= ECHO_WITHIN && (!x.cause || (f.causes ?? []).some(c => pos - c.at <= ECHO_WITHIN && overlap(c.text, x.cause) >= 0.5));
+    // 5.1.3: an echo only holds it where it is when the word is no stronger than where it stands; a reply whose own prose
+    // shows it growing (clearly, then strongly) still lifts it, so a feeling can build through a scene.
+    const echo = raw > 0 && f && Math.min(95, raw) <= f.v && pos - f.at <= ECHO_WITHIN && (!x.cause || (f.causes ?? []).some(c => pos - c.at <= ECHO_WITHIN && overlap(c.text, x.cause) >= 0.5));
     const target = Math.min(95, raw);
     const next = f ?? { id, label: id ? BY_ID[id]?.label?.split('/')[0]?.trim().toLowerCase() ?? x.feeling : x.feeling, v: 0, about, causes: [], at: pos, src };
     const was = f ? next.v : 0;
@@ -151,9 +153,9 @@ export function stepWorld(W, input, ctx, edits = null) {
         for (const x of r.wantSteps ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepWant(p, x, input.pos, p.role === 'user' ? 'read' : 'story'); }
         for (const x of r.imprints ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepImprint(p, x, input.pos); }
         // Expectations from the old field are imprints of their own kind.
-        for (const x of r.expects ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p && p.role !== 'user') stepImprint(p, { kind: 'expectation', text: x.text ?? '', about: '', broken: x.broken }, input.pos); }
-        for (const x of r.faces ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p && p.role !== 'user') p.faces = [...p.faces, { to: x.to ?? '', shows: [].concat(x.shows ?? []).join(', '), at: input.pos }].slice(-20); }
-        for (const x of r.self ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p && p.role !== 'user') p.self = [...p.self, { text: x.text ?? '', at: input.pos }].slice(-12); }
+        for (const x of r.expects ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepImprint(p, { kind: 'expectation', text: x.text ?? '', about: '', broken: x.broken }, input.pos); }
+        for (const x of r.faces ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) p.faces = [...p.faces, { to: x.to ?? '', shows: [].concat(x.shows ?? []).join(', '), at: input.pos }].slice(-20); }
+        for (const x of r.self ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) p.self = [...p.self, { text: x.text ?? '', at: input.pos }].slice(-12); }
         // Facts the story put on or took off, for whoever they belong to (the character's own list, hers from "you").
         // A fact coming on takes its opposite off (Drunk takes off Tipsy), unless this report put both on. Only an
         // opposite the story put on: one she set by hand stays hers. input.opposites: Settings' "Opposite facts" switch.
@@ -195,7 +197,8 @@ export function stepWorld(W, input, ctx, edits = null) {
     return W;
 }
 
-// The base: where each person stood when the chat moved to version 5. people: [{ name, role, moods: { id: v },
+// The base: where each person stood when the chat moved to version 5 (5.1.3: her character's too, as feelings, the
+// same as everyone's: the old engine set hers from what she wrote and from her own taps). people: [{ name, role, moods: { id: v },
 // about: { id: name } }]. Feelings only (traits, facts and the rest stay where the player saved them).
 export function seedWorld(W, base, ctx) {
     for (const b of base ?? []) {
@@ -204,7 +207,6 @@ export function seedWorld(W, base, ctx) {
             if (!(v > 0) || !BY_ID[id]) continue;
             const about = b.about?.[id] && !sameName(b.about[id], p.name) ? b.about[id] : '';
             const label = BY_ID[id].label.split('/')[0].trim().toLowerCase();
-            if (p.role === 'user') { p.readings.push({ feeling: label, about, cause: '', at: -1, old: true, v }); continue; }
             p.feel[feelKey(label, about).key] = { id, label, v: clamp(v, 0, 100), about, causes: [], at: -1, src: 'old' };
         }
         for (const w of b.wants ?? []) if (w?.text) p.wants.push({ text: w.text, stage: 'desire', about: '', at: -1, since: -1, src: w.src ?? 'you' });

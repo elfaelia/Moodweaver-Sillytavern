@@ -221,7 +221,7 @@ export function dialEffects(story, opts = {}) {
         // comboRest: replies a combo or clash rests (Twists). spot: mask slips and secrets get noticed (Suspicion).
         // 5: story hours between small body moments (a need coming up briefly), from the Body dial.
         bodyEvery: at([10, 6, 4, 3], body),
-        worse: V ? at([0, 0, 1, 2], rolls) : 0, cost: V && ending >= 2, comboRest: at([12, 8, 6, 5, 4], turns), spot: at([0.6, 1, 1.4, 1.8], notice),
+        worse: V ? at([0, 0, 1, 2], rolls) : 0, cost: V && ending >= 2, comboRest: at([8, 5, 4, 3, 2], turns), spot: at([0.6, 1, 1.4, 1.8], notice),
         // Stress dial: how close breaking points sit (added to the tipping line), how fast coping slips, cravings build.
         tipShift: V ? at([10, 0, -5, -10], strain) : 0, slipRate: V ? at([0.7, 1, 1.3, 1.6], strain) : 1, crave: V ? at([0.8, 1, 1.2, 1.4], strain) : 1,
         // Body dial: how fast needs drain. Passing moods: how long they last next to bond speed.

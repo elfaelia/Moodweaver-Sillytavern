@@ -751,7 +751,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, hideDyn 
         on(relMoods, ['possessive', 'theyre_mine', 'wants_to_own', 'controls']) || on(pairMoods, ['mutually_possessive']) || ['Owned', 'Trophy', 'Claimed', 'Marked as theirs', 'Possessive worship'].includes(dyn),
         on(relMoods, ['manipulates']) || on(state.moods, ['gaslighting']) || ['Gaslit', 'Kept small', 'Puppet strings'].includes(dyn),
         on(relMoods, ['stalks', 'watches_over']) || ['Stalker\u2019s courtship', 'Second shadow'].includes(dyn),
-        on(state.moods, ['domestic_tyrant', 'womaniser', 'judgemental_misogyny']),
+        on(state.moods, ['domestic_tyrant', 'womaniser', 'misogynist']),
     ].filter(Boolean);
     if (!top && tints.length && byMood >= 0) top = 'n';
     // Is the scene sexual right now, and who is leading in it? Their moods first (taking charge against giving way),

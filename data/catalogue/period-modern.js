@@ -20,8 +20,8 @@
 const L = (era, cat, sub, id, label, texts, on = {}) => ({ era, cat, sub, id, label, ...texts, ...on });
 
 // Shared triggers.
-const DEALING = ['drug_dealer', 'known_dealer', 'dealer_mindset', 'turf_minded', 'trap_house', 'dealers_flat', 'hustler'];
-const CRIME = ['wanted', 'suspected', 'arrested', 'out_on_bail', 'on_parole', 'under_investigation', 'on_the_run', 'ex_convict', 'juvie', 'mob_enforcer', 'crime_family', 'enforcer', 'debt_collector', 'con_artist', 'hitman', 'mob_boss', 'informant', 'crime_scene', 'police_station', 'interrogation_room', 'cops_closing_in', 'dealing_life', 'drug_world_violence'];
+const DEALING = ['drug_dealer', 'known_dealer', 'dealer_mindset', 'turf_minded', 'dealers_flat', 'dealers_flat', 'hustler'];
+const CRIME = ['wanted', 'suspected', 'arrested', 'out_on_bail', 'on_parole', 'suspected', 'on_the_run', 'ex_convict', 'juvie', 'mob_enforcer', 'crime_family', 'enforcer', 'debt_collector', 'con_artist', 'hitman', 'mob_boss', 'informant', 'crime_scene', 'police_station', 'interrogation_room', 'cops_closing_in', 'dealing_life', 'drug_world_violence'];
 const COPS = ['police_officer', 'corrupt_cop', 'detective_mind'];
 const LEAD = ['taking_charge', 'commanding', 'demanding', 'controlling', 'assertive', 'in_control', 'ruthless_ambition', 'ambitious', 'boss'];
 const LOW = ['depressed', 'general_anxiety', 'social_anxiety', 'ptsd', 'complex_ptsd', 'bipolar', 'adhd', 'autistic', 'nervous_breakdown'];
@@ -87,10 +87,10 @@ export const PERIOD_MODERN = [
     { ids: ['coked_up', 'party_scene_regular', 'yuppie', 'club_promoter'] }),
     L('80s', 'vices', 'Drugs', 'e80_crack', 'Crack', {
         any: 'Crack spreads through the cities from 1985. The news paints users as monsters, police sweep the corners, and five grams of it brings the same federal sentence as half a kilo of powder cocaine.' },
-    { place: 'us', ids: ['on_crack', 'tweaking', 'trap_house', ...DEALING] }),
+    { place: 'us', ids: ['on_crack', 'tweaking', 'dealers_flat', ...DEALING] }),
     L('80s', 'vices', 'Drugs', 'e80_smack_uk', 'Heroin', {
         any: 'Cheap heroin floods poorer towns and estates. Shared needles spread HIV fast, and a user like {who} is treated as a lost cause by most people around them.' },
-    { place: 'uk', ids: ['on_heroin', 'needs_a_fix', 'nodding_off', 'junkie', 'withdrawal'] }),
+    { place: 'uk', ids: ['on_heroin', 'needs_a_fix', 'on_heroin', 'junkie', 'withdrawal'] }),
     L('80s', 'vices', 'Smoking', 'e80_smoke', 'Smoke everywhere', {
         any: 'Smoking is allowed almost everywhere, in pubs, offices, cars and on planes. Nobody thinks twice about {who} lighting up.' },
     { ids: ['smoker', 'chain_smoking', 'nicotine_craving'], w: 45 }),
@@ -169,7 +169,7 @@ export const PERIOD_MODERN = [
     { ids: ['rolling', 'raver', 'party_scene_regular', 'coming_down'] }),
     L('90s', 'vices', 'Drugs', 'e90_skag', 'Heroin and crack', {
         any: 'Heroin and crack still wreck poorer streets, and users are treated as criminals first. Methadone and needle exchanges exist, but a user like {who} mostly meets the police before any help.' },
-    { ids: ['on_heroin', 'on_crack', 'needs_a_fix', 'junkie', 'withdrawal', 'nodding_off'] }),
+    { ids: ['on_heroin', 'on_crack', 'needs_a_fix', 'junkie', 'withdrawal', 'on_heroin'] }),
     L('90s', 'crime', 'The police', 'e90_police_uk', 'Cameras and DNA', {
         any: 'CCTV is going up on high streets and in shopping centres, the national DNA database starts in 1995, and a 1994 law lets police break up raves and stop people heading to them. A careful {who} wears a hood and keeps away from cameras.' },
     { place: 'uk', ids: [...CRIME, ...DEALING], group: 'police' }),
@@ -254,7 +254,7 @@ export const PERIOD_MODERN = [
     { ids: [...LOW, 'therapy_speak'] }),
     L('10s', 'vices', 'Drugs', 'e10_opioids', 'Pills to heroin to fentanyl', {
         any: 'The opioid wave: painkillers from doctors turn into street heroin, and by the decade\u2019s end fentanyl is cut into the supply and overdoses are everywhere. A user like {who} never quite knows what they\u2019re taking.' },
-    { place: 'us', ids: ['on_heroin', 'on_painkillers', 'needs_a_fix', 'nodding_off', 'overdosing', 'withdrawal', 'junkie'] }),
+    { place: 'us', ids: ['on_heroin', 'on_painkillers', 'needs_a_fix', 'on_heroin', 'overdosing', 'withdrawal', 'junkie'] }),
     L('10s', 'vices', 'Drugs', 'e10_uk_drugs', 'Cheap coke and spice', {
         any: 'Cocaine is cheap and ordinary in pubs and toilets, nitrous canisters litter parks, and spice leaves people frozen in city centres. {who}\u2019s using barely raises an eyebrow in their crowd.' },
     { place: 'uk', ids: ['coked_up', 'high', 'laughing_gas', 'party_scene_regular', 'substance_abuser'] }),
@@ -275,10 +275,10 @@ export const PERIOD_MODERN = [
     { ids: DEALING }),
     L('10s', 'scene', 'Cliques', 'e10_drill_uk', 'Drill', {
         any: 'Drill music and its videos are treated by police and courts as evidence of gang life; lyrics and a video can be read out at a trial. {who}\u2019s crowd and look draw attention before anything is done.' },
-    { place: 'uk', ids: ['streetwear', 'street_code', 'turf_minded', 'no_snitching'] }),
+    { place: 'uk', ids: ['streetwear', 'street_code', 'turf_minded', 'street_code'] }),
     L('10s', 'scene', 'Cliques', 'e10_gangs_us', 'Gang databases', {
         any: 'Police gang databases list people for the clothes they wear, the friends they keep or a photo online, often without them knowing. Being on one follows {who} into every stop.' },
-    { place: 'us', ids: ['streetwear', 'street_code', 'turf_minded', 'no_snitching', 'tattooed'] }),
+    { place: 'us', ids: ['streetwear', 'street_code', 'turf_minded', 'street_code', 'tattooed'] }),
     L('10s', 'scene', 'Cliques', 'e10_scenes', 'Online tribes', {
         any: 'Style tribes live online now: hipsters, scene kids, hypebeasts and tumblr girls. {who}\u2019s look says which feeds they live on, and people judge them by it.' },
     { ids: ['hipster', 'scene_kid', 'tumblr_girl', 'indie_sleaze', 'emo', 'streetwear', 'alt'] }),
@@ -299,7 +299,7 @@ export const PERIOD_MODERN = [
     { place: 'us', ids: [...CRIME, ...DEALING], group: 'police' }),
     L('20s', 'vices', 'Drugs', 'e20_fent', 'Fentanyl', {
         any: 'Fentanyl is in pressed pills and much of the street supply; a counterfeit pill can kill. Users carry naloxone, dealers like {who} can be charged over a death, and everyone has lost someone.' },
-    { place: 'us', ids: ['on_heroin', 'on_painkillers', 'needs_a_fix', 'nodding_off', 'overdosing', 'withdrawal', 'junkie', ...DEALING] }),
+    { place: 'us', ids: ['on_heroin', 'on_painkillers', 'needs_a_fix', 'on_heroin', 'overdosing', 'withdrawal', 'junkie', ...DEALING] }),
     L('20s', 'vices', 'Drugs', 'e20_uk_drugs', 'Ket and coke', {
         any: 'Cocaine is everywhere from pubs to offices, ketamine is the young crowd\u2019s drug, and synthetic opioids are turning up in the heroin supply. {who}\u2019s using is ordinary in their circle and deadly at the edges.' },
     { place: 'uk', ids: ['coked_up', 'k_holed', 'high', 'on_heroin', 'party_scene_regular', 'substance_abuser'] }),
@@ -327,7 +327,7 @@ export const PERIOD_MODERN = [
     L('20s', 'seen', 'What men and women are meant to be', 'e20_manosphere', 'The manosphere', {
         he: 'Online influencers sell young men a world of alphas, high-value men and women who can\u2019t be trusted. {who}\u2019s views have a ready audience online and draw instant pile-ons too.',
         she: 'Online influencers sell women soft-life and trad-wife fantasies on one feed and girlboss advice on the next. {who}\u2019s choices get judged from both sides.' },
-    { ids: ['misogynist', 'chauvinist', 'anti_feminist', 'judgemental_misogyny', 'traditional', 'misandrist'] }),
+    { ids: ['misogynist', 'chauvinist', 'anti_feminist', 'misogynist', 'traditional', 'misandrist'] }),
     L('20s', 'dating', 'Meeting people', 'e20_situationship', 'Situationships', {
         any: 'Dating apps feel tired, labels are avoided and situationships drag on. Between {who} and {other}, what they are to each other may never be said out loud.' },
     { when: ['romance'], w: 50 }),

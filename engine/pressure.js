@@ -12,17 +12,17 @@ import { BY_ID } from '../data/catalogue.js';
 const P = s => new RegExp(s, 'i');
 // [label for the Stress card, traits or moods that make it a pressure point, what in her message presses it].
 export const PRESSURE_POINTS = [
-    ['another man in the picture', ['jealous', 'possessive', 'jealous_nature', 'crazy_jealous', 'sim_jealous', 'retroactive_jealousy', 'insecure', 'protective_jealousy'],
+    ['another man in the picture', ['jealous', 'possessive', 'jealous_nature', 'crazy_jealous', 'jealous_nature', 'retroactive_jealousy', 'insecure', 'ride_or_die_energy'],
         P("\\b(?:my ex|ex[- ]boyfriend|ex[- ]husband|boyfriend|another (?:guy|man)|some (?:guy|man)|other (?:guys|men)|this guy|a guy (?:at|from|who)|date(?:d|s)? (?:with )?(?:him|someone)|went out with|asked me out|hit on me|flirt(?:ed|ing) with (?:him|someone|me)|he'?s (?:cute|hot|handsome)|texting (?:him|someone)|my (?:coworker|boss|neighbor|neighbour|friend) (?:he|said|asked))\\b")],
     ['being told no', ['controlling', 'dominant', 'perfectionist', 'ocd', 'obsessive_personality', 'status_obsessed'],
         P("\\b(?:no(?:pe)?[,.!]|i won'?t|i'?m not (?:going to|gonna|doing)|you can'?t (?:make|tell) me|don'?t tell me what|stop telling me|i'?ll do what i (?:want|like)|i don'?t (?:need|have to)|leave me alone|back off|not your (?:call|business|decision)|i'?m going (?:out|anyway)|ignor(?:es|ed|ing) (?:him|his)|rolls? her eyes)\\b")],
-    ['her pulling away', ['anxious_attachment', 'abandonment_issues', 'abandonment_dread', 'separation_anxiety', 'codependent', 'borderline', 'insecure'],
+    ['her pulling away', ['anxious_attachment', 'anxious_attachment', 'abandonment_dread', 'separation_anxiety', 'codependent', 'borderline', 'insecure'],
         P("\\b(?:i (?:have|need|got) to go|i'?m (?:leaving|going home|heading (?:out|home))|need (?:some )?space|break up|we'?re done|it'?s over|goodbye|i can'?t do this|not (?:tonight|now)|maybe later|i'?m busy|steps? back|pulls? away|turns? away|doesn'?t (?:answer|reply|look at him)|leaves (?:him|the room))\\b")],
     ['closeness pressed on him', ['avoidant_attachment', 'lone_wolf', 'commitment_phobic'],
         P("\\b(?:i love you|what are we|where is this going|move in|marry|meet my (?:parents|family|mom|dad)|talk about (?:us|this|feelings)|how do you feel about me|do you love me|let me in|open up)\\b")],
     ['the risk of being seen', ['repressed', 'closeted', 'keeps_up_appearances', 'secretive', 'paranoid_personality', 'having_an_affair'],
         P("\\b(?:someone (?:could|might|will) see|in public|people are (?:looking|watching|staring)|everyone (?:knows|will know|saw)|tell (?:everyone|someone|people|my)|what are you hiding|who was that|whose (?:phone|number|car)|your phone|the police|cops|neighbou?rs (?:saw|heard|know)|photos? of (?:us|you)|rumou?rs?)\\b")],
-    ['his pride poked', ['proud', 'prideful', 'vain', 'narcissistic', 'covert_narcissist', 'grandiose_narcissist', 'vulnerable_narcissist', 'high_functioning_narcissist', 'wounded_pride'],
+    ['his pride poked', ['proud', 'prideful', 'vain', 'narcissistic', 'covert_narcissist', 'grandiose_narcissist', 'covert_narcissist', 'high_functioning_narcissist', 'wounded_pride'],
         P("\\b(?:laughs? at (?:him|you)|you'?re (?:wrong|pathetic|ridiculous|embarrassing|old|a joke|a loser)|that'?s (?:embarrassing|pathetic|not how)|actually,? (?:it'?s|you)|mocks?|mocking|teases? him about|corrects? him|is that (?:all|it)\\?|try harder|not impressed)\\b")],
     ['crowds and company', ['social_anxiety', 'introverted', 'lone_wolf'],
         P("\\b(?:party|crowd(?:ed)?|my friends are|meet my friends|everyone'?s (?:here|coming)|family dinner|strangers|a lot of people|full room|packed)\\b")],
@@ -55,7 +55,7 @@ const OUTSIDE = [
     ['family', ['family_man', 'daddy_issues', 'mommy_issues', 'black_sheep', 'estranged_family'], 'family: a call or message from someone in his family that sits badly'],
     ['past', ['traumatised', 'haunted', 'guilty_past', 'dark_past', 'ex_con', 'veteran'], 'someone or something from his past turns up, in a message, a face, a place or a memory he can\u2019t shake'],
     ['body', ['insomniac', 'chronically_ill', 'hypochondriac', 'alcoholic', 'smoker'], 'his body lets him down: no sleep, a headache, a hangover or an old ache at the worst time'],
-    ['law', ['wanted', 'on_the_run', 'under_investigation', 'suspected', 'drug_dealer', 'serial_killer'], 'the outside world gets a little closer: a car parked too long, a question asked about him, a name in the news'],
+    ['law', ['wanted', 'on_the_run', 'suspected', 'suspected', 'drug_dealer', 'serial_killer'], 'the outside world gets a little closer: a car parked too long, a question asked about him, a name in the news'],
     ['small', [], 'something small breaks or goes wrong at the worst moment: a phone, a car, a lock, plans falling through'],
     ['news', [], 'a message or bit of news he doesn\u2019t want, about someone he knows'],
 ];
@@ -75,7 +75,7 @@ export function outsidePressure(st, quiet, seed) {
 const COMPULSIONS = [
     [['jealous', 'possessive', 'jealous_nature', 'crazy_jealous'], (u) => `needs to know where ${u} has been and who with`],
     [['controlling', 'perfectionist', 'ocd', 'obsessive_personality'], () => 'has to put something back in order: a room, a plan or a person'],
-    [['anxious_attachment', 'codependent', 'abandonment_issues', 'separation_anxiety'], (u) => `needs ${u} close, and some sign that ${u} is staying`],
+    [['anxious_attachment', 'codependent', 'anxious_attachment', 'separation_anxiety'], (u) => `needs ${u} close, and some sign that ${u} is staying`],
     [['avoidant_attachment', 'lone_wolf', 'withdrawn'], () => 'needs distance: a closed door, a drive, time alone'],
     [['proud', 'prideful', 'vain', 'narcissistic', 'grandiose_narcissist', 'covert_narcissist'], () => 'needs to win something back: an argument, a look, the upper hand'],
     [['paranoid_personality', 'secretive'], () => 'needs to check: locks, phones, who saw what'],

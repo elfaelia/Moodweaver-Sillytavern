@@ -495,7 +495,7 @@ const FEELING_SYNONYMS = { furious: 'angry', enraged: 'angry', livid: 'angry', i
     tender: 'affectionate', loving: 'affectionate', fond: 'affectionate', relaxed: 'calm', serene: 'peaceful', amused: 'entertained', smug: 'smug', wary: 'suspicious',
     frantic: 'desperate', resigned: 'resigned', relief: 'relieved', terror: 'afraid', dread: 'anxious', rage: 'angry', fury: 'angry', grief: 'sad', shame: 'ashamed', guilt: 'guilty',
     jealousy: 'jealous', longing: 'yearning', devotion: 'devoted', panic: 'afraid', elation: 'happy', despair: 'despairing', hopeless: 'despairing', lust: 'horny', hunger: 'yearning', tenderness: 'affectionate', jealous: 'jealous', possessive: 'possessive', obsessive: 'obsessed', lustful: 'horny', aroused: 'horny', exhausted: 'tired',
-    coaxing: 'wheedling', cajoling: 'wheedling', remorseful: 'contrite', apologetic: 'contrite', ecstatic: 'euphoric', combative: 'spoiling_for_fight', twitchy: 'strung_out' };
+    coaxing: 'wheedling', cajoling: 'wheedling', remorseful: 'contrite', apologetic: 'contrite', ecstatic: 'euphoric', combative: 'spoiling_for_fight', twitchy: 'tweaking' };
 const RELATION_SYNONYMS = { fond: 'likes', wary: 'distrusts', distrustful: 'distrusts', protective: 'protects', attracted: 'finds_attractive', curious: 'intrigued_by',
     trusting: 'trusts', resentful: 'resents', afraid: 'fears', scared: 'fears', frightened: 'fears', annoyed: 'finds_annoying', irritated: 'irritated_by', loving: 'loves',
     adoring: 'idolises', tender: 'cherishes', grateful: 'grateful_to', guilty: 'guilty_toward', hurt: 'hurt_by', betrayed: 'betrayed_by', contemptuous: 'despises',
@@ -526,7 +526,7 @@ const FEELING_WORDS = {
 const FEELING_PHRASES = {
     'on edge': ['jumpy', 45], 'cold fury': ['tranquil_fury', 85], 'quiet rage': ['tranquil_fury', 60], 'losing it': ['losing_control', 60], 'out of control': ['losing_control', 60],
     'falling apart': ['losing_control', 85], 'barely holding it together': ['losing_control', 85], 'in love': ['romantic', 60], 'turned on': ['horny', 60], 'pissed off': ['angry', 60],
-    'spaced out': ['zoned_out', 60], 'on top of the world': ['euphoric', 85], 'fed up': ['over_it', 60], 'at peace': ['peaceful', 60], 'head over heels': ['giddy_in_love', 85],
+    'spaced out': ['distracted', 60], 'on top of the world': ['euphoric', 85], 'fed up': ['over_it', 60], 'at peace': ['peaceful', 60], 'head over heels': ['smitten', 85],
     'out for blood': ['bloodthirsty', 85], 'seeing red': ['angry', 85], 'scared stiff': ['afraid', 85], 'self loathing': ['ashamed', 85], 'hates himself': ['ashamed', 85],
     'hates herself': ['ashamed', 85], 'hates themselves': ['ashamed', 85], 'wants revenge': ['vengeful', 60], 'shaken up': ['shocked', 45], 'freaked out': ['afraid', 60],
     'stressed out': ['anxious', 60], 'fondly exasperated': ['fond_exasperation', 60], 'exasperated but fond': ['fond_exasperation', 60], 'hard done by': ['self_pitying', 60],

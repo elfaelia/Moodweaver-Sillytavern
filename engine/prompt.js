@@ -117,14 +117,14 @@ export const CATEGORY_NAME = { ...Object.fromEntries(CATEGORIES.map(([id, name])
 const ORDER = Object.fromEntries(CATEGORIES.map(([id], i) => [id, i]));
 const COMPARISONS = new Set(['taller', 'shorter', 'bigger', 'smaller', 'stronger', 'smarter', 'older', 'younger']);
 const DARK_ACTION_IDS = new Set([
-    'bloodthirsty', 'toying', 'breaking_them', 'isolating', 'cold_blooded', 'cult_leader', 'black_widow', 'mob_boss', 'cleaner', 'bloodlust_haze', 'predatory_patience', 'humiliated_rage', 'protective_rage',
+    'bloodthirsty', 'toying', 'breaking_them', 'isolating', 'cold_blooded', 'cult_leader', 'black_widow', 'mob_boss', 'cleaner', 'seeing_red', 'predatory_patience', 'humiliated_rage', 'protective_rage',
     'violent', 'tranquil_fury', 'murderous', 'remorseless', 'sadistic_glee', 'dehumanising', 'calculating_cruelty',
     'terrorising', 'coercive', 'whatever_it_takes', 'ruthless', 'cruel', 'abusive', 'predatory', 'psychopathic',
     'sociopathic', 'malignant_narcissism', 'sadistic_personality', 'homicidal_fixation', 'moral_disengagement',
     'serial_killer', 'torturer', 'kidnapper', 'drugger', 'hitman', 'captor', 'vigilante_killer', 'stalker',
     'axe_crazy', 'soft_spoken_sadist', 'pragmatic_villain', 'yandere', 'killed_will_again',
     'yuppie_killer', 'romantic_stalker', 'vampire_lord', 'testing_limits',
-    'pragmatic_cruelty', 'charming_predator', 'isolator', 'patient_breaker', 'indoctrinator', 'institutional_abuser', 'enforcer', 'debt_collector', 'turf_minded', 'fixated',
+    'pragmatic_villain', 'charming_predator', 'isolator', 'patient_breaker', 'brainwasher', 'institutional_abuser', 'enforcer', 'debt_collector', 'turf_minded', 'fixated',
 ]);
 const DARK_STORY_IDS = new Set([
     'gaslit_reality', 'hunted_for_sport', 'ritual_sacrifice', 'slow_poisoning', 'body_disposal', 'trapped_with_killer', 'brutal_executions', 'killer_among_them', 'dangerous_love_interest',
@@ -477,7 +477,7 @@ const FICTION = `This is the player's adult fiction and you're its co-author: ge
 // Story settings that make a reply darker, cruder or more explicit. When any is clear or stronger, one short line near
 // the end names them and asks for them on the page (1.97); before, they sat in long lists and read as a mood.
 // 4.11.0: the New note test (per character, off by default). The note comes in three parts, and the guide says what each is.
-const NOTE_PARTS = `The notes come in three parts. Settled is already true and ordinary to the people in it: it shapes what they do, assume and take for granted without being shown, explained, repeated or added to, and a reply can leave all of it out. Underneath is what's going on beneath the surface: context, not things to show, so most of it won't come up in any one reply and none of it needs demonstrating; how long an item is says nothing about how much it matters. Foreground is what actually happens this reply, and it is often empty; then the player's message and the scene lead.`;
+const NOTE_PARTS = `The notes come in three parts. Settled is already true and ordinary to the people in it: it shapes what they do, assume and take for granted without being shown, explained, repeated or added to, and a reply can leave all of it out. Underneath is what's going on beneath the surface: it drives what they want, notice and do, the way real feelings and history do, without being announced or ticked off. Any one reply touches only some of it, and none of it has to be shown on cue; how long an item is says nothing about how much it matters. Foreground is what actually happens this reply, and it is often empty; then the player's message and the scene lead.`;
 const OOC_RULE = `The player's out-of-character notes (in double brackets, or marked OOC or A/N) set the story straight or set it up: what one establishes was always so, unless it says from now on. A note is not something that happened, so nobody in the story reacts to it, and the hidden line never gives one as a reason, feeling, memory or fact.`;
 // 5: the guide's lines for Moodweaver 5. Strength is how deep or how true, never how often; feelings and wants are
 // circumstance underneath, never a quota or a choice made in advance.

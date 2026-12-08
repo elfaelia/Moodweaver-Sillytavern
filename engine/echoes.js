@@ -18,7 +18,7 @@ const WAKE = {
     cruel: 'a strange calm afterwards: satisfaction, emptiness or a little regret, whichever fits who they are',
 };
 // Feelings in those kinds too light to leave a wake.
-const LIGHT = new Set(['butterflies', 'jumpy', 'grumpy', 'huffy', 'indignant', 'mopey', 'snarky', 'petty', 'nitpicking', 'checking_out', 'teasing_cruelly']);
+const LIGHT = new Set(['butterflies', 'jumpy', 'grumpy', 'petulant', 'indignant', 'mopey', 'snarky', 'petty', 'nitpicking', 'checking_out', 'teasing_cruelly']);
 const AFTER_REPLIES = 2, WAS_STRONG = 61, DROP = 30;
 
 // records: the applied records for this chat, newest last ({ m: { id: [before, after] } }). st: the character now.

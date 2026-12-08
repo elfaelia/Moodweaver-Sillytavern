@@ -26,7 +26,7 @@ user('Mary would have hated this. My hand is hurt.'); rec();
 let { note: n3 } = await note(); const line = n3.match(/Underneath, what drives what[^\n]*/)?.[0] ?? '';
 ok(/Easterman: guilt over Mary feeds protecting Lamb \(when she is hurt\)/.test(line), 'seen twice and touched: sent', line);
 ok(!/plan to leave/.test(line), 'her link is a reading, never sent');
-ok(/none of it has to show/.test(line), 'said as context');
+ok(/^Underneath, what drives what:/.test(line) && !/must|should|show it/.test(line), 'said as context', line);
 user('Lovely weather.'); rec();
 bot('They talk about the weather.' + w('moment: weather')); rec(); user('Sun is nice.'); rec();
 let { note: n4 } = await note();

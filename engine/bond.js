@@ -119,20 +119,20 @@ const FAMILY_LEAN = {
 };
 // Single feelings that point somewhere their family doesn't.
 const MOOD_LEAN = {
-    clinic: ['hysteria', 'neurasthenia', 'frigidity', 'nymphomania', 'sexual_psychopath', 'nervous_breakdown', 'florence_nightingale_effect', 'clinical', 'taking_notes', 'clinical_cruelty', 'curious', 'morbid_curiosity', 'bedside_manner', 'experimenter_role', 'test_subject', 'medicated', 'sedated', 'hospital_ward', 'playing_god'],
-    mind: ['observant', 'detective_mind', 'watchful_quiet', 'gaslighting', 'manipulative', 'hypnotised', 'brainwashed', 'conditioned', 'conditioning', 'dissociating', 'in_denial', 'mindfuck', 'confused', 'disoriented', 'performing_obedience'],
+    clinic: ['hysteria', 'neurasthenia', 'frigidity', 'nymphomania', 'sexual_psychopath', 'nervous_breakdown', 'florence_nightingale_effect', 'clinical', 'taking_notes', 'clinical_cruelty', 'curious', 'morbid_curiosity', 'bedside_manner', 'experimenter_role', 'experimenter_role', 'medicated', 'sedated', 'hospital_ward', 'playing_god'],
+    mind: ['observant', 'detective_mind', 'observant', 'gaslighting', 'manipulative', 'hypnotised', 'brainwashed', 'conditioned', 'conditioning', 'dissociating', 'in_denial', 'mindfuck', 'confused', 'disoriented', 'performing_obedience'],
     secret: ['false_self', 'divided_self', 'compartmentalising', 'lying', 'hiding_evidence', 'false_persona', 'fear_of_being_found_out', 'covering_for_them', 'hiding_it_from_family', 'secretive', 'plausible_deniability', 'blackmailing'],
     obsess: ['erotomania', 'romantic_delusion', 'borderline', 'anxious_attachment', 'lima_syndrome', 'florence_nightingale_effect', 'mirror_hunger', 'monomania'],
     // 2.0.19: calm, energy and attraction feelings that point at a kind of dynamic.
-    power: ['deliberate', 'planning', 'expectant', 'cool_headed', 'god_complexed', 'messiah_complex', 'napoleon_complex', 'father_complex', 'electra_complex', 'moves_against', 'predatory_patience', 'one_step_ahead', 'in_control', 'stern', 'businesslike', 'measured_patience', 'obedience_arousal'],
+    power: ['deliberate', 'planning', 'expectant', 'clearheaded', 'god_complexed', 'saviour_complex', 'napoleon_complex', 'father_complex', 'electra_complex', 'moves_against', 'predatory_patience', 'one_step_ahead', 'in_control', 'stern', 'businesslike', 'measured_patience', 'obedience_arousal'],
     captor: ['eerily_calm', 'calm_after_violence', 'stockholm_syndrome', 'lima_syndrome', 'identifies_with_aggressor', 'fawns', 'predatory_patience', 'fear_arousal', 'one_step_behind'],
-    romance: ['chill', 'content', 'at_ease_with_them', 'sleepy_contentment', 'relieved', 'care_as_foreplay', 'bond_fuelled_attraction', 'reciprocal_desire', 'peaceful'],
+    romance: ['calm', 'content', 'at_ease_with_them', 'sleepy_contentment', 'relieved', 'care_as_foreplay', 'bond_fuelled_attraction', 'reciprocal_desire', 'peaceful'],
     roles: ['teaching', 'patient'],
-    distance: ['stoic', 'cautious', 'bored', 'apathetic', 'bored_stiff', 'socially_drained', 'distance_fuelled_desire', 'unflappable'],
+    distance: ['stoic', 'cautious', 'bored', 'apathetic', 'bored', 'socially_drained', 'distance_fuelled_desire', 'unflappable'],
     allies: ['vigilant', 'second_wind', 'competitive_attraction', 'banter_fuelled_attraction', 'running_on_spite', 'feral_energy'],
     toxic: ['pent_up', 'running_hot', 'frantic', 'explosive_rage', 'attraction_to_contrast', 'post_violence_lust'],
-    heat: ['sated', 'languid', 'revved_up', 'seduction_as_hunting', 'losing_control_arousal', 'novelty_led_desire', 'sex_compulsion'],
-    society: ['keeps_up_appearances', 'respectability_obsessed', 'polite_smile', 'gritted_politeness', 'stiff_upper_lip', 'gossipy', 'traditional', 'status_panic', 'married_status', 'engaged_status', 'persona_bound', 'madonna_whore_complex'],
+    heat: ['sated', 'languid', 'pent_up', 'don_juan_complex', 'losing_control_arousal', 'novelty_led_desire', 'sex_compulsion'],
+    society: ['keeps_up_appearances', 'keeps_up_appearances', 'polite_smile', 'gritted_politeness', 'stiff_upper_lip', 'gossipy', 'traditional', 'status_panic', 'married_status', 'engaged_status', 'persona_bound', 'madonna_whore_complex'],
 };
 const MOOD_LEAN_BY_ID = new Map();
 for (const [g, ids] of Object.entries(MOOD_LEAN)) for (const id of ids) MOOD_LEAN_BY_ID.set(id, [...(MOOD_LEAN_BY_ID.get(id) ?? []), g]);

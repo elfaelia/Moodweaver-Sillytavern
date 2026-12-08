@@ -142,9 +142,9 @@ export const CONTRASTS = [['introverted', 'extroverted'], ['wallflower', 'life_o
     ['uptight', 'hedonistic'], ['uptight', 'chaotic_energy'], ['disciplined', 'impulsive'], ['methodical', 'reckless'], ['logical', 'intuitive'], ['idealistic', 'cynical'],
     ['hopeless_romantic', 'cynical'], ['soft_hearted', 'cold_blooded'], ['soft_hearted', 'callous'], ['puritanical', 'slutty'], ['traditional', 'rebellious'],
     ['traditional', 'anti_authoritarian'], ['dutiful', 'rebellious'], ['devout', 'nihilistic'], ['skeptical', 'superstitious'], ['bookish', 'party_animal'],
-    ['frugal', 'spendthrift'], ['classy', 'trashy'], ['polite', 'crude'], ['gentlemanly', 'crude'], ['sim_neat', 'sim_slob'], ['ice_queen', 'sunshine'],
+    ['frugal', 'spendthrift'], ['classy', 'trashy'], ['polite', 'crude'], ['gentlemanly', 'crude'], ['fastidious', 'sim_slob'], ['ice_queen', 'sunshine'],
     ['princess', 'feral'], ['mature', 'immature'], ['people_pleaser', 'blunt'], ['workaholic', 'lazy'], ['uptight', 'lovable_degenerate'], ['sensitive', 'insensitive'],
-    ['respectability_obsessed', 'trashy'], ['lawful_good', 'chaotic_neutral'], ['sim_loner', 'sim_friendly'], ['sim_no_humour', 'sim_good_humour']];
+    ['keeps_up_appearances', 'trashy'], ['lawful_good', 'chaotic_neutral'], ['sim_loner', 'warm_nature'], ['sim_no_humour', 'sim_good_humour']];
 const NO_SIGNS = { is: [], not: [] }, STOP = new Set(['with', 'about', 'other', 'people', 'things', 'their', 'being', 'someone', 'the', 'and', 'her', 'his', 'for', 'old', 'new', 'small', 'little']);
 export function turnSigns(self, other) {
     const prefs = self?.state?.prefs ?? {}, st = other?.state;

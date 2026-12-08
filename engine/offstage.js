@@ -4,7 +4,7 @@
 // tool. Pure functions.
 import { spotHere } from './inventory.js';
 const DARK = ['psychopathic', 'sociopathic', 'sociopathic_label', 'sadistic_personality', 'soft_spoken_sadist', 'serial_killer', 'yuppie_killer', 'vigilante_killer',
-    'mask_of_sanity', 'cold_blooded', 'pragmatic_cruelty', 'malignant_narcissism', 'sexual_psychopath', 'manipulator', 'cold_calculator', 'predator', 'groomer', 'captor', 'obsessive_stalker'];
+    'mask_of_sanity', 'cold_blooded', 'pragmatic_villain', 'malignant_narcissism', 'sexual_psychopath', 'manipulator', 'cold_calculator', 'predator', 'groomer', 'captor', 'obsessive_stalker'];
 const LAIR = /\b(?:dark ?room|basement|cellar|bunker|dungeon|lair|crawl ?space|panic room|safe ?house|storage unit|lock-?up|warehouse|abandoned \w+|back room|hidden room|secret room|soundproof\w*|the cage|chained|cuffed to|tied to (?:a|the) (?:chair|bed))\b/i;
 const STOP = new Set(['the', 'his', 'her', 'their', 'my', 'room', 'place', 'old', 'new', 'at', 'in', 'of', 'home', 'car', 'carried', 'on', 'them']);
 // 3.14: things carried or furniture (a coat pocket, a drawer) aren't places, so "coat" in a scene doesn't count as

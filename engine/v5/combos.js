@@ -8,7 +8,7 @@
 // - Sent as one paragraph in Underneath with one framing sentence, so several never read as a checklist.
 import { COMBO_FRAME5 } from './craft.js';
 
-export const COMBO_REST = 8;
+export const COMBO_REST = 5;
 export const COMBO_CAPS = ['1', '2', '3'];
 export const comboCap = v => COMBO_CAPS.includes(String(v)) ? Number(v) : 1;
 

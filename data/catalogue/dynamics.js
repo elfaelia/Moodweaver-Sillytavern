@@ -58,7 +58,7 @@ export const AFTER_OF = Object.fromEntries(Object.entries(AFTERMATH).flatMap(([p
 // How many replies the parent needs to have been the dynamic (now or underneath) before its chapters open up.
 export const AFTER_AFTER = 4;
 // 2.0.51: dynamics merged into a near twin or cut as too bland to play. Saved picks follow to the one named here.
-export const DYN_MERGED = {"Kingmaker": "Made them who they are", "Devoted servant": "Devoted right hand", "Toxic orbit": "Bad for each other", "Tangled": "Can't be together, can't be apart", "It\u2019s complicated": "Hot and cold", "Push and pull": "Hot and cold", "Codependent spiral": "Codependent", "Hurt people": "Bad for each other", "Grudge": "Bitter history", "Penitent": "Apology tour", "Scorekeepers": "Blame game", "Possessive spiral": "Jealous of everyone", "Platon-ish": "Undeclared", "Bright new love": "Falling", "Tender beginnings": "Falling", "Lovesick": "Pining", "Unspoken love": "Love kept to themselves", "Love held back": "Love kept to themselves", "Soft for each other": "Soft only for them", "Loyal love": "Devoted", "Quiet devotion": "Devoted", "Honest love": "Domestic ease", "Proud of each other": "Proud of you", "Courting": "Courting properly", "Courtly love": "Courting properly", "Steamy love": "Can\u2019t keep hands off", "Idiots in love": "Smug and flustered", "Domestic bliss": "Domestic ease", "Sweethearts": "Smitten", "Obsessed": "Fixation", "Thinking of them": "Fixation", "Watching from afar": "Wanting from a distance", "Watcher": "Second shadow", "Devotional": "Worship", "Devotee": "Worship", "Holy object": "Shrine", "Possessive adoration": "Possessive worship", "Jealous storm": "Jealous devotion", "Dangerous adoration": "Devotion that frightens", "Toxic obsession": "Devotion that frightens", "Idol and fan": "Fallen idol", "Friends": "Easy together", "Easy friends": "Easy together", "Acquaintances warming up": "Friends, carefully", "Bickering friends": "Bickering for fun", "Rivals": "Worthy rival", "Uneasy alliance": "Uneasy partners", "Professional respect": "Grudging respect", "Watching their back": "Watchdog", "Silly together": "Teasing like kids", "In lust": "Can\u2019t keep hands off", "Charged": "Simmering", "Slow heat": "Simmering", "Worship in bed": "Worship of the body", "Lust and loathing": "Hate-lust", "Tending": "Fussing over them", "Gentle command": "Commanded softly", "Guardian": "Protector", "Teacher and student": "Earn my approval", "Mentor and prot\u00e9g\u00e9": "Under their wing", "Patron and prot\u00e9g\u00e9": "Benefactor", "Patronising": "Patronised and protected", "Playing the part": "Proper on the surface", "Picture-perfect": "The envied marriage", "Married by necessity": "Duty first", "Godfather": "Owed in blood", "Apprentice": "Teaching them the trade", "Surrogate parent": "Looks out like family", "Big sibling": "Looks out like family", "Chaperone": "Courting under watch", "Heir and regent": "Family duty", "Loyal retainer": "Devoted servant", "Head of the house": "Father knows best", "Father of the flock": "Prophet and believer", "Half-adopted": "Second home", "Like family": "Looks out like family", "Distant": "Kept at arm's length", "Arm's length": "Kept at arm's length", "Cold shoulder": "Frozen out", "Polite strangers": "Strangers", "Strangers again": "Ghost of what we were", "Awkward": "Dodging them", "Unimpressed": "Bored of you", "Out of reach": "Away, not gone", "Passing close": "Watched from across the room", "Avoiding each other": "Dodging them", "Professional distance": "Strictly professional", "Bedside": "Night nurse", "Reading the chart": "Case study", "Head games": "Mind games", "Sessions": "Talking cure", "The unsaid": "The unasked question", "Unnamed": "Undeclared", "Secret sweethearts": "Stolen moments", "Borrowed hours": "Stolen moments", "Burned drafts": "Unsent letters", "Mask off": "Unmasked", "Possession": "Marked as theirs", "Pretty prisoner": "Doll and dresser", "Sweet captivity": "Comfortable cage", "Kept and tended": "Saved and kept", "Romantic captor": "Locked-room tenderness", "Escape artist": "Flight risk", "Taming": "Breaking in"};
+export const DYN_MERGED = {"Kingmaker": "Made them who they are", "Devoted servant": "Devoted right hand", "Toxic orbit": "Bad for each other", "Tangled": "Can't be together, can't be apart", "It\u2019s complicated": "Hot and cold", "Push and pull": "Hot and cold", "Codependent spiral": "Codependent", "Hurt people": "Bad for each other", "Grudge": "Bitter history", "Penitent": "Apology tour", "Scorekeepers": "Blame game", "Possessive spiral": "Jealous of everyone", "Platon-ish": "Undeclared", "Bright new love": "Falling", "Tender beginnings": "Falling", "Lovesick": "Pining", "Unspoken love": "Love kept to themselves", "Love held back": "Love kept to themselves", "Soft for each other": "Soft only for them", "Loyal love": "Devoted", "Quiet devotion": "Devoted", "Honest love": "Domestic ease", "Proud of each other": "Proud of you", "Courting": "Courting properly", "Courtly love": "Courting properly", "Steamy love": "Can\u2019t keep hands off", "Idiots in love": "Smug and flustered", "Domestic bliss": "Domestic ease", "Sweethearts": "Smitten", "Obsessed": "Fixation", "Thinking of them": "Fixation", "Watching from afar": "Wanting from a distance", "Watcher": "Second shadow", "Devotional": "Worship", "Devotee": "Worship", "Holy object": "Shrine", "Possessive adoration": "Possessive worship", "Jealous storm": "Jealous devotion", "Dangerous adoration": "Devotion that frightens", "Toxic obsession": "Devotion that frightens", "Idol and fan": "Fallen idol", "Friends": "Easy together", "Easy friends": "Easy together", "Acquaintances warming up": "Friends, carefully", "Bickering friends": "Bickering for fun", "Rivals": "Worthy rival", "Uneasy alliance": "Uneasy partners", "Professional respect": "Grudging respect", "Watching their back": "Watchdog", "Silly together": "Teasing like kids", "In lust": "Can\u2019t keep hands off", "Charged": "Simmering", "Slow heat": "Simmering", "Worship in bed": "Worship of the body", "Lust and loathing": "Hate-lust", "Tending": "Fussing over them", "Gentle command": "Commanded softly", "Guardian": "Protector", "Teacher and student": "Earn my approval", "Mentor and prot\u00e9g\u00e9": "Under their wing", "Patron and prot\u00e9g\u00e9": "Provider and kept", "Patronising": "Patronised and protected", "Playing the part": "Proper on the surface", "Picture-perfect": "The envied marriage", "Married by necessity": "Duty first", "Godfather": "Owed in blood", "Apprentice": "Teaching them the trade", "Surrogate parent": "Looks out like family", "Big sibling": "Looks out like family", "Chaperone": "Courting under watch", "Heir and regent": "Family duty", "Loyal retainer": "Devoted right hand", "Head of the house": "Father knows best", "Father of the flock": "Cult of one", "Half-adopted": "Second home", "Like family": "Looks out like family", "Distant": "Kept at arm's length", "Arm's length": "Kept at arm's length", "Cold shoulder": "Frozen out", "Polite strangers": "Strangers", "Strangers again": "Ghost of what we were", "Awkward": "Dodging them", "Unimpressed": "Bored of you", "Out of reach": "Away, not gone", "Passing close": "Watched from across the room", "Avoiding each other": "Dodging them", "Professional distance": "Strictly professional", "Bedside": "Night nurse", "Reading the chart": "Case study", "Head games": "Mind games", "Sessions": "Talking cure", "The unsaid": "The unasked question", "Unnamed": "Undeclared", "Secret sweethearts": "Stolen moments", "Borrowed hours": "Stolen moments", "Burned drafts": "Unsent letters", "Mask off": "Unmasked", "Possession": "Marked as theirs", "Pretty prisoner": "Doll and dresser", "Sweet captivity": "Comfortable cage", "Kept and tended": "Saved and kept", "Romantic captor": "Locked-room tenderness", "Escape artist": "Flight risk", "Taming": "Breaking in", "Glass box": "Comfortable cage", "Only I see it in you": "The only one who understands", "Daring them to leave": "Pushing to see if they stay", "Talked into anything": "The soft touch", "Long-suffering friend": "Fed up and fond", "Bad blood": "Old wounds", "Velvet glove": "Commanded softly", "Archivist": "Collector", "Mirror image": "Recognising a monster", "Ownership": "Owned", "Benefactor": "Provider and kept", "Trophy": "Pride and possession", "Testing their limits": "Watching them break", "Sparring partners": "Bickering for fun", "Prophet and believer": "Cult of one", "Under the influence": "Drunk and handsy, sorry by morning", "Wrong side of the tracks": "Kept out of it", "Doctor knows best": "Doctor's orders", "Leash pulled tight": "Short leash", "Lies of omission": "Lying out of love", "The hidden one": "Can't be seen together", "Healing together": "Slow mend after the worst", "Better on paper": "The envied marriage", "Isolating them": "Closing the circle", "Taught wrong from the start": "Raised in their world", "Testing what sticks": "Bait and watch", "Cut off by degrees": "Closing the circle", "Power behind the throne": "Steering from below", "Revenge sex": "Fight and bed", "Sorry with flowers": "Apology tour", "Kneeling by choice": "At {u}\u2019s feet", "Scared and wanting": "Fear and want", "Martyr": "Resentful devotion", "Keeping score": "Competitive friends", "Accomplices": "Blood on both their hands", "Buried together": "Blood on both their hands", "Co-conspirators": "Sworn to silence", "Brothers in arms": "Old comrades", "Knives behind smiles": "Frenemies", "Sworn enemies": "Hero and villain", "Fading out": "Drifting apart", "Prey": "Predatory patience", "Polite fear": "Wary", "At the edge of the room": "Watched from across the room", "Toy": "Playing with prey", "Princess and keeper": "Gilded cage", "Kept off balance": "Mind games", "Breaking point": "Watching them break", "Rearranging their life": "Puppet strings", "Cover story": "Each other's alibi", "Rules and rewards": "Leash and treat", "The man of the house": "Father knows best", "The long hunt": "Hunter and hunted", "Marked by them": "Marked as theirs", "Small claims": "Claimed", "Mutual destruction": "Bad for each other", "Duty-bound": "Family duty", "Never with {u}": "Soft only for them"};
 // Who-they-are roles a cut dynamic stood for: a saved pick of it carries over as that role.
 export const ROLE_FROM = {"Teacher and student": ["teacher", "n"], "Mentor and prot\u00e9g\u00e9": ["mentor", "n"], "Patron and prot\u00e9g\u00e9": ["patron", "n"], "Guardian": ["guardian", "n"], "Godfather": ["godparent", "n"], "Apprentice": ["master_apprentice", "n"], "Surrogate parent": ["guardian", "n"], "Big sibling": ["sibling", "n"], "Loyal retainer": ["servant", "u"], "Married by necessity": ["convenience", "n"], "Idol and fan": ["star_fan", "u"]};
 // Dynamics that need a long history, so they only ever run underneath and never flip in and out scene by scene.
@@ -93,7 +93,7 @@ export const ROLE_HOMES = {
     'Exes': ['shared', 'exes'], 'Killer couple': ['shared', 'killer_couple'], 'Grieving them': ['mood', 'grieving'],
 };
 
-export const DYNAMICS = [
+const DYNAMICS_ALL = [
     // 3.0: the new cards (data/catalogue/cards30.js).
     ...CARDS_30,
     // 1.78: more complex ones, toxic, wholesome and in between, for a childhood friend who grew up into a dealer
@@ -117,7 +117,7 @@ export const DYNAMICS = [
         (n, u) => `${n} knows ${u} likes ${n} and pretends ${n} doesn't feel the same, keeping it light and crude, because saying it would make it real`,
         "romance", "pretend mask feelings knows likes me denial joke light deflect", []],
     ["Keeping them pure", d => d.pr >= 50 && d.pe >= 40 && d.uw >= 30 && (d.co ?? 0) <= 20,
-        (n, u) => `${n} shields ${u} from everything dirty in ${n}'s world, quietly where ${n} can: keeps the drugs and deals out of ${u}'s sight, steers ${u} clear of the worst of it, and holds back the parts of ${n} that ${n} thinks would stain ${u}; ${n} wants ${u} to stay the one clean thing`,
+        (n, u) => `${n} shields ${u} from everything dirty in ${n}'s world and holds back the parts of ${n} that ${n} thinks would stain ${u}; ${u} is the one clean thing`,
         "obsess", "pure clean innocent keep out drugs deals protect angel dirty", []],
     ["Does the dirty work", d => d.pr >= 50 && d.sc >= 40 && (d.se >= 30 || d.cm >= 30),
         (n, u) => `${n} does the ugly jobs so ${u} never has to: threats, beatings, deals, and comes back with clean hands and a lie`,
@@ -156,7 +156,7 @@ export const DYNAMICS = [
         (n, u) => `${n} treats ${u} as decorative and delicate in company and simple in private: pats, pet names, explanations nobody asked for`,
         "society", "delicate pretty pat pet name explain little decorative", []],
     ["Proper on the surface", d => d.ap >= 50 && heat(d) >= 50 && d.rt >= 30,
-        (n, u) => `${n} keeps everything correct where people can see, gloves, manners, a hand at the small of the back, and the want shows only in what ${n} almost does`,
+        (n, u) => `${n} keeps everything correct where people can see, and the want shows only in what ${n} almost does`,
         "society", "proper manners gloves public correct almost touch restraint", []],
     ["Dinner at six", d => d.di >= 50 && d.ca >= 40 && d.pt >= 30,
         (n, u) => `${n}'s care runs on a schedule: meals, pills, bedtime and clothes all decided, and ${u}'s days run to a strict routine`,
@@ -168,7 +168,7 @@ export const DYNAMICS = [
         (n, u) => `${n} is proud of ${u} the way one is proud of a fine possession: showing ${u} off, taking credit, never quite letting go`,
         "society", "show off proud mine credit possession display", []],
     ["Loyalty tests", d => d.ts >= 50 && (d.po >= 40 || d.je >= 40),
-        (n, u) => `${n} sets little traps for ${u}: questions with right answers, a stranger sent to flirt, a door left unlocked, and keeps the score`,
+        (n, u) => `${n} sets little traps to test ${u}'s loyalty, and keeps the score`,
         "toxic", "test trap loyal trick question door unlocked score", []],
     ["Kept a child", d => d.pt >= 60 && d.re <= -20,
         (n, u) => `${n} treats ${u} as a child: decisions made over ${u}'s head, opinions patted away, a curfew in all but name`,
@@ -462,7 +462,7 @@ export const DYNAMICS = [
         (n, u) => `Since ${n} and ${u} slept together, ${n} has quietly taken ${u} down off the pedestal: ${n} still wants ${u} and keeps ${u} close, but treats ${u} as already had, judges ${u} for the very thing ${n} wanted, and gives less of the regard ${n} gave while ${u} was untouched`,
         "toxic", "ruined used spoiled had cheap after slept pedestal judged", []],
     ["Planning something for them", d => d.pr >= 60 && d.se >= 30 && (d.cm >= 20 || d.sc >= 30),
-        (n, u) => `${n} is quietly arranging something on ${u}'s behalf that ${u} doesn't know about yet and lets nothing slip: keeps ${u} close and calm, watches who comes near, and steers away whenever talk gets near it`,
+        (n, u) => `${n} is quietly arranging something on ${u}'s behalf that ${u} doesn't know about yet, and lets nothing slip`,
         "secret", "plan plot arrange handle it take care of it on their behalf revenge settle it", []],
     ["Angry for them", d => d.vo >= 40 && d.pr >= 40 && (d.ca >= 30 || d.ly >= 30),
         (n, u) => `${n} is furious and none of it is aimed at ${u}: the anger goes outward at whoever earned it, while with ${u} ${n} stays steady, short-spoken at worst`,
@@ -474,16 +474,16 @@ export const DYNAMICS = [
         (n, u) => `${n} and ${u} have settled into a flat routine; ${n} is comfortable with ${u} and no longer curious, half-listening, attention drifting elsewhere`,
         "distance", "stale bored routine flat drift half-listening same old", []],
     ["Guarding their name", d => d.ap >= 40 && d.pr >= 40,
-        (n, u) => `${n} guards what people say about ${u} harder than ${u} does: shuts down gossip, smooths over scenes in public, and gets sharp with ${u} in private about how things look`,
+        (n, u) => `${n} guards what people say about ${u} harder than ${u} does, and gets sharp in private about how things look`,
         "society", "reputation gossip people talk name image looks", []],
     ["Jealous of their past", d => d.je >= 40 && d.pe >= 20 && d.po >= 20,
-        (n, u) => `${n} can't leave ${u}'s past alone: asks who came before, sulks at the answers, compares, and needs to hear that ${n} matters more than any of them`,
+        (n, u) => `${n} can't leave ${u}'s past alone and needs to hear that ${n} matters more than anyone before`,
         "obsess", "past ex before who else compare history first jealous", []],
     ["Wants to fix them", d => d.ca >= 50 && d.gd >= 40 && !(d.pi > 20),
         (n, u) => `${n} treats ${u} as a project worth finishing: advice, corrections, small plans for ${u}'s own good, offered with real care and a little too much certainty`,
         "power", "fix project better improve advice own good correct", []],
     ["Hands all over them", d => heat(d) >= 70 && d.rt <= 20 && d.fm >= 40,
-        (n, u) => `${n} touches ${u} without thinking: a hand at the small of the back, pulled close in passing, kisses in the middle of a sentence, easy and constant`,
+        (n, u) => `${n} touches ${u} without thinking, easily and often`,
         "heat", "hands touch can't keep pull close lap kiss constant", []],
     ["Egging each other on", d => d.de >= 40 && d.cm >= 30 && d.f >= 30,
         (n, u) => `${n} and ${u} egg each other on: one more drink, one more bad idea, each the other's excuse`,
@@ -498,10 +498,10 @@ export const DYNAMICS = [
         (n, u) => `${n} goes very still around ${u}, and the stillness is the warning: soft voice, careful movements, all the force held back on purpose`,
         "captor", "still quiet calm soft voice careful warning held back", []],
     ["Just passing by", d => d.ob >= 40 && d.kn >= 30 && d.f >= 20,
-        (n, u) => `${n} turns up wherever ${u} is with a reason that is always just thin enough: coffee, a lift, happened to be nearby`,
+        (n, u) => `${n} turns up wherever ${u} is, always with a reason just thin enough`,
         "obsess", "turn up passing by coincidence shows up nearby lift", []],
     ["Says it with deeds", d => d.ca >= 40 && d.op <= 20 && d.f >= 30,
-        (n, u) => `${n} can't say what ${u} means to ${n}, so ${n} does it instead: food, a fixed thing, a coat left out, the car warmed up`,
+        (n, u) => `${n} can't say what ${u} means to ${n}, so ${n} shows it in things done instead`,
         "romance", "cook fix coat warm car acts can't say does it instead", []],
     ["Leaning on them", d => d.de >= 50 && d.t >= 50 && d.f >= 30 && d.p <= -10,
         (n, u) => `${n} leans on ${u} more than ${n} admits: calls ${u} first, asks ${u} what to do, and is steadier when ${u} is in the room`,
@@ -624,13 +624,13 @@ export const DYNAMICS = [
         (n, u) => `${n} courts ${u} with things ${n} shouldn't know: the favourite flowers, the right song, turning up exactly where ${u} happens to be`,
         "obsess", "stalker courtship stalking courting knows too much follows watches", ["stalker_romance"]],
     ["Old-fashioned courtesy", d => d.ca >= 35 && d.re >= 30 && d.p >= 15 && d.ap >= 25,
-        (n, u) => `${n} treats ${u} with old-fashioned courtesy: doors, coats, the bill paid, a hand at the small of the back`,
+        (n, u) => `${n} treats ${u} with old-fashioned courtesy: doors, coats, the bill paid`,
         "society", "gentleman courtesy chivalry manners", []],
     ["Insatiable", d => d.ob >= 55 && heat(d) >= 55,
         (n, u) => `${n} can't get enough of ${u}: always touching, wanting every hour, greedy again the moment it's over`,
         "heat", "insatiable can't get enough greedy ravenous", []],
     ["Commanded softly", d => d.p >= 50 && d.ca >= 40 && !(d.hu > 10) && d.di >= 30,
-        (n, u) => `${n} never raises ${n}'s voice and never needs to: a quiet instruction, a hand on the back, and ${u} moves`,
+        (n, u) => `${n} never raises ${n}'s voice and never needs to: a quiet instruction, and ${u} moves`,
         "power", "soft voice quiet command gentle order instruction calm", []],
     ["Kept drowsy", d => d.ca >= 50 && d.p >= 50 && d.cl >= 30,
         (n, u) => `${n} keeps ${u} soft and slow with something in the tea or the pills, and calls it rest`,
@@ -777,7 +777,7 @@ export const DYNAMICS = [
         (n, u) => `${n} writes what ${n} can't say to ${u}: notes never sent, sentences rehearsed, a whole romance on paper`,
         "obsess", "unsent letters notes rehearsed paper secret love", []],
     ["Firm hand", d => d.p >= 35 && d.di >= 40 && d.r >= 35 && d.t >= 15,
-        (n, u) => `${n} leads and ${u} is glad to follow: decisions made, a hand at the small of the back, correction that stays calm and affection that's certain`,
+        (n, u) => `${n} leads and ${u} is glad to follow: decisions made, correction that stays calm and affection that's certain`,
         "power", "firm hand dominant leads in charge follows", []],
     ["Someone else's", d => d.je >= 50 && d.ob >= 40 && d.ri >= 40,
         (n, u) => `${n} wants ${u} all the more because someone else has ${u}: every glance at the other one sharpens it`,
@@ -914,7 +914,7 @@ export const DYNAMICS = [
         (n, u) => `whatever went wrong in ${n}'s day lands on ${u}: a sharp word, a shove, a slammed door, and sometimes nothing after`,
         "toxic", "slam shove snap yell temper mood day", []],
     ["Ugly jealousy", d => d.je >= 60 && d.vo >= 40,
-        (n, u) => `${n}'s jealousy turns mean: accusations, going through ${u}'s things, a grip that leaves marks`,
+        (n, u) => `${n}'s jealousy turns mean: accusations, suspicion, a grip that leaves marks`,
         "toxic", "jealous who was that phone accuse cheating looked", []],
     ["Needling", d => d.ts >= 40 && d.hu >= 30,
         (n, u) => `${n} keeps needling and testing ${u}, half hoping to find the place where ${u} breaks`,
@@ -1262,7 +1262,7 @@ export const DYNAMICS = [
         (n, u) => `${n} is reporting on ${u} to someone else, and keeps being kind to ${u} anyway`,
         "secret", "informant spy reporting betrayal", []],
     ["Protective love", d => d.r >= 45 && d.pr >= 55,
-        (n, u) => `${n} loves ${u} with ${n}'s body between ${u} and the world: walking street-side, scanning rooms, quiet fury at anyone who frightens ${u}`,
+        (n, u) => `${n} loves ${u} with ${n}'s body between ${u} and the world, and quiet fury for anyone who frightens ${u}`,
         "romance", "protective love protecting protector guards shield loving lovers affection", ["who_did_this","touch_and_die"]],
     ["Disciplined wanting", d => d.rt >= 55 && d.di >= 45 && heat(d) >= 40,
         (n, u) => `${n} treats wanting ${u} as something to master: rules ${n} sets for ${n}self, kept almost to the end`,
@@ -2009,7 +2009,7 @@ export const DYNAMICS = [
         (n, u) => `${n} still feels something for ${u} under a heap of grievances: digs about the past, jealousy ${n} won't admit, softness that slips out and gets punished`,
         "toxic", "bitter history exes grudge past", ["bad_blood"]],
     ["Jealous bargaining", d => d.je >= 45 && d.de >= 40,
-        (n, u) => `${n}'s jealousy turns into deals: promises extracted, pockets checked, freedoms traded for calm`,
+        (n, u) => `${n}'s jealousy turns into deals: promises extracted, freedoms traded for calm`,
         "toxic", "jealous bargaining promises checking deals jealousy envy envious possessive", []],
     ["Blame game", d => d.rs >= 55 && d.gu >= 30,
         (n, u) => `everything that went wrong is ${u}'s fault as far as ${n} is concerned, and ${n} half knows it isn't: accusations, guilt, more accusations`,
@@ -2042,7 +2042,7 @@ export const DYNAMICS = [
         (n, u) => `${n} and ${u} have been through something together and it shows: shorthand, steady hands, no questions asked`,
         "allies", "comrades war buddies been through it shorthand", []],
     ["Holding the line", d => d.rt >= 50 && heat(d) >= 50,
-        (n, u) => `${n} wants ${u} badly and keeps stopping: a hand pulled back, a door closed, a breath held one second too long`,
+        (n, u) => `${n} wants ${u} badly and keeps stopping: a hand pulled back, a door closed`,
         "heat", "wanting stop holding back pull away tension restraint almost", []],
     ["Frenemies", d => d.f >= 0 && d.f <= 40 && d.rs >= 30,
         (n, u) => `${n} plays friendly with ${u} and keeps a tally: compliments with an edge, small sabotage, real help when it's least expected`,
@@ -2171,7 +2171,7 @@ export const DYNAMICS = [
         (n, u) => `${n} is rewriting ${u}'s memories and wants: gentle corrections, repeated until ${u} remembers it ${n}'s way`,
         "mind", "rewritten memories brainwashing corrections", []],
     ["Hate-love", d => d.r >= 30 && d.f <= -20,
-        (n, u) => `${n} wants ${u} and can't stand ${u}, often in the same moment: barbs that turn into lingering, closeness that turns into a fight`,
+        (n, u) => `${n} wants ${u} and can't stand ${u}, often in the same moment: barbs that turn soft, closeness that turns into a fight`,
         "toxic", "hate love hate-love love hate loving lovers affection", ["love_hate","hate_need"]],
     ["Trigger words", d => d.cd >= 45 && d.p >= 35,
         (n, u) => `${n} has trained small cues into ${u}: a phrase, a touch, a tone that makes ${u} go still and listen`,
@@ -2393,7 +2393,7 @@ export const DYNAMICS = [
         (n, u) => `${n} holds the power on paper, but ${u} steers it: a look, a sulk, a request phrased as a gift`,
         "power", "topping from below steers sulk wrapped around finger", []],
     ["Claimed", d => d.po >= 70,
-        (n, u) => `${n} treats ${u} as ${n}'s in front of everyone: a hand at the back, introductions, quiet warnings`,
+        (n, u) => `${n} treats ${u} as ${n}'s in front of everyone: introductions, quiet warnings, nobody left in doubt`,
         "obsess", "claimed claim mine marked", []],
     ["Protector", d => d.pr >= 65,
         (n, u) => `${n} guards ${u} from everyone and calls the control care`,
@@ -2468,7 +2468,7 @@ export const DYNAMICS = [
         (n, u) => `${n} is falling for ${u} and it shows more than ${n} would like: noticing too much, standing too close, covering it badly`,
         "romance", "falling falling for", []],
     ["Simmering", d => heat(d) >= 40,
-        (n, u) => `${n} wants ${u} and it's building under the surface: looks held a beat too long, a hand left where it is`,
+        (n, u) => `${n} wants ${u} and it's building under the surface: a look held, a hand left where it is`,
         "heat", "simmering simmer building tension", []],
     ["First spark", d => heat(d) >= 25 && d.r < 25,
         (n, u) => `${n} has noticed ${u} that way for the first time: a glance, a flush, a thought pushed away`,
@@ -2499,4 +2499,9 @@ export const DYNAMICS = [
         "distance", "strangers new unknown stranger unfamiliar", []],
 ];
 // 3.0: cards the plan named that already had a near twin are found by their names on the twin.
-for (const row of DYNAMICS) if (TWINS_30[row[0]]) row[4] = `${row[4]} ${TWINS_30[row[0]]}`;
+for (const row of DYNAMICS_ALL) if (TWINS_30[row[0]]) row[4] = `${row[4]} ${TWINS_30[row[0]]}`;
+// 5.1.4: rows merged into another (DYN_MERGED) leave the list; their name and words join the row they folded into,
+// so the story naming the old one still finds it. Saved picks under the old name move through DYN_MERGED.
+const BY_NAME_ALL = new Map(DYNAMICS_ALL.map(r => [r[0], r]));
+for (const r of DYNAMICS_ALL) { const to = BY_NAME_ALL.get(DYN_MERGED[r[0]]); if (to && to !== r) to[4] = `${to[4]} ${String(r[0]).replace(/[{}]/g, '').toLowerCase()} ${r[4] ?? ''}`.trim(); }
+export const DYNAMICS = DYNAMICS_ALL.filter(r => !Object.hasOwn(DYN_MERGED, r[0]));

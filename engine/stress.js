@@ -39,12 +39,12 @@ export function stressRate(st) {
 export const EASY = [
     ['keeping secrets, lying and hiding things', ['secretive', 'deceitful', 'compulsive_liar', 'two_faced', 'manipulator', 'con_artist', 'cunning', 'mask_of_sanity', 'believes_own_lies', 'cold_calculator', 'drug_dealer'],
         ['lying', 'masking_emotions'], ['fear_of_being_found_out', 'lying', 'hiding_evidence', 'false_persona', 'covering_for_them', 'plausible_deniability', 'confessing_to_no_one'], true],
-    ['violence and hurting people', ['cold_blooded', 'pragmatic_cruelty', 'serial_killer', 'vigilante_killer', 'yuppie_killer', 'soft_spoken_sadist', 'sadistic_personality', 'psychopathic', 'sociopathic', 'violent'],
+    ['violence and hurting people', ['cold_blooded', 'pragmatic_villain', 'serial_killer', 'vigilante_killer', 'yuppie_killer', 'soft_spoken_sadist', 'sadistic_personality', 'psychopathic', 'sociopathic', 'violent'],
         ['violence', 'knife_fighting'], []],
-    ['guilt and shame over what they do to others', ['psychopathic', 'sociopathic', 'sociopathic_label', 'sexual_psychopath', 'cold_blooded', 'mask_of_sanity', 'serial_killer', 'yuppie_killer', 'pragmatic_cruelty'], [], ['guilty', 'guilt_sick', 'ashamed']],
+    ['guilt and shame over what they do to others', ['psychopathic', 'sociopathic', 'sociopathic_label', 'sexual_psychopath', 'cold_blooded', 'mask_of_sanity', 'serial_killer', 'yuppie_killer', 'pragmatic_villain'], [], ['guilty', 'guilt_sick', 'ashamed']],
     ['using and manipulating people', ['manipulator', 'con_artist', 'cold_calculator', 'cold_reader', 'two_faced'], [], []],
     ['casual sex and flirting with others', ['womaniser', 'slutty'], [], []],
-    ['ruthless choices to get ahead', ['ruthless_ambition', 'cold_calculator', 'pragmatic_cruelty'], [], []],
+    ['ruthless choices to get ahead', ['ruthless_ambition', 'cold_calculator', 'pragmatic_villain'], [], []],
     ['control and keeping people in line', ['controlling', 'dominant'], [], []],
 ];
 // The rows that fit this person: { what: [...], feelings: Set, secrets }.
@@ -456,7 +456,7 @@ export function stressLines(s, n) {
 // anxiety among strangers, a narcissist challenged). Worked out once when the reply arrives and kept with it, so it
 // doesn't change after the fact; swipes and deletes take it with them. Returns { v, why } with v from 0 to 6.
 const HELD_HARD = STRAIN_HARD;
-const PRESSING = ['in_debt', 'bankrupt', 'evicted', 'owes_dangerous_people', 'blackmailed', 'wanted', 'on_the_run', 'under_investigation', 'arrested', 'out_on_bail', 'suspected', 'found_out', 'reputation_at_stake', 'target_on_back', 'borrowed_time', 'terminally_ill', 'chronically_ill', 'disgraced', 'rumours', 'having_an_affair', 'closeted', 'separated_spouse', 'expecting', 'captive'];
+const PRESSING = ['in_debt', 'bankrupt', 'evicted', 'owes_dangerous_people', 'blackmailed', 'wanted', 'on_the_run', 'suspected', 'arrested', 'out_on_bail', 'suspected', 'found_out', 'reputation_at_stake', 'target_on_back', 'borrowed_time', 'terminally_ill', 'chronically_ill', 'disgraced', 'rumours', 'having_an_affair', 'closeted', 'separated_spouse', 'expecting', 'captive'];
 // Jobs by how much they weigh: [jobs, strain a reply while working, a little less when not at work].
 const JOBS = [[['surgeon', 'doctor', 'nurse', 'psychiatric_nurse', 'police_officer', 'government_agent', 'lawyer', 'investment_banker', 'journalist', 'drug_dealer', 'escort', 'stripper', 'informant'], 1.5],
     [['teacher', 'chef', 'boss', 'psychiatrist', 'therapist', 'scientist', 'hacker', 'orderly', 'lab_technician', 'hospitality', 'waitress', 'secretary', 'housewife', 'student', 'club_promoter', 'salesman', 'pharmacist', 'mortician', 'factory_worker'], 1],

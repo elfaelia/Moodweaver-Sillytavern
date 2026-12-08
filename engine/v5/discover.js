@@ -8,7 +8,7 @@
 // until she brings them back.
 // Lineage: a newer discovery whose name builds on an older one's ("Kept" -> "Kept, and starting to like it") grew from it.
 // What reaches Claude (her send option, per character): labels (default), substance, both, or off. Only kept ones, or
-// story ones seen at least twice; library suggestions only once she keeps them. Main first, one underneath.
+// story ones from the first time they are named (5.1.4); library suggestions only once she keeps them. Main first, one underneath.
 import { overlap } from './fold.js';
 
 const low = s => String(s ?? '').toLowerCase().trim();
@@ -41,10 +41,10 @@ export function discoveriesOf(W, meta = {}, library = null) {
     }
     return out.sort((a, b) => (b.pinned - a.pinned) || ((a.state === 'kept' ? 0 : 1) - (b.state === 'kept' ? 0 : 1)) || (Math.max(-1, ...b.seen) - Math.max(-1, ...a.seen)));
 }
-// The ones that may reach Claude: not dismissed; kept, or a story one seen at least twice. Main first, then one underneath.
+// The ones that may reach Claude: not dismissed; kept, or a story one (from the first time it is named, 5.1.4). Main first, then one underneath.
 // One that a newer one grew from is history, not sent beside it, unless she pinned it.
 export function sendable(list) {
-    const ok = list.filter(d => d.state !== 'dismissed' && (d.state === 'kept' || (d.src === 'story' && d.seen.length >= 2)));
+    const ok = list.filter(d => d.state !== 'dismissed' && (d.state === 'kept' || (d.src === 'story' && d.seen.length >= 1)));
     const grown = new Set(ok.map(d => d.grewFrom).filter(Boolean));
     return ok.filter(d => d.pinned || !grown.has(d.shown)).slice(0, 2);
 }
@@ -64,6 +64,6 @@ export function discoveryLine(list, mode = 'labels', moments = []) {
     };
     const parts = send.map(one).filter(Boolean); if (!parts.length) return '';
     return mode === 'substance'
-        ? `What the story between them has built up, as history: ${parts.join('. ')}. Nothing here needs acting out.`
-        : `What the story has become, as a name, not a script: ${parts.join('; ')}. It sets a key; the scene decides what happens.`;
+        ? `What the story between them has built up, as history: ${parts.join('. ')}.`
+        : `What the story has become, as a name, not a script: ${parts.join('; ')}.`;
 }

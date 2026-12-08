@@ -50,7 +50,7 @@ export function liveLine(stirred = [], used = [], dial = 'measured', n = '', als
     const said = [...used.map(f => [f.label, f.about, ...(f.causes ?? []).map(c => c.text)].join(' ')), ...also];
     const items = stirred.filter(x => !said.some(s => overlap(x.what, s) >= 0.6)).slice(0, D.items + 1);
     const mine = x => !x.who || (n && (overlap(x.who, n) >= 0.5 || first(n).toLowerCase() === first(x.who).toLowerCase()));
-    return items.length ? `Still open from the last reply, if the scene comes back to it: ${items.map(x => `${mine(x) ? '' : `${first(x.who)}: `}${short(x.what, 70)}`).join('; ')}.` : '';
+    return items.length ? `Still open from the last reply: ${items.map(x => `${mine(x) ? '' : `${first(x.who)}: `}${short(x.what, 70)}`).join('; ')}.` : '';
 }
 // Wants on the ladder. Only planned ones are things they're moving on; desires and considerations sit underneath.
 // The wants ladder: planning and holding back always (they are live decisions); plain desire and considering only when
@@ -103,7 +103,7 @@ export function weaveLine(links = [], names = [], { touched = () => false, stirr
     if (!out.length) return '';
     const verb = { feeds: 'feeds', strains: 'strains', both: 'feeds and strains' };
     const one = m => `${call(m.who)}: ${short(m.a, 60)} ${verb[m.kind] ?? 'feeds'} ${short(m.b, 60)}${m.when ? ` (${short(m.when, 50)})` : ''}${m.misread ? `; ${call(m.who)} takes it for ${short(m.misread, 40)}` : ''}${m.suppressed ? `; ${call(m.who)} won't look at it` : ''}`;
-    return `Underneath, what drives what: ${out.map(one).join('. ')}. It can colour how things come out; none of it has to show.`;
+    return `Underneath, what drives what: ${out.map(one).join('. ')}.`;
 }
 // Moments she marked to keep: one the scene touches (or the newest, now and then), as memory.
 export function keptLine(kept = [], { touched = () => false, turn = 1, now = 0 } = {}) {

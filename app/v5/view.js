@@ -47,7 +47,8 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     const p = person5(W, who === 'cast' ? '' : who), moods = {};
     for (const [id, v] of Object.entries(st.moods ?? {})) if (!analysed(BY_ID[id])) moods[id] = v;
     let about = { ...(st.about ?? {}) };
-    // Her character: only feelings she set herself (the old version's guesses are readings on her page).
+    // Feelings come from the version 5 world for everyone (hers: what she set, what the report read in her own messages,
+    // and what she had when the chat moved to 5).
     if (p) {
         const fm = feelMap(p); Object.assign(moods, fm.moods);
         about = Object.fromEntries(Object.entries(about).filter(([id]) => !analysed(BY_ID[id])));

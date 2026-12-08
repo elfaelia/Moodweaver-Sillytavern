@@ -126,11 +126,11 @@ const CORE_BENDS = [
 ];
 // Starred beliefs bend the dynamic too (1.78): they're passed in with the core traits.
 CORE_BENDS.push(
-    [['misogynist', 'chauvinist', 'judgemental_misogyny', 'anti_feminist'], d => ['romance', 'heat', 'power', 'society', 'roles'].includes(d.group),
+    [['misogynist', 'chauvinist', 'misogynist', 'anti_feminist'], d => ['romance', 'heat', 'power', 'society', 'roles'].includes(d.group),
         (n, u) => `wanting ${u} doesn't make ${n} see ${u} as an equal: the desire comes with condescension and rules about how ${u} ought to behave`],
     [['lawful_evil', 'neutral_evil', 'chaotic_evil', 'evil_with_code', 'fallen_good', 'homicidal_fixation'], d => ['romance', 'heat', 'allies', 'roles'].includes(d.group),
         (n, u) => `whatever ${n} feels for ${u}, ${n} is still capable of real cruelty, and the softness never makes ${n} safe`],
-    [['respectability_obsessed', 'keeps_up_appearances'], d => ['heat', 'secret', 'toxic', 'romance'].includes(d.group),
+    [['keeps_up_appearances', 'keeps_up_appearances'], d => ['heat', 'secret', 'toxic', 'romance'].includes(d.group),
         (n, u) => `how it looks from outside matters to ${n} as much as what happens: ${n} manages ${u} in front of others`],
     [['puritanical', 'devout', 'dark_faith'], d => d.group === 'heat',
         (n) => `${n} wants it and judges the wanting: desire comes out tangled with shame and blame`],
@@ -172,27 +172,27 @@ const CAT = new Map(MOODS.map(m => [m.id, m.category]));
 const LEAD = ['domspace', 'commanding', 'taking_charge', 'demanding', 'in_control', 'dominant_hunger', 'power_drunk', 'territorial', 'assertive'];
 const BED_LEAD = ['pleasure_dom', 'courtly_dom', 'dominant', 'top', 'master', 'mistress', 'daddy', 'mommy', 'gentle_dominant', 'owner', 'brat_tamer', 'ravishing', 'disciplinarian', 'princess_dominance', 'rigger', 'service_top'];
 const BED_LED = ['soft_sub', 'submissive', 'bottom', 'obedient', 'service_submissive', 'little_girl', 'pillow_princess', 'owned', 'doll', 'ravished', 'rope_bunny', 'wants_to_be_taken', 'submissive_longing', 'wants_to_be_pursued'];
-const WORN = ['tired', 'sleepy', 'exhausted_to_the_bone', 'sluggish', 'run_down', 'dragging', 'sleep_deprived', 'grief_tired', 'adrenaline_crash', 'sleepy_contentment', 'apathetic'];
-const WIRED = ['hyper', 'wired', 'restless', 'bouncy', 'revved_up', 'buzzing_awake', 'feral_energy', 'frantic', 'energised', 'second_wind'];
+const WORN = ['tired', 'sleepy', 'exhausted_to_the_bone', 'sluggish', 'run_down', 'sluggish', 'up_all_night', 'grief_tired', 'adrenaline_crash', 'sleepy_contentment', 'apathetic'];
+const WIRED = ['energised', 'wired', 'restless', 'bouncy', 'pent_up', 'wired', 'feral_energy', 'frantic', 'energised', 'second_wind'];
 const SOCIAL = ['chatty', 'party_mode', 'playful', 'bubbly', 'giddy', 'goofy', 'excited', 'celebratory'];
-const QUIET = ['socially_drained', 'withdrawn', 'closed_off', 'clammed_up', 'wants_comfort', 'shut_down', 'numbed_out'];
-const STIRRED = ['jealous', 'possessive', 'jealous_lust', 'protective_jealousy', 'jealous_fury', 'afraid_to_be_replaced'];
+const QUIET = ['socially_drained', 'withdrawn', 'guarded', 'clammed_up', 'wants_comfort', 'shut_down', 'numbed_out'];
+const STIRRED = ['jealous', 'possessive', 'jealous_lust', 'ride_or_die_energy', 'jealous_fury', 'afraid_to_be_replaced'];
 const LOOSE = ['flirty', 'swaggering_flirt', 'showing_off', 'seductive', 'provocative', 'teasing_them'];
 // Mind settings that pull against each other.
-const CLINGS = ['anxious_attachment', 'abandonment_issues', 'abandonment_dread', 'borderline', 'dependent_personality'];
+const CLINGS = ['anxious_attachment', 'anxious_attachment', 'abandonment_dread', 'borderline', 'dependent_personality'];
 const PULLS_AWAY = ['avoidant_attachment', 'avoidant_personality', 'fearful_avoidant', 'schizoid', 'moves_away'];
-const NEEDS_MIRROR = ['narcissistic', 'grandiose_narcissist', 'covert_narcissist', 'vulnerable_narcissist', 'malignant_narcissism', 'mirror_hunger', 'god_complexed', 'histrionic'];
+const NEEDS_MIRROR = ['narcissistic', 'grandiose_narcissist', 'covert_narcissist', 'covert_narcissist', 'malignant_narcissism', 'mirror_hunger', 'god_complexed', 'histrionic'];
 const GIVES_SELF = ['moves_toward', 'dependent_personality', 'fawns', 'codependent', 'martyr_complex', 'false_self'];
-const RESCUER = ['saviour_complex', 'messiah_complex', 'florence_nightingale_effect'];
+const RESCUER = ['saviour_complex', 'saviour_complex', 'florence_nightingale_effect'];
 const WOUNDED = ['traumatised', 'ptsd', 'complex_ptsd', 'depressed', 'self_defeating', 'learned_helplessness', 'melancholia'];
 const SUSPICIOUS = ['paranoid_personality', 'persecution_complex', 'hypervigilant', 'persecutory_delusion'];
 const ORDERLY = ['obsessive_personality', 'anal_retentive', 'superego_ridden', 'ocd'];
-const IMPULSIVE = ['id_driven', 'adhd', 'puer_aeternus', 'peter_pan_complex', 'bipolar'];
+const IMPULSIVE = ['id_driven', 'adhd', 'peter_pan_complex', 'peter_pan_complex', 'bipolar'];
 // 2.0.20: moods that sit well together, or where one leads and the other follows.
 const SUB_HEAD = ['subspace', 'submissive_longing', 'obedient', 'wanting_to_belong_to', 'performing_obedience', 'wants_praise', 'wants_to_be_taken'];
 const BRAT = ['bratty_defiance', 'petulant', 'provocative', 'teasing_them'];
 const SHIELDS = ['protective', 'protective_rage', 'watching_over', 'vigilant', 'holding_it_together_for_them'];
-const TENDS = ['caretaker', 'caring', 'comforting_presence', 'reassuring', 'cherishing', 'soft_spot', 'aftercare_mode'];
+const TENDS = ['caretaker', 'caring', 'reassuring', 'reassuring', 'cherishing', 'soft_spot', 'aftercare_mode'];
 const HURTING = ['sad', 'hurt', 'used', 'rejected', 'wants_comfort'];
 const SHY = ['coy', 'shy_desire', 'butterflies'];
 const SORRY = ['guilty', 'contrite', 'ashamed', 'guilt_sick'];

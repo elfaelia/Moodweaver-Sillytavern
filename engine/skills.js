@@ -33,7 +33,7 @@ export function cleanSkills(obj = {}) {
     for (const [id, v] of Object.entries(obj && typeof obj === 'object' ? obj : {})) { const to = known(id); if (to && level(v) !== 0) out[to] = out[to] === undefined ? level(v) : Math.max(out[to], level(v)); }
     return out;
 }
-export const cleanPins = obj => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([id, v]) => v && SKILL_BY_ID[id]).map(([id]) => [id, true]));
+export const cleanPins = obj => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([id, v]) => v && known(id)).map(([id]) => [known(id), true]));
 // Progress per skill: [uses toward the next level, replies since it was last used].
 export const cleanXp = obj => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([id, v]) => SKILL_BY_ID[id] && Array.isArray(v))
     .map(([id, [uses, idle]]) => [id, [Math.max(0, Math.round(Number(uses) || 0)), Math.max(0, Math.round(Number(idle) || 0))]]));
@@ -197,8 +197,10 @@ function comboOf(p, other, seed) {
 }
 // 5: every pair of one person's lit skills that has a combo, as combo candidates (engine/v5/combos.js picks).
 export function skillPairs5(people = [], other = '') {
-    return people.flatMap(p => { const ids = new Set((p.lit ?? []).map(x => x.id)), them = people.find(q => q !== p)?.name ?? other;
-        return SKILL_COMBOS.filter(([a, b]) => ids.has(a) && ids.has(b)).map(([a, b, t]) => ({ key: `skill:${p.name}:${a}:${b}`, kind: 'Skill combo', who: p.name, uses: [`${p.name}:${a}`, `${p.name}:${b}`],
+    // 5.1.4 (her yes, Dec 8): one half lit by the scene is enough when the person has the other at a real level (2+),
+    // so a pair can come up without the scene naming both.
+    return people.flatMap(p => { const ids = new Set((p.lit ?? []).map(x => x.id)), has = new Set((p.all ?? []).filter(x => x.level >= 2).map(x => x.id)), them = people.find(q => q !== p)?.name ?? other;
+        return SKILL_COMBOS.filter(([a, b]) => (ids.has(a) && (ids.has(b) || has.has(b))) || (ids.has(b) && has.has(a))).map(([a, b, t]) => ({ key: `skill:${p.name}:${a}:${b}`, kind: 'Skill combo', who: p.name, uses: [`${p.name}:${a}`, `${p.name}:${b}`],
             text: pronounize(t.replaceAll('{n}', p.name).replaceAll('{u}', them), p.name, them) })); });
 }
 // 2.0.45: a strong feeling (clear or more) or a defining trait (core, or clear or more) bends how a lit skill comes out.

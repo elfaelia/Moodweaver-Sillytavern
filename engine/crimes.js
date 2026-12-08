@@ -43,7 +43,7 @@ export const CRIME_STATES = [['hidden', 'Hidden'], ['suspected', 'Suspected'], [
 // conscience about it at all. One short line goes with the crime list so the story writes them that way.
 export const VIEWS = [['auto', 'From who they are'], ['guilty', 'Knows it\u2019s wrong'], ['worth', 'Worth it'], ['fine', 'Sees nothing wrong']];
 const VIEW_FINE = ['psychopathic', 'sociopathic', 'sadistic_personality'];
-const VIEW_WORTH = ['fanatic', 'obsessive_personality', 'narcissistic', 'believes_own_lies', 'delusional', 'fixated', 'mad_scientist', 'ends_justify_means', 'pragmatic_cruelty'];
+const VIEW_WORTH = ['fanatic', 'obsessive_personality', 'narcissistic', 'believes_own_lies', 'delusional', 'fixated', 'mad_scientist', 'ends_justify_means', 'pragmatic_villain'];
 // Money crimes are just business to someone in that line of work (Kenny and his dealing), whatever else weighs on them.
 const MONEY_KINDS = new Set(['drugs', 'theft', 'fraud', 'blackmail']), VIEW_MONEY = ['drug_dealer', 'con_artist', 'ruthless_ambition', 'materialistic', 'mob_boss', 'debt_collector', 'enforcer', 'turf_minded'];
 // crime: one crime, whose own pick (on its card) wins over the person's.
@@ -132,7 +132,7 @@ export function crimeList(logged = [], typed = '', set = {}) {
 // What makes them better or worse at not getting caught. Skills at 5+ (or -3 and under, the other way); traits at 41+.
 const COOL = ['methodical', 'logical', 'cunning', 'cold_calculator', 'cold_blooded', 'manipulator', 'con_artist', 'charismatic', 'suave', 'glamouring', 'mask_of_sanity', 'secretive', 'deceitful', 'patient', 'cautious'];
 const HOT = ['impulsive', 'reckless', 'careless', 'hot_headed', 'volatile', 'explosive_rage', 'compulsive_liar'];
-const SKILLS = ['lying', 'stealth', 'masking_emotions', 'lockpicking', 'covering_tracks', 'body_disposal', 'disguise', 'forgery', 'con_artistry', 'bribery', 'hiding', 'surveillance', 'captivity', 'drugging', 'medicine', 'surgery'];
+const SKILLS = ['lying', 'stealth', 'masking_emotions', 'lockpicking', 'body_disposal', 'disguise', 'forgery', 'con_artistry', 'bribery', 'hiding', 'surveillance', 'captivity', 'drugging', 'medicine', 'surgery'];
 export function coverOf(st) {
     const v = id => st?.moods?.[id] ?? 0, sk = id => Number(st?.skills?.[id]) || 0;
     const cool = COOL.filter(id => v(id) >= 41).length + SKILLS.filter(id => sk(id) >= 5).length, hot = HOT.filter(id => v(id) >= 41).length + SKILLS.filter(id => sk(id) <= -3).length;

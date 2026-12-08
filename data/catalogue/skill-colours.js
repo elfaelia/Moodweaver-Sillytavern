@@ -101,11 +101,11 @@ export const TRAIT_KINDS = {
     glamour: ['glamouring', 'pretentious', 'aesthetic_gatekeeper', 'auteur', 'femme_fatale', 'suave', 'jaded_charmer'],
     innocent: ['innocent', 'sheltered', 'ingenue', 'good_girl', 'damsel', 'gullible', 'trusting_nature', 'muse', 'corrupted_innocent'],
     guardian: ['protector_role', 'fatherly', 'dirty_handed_protector', 'devoted_captor', 'self_sacrificing'],
-    cold: ['cold_blooded', 'pragmatic_cruelty', 'contempt_for_weakness', 'aloof', 'insensitive', 'mask_of_sanity', 'torturer'],
+    cold: ['cold_blooded', 'pragmatic_villain', 'contempt_for_weakness', 'aloof', 'insensitive', 'mask_of_sanity', 'torturer'],
     sly: ['social_chameleon', 'manipulator', 'cunning'],
     dreamy: ['romanticising', 'hopeless_romantic', 'imaginative', 'mad_artist', 'quirky'],
     bratty: ['spoiled_brat', 'whiny', 'rebellious', 'prissy', 'party_animal'],
-    shy: ['introverted', 'self_conscious', 'cant_say_it', 'sensitive', 'humble', 'modest', 'clumsy', 'slow'],
+    shy: ['introverted', 'self_conscious', 'cant_say_it', 'sensitive', 'modest', 'modest', 'clumsy', 'slow'],
     unhinged: ['unhinged_nature', 'creepy', 'stalker', 'romantic_stalker'],
     plain: ['down_to_earth', 'honest', 'composed', 'cynical', 'jaded', 'burnout', 'brooding_hero', 'bad_boy'],
 };

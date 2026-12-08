@@ -53,7 +53,7 @@ export const COMBOS = [
         (n) => `it goes into the obsession: ${n} will keep turning it over long after`],
     ['Clinical heat', c => any(c.lit, ['hospital_gowns', 'clinical_voice', 'gurneys', 'being_experimented_on', 'being_studied', 'medplay_giving', 'clinical_scent', 'paperwork', 'glazed_eyes', 'sickliness']) && (wanting(c) || met(c, ['horny', 'heated', 'curious'])),
         (n) => `the clinic and the want share the same hands: ${n}'s professional manner and what ${n} wants don't come apart cleanly`],
-    ['Subject or sweetheart', c => ((c.more?.cl ?? 0) >= 61 || (c.more?.cd ?? 0) >= 61 || met(c, ['god_complexed', 'messiah_complex', 'persona_bound', 'playing_god', 'paternalistic_control', 'clinical'], 41))
+    ['Subject or sweetheart', c => ((c.more?.cl ?? 0) >= 61 || (c.more?.cd ?? 0) >= 61 || met(c, ['god_complexed', 'saviour_complex', 'persona_bound', 'playing_god', 'paternalistic_control', 'clinical'], 41))
         && (wanting(c) || (c.more?.dv ?? 0) >= 61 || met(c, ['obsessed', 'possessive', 'controlling', 'devoted', 'horny', 'heated'], 41)),
         (n, u) => `${n} studies ${u} as a case and wants ${u} as a person, and doesn't keep the two apart`],
     ['On schedule', c => any(c.lit, ['obedience', 'submissiveness', 'surrender', 'good_manners']) && ((c.more?.cd ?? 0) >= 41 || met(c, ['paternalistic_control', 'controlling', 'playing_god'])),
@@ -79,13 +79,13 @@ export const COMBOS = [
     ['Behind closed doors', c => ((c.more?.ap ?? 0) >= 41 || met(c, ['keeps_up_appearances', 'masking_warmth', 'performing_obedience', 'polite_smile']))
         && ((c.more?.se ?? 0) >= 41 || met(c, ['fear_of_being_found_out', 'hiding_fear', 'resentful', 'seething'])),
         (n) => `the proper face and what's behind it: ${n} keeps one for the world, and the other leaks through small things`],
-    ['Afraid of wanting', c => ((c.more?.fe ?? 0) >= 61 || met(c, ['afraid', 'scared_of_feelings', 'fear_of_intimacy'], 41)) && (wanting(c) || met(c, ['lovesick', 'craving', 'needy_for_touch'])),
+    ['Afraid of wanting', c => ((c.more?.fe ?? 0) >= 61 || met(c, ['afraid', 'scared_of_feelings', 'fear_of_intimacy'], 41)) && (wanting(c) || met(c, ['lovesick', 'craving', 'touch_starved'])),
         (n, u) => `wanting ${u} and fearing what ${u} could do with it, both at once in ${n}`],
     ['Devoted to a fault', c => ((c.more?.dv ?? 0) >= 81 || met(c, ['devoted', 'worshipful'], 81)) && met(c, ['hurt', 'jealous', 'insecure', 'abandonment_dread', 'desperate']),
         (n, u) => `${n}'s devotion is past its limits: what ${n} would forgive ${u} has no floor`],
     ['Shamed into it', c => ((c.more?.sh ?? 0) >= 61 || (c.desire?.h ?? 0) >= 61 || met(c, ['ashamed', 'self_loathing', 'guilt_sick'], 41)) && wanting(c),
         (n, u) => `desire and shame arrive together in ${n}, and the shame can turn on ${u}`],
-    ['Clings harder', c => met(c, ['anxious_attachment', 'abandonment_dread', 'abandonment_issues', 'borderline', 'dependent_personality']) && met(c, ['hurt', 'jealous', 'insecure', 'abandoned', 'rejected']),
+    ['Clings harder', c => met(c, ['anxious_attachment', 'abandonment_dread', 'anxious_attachment', 'borderline', 'dependent_personality']) && met(c, ['hurt', 'jealous', 'insecure', 'abandoned', 'rejected']),
         (n) => `the old fear of being left meets this hurt: ${n} may hold on harder, or cut first`],
     ['Cold method', c => met(c, ['psychopathic', 'sociopathic', 'malignant_narcissism', 'sadistic_personality']) && ((c.more?.ob ?? 0) >= 61 || met(c, ['obsessed', 'possessive'])),
         (n, u) => `what ${n} wants with ${u} runs through ${n}'s coldness: charm and patience are tools`],

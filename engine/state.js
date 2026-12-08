@@ -3,6 +3,7 @@
 import { cleanProfile5 } from './v5/profile.js';
 import { cleanOrient, isCloseted } from './orientation.js';
 import { cleanDials, cleanTurns } from './dials.js';
+import { FACT_TO_SKILL } from '../data/catalogue/skills.js';
 import { BY_ID, MERGED_MOODS, MOODS, OPPOSITE_OF, REMOVED_MOODS, analysed, isAuthor, sectionOf } from '../data/catalogue.js';
 import { clamp, text } from './util.js';
 import { cleanEnneagram, cleanPersonality } from './personality.js';
@@ -62,13 +63,35 @@ function mergeTurns(state, knowledgeMaps) {
         for (const map of knowledgeMaps) delete map[key];
     }
 }
+// 5.1.4: the merge map as it acts: chains followed to the end (a -> b -> c moves a straight to c), and an id that is
+// still a live option is never moved away (some older entries came back as options of their own).
+const MERGE = (() => {
+    const out = {};
+    for (const id of Object.keys(MERGED_MOODS)) {
+        if (BY_ID[id]) continue;
+        let to = MERGED_MOODS[id]; const seen = new Set([id]);
+        while (!BY_ID[to] && MERGED_MOODS[to] && !seen.has(to)) { seen.add(to); to = MERGED_MOODS[to]; }
+        out[id] = to;
+    }
+    return out;
+})();
+// 5.1.4: facts and Sims traits that became skills: the skill at +5 if they had none, then the old option goes.
+function factsToSkills(state, knowledgeMaps, snapshot) {
+    for (const [id, skill] of Object.entries(FACT_TO_SKILL)) {
+        if (!Object.hasOwn(state.moods, id) && !Object.hasOwn(state.pins ?? {}, id)) continue;
+        if (!snapshot && clamp(state.moods[id] ?? 0) > 0) { state.skills = state.skills && typeof state.skills === 'object' ? state.skills : {}; if (!state.skills[skill]) state.skills[skill] = 5; }
+        delete state.moods[id]; delete state.pins[id];
+        for (const map of knowledgeMaps) delete map[id];
+    }
+}
 const TRAIT_TO_COPE = { self_medicating: 'drugs', escapism: 'distraction', glutton_for_punishment: 'penance', self_destructive: 'reckless' };
 export function migrateCatalogue(state, knowledgeMaps = [], snapshot = false) {
     state.moods ??= {};
     state.pins ??= {};
     const privacy = { private: 0, scene: 1, suspected: 2, known: 3 };
-    for (const target of new Set(Object.values(MERGED_MOODS))) {
-        const ids = [target, ...Object.keys(MERGED_MOODS).filter(id => MERGED_MOODS[id] === target)];
+    factsToSkills(state, knowledgeMaps, snapshot);
+    for (const target of new Set(Object.values(MERGE))) {
+        const ids = [target, ...Object.keys(MERGE).filter(id => MERGE[id] === target)];
         if (!ids.slice(1).some(id => Object.hasOwn(state.moods, id) || Object.hasOwn(state.pins, id)
             || knowledgeMaps.some(map => Object.hasOwn(map, id)))) continue;
         const peak = Math.max(...ids.map(id => clamp(state.moods[id] ?? 0)));

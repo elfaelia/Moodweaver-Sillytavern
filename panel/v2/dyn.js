@@ -130,7 +130,7 @@ function discoveriesView(ch) {
         <div class="v2-ans" role="group" aria-label="${esc(d.shown)}">${d.state === 'dismissed' ? btn(d, 'back', 'Bring back') : `${d.state === 'kept' ? '' : btn(d, 'keep', 'Keep')}${btn(d, d.pinned ? 'unpin' : 'pin', '\u2605 Pin', d.pinned)}${btn(d, d.lean ? 'unlean' : 'lean', 'More of this', d.lean)}${btn(d, 'dismiss', '\u2715')}`}</div>
         ${d.state === 'dismissed' ? '' : `<label class="mw-field"><span>Rename</span><input type="text" data-disc-rename="${esc(d.key)}" value="${esc(d.shown)}" maxlength="60"></label>`}</div></div>`;
     const live = list.filter(d => d.state !== 'dismissed'), gone = list.filter(d => d.state === 'dismissed');
-    return `<section class="v2-panel v2-grp"><span class="v2-tab">What Claude sees</span>${pills}<small class="v2-signs">Only kept ones, or ones the story named twice or more. \u201cMore of this\u201d is your steering and is sent as yours.</small></section>`
+    return `<section class="v2-panel v2-grp"><span class="v2-tab">What Claude sees</span>${pills}<small class="v2-signs">Kept ones, and ones the story has named. \u201cMore of this\u201d is your steering and is sent as yours.</small></section>`
         + (live.length ? `<section class="v2-panel v2-grp"><span class="v2-tab">Discoveries</span>${live.map(row).join('')}</section>` : '<p class="v2-empty">Nothing named yet. The story proposes a name when a pattern is plain, and the library offers its closest fit.</p>')
         + (gone.length ? `<section class="v2-well v2-grp"><span class="v2-tab is-o">Dismissed</span>${gone.map(row).join('')}</section>` : '');
 }

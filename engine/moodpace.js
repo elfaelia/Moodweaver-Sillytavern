@@ -85,9 +85,9 @@ export function factFeelings(moods = {}, can = () => true, facts = FACTS) {
 // Volatile, hot-headed or dramatic people swing harder and let go sooner; stoic, disciplined or cold-blooded
 // ones move less and hold on longer; brooders and grudge-holders keep things going. On top of the chat's pace.
 const TEMPERS = {
-    swings: ['volatile', 'hot_headed', 'impulsive', 'reckless', 'unpredictable', 'sim_excitable', 'sim_over_emotional', 'sim_dramatic', 'histrionic', 'sim_erratic', 'sensitive', 'chaotic_energy', 'sim_neurotic', 'bubbly'],
+    swings: ['volatile', 'hot_headed', 'impulsive', 'reckless', 'unpredictable', 'sim_excitable', 'moody', 'theatrical', 'histrionic', 'unhinged_nature', 'sensitive', 'chaotic_energy', 'worrier', 'bubbly'],
     steady: ['disciplined', 'cold_blooded', 'stiff', 'deadpan', 'dignified', 'emotionless', 'methodical', 'mask_of_sanity', 'cool_vibes', 'resilient', 'compartmentalising', 'mature', 'unnervingly_polite'],
-    lingers: ['vindictive', 'sore_loser', 'petty_by_nature', 'emotional_scorekeeping', 'sim_brooding', 'sim_gloomy', 'depressed', 'traumatised', 'catastrophiser', 'abandonment_issues'],
+    lingers: ['vindictive', 'sore_loser', 'petty_by_nature', 'emotional_scorekeeping', 'sim_brooding', 'sim_gloomy', 'depressed', 'traumatised', 'catastrophiser', 'anxious_attachment'],
 };
 const temperOf = (moods, ids) => Math.min(1, ids.reduce((sum, id) => sum + (moods?.[id] ?? 0) / 100, 0));
 // Returns the pace adjusted for this person, with `temper`: the traits behind it, strongest first, for the panel.
@@ -109,7 +109,7 @@ export function temperPace(pace, moods = {}, low = []) {
 // note only says what happens if it is, breaking this time or holding. Personality, the dynamic and how much the
 // other person means to them weight the roll. Light feelings and calm, sad or scared ones aren't rolled.
 export const SNAP_KINDS = new Set(['angry', 'cold', 'cruel', 'bold', 'desire', 'happy']);
-const SNAP_LIGHT = new Set(['butterflies', 'grumpy', 'huffy', 'indignant', 'snarky', 'petty', 'nitpicking', 'checking_out', 'mean_jokes', 'hangry', 'irritable']);
+const SNAP_LIGHT = new Set(['butterflies', 'grumpy', 'petulant', 'indignant', 'snarky', 'petty', 'nitpicking', 'checking_out', 'mocking', 'hangry', 'grumpy']);
 export const SNAP_AT = 50, SNAP_COOL = 6;
 const SNAP_BASE = { slow: 30, steady: 40, quick: 50, volatile: 60 };
 // Traits that let a shock through (protectors, soft hearts, people who flare and burn out) and ones that hold
@@ -167,7 +167,7 @@ export const snapped = (id, before, after) => before >= SNAP_AT && after <= 10 &
 const GIVE_BASE = { slow: 20, steady: 30, quick: 40, volatile: 50 };
 const GIVES_WAY = { impulsive: 10, reckless: 10, hedonistic: 8, thrill_seeker: 6, hot_headed: 5, volatile: 5, live_fast: 6, addictive_personality: 5, sim_flirty: 4 };
 const HOLDS_BACK = { disciplined: 12, principled: 10, devout: 10, puritanical: 12, dutiful: 8, stiff: 6, uptight: 8, risk_averse: 6, control_freak: 8, respectability_obsessed: 8, keeps_up_appearances: 6, mature: 4 };
-const DRINK = ['drunk', 'blackout_drunk', 'tipsy', 'crossfaded', 'hazy_drunk', 'party_brain', 'high', 'stoned'];
+const DRINK = ['drunk', 'blackout_drunk', 'tipsy', 'crossfaded', 'tipsy', 'party_brain', 'high', 'stoned'];
 export const RESTRAINT_AT = 50, RESTRAINT_BREAK = 30;
 // rt: the Restraint meter now. lust, guilt: those meters (0 if off). recent: replies since restraint last gave way.
 export function restraintOdds(st, { pace = 'steady', rt = 0, lust = 0, guilt = 0, recent = Infinity } = {}) {

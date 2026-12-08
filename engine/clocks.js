@@ -95,7 +95,7 @@ export function clockLines(list = [], n = '', u = '', { scene = '', now = 0, tur
         // 3.6.8: one reply in eight, not three, for a clock nobody mentioned.
         if (!c.lands && !c.full && !touches(c) && turn % 8 !== 0) continue;
         if (c.lands) out.push(`${pt(c.label)} lands this reply: it happens now, in full, and the story deals with what it brings${c.who.length ? ` for ${pt(c.who.join(' and '))}` : ''}.`);
-        else if (c.full) out.push(`${pt(c.label)} is right at the edge: everything points at it, and it hasn't happened yet.`);
+        else if (c.full) out.push(`Right at the edge: ${pt(c.label)}. Everything points at it, and it hasn't happened yet.`);
         else if (c.filled / c.size >= 0.5) out.push(`Coming: ${pt(c.label)} (${Math.floor(c.filled)} of ${c.size}). Small signs build toward it${c.filled / c.size >= 0.75 ? ', and it is close' : ''}.`);
     }
     return out.slice(0, 3);

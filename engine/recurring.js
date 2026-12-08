@@ -7,6 +7,7 @@
 // reply that moved either side (i = the reply's index among the character's replies, so gaps are in replies).
 import { reasonWords, overlap } from './sides.js';
 import { originsOfText } from './origins.js';
+import { keyName } from './util.js';
 
 // 4.9.1: what someone DID, not what they felt. Pursuit is read from behaviour: Kenny pushing her away while his
 // attachment rises is retreat, her reaching for him while disappointed is reaching. From the hidden-line `handled`
@@ -14,7 +15,7 @@ import { originsOfText } from './origins.js';
 const REACH_WAYS = new Set(['cling', 'beg', 'open', 'comfort', 'sweet']), RETREAT_WAYS = new Set(['pushaway', 'withdraw', 'cold', 'indifferent']);
 const REACH_DID = /\b(reach(ed|es)? (for|out)|came (back|after|to (her|him|them))|called|kissed|held on|clung|begg|plead|followed|went after|waited (up )?for|asked (her|him|them) to stay|chased|sought (her|him|them)|confided|opened up|wouldn'?t let (her|him|them) go)/i;
 const RETREAT_DID = /\b(push(ed|es)? (her|him|them) away|pulled away|backed off|withdr[ae]w|avoid(ed|s)|ignor(ed|es)|walked out|went cold|shut (her|him|them) out|kept (his|her|their) distance|turned away|wouldn'?t look at|left (her|him|them)|drove (her|him|them) off|stayed away|stepped (away|back)|kept away)/i;
-const first = n => String(n ?? '').trim().split(/\s+/)[0].toLowerCase();
+const first = n => keyName(n);
 const actOf = text => RETREAT_DID.test(text) ? 'retreat' : REACH_DID.test(text) ? 'reach' : '';
 // step: { hd: [{ who, did, way }], why: { c: {k: text}, u: {...} } }; names: { c, u }. -> { c: 'reach'|'retreat'|'', u }
 export function actsOf(step, names = {}) {

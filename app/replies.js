@@ -625,6 +625,7 @@ function bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt) {
         const sd = sideStep(w.sides ?? [], ch.name, playerName());
         // 4.5.0: a reply with a turning point is major, so its reasons without a tag last (engine/sides.js defaultLife).
         if (w.remember) step.major = true;
+        if (w.v5) step.v5 = true;
         if (sd.c || sd.u) { step.sd = sd; if (sd.c && !w.f && !w.r && !w.t) { const old = toMeters(sd.c); step.f = old.f; step.r = old.r || step.r; step.t = old.t; } }
         // 3.1: a hold gained gives its holder pull, and spending one tugs a little more (engine/strings.js).
         for (const x of w.strings ?? []) { const who = whoOf(x.who, ch.name, playerName()); if (who) step.l = clamp((step.l ?? 0) + (who === 'n' ? 1 : -1) * (x.act === 'hold' ? 3 : 2), -25, 25); }

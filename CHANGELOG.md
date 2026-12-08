@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.1.6
+Review fixes, first batch. The big one: his side of the bond never moved.
+- **His bond side moves now.** On 5 the notes call Doctor Easterman "Easterman", so Claude's report did too, and Moodweaver only matched the first word of a name ("Doctor"). Every step for his side was dropped, so only your side moved. Names now match by any part but a title. The same fix reaches skills he used (they now count toward him), the relationship web (he was "Doctor" there), secrets and what keeps happening.
+- **Shared things** (a ritual, a pet name, a place) named again refresh the one entry instead of piling up copies on the Us page.
+- **Cleaner lines:** "Easterman is carrying afraid" now reads "Easterman stays afraid (until ...)", the strain line no longer repeats those same conditions, a clock at its edge reads "Right at the edge: Ruth gets suspicious.", and someone isn't listed as not knowing his own secret.
+- Tests t70 and t79 updated.
+
+## 5.1.5
+Bonds on Moodweaver 5, and the Dynamics header.
+- **Bonds no longer pin at the ends.** On 5 every "clearly" Claude reported counted in full for good, so in a long chat desire, attachment, trust and the rest crept to the top (or bottom) and stuck there, and a betrayal barely moved trust. Now an everyday step is felt at once and then settles to part of itself, "strongly" or a turning point lasts, a step outward counts for less the nearer the dial already is to its end, and a fall from high counts for more. Example: trust that warmth had built to 84 drops to 66 when he finds the letters. Classic chats count as before. Replies made since 5.1.0 are reread this way, so dials on a 5 chat may sit a little lower after updating.
+- **His side now reaches Claude.** The dials moved on 5 but were never sent. Now one short line in Underneath says where he stands with your character after the whole story, only the clear parts ("Easterman toward Lamb, built up over the story: wants, attached, wary.").
+- **Fewer lost steps.** A bond step without a strength word ("trust slips") counts as a little instead of being dropped, and more ways of saying up or down are read. Claude is asked for a step only when something in that reply moved it, not for where it already stands.
+- **Dynamics header on 5** shows the discoveries that are sent (and how many are named), not the classic dynamic, which 5 never sends.
+- Test t79.
+
 ## 5.1.4
 Your four answers, and the catalogue review applied.
 - **Discoveries are sent from the first time the story names one** (before, a discovery had to show up twice). The Discoveries panel says "Kept ones, and ones the story has named." Labels only, as before, unless you change what is sent.

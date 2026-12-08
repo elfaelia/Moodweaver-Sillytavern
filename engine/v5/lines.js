@@ -153,7 +153,9 @@ export function stressLines5(s, n, opts = {}) {
     if (!s) return [];
     const dial = opts.dial ?? 'measured', labels = opts.breakLabels ?? (ids => ids);
     const tends = (s.breaks ?? []).length ? listJoin(labels(s.breaks).map(x => String(x).toLowerCase())) : '';
-    const why = [...new Set([...(s.lingering ?? []).map(l => l.label), ...(s.weighing ?? [])])].slice(0, dial === 'vivid' ? 3 : 2);
+    // 5.1.5: a condition said on its own line below isn't named again as a reason here.
+    const condNames = new Set((s.conditions ?? []).map(c => String(c.label).toLowerCase()));
+    const why = [...new Set([...(s.lingering ?? []).map(l => l.label), ...(s.weighing ?? [])])].filter(x => !condNames.has(String(x).toLowerCase())).slice(0, dial === 'vivid' ? 3 : 2);
     const because = why.length ? ` (${why.join(', ')})` : '';
     if (s.breaking) return [`${n} has hit breaking point this reply: what ${n} was holding comes out, the way ${n} breaks (${short(s.breaking, 140)}). How it looks is the story's call and it can be smaller than that; it passes within a reply or two and leaves its mark.`];
     if (s.after) return [`${n} is coming down from breaking point: what was said or done still stands, and over the next reply or two it costs ${n} something (tired, raw, ashamed, or trying to repair it, as fits ${n}).`];
@@ -161,7 +163,7 @@ export function stressLines5(s, n, opts = {}) {
     const conds = (s.conditions ?? []).map(c => `${c.label.toLowerCase()} (until ${n} ${c.clear})`);
     if (s.edge) out.push(`${n} is at the edge${because}: still holding it, and a real push could tip it${tends ? ` (${n} tends to break by ${tends})` : ''}.`);
     else if (s.level >= 1 && (dial !== 'subtle' || s.level >= 2)) out.push(`${n} is ${s.word}${because}.`);
-    if (conds.length && (s.level >= 1 || s.edge)) out.push(`${n} is carrying ${listJoin(conds)}.`);
+    if (conds.length && (s.level >= 1 || s.edge)) out.push(`${n} stays ${listJoin(conds)}.`);
     if ((s.level >= 2 || s.edge) && (s.coping || opts.hobby)) out.push(`When strained, ${n} usually ${[s.coping ? `either ${s.coping}` : '', opts.hobby ? `${s.coping ? 'or ' : ''}turns to ${opts.hobby}` : ''].filter(Boolean).join(', ')}.`);
     const need = s.needs?.[0];
     if (need?.without) out.push(`${n} has gone a while without ${need.label} and feels it.`);

@@ -165,7 +165,8 @@ export function stepWorld(W, input, ctx, edits = null) {
         if (Array.isArray(r.youIds)) { const her = personOf(W, ctx.player, ctx); if (her) { her.facts.story = { ids: r.youIds, at: input.pos }; } }
         for (const x of r.links ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepLink(W, p, x, input.pos); }
         for (const x of r.power5 ?? []) W.power.push({ ...x, at: input.pos });
-        for (const x of r.us ?? []) W.profile.push({ ...x, at: input.pos });
+        // 5.1.5: the same shared thing named again (supper at nine, every night) refreshes the entry instead of piling up copies.
+        for (const x of r.us ?? []) { const same = W.profile.findIndex(e => e.kind === x.kind && String(e.text).toLowerCase() === String(x.text).toLowerCase()); const first = same >= 0 ? W.profile[same].first ?? W.profile[same].at : input.pos; if (same >= 0) W.profile.splice(same, 1); W.profile.push({ ...x, at: input.pos, first }); }
         for (const x of r.stories ?? []) W.stories.push({ ...x, at: input.pos });
         for (const x of r.proposals ?? []) W.proposals.push({ ...x, at: input.pos });
         // The dice: each spare die the report says it used, checked against the dice offered for this reply (input.dice,

@@ -70,8 +70,20 @@ export function whichName(word, a, b) {
     if (w === x) return 'a'; if (w === y) return 'b';
     const near = z => z && w.length >= 2 && z.length >= 2 && (z.startsWith(w) || w.startsWith(z));
     const nx = near(x), ny = near(y);
-    return nx && !ny ? 'a' : ny && !nx ? 'b' : '';
+    if (nx !== ny) return nx ? 'a' : 'b';
+    // 5.1.5: any other part of the name, without titles or a possessive: the notes on 5 call Doctor Easterman
+    // "Easterman", so the report does too, and a first-word match alone missed him (his bond side never moved).
+    const parts = s => String(s ?? '').toLowerCase().replace(/[^a-z\u00c0-\u024f' -]/g, ' ').split(/\s+/).map(t => t.replace(/'s$/, '')).filter(t => t.length >= 2 && !NAME_TITLES.has(t));
+    const pw = parts(word), px = new Set(parts(a)), py = new Set(parts(b));
+    const hx = pw.some(t => px.has(t)), hy = pw.some(t => py.has(t));
+    return hx && !hy ? 'a' : hy && !hx ? 'b' : '';
 }
+// 5.1.5: the same person by any part of the name but a title or possessive ("Easterman" = "Doctor Easterman").
+const nameParts = s => String(s ?? '').toLowerCase().replace(/[^a-z\u00c0-\u024f' -]/g, ' ').split(/\s+/).map(t => t.replace(/'s$/, '')).filter(t => t.length >= 2 && !NAME_TITLES.has(t));
+export const samePerson = (a, b) => { const x = nameParts(a), y = new Set(nameParts(b)); return x.length > 0 && x.some(t => y.has(t)); };
+// The word a name is keyed and searched by: its first part that isn't a title ("Doctor Easterman" -> "easterman").
+export const keyName = s => nameParts(s)[0] ?? String(s ?? '').trim().split(/\s+/)[0].toLowerCase();
+const NAME_TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'doctor', 'sir', 'lady', 'lord', 'father', 'mother', 'sister', 'brother', 'professor', 'prof', 'the', 'officer', 'detective', 'nurse', 'captain', 'agent', 'reverend', 'dame']);
 
 // 5 (prompt health finding 11): the name the notes use for someone after the first mention: what the player set
 // (Profile \u203a What people call them \u203a in the narration), else the name without a title (Doctor Easterman -> Easterman).

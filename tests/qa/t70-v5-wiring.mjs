@@ -67,7 +67,7 @@ bot('He glares at Ruth.' + w('moment: Ruth pries | landed: Doctor Easterman: res
 ok(R.opinionsNow(ch(), C.chat).some(o => o.name === 'Ruth' && o.score < 0), 'web: his feeling about Ruth builds', R.opinionsNow(ch(), C.chat));
 user('He looks at her.'); rec();
 bot('He wants her.' + w('moment: he looks at Lamb | landed: Doctor Easterman: desire strongly at Lamb / her')); rec();
-const edge = [...(webNow(ch(), C.chat)?.web.edges.values() ?? [])].find(e => e.a === 'doctor' && e.b === 'lamb');
+const edge = [...(webNow(ch(), C.chat)?.web.edges.values() ?? [])].find(e => e.a === 'easterman' && e.b === 'lamb');
 ok((edge?.w ?? 0) >= 40, 'web: his desire for her reaches the main pair', edge);
 // Bonds: his side moves from the v5 sides line, and two entries for him in one reply both count.
 { const R = await import('../../app/replies.js'), S = await import('../../engine/sides.js');

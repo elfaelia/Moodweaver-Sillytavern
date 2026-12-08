@@ -43,7 +43,18 @@ function heldFor(ch, now) {
     return k;
 }
 
+// 5.1.5: on 5 the header shows what 5 uses, the discoveries that reach Claude, not the classic dynamic (never sent on 5).
+function dynHero5(ch) {
+    const n = shortName(ch.name), u = shortName(playerName()), list = safe(() => discoveries5(ch)).filter(d => d.state !== 'dismissed');
+    const going = safe(() => sendable(list)), now = going[0]?.shown ?? '', also = going[1]?.shown ?? '', off = sendMode5(ch) === 'off';
+    const cell = (k, label, v) => `<div class="${k === 'now' ? 'is-on' : ''}"><span>${label}</span><b>${esc(v || '\u2014')}</b></div>`;
+    return `<figure class="v2-dome" style="--w:url(${art('half')})"><img class="v2-dome-bond" src="${art('bond')}" alt="" decoding="async">
+        <img class="v2-dome-p is-char" src="${art('gold')}" alt="" decoding="async"><img class="v2-dome-p is-user" src="${art('rose')}" alt="" decoding="async">
+        <figcaption><span class="v2-eyb">${esc(n)} and ${esc(u)}</span><h1>${esc(now || 'Not yet named')}</h1>${off ? '<small class="v2-rl">not sent</small>' : ''}</figcaption></figure>
+        <div class="v2-wnu">${cell('was', 'named', list.length ? String(list.length) : '')}${cell('now', 'now', now)}${cell('under', 'also', also)}</div>`;
+}
 export function dynHero(ch) {
+    if (isV5(ch)) return dynHero5(ch);
     const n = shortName(ch.name), u = shortName(playerName()), names = safe(() => dynamicNames(ch), {}), now = names.now;
     const held = heldFor(ch, now), cell = (k, label, v) => `<div class="${k === 'now' ? 'is-on' : ''}"><span>${label}</span><b>${esc(v || '\u2014')}</b></div>`;
     return `<figure class="v2-dome" style="--w:url(${art('half')})"><img class="v2-dome-bond" src="${art('bond')}" alt="" decoding="async">

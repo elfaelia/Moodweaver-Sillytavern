@@ -58,7 +58,7 @@ import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks
 import { dialEffects, stepOf, stuckAt } from '../engine/dials.js';
 import { hasWeave, stripWeave, weavePrompt } from '../engine/weave.js';
 import { inStory, oocOf } from '../engine/ooc.js';
-import { computeSides, sideWords, undertows } from '../engine/sides.js';
+import { computeSides, sideWords, undertows, dialWord, DIALS } from '../engine/sides.js';
 import { ALREADY_WORDS, START_BY_ID, historyLine } from '../engine/starts.js';
 // 4.3.1: an outside pressure that would have come but the gate held it back goes in the ledger instead.
 // 4.4.0: what the habit checks leave alone (motifs: things in play, planted details, their own pet names, sayings
@@ -644,12 +644,21 @@ function v5Under(ch, history, n, u, said, react = null) {
     const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text)), wantsLine(p, n, dial, touched, set(['want', 'goal']), turn), soreLine(sore, n),
         herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to)))),
         ...powerLines(W.power, { recentAt: history.length - 4 }, touched), profileLine(W.profile, touched), storyLine(W.stories, n, { touched, turn, now: history.length, same: (a, b) => sameName(a, b) || sameName(b, a) || sameName(a, ch.name) }),
+        standLine5(ch, history, n, u),
         discoveryLine(discoveries5(ch, history), sendMode5(ch), W.moments),
         keptLine(keptList(history), { touched, turn, now: history.length }),
         weaveLine(liveLinks(W.links), [ch.name, ...present.slice(1)], { touched, stirred: W.stirred, same: (a, b) => sameName(a, b) || sameName(b, a), call: x => sameName(x, ch.name) || sameName(ch.name, x) ? n : shortName(x) })];
     // Side characters in the scene: their feelings, briefly.
     for (const x of getCast(ch).filter(c => c.inScene && c.name)) { const q = person5(W, x.name); const l = q ? feelLine(q, shortName(x.name), 'subtle', { touched, live: W.stirred }).line : ''; if (l) lines.push(l); }
     return lines.filter(Boolean);
+}
+// 5.1.5: where his side of the bond stands after the whole story, in words, only the clear ones. Before this the five
+// dials moved on 5 but were never sent, so a trust broken fifty replies ago reached Claude only if a feeling still held it.
+function standLine5(ch, history, n, u) {
+    const bond = bondData(ch); if (!bond) return '';
+    const s = computeSides(bond, bondList(ch, history), paceOf(bond).cap).c;
+    const words = DIALS.filter(k => (k === 'x' ? s.x >= 25 : Math.abs(s[k]) >= 30)).map(k => dialWord(k, s[k])).filter(Boolean);
+    return words.length ? `${n} toward ${u}, built up over the story: ${words.join(', ')}.` : '';
 }
 function doneLately(ch, history, n) {
     const mine = (history ?? []).filter(m => m && !sysMsg(m) && writes(ch)(m)).slice(-6).reverse(), items = [];

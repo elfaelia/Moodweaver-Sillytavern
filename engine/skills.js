@@ -9,7 +9,7 @@ import { SKILL_COMBOS, SKILL_GROUPS, SKILL_MERGED } from '../data/catalogue/skil
 import { FEEL_COLOURS, GROUP_KEYS, TRAIT_COLOURS, TRAIT_KINDS } from '../data/catalogue/skill-colours.js';
 import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { pronounize } from './pronouns.js';
-import { pt, sceneHas } from './util.js';
+import { pt, sceneHas, samePerson } from './util.js';
 
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u2019\u2018]/g, "'");
 export { SKILL_GROUPS };
@@ -118,7 +118,7 @@ export function usedBy(list = [], name = '', strict = false) {
         const m = /^\s*([^:]{1,40}):\s*(.+)$/.exec(String(raw ?? ''));
         if (m) owner = m[1].trim().toLowerCase();
         const skill = (m ? m[2] : String(raw ?? '')).trim(); if (!skill) continue;
-        if (owner ? Boolean(first) && owner.split(/\s+/)[0] === first : !strict) out.push(skill);
+        if (owner ? Boolean(first) && (owner.split(/\s+/)[0] === first || samePerson(owner, name)) : !strict) out.push(skill);
     }
     return out.join(', ');
 }

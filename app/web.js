@@ -72,8 +72,9 @@ export function webNow(ch, chat = liveChat()) {
     const key = [ch.avatar, chatStamp(chat), JSON.stringify(bond.sides ?? {}), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies()), drift, isV5(ch) ? `${v5Meta(false)?.rev ?? 0}|${v5Meta(false)?.edits?.length ?? 0}` : ''].join('|');
     if (memo.key === key) return memo.val;
     const n = ch.name, u = playerName(), now = Math.max(0, (chat?.length ?? 1) - 1), quiet = Number(settings().webQuiet) || 30;
-    const people = [{ key: nodeKey(n), name: n.split(/\s+/)[0], kind: 'n', inScene: true }, { key: nodeKey(u), name: u.split(/\s+/)[0], kind: 'u', inScene: true },
-        ...cast.filter(p => p.name).map(p => ({ key: nodeKey(p.name), name: p.name.split(/\s+/)[0], kind: 'cast', inScene: Boolean(p.inScene), id: p.id }))];
+    const shown = s => nodeKey(s).replace(/^./, c => c.toUpperCase());
+    const people = [{ key: nodeKey(n), name: shown(n), kind: 'n', inScene: true }, { key: nodeKey(u), name: shown(u), kind: 'u', inScene: true },
+        ...cast.filter(p => p.name).map(p => ({ key: nodeKey(p.name), name: shown(p.name), kind: 'cast', inScene: Boolean(p.inScene), id: p.id }))];
     const base = [...loreTies(), ...sliderLinks(ch), ...opinionLinks(ch, chat), ...sideLinks(ch, chat)], steps = [], away = [], mine = writes(ch), off = settings().webShapesOff ?? {};
     const mode = settings().offscreen ?? 'subtle';
     (chat ?? []).forEach((m, pos) => {

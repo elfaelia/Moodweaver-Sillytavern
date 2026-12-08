@@ -7,10 +7,10 @@
 // Shapes the web makes by itself (triangle, chain, square, affair, rivals, jealous watcher, protector and threat,
 // drama triangle) become one line each, at most two a reply, only with a third person in the scene.
 // Data and pure functions; app/web.js gathers the inputs.
-import { pt } from './util.js';
+import { keyName, pt } from './util.js';
 
 export const WANT = 30;
-const first = s => String(s ?? '').trim().split(/\s+/)[0].toLowerCase().replace(/[\u2019']s$/, '');
+const first = s => keyName(String(s ?? '').replace(/\u2019/g, "'"));
 export const nodeKey = first;
 const clampV = (v, lo = -100) => Math.max(lo, Math.min(100, Math.round(v)));
 
@@ -60,7 +60,7 @@ export function buildWeb(people = [], links = [], seen = {}) {
     const edges = new Map(), edge = (a, b) => { const k = `${a}>${b}`; if (!edges.has(k)) edges.set(k, { a, b, w: 0, g: 0, t: 0, x: 0, flags: {} }); return edges.get(k); };
     for (const l of links) {
         const a = first(l.a), b = first(l.b); if (!a || !b || a === b) continue;
-        for (const [k, name] of [[a, l.a], [b, l.b]]) if (!nodes.has(k)) nodes.set(k, { key: k, name: String(name).trim().split(/\s+/)[0].replace(/^./, c => c.toUpperCase()), kind: 'other', inScene: false, seen: seen[k] ?? -1 });
+        for (const [k, name] of [[a, l.a], [b, l.b]]) if (!nodes.has(k)) nodes.set(k, { key: k, name: first(name).replace(/^./, c => c.toUpperCase()), kind: 'other', inScene: false, seen: seen[k] ?? -1 });
         const e = edge(a, b), s = l.size ?? 1;
         for (const [k, v] of Object.entries(l.marks)) {
             if (['w', 'g', 't', 'x'].includes(k)) e[k] = clampV(e[k] + v * s * (l.scale ?? 1), k === 'x' ? 0 : -100);

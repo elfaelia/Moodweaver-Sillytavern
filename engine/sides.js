@@ -110,10 +110,22 @@ export function cleanSides(raw = {}, base = {}) {
 // opts.settled: where things settle, so passing steps count only for what they leave behind.
 export const LIFE_HALF = { slow: 16, steady: 10, quick: 6, volatile: 4 };
 export const RESIDUE = 0.25;
-export function stepWeight(life, age, half, settled = false) {
+export function stepWeight(life, age, half, settled = false, residue = RESIDUE) {
     if (life === 'l' || life === 'f' || life === 'u' || life === 'r' || life === 'fg' || life === 'ac') return 1;
-    if (settled) return RESIDUE;
-    return RESIDUE + (1 - RESIDUE) * Math.pow(0.5, Math.max(0, age) / half);
+    if (settled) return residue;
+    return residue + (1 - residue) * Math.pow(0.5, Math.max(0, age) / half);
+}
+// 5.1.5: steps from a Moodweaver 5 report (x.s.v5). The report gives strength words, not small numbers, and no lifespan
+// tags, so without this every "clearly" counted in full for good and long chats pinned every dial at the end. Now an
+// everyday step is felt now and leaves V5_RESIDUE behind; "strongly" and up, or a turning point, lasts. A step that
+// pushes a dial further out counts for less the nearer it already is to the end (a step back toward the middle counts
+// harder the further out it stood), so a dial can still move late in a long story and a betrayal still breaks trust that
+// stood high.
+export const V5_RESIDUE = 0.4, V5_LASTING = 15;
+export const v5Life = (raw, major = false) => (major || Math.abs(raw) >= V5_LASTING ? 'l' : 'p');
+export function v5Room(k, now, d) {
+    const out = k === 'x' ? d > 0 : now === 0 || Math.sign(d) === Math.sign(now), far = Math.min(1, Math.abs(now) / 100);
+    return out ? Math.max(0.05, 1 - far) : 1 + far;
 }
 // The lifespan a step with reasons gets: the tag if there is one, else lasting for a turning-point-sized step or
 // one in a reply marked major, else passing.
@@ -174,9 +186,10 @@ export function computeSides(bond, list = [], cap = 10, opts = {}) {
             const rs = sd?.r ? sd.r[who] ?? {} : null;
             for (const k of DIALS) {
                 const a = sides.set[who][k]; if (a && Number.isFinite(x.pos) && x.pos <= a.pos) continue;
-                let d = clamp(Number(st[k]) || 0, -cap, cap); if (!d) continue;
+                const raw = Number(st[k]) || 0, v5 = Boolean(x.s?.v5);
+                let d = clamp(raw, -cap, cap); if (!d) continue;
                 if (rs) {
-                    let life = rs[k]?.life || defaultLife(d, x.s?.major), age = last - i;
+                    let life = rs[k]?.life || (v5 ? v5Life(raw, x.s?.major) : defaultLife(d, x.s?.major)), age = last - i;
                     let keep = 1;
                     if (life === 'u' && closedAt.has(`${i}|${who}|${k}`)) {
                         const c = closedAt.get(`${i}|${who}|${k}`);
@@ -184,8 +197,9 @@ export function computeSides(bond, list = [], cap = 10, opts = {}) {
                         if (c.kind === 'fg') { life = 'l'; keep = 0.5; } else if (c.kind === 'ac') { life = 'l'; keep = 0.75; } else { life = 'p'; age = last - c.at; }
                     }
                     if (life === 'e' || life === 'b') life = 'p';
-                    d *= keep * stepWeight(life, age, half, opts.settled) * (echo.has(`${i}|${who}|${k}`) ? 0.25 : 1);
+                    d *= keep * stepWeight(life, age, half, opts.settled, v5 ? V5_RESIDUE : RESIDUE) * (echo.has(`${i}|${who}|${k}`) ? 0.25 : 1);
                 }
+                if (v5) d *= v5Room(k, v[who][k], d);
                 v[who][k] = clamp(v[who][k] + d, low(k), 100);
                 if (i >= tail) recent[who][k] += d;
             }

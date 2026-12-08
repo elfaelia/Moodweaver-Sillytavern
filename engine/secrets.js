@@ -3,7 +3,7 @@
 // \u2192 out (everyone knows), or "used" when someone plays it against them. The story moves it by naming it on the
 // hidden line ("secrets: affair suspected"); you can also tap a state. The newer of the two wins. Read back from
 // the chat each time, so swiping a reply takes its step with it. Data and pure functions.
-import { pt } from './util.js';
+import { keyName, pt } from './util.js';
 export const SECRET_STATES = ['hidden', 'suspected', 'known', 'out', 'used'];
 const STOP = new Set(['the', 'and', 'that', 'this', 'with', 'from', 'about', 'they', 'their', 'them', 'his', 'her', 'was', 'were', 'has', 'had', 'have', 'not', 'for', 'who', 'what', 'when', 'into', 'once', 'still']);
 const wordsOf = t => String(t ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
@@ -46,11 +46,11 @@ export function secretStates(list, steps = [], set = {}, who = 'n', knows = {}) 
 // it's never "kept from" them and never a hook between them. Kept from everyone else.
 const firstWord = s => String(s ?? '').trim().split(/\s+/)[0];
 const escRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-export const sharedSecret = (text, other) => { const f = firstWord(other); return f.length >= 2 && new RegExp(`\\b${escRx(f)}(?:'s|\u2019s)?\\b`, 'i').test(String(text ?? '')); };
+export const sharedSecret = (text, other) => { const f = keyName(other); return f.length >= 2 && new RegExp(`\\b${escRx(f)}(?:'s|\u2019s)?\\b`, 'i').test(String(text ?? '')); };
 // "Having an affair" reads "having an affair" mid-sentence; a name at the start keeps its capital.
 export function lowerStart(text, names = []) {
     const t = String(text ?? '').trim(), w = firstWord(t).replace(/['\u2019]s$/, '').toLowerCase();
-    if (!/^[A-Z][a-z]/.test(t) || names.some(n => firstWord(n).toLowerCase() === w) || /^(I|I'm|I've)$/.test(firstWord(t))) return t;
+    if (!/^[A-Z][a-z]/.test(t) || names.some(n => firstWord(n).toLowerCase() === w || keyName(n) === w) || /^(I|I'm|I've)$/.test(firstWord(t))) return t;
     return t.charAt(0).toLowerCase() + t.slice(1);
 }
 // Lines Claude reads. n: the character, u: you. mine: the character's secrets, yours: yours. scene: recent text.

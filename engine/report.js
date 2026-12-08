@@ -62,9 +62,13 @@ export function wantStepsOf(v) {
 // "Easterman trust down clearly (she lied) [lasting]" -> "Easterman trust -8 (she lied) [lasting]", so the sides
 // reader (engine/sides.js) takes words as well as numbers.
 const DIAL = '(desire|want|lust|attraction|attach\\w*|need|love|regard|respect|esteem|trust|fear|afraid)';
+// 5.1.5: a step with no strength word reads as a little (it was dropped), and more ways of saying up or down count.
+const SIDE_UP = 'up|rises?|rose|grows?|grew|more|higher|warms?|warmed|deepens?|deepened|sharpens?|sharpened|climbs?|climbed';
+const SIDE_DOWN = 'down|falls?|fell|drops?|dropped|less|lower|slips?|slipped|cools?|cooled|eases?|eased|fades?|faded|sinks?|sank|breaks?|broke';
+const SIDE_HOW = 'overwhelmingly|hugely|strongly|deeply|badly|clearly|plainly|noticeably|a little|a bit|slightly|faintly|somewhat|mildly';
 export function sideWords(raw) {
-    return String(raw ?? '').replace(new RegExp(`\\b${DIAL}\\s+(up|down|rises?|rose|falls?|fell|grows?|grew|drops?|dropped)\\s+(overwhelmingly|hugely|strongly|deeply|clearly|plainly|noticeably|a little|a bit|slightly|faintly)\\b`, 'gi'),
-        (all, dial, way, how) => `${dial} ${/^(down|falls?|fell|drops?|dropped)$/i.test(way) ? '-' : '+'}${strengthStep(how) || 4}`);
+    return String(raw ?? '').replace(new RegExp(`\\b${DIAL}\\s+(${SIDE_UP}|${SIDE_DOWN})\\b(?:\\s+(${SIDE_HOW})\\b)?`, 'gi'),
+        (all, dial, way, how) => `${dial} ${new RegExp(`^(?:${SIDE_DOWN})$`, 'i').test(way) ? '-' : '+'}${strengthStep(how ?? '') || 4}`);
 }
 
 // Same person: any part of one name but a title matches a part of the other ("Doctor Easterman" = "Easterman").

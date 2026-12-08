@@ -14,7 +14,7 @@ for (const d of DIALS.filter(x => x.key !== 'talk')) d.steps.forEach((st, i) => 
 });
 // 3.13.5: How much they talk goes on its own line, never in the paragraph; its middle (As it comes) sends nothing.
 DIALS.find(x => x.key === 'talk').steps.forEach((st, i) => { const line = talkLine(story({ talk: i }), 'Mark');
-    ok(i === 2 ? line === '' : /Mark/.test(line) && /outranks any author/.test(line) && !/undefined/.test(line), `talk step ${i} line`);
+    ok(i === 2 ? line === '' : /Mark/.test(line) && /over any author/.test(line) && !/undefined/.test(line), `talk step ${i} line`);
     ok(dialParagraph(story({ talk: i }), 'Mark', 'Ellie') === '', `talk step ${i} stays out of the paragraph`); });
 ok(talkLine({ enabled: true, dials: {} }, 'Mark') === '', 'talk unset is As it comes');
 // Off or middle: nothing moves.

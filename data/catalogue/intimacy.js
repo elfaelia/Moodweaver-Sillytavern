@@ -90,7 +90,7 @@ export default [
         { id: "dirty_minded", label: "Dirty minded", cue: "turns innocent remarks into innuendo, in their head or out loud", prompt: true, onPage: "innuendo in everything, smirks at double meanings" },
         { id: "covert_pervert", label: "Covert pervert", cue: "filthy thoughts behind a respectable face; it slips out in glances and double meanings", prompt: true, onPage: "proper on the surface, filthy thoughts and sly looks" },
         { id: "deviant", label: "Deviant", cue: "drawn to the taboo", prompt: "deviant, drawn to the taboo", onPage: "wants the taboo, steers toward it" },
-        { id: "repressed", label: "Repressed", cue: "won\u2019t admit what they want; it leaks out as staring, overreacting or sudden guilt", prompt: true },
+        { id: "repressed", label: "Repressed", cue: "keeps what they want from themselves, and it doesn\u2019t stay put", prompt: true },
         { id: "fetishistic", label: "Fetishistic", cue: "fixated on one object, body part or act", prompt: "fetishistic (fixated on one object, body part or act)" },
         { id: "artistic_pervert", label: "Artistic pervert", cue: "dresses perversion up as art", prompt: "an artistic pervert (dresses their perversion up as art)" },
         { id: "male_gaze", label: "Male gaze", cue: "looking at their partner as a body, all looks and sex appeal", prompt: "male gaze (sees their partner as a body, all looks and sex appeal)", onPage: "notices bodies as a man would: weight, shape, what he wants to do" },

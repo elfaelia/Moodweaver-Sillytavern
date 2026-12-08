@@ -43,6 +43,10 @@ export function dropPieces(text) {
 export const stMsg = m => !m || Boolean(m.is_system && (m.extra?.type || Array.isArray(m.extra?.tool_invocations) || (!m.is_user && !m.name)));
 // 4.0: a reply you left out of the story (Story log) doesn't count either, though Claude still reads it.
 export const sysMsg = m => stMsg(m) || m.extra?.moodweaver_out === true;
+// 4.10.2: which reply this is, counted in replies (the ones already written, plus the one being written). Timing used the
+// chat's length, which grows by two each turn (her message, then the reply), so "every other reply" or "one in four"
+// fired every time or never. A swipe leaves the reply it replaces out of the chat it's given, so it gets the same number.
+export const turnOf = chat => (chat ?? []).filter(m => m && !m.is_user && !sysMsg(m)).length + 1;
 // 3.14: a cheap fingerprint of the whole chat for memos. Each message's text is hashed once per version (an unchanged
 // message is one identity check), so any edit, swipe, hide or delete anywhere in the chat gives a new stamp.
 const stampOf = new WeakMap();
@@ -67,4 +71,14 @@ export function whichName(word, a, b) {
     const near = z => z && w.length >= 2 && z.length >= 2 && (z.startsWith(w) || w.startsWith(z));
     const nx = near(x), ny = near(y);
     return nx && !ny ? 'a' : ny && !nx ? 'b' : '';
+}
+
+// 5 (prompt health finding 11): the name the notes use for someone after the first mention: what the player set
+// (Profile \u203a What people call them \u203a in the narration), else the name without a title (Doctor Easterman -> Easterman).
+const TITLE = /^(?:doctor|dr\.?|mr\.?|mrs\.?|ms\.?|miss|professor|prof\.?|detective|officer|father|sister|brother|captain|sergeant|lieutenant|major|colonel|lord|lady|sir|dame|reverend|nurse|agent)\s+/i;
+export function callName(name = '', st = null) {
+    const set = String(st?.callName ?? '').trim();
+    if (set) return set.slice(0, 40);
+    const short = shortName(name), bare = short.replace(TITLE, '').trim();
+    return bare || short;
 }

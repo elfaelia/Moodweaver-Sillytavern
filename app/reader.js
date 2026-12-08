@@ -15,6 +15,9 @@ import { fill as fillDynamic } from '../engine/dynamics.js';
 import { MORE_METERS, cleanMore, setMore } from '../engine/meters.js';
 import { render, renderStatus } from '../panel/render.js';
 import { SCOPES } from '../panel/sections.js';
+import { BY_ID, analysed } from '../data/catalogue.js';
+import { isV5 } from './v5/engine.js';
+import { liveState, setFeel5, view5 } from './v5/view.js';
 
 export function cancelAnalysis() {
     run.pending?.controller.abort();
@@ -31,8 +34,16 @@ export function readerSubject(whom = ui.who, ch = target()) {
     if (whom === 'cast') { const p = selectedCast(); return p ? { state: p.state, person: { name: p.name }, key: `cast:${p.id}` } : null; }
     return { state: getState(ch), person: ch, key: `char:${ch?.avatar}` };
 }
+// 5: the feelings the reader starts from are the live ones (the saved ones stop moving on v5).
+function liveFeelings(who, ch, st) {
+    const p = who === 'char' || who === 'user' ? liveState(who, ch) : st ? view5(st, who, ch) : null;
+    if (p) return Object.fromEntries(Object.entries(p.moods ?? {}).filter(([id, v]) => v > 0 && analysed(BY_ID[id])));
+    return Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && analysed(BY_ID[id])));
+}
 export function readerRequest(subject, scope) {
-    const data = sceneData(ctx().chat, subject.person, subject.state, settings(), { sceneStart: sceneStart(), scope });
+    const ch = target(), who = subject.key === 'user' ? 'user' : subject.key.startsWith('cast:') ? subject.person.name : 'char';
+    const st = isV5(ch) && subject.state ? { ...subject.state, moods: { ...Object.fromEntries(Object.entries(subject.state.moods ?? {}).filter(([id]) => !analysed(BY_ID[id]))), ...liveFeelings(who, ch, subject.state) } } : subject.state;
+    const data = sceneData(ctx().chat, subject.person, st, settings(), { sceneStart: sceneStart(), scope });
     return { data, messages: analysisMessages(data) };
 }
 // Rough count for the panel only (about 3.6 characters per token), so cost is visible before tapping.
@@ -64,10 +75,29 @@ export async function analyse(force = false, whom = ui.who, ch = target()) {
         const result = parseAnalysis(response?.content ?? '', data);
         state.history = [...(state.history || []).slice(-9), { moods: { ...state.moods },
             wants: structuredClone(state.wants ?? []), reason: state.reason, updatedAt: state.updatedAt }];
+        const V5 = isV5(ch), who5 = whom === 'user' ? 'user' : whom === 'cast' ? subject.person.name : 'char';
+        // 5: the reader works on the live feelings (the saved ones stop moving on v5); the saved ones come back after.
+        const saved = { ...state.moods }, live = V5 ? liveFeelings(who5, ch, state) : null;
+        if (V5) state.moods = { ...Object.fromEntries(Object.entries(saved).filter(([id]) => !analysed(BY_ID[id]))), ...live };
+        const before = { ...state.moods };
         applyAnalysis(state, result, scope);
+        // 5: v5 never writes the saved feelings (so going back to classic finds them as they were). Feelings the reader
+        // found for him or the cast go in as edits at this point in the chat, which later replies move on from. Hers
+        // are never read in: her character's feelings are hers to set, so only her facts, body and the rest are kept.
+        let herSkipped = 0;
+        if (V5) {
+            for (const id of new Set([...Object.keys(before), ...Object.keys(state.moods), ...Object.keys(saved)])) {
+                if (!analysed(BY_ID[id])) continue;
+                const v = state.moods[id] ?? 0, was = before[id] ?? 0;
+                if (saved[id] > 0) state.moods[id] = saved[id]; else delete state.moods[id];
+                if (v === was) continue;
+                if (who5 === 'user') { herSkipped++; continue; }
+                await setFeel5(ch, who5, id, v);
+            }
+        }
         state.reason = result.reason; state.updatedAt = Date.now(); state.lastFingerprint = fp; state.lastUserCount = userCount;
         await persist(state);
-        run.status = `Updated from the scene${Object.values(state.pins).some(Boolean) ? '; pinned ones were left alone' : ''}.${result.added?.length ? ` ${result.added.length} new want${result.added.length > 1 ? 's' : ''} or fear${result.added.length > 1 ? 's' : ''} added.` : ''}`;
+        run.status = `Updated from the scene${herSkipped ? '; your feelings are yours to set, so those were left out' : ''}${Object.values(state.pins).some(Boolean) ? '; pinned ones were left alone' : ''}.${result.added?.length ? ` ${result.added.length} new want${result.added.length > 1 ? 's' : ''} or fear${result.added.length > 1 ? 's' : ''} added.` : ''}`;
     } catch (error) {
         run.status = controller.signal.aborted ? 'Reading stopped or timed out. Nothing changed.' : (error.message || 'Reading failed. Nothing changed.');
     } finally {

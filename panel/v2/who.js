@@ -24,7 +24,7 @@ function fields(list) {
     const ms = [...list].sort((a, b) => b.strength - a.strength);
     const kind = ms.length === 2 ? (ms[0].strength - ms[1].strength >= 25 ? '2u' : 2) : Math.min(ms.length, 4);
     const L = LAYOUT[kind];
-    return `<section class="v2-mots"><span class="v2-eyb is-c">Motives that pull on them</span>
+    return `<section class="v2-mots"><span class="v2-eyb is-c">Motives</span>
         <div class="v2-motw" style="height:${L.h + 46}px"><img class="v2-motimg" src="${art(L.img)}" alt="" decoding="async">
         ${ms.slice(0, 4).map((m, i) => `<span class="v2-mlb${m.strength < 40 ? ' is-q' : ''}" style="left:${L.lab[i][0]}px;top:${L.lab[i][1]}px">${esc(m.label)}<small>${strengthWord(m.strength)}</small></span>${star4(m.strength >= 40 ? 16 : 12, 'v2-msrc', `left:${L.src[i][0]}px;top:${L.src[i][1]}px`)}`).join('')}</div></section>`;
 }
@@ -36,7 +36,7 @@ export function whoBlock(ch) {
         <blockquote class="${self.quote.length > 40 ? 'is-long' : ''}">\u201c${esc(self.quote)}\u201d</blockquote>${forgetBtn(self.forget, self.quote)}</figure>` : '';
     const showAll = ui.v2AllReadings === who, top = reads.filter(r => r.answer !== 'no'), shown = showAll ? reads : top.slice(0, 1);
     const reading = reads.length ? `<section class="v2-dash v2-reading"><span class="v2-tab is-o">Reading \u00b7 ${esc(shown[0]?.confidence ?? 'possible')}</span>
-        ${shown.map(r => `<div class="v2-read${r.answer === 'no' ? ' is-no' : ''}"><b>${esc(r.text)}</b><div class="v2-ans" role="group" aria-label="Is this right?">${['yes', 'partly', 'no'].map(a => `<button type="button" data-v2-answer="${a}" data-reading="${esc(r.id)}" aria-pressed="${r.answer === a}">${a === 'yes' ? 'Yes' : a === 'partly' ? 'Partly' : 'No'}</button>`).join('')}</div></div>`).join('')}
+        ${shown.map(r => `<div class="v2-read${r.answer === 'no' ? ' is-no' : ''}"><b>${esc(r.text)}</b><div class="v2-ans" role="group" aria-label="Right?">${['yes', 'partly', 'no'].map(a => `<button type="button" data-v2-answer="${a}" data-reading="${esc(r.id)}" aria-pressed="${r.answer === a}">${a === 'yes' ? 'Yes' : a === 'partly' ? 'Partly' : 'No'}</button>`).join('')}</div></div>`).join('')}
         ${reads.length > shown.length ? `<button type="button" class="v2-more" data-v2-readings="${esc(who)}">${reads.length - shown.length} more reading${reads.length - shown.length > 1 ? 's' : ''}${chev}</button>` : showAll && reads.length > 1 ? `<button type="button" class="v2-more" data-v2-readings="">Fewer${chev}</button>` : ''}</section>` : '';
     const well = rows.wantsNow || rows.fears || rows.values ? `<section class="v2-well v2-rows">${[['Wants now', rows.wantsNow], ['Fears', rows.fears], ['Values', rows.values]].filter(([, v]) => v).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</section>` : '';
     const body = oval + reading + fields(mots) + well;

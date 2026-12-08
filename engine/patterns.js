@@ -274,7 +274,7 @@ export function findPatterns(texts, { names = [], max = 8, exempt = new Set(), s
     const pro = replies.flatMap(t => sentences(t).filter(x => !x.startsWith('"'))), proStart = pro.filter(x => /^(he|she|they|his|her|their)\b/i.test(x) || ignore.has(words(x)[0] ?? '')).length;
     if (pro.length >= 20 && proStart / pro.length >= 0.45) out.push({ label: `most sentences starting with he, she or a name (${Math.round(100 * proStart / pro.length)}%); vary how sentences open`, examples: [], n: 5 });
     const counts = paras.map(ps => ps.length), lastFour = counts.slice(-4);
-    if (lastFour.length >= 4 && lastFour.every(k => k === lastFour[0])) out.push({ label: `every reply ${lastFour[0]} paragraphs long; change the shape and length this reply`, examples: [], n: 3 });
+    if (lastFour.length >= 4 && lastFour.every(k => k === lastFour[0])) out.push({ label: `every reply ${lastFour[0]} ${lastFour[0] === 1 ? 'paragraph' : 'paragraphs'} long; change the shape and length this reply`, examples: [], n: 3 });
     // 4.4.0: abstract things acting in place of people, and hedging, each across most of the last replies.
     const agents = replies.map(t => [...t.replace(/"[^"]*"/g, ' ').matchAll(ABSTRACT_AGENT)].map(m => tidy(m[0])));
     if (many(agents.filter(x => x.length >= 1).length) && agents.flat().length >= 4) out.push({ label: 'abstract things acting in place of people (the silence stretches, something shifts); give the action to someone', examples: [...new Set(agents.flat())].slice(0, 3), n: 4 });

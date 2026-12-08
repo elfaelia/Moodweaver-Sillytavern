@@ -52,7 +52,7 @@ export function pickResults(kind, query = '', group = '') {
     const all = options(kind, n, u, genders), dyn = kind === 'main' || kind === 'under';
     // 2.5.1: later chapters sit under their parent, not in the lists themselves (a search still finds them).
     const top = dyn ? all.filter(o => !AFTER_OF[o[0]]) : all, byName = new Map(all.map(o => [o[0], o]));
-    const kidsOf = (o, row) => dyn && AFTERMATH[o[0]] ? `<div class="mw-pick-after"><small>\u21b3 Later chapters</small>${AFTERMATH[o[0]].map(k => byName.get(k)).filter(Boolean).map(row).join('')}</div>` : '';
+    const kidsOf = (o, row) => dyn && AFTERMATH[o[0]] ? `<div class="mw-pick-after"><small>\u21b3 Can lead to</small>${AFTERMATH[o[0]].map(k => byName.get(k)).filter(Boolean).map(row).join('')}</div>` : '';
     const slim = o => `<button type="button" class="mw-pick-row" data-dyn-set="${kind}" data-value="${esc(o[0])}"><b>${esc(o[1])}</b><small>${esc(o[3])}</small></button>`;
     if (!q.length && dyn && !group && sortOf() !== 'groups') return sortPills() + sorted(top).map(o => slim(o) + kidsOf(o, slim)).join('');
     if (!q.length && dyn && !group) return `<p class="mw-dyn-empty mw-pick-hint">Type a word or two above, or tap a group to scroll through everything in it.</p>${sortPills()}`
@@ -123,17 +123,17 @@ export function dynamicsView({ bond, traits = null, n, u, genders, chatLength, a
         ${item ? `<b>${esc(item.name)}</b><p>${esc(cap(pronounize(item.cue ?? item.line, n, u)))}</p>` : `<p class="mw-dyn-empty">${empty}</p>`}${extra}${autoPick(layer, picked)}</div>`;
     const pair = `<div class="mw-dyn-pair">
         ${bond.under === false ? `<div class="mw-dyn-side is-off"><small>Underneath</small><p class="mw-dyn-empty">Off.</p><button type="button" class="mw-chip-btn" data-action="dyn-under-on">Turn on</button></div>`
-            : side('under', 'Underneath \u00b7 slower', under, Boolean(bond.underFixed), 'Same as right now for the moment. It shows here once what\u2019s built up differs from the scene.', fitsRow('under', d.underFits, under?.key, 4))}
+            : side('under', 'Underneath \u00b7 slower', under, Boolean(bond.underFixed), 'Same as right now. Shows here when it differs.', fitsRow('under', d.underFits, under?.key, 4))}
         ${side('nature', 'By nature \u00b7 their traits', nature, Boolean(bond.natureFixed), 'Their traits don\u2019t pair up yet. Set strong or core traits on both sides, or pick one.', d.nature?.length > 1 && !bond.natureFixed ? `<em>Also: ${d.nature.slice(1).map(x => esc(x.name)).join(', ')}</em>` : '')}
         </div>${['under', 'nature'].includes(picking) ? picker(picking) : ''}`;
     // 2.5.0: Opposites attract, its own switch: the strongest opposite pair of traits or feelings between them.
     const opp = oppositesOf(traits?.n ?? {}, traits?.u ?? {}), oword = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
     const oppRow = `<div class="mw-dyn-opp" data-anchor="dyn-opp"><label class="mw-toggle"><input type="checkbox" data-dyn-opposites ${opposites ? 'checked' : ''}> \u2661 Opposites attract</label>
-        <small>${opp ? `${esc(opp.a === 'n' ? n : u)} ${esc(oword(opp.x))}, ${esc(opp.b === 'n' ? n : u)} ${esc(oword(opp.y))}${opposites ? ': sent as a pull between them now and then' : ''}` : 'No opposite traits or feelings between them yet (shy and confident, good and evil, wallflower and party animal\u2026)'}</small></div>`;
+        <small>${opp ? `${esc(opp.a === 'n' ? n : u)} ${esc(oword(opp.x))}, ${esc(opp.b === 'n' ? n : u)} ${esc(oword(opp.y))}${opposites ? ': sent now and then' : ''}` : 'No opposite traits or feelings between them yet (shy and confident, good and evil, wallflower and party animal\u2026)'}</small></div>`;
     // Settings for the layers.
-    const opts = `<details class="mw-dyn-opts" data-anchor="dyn-opts"><summary>How it moves</summary>
+    const opts = `<details class="mw-dyn-opts" data-anchor="dyn-opts"><summary>Settings</summary>
         <div class="mw-dyn-row"><label title="How much the relationship sliders you set between them hold the meters and the dynamic">Your sliders<select data-bond-ties aria-label="How much your relationship sliders weigh">${Object.entries(TIES).map(([k, t]) => `<option value="${k}" ${bond.ties === k ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
-            <label class="mw-toggle mw-dyn-nudge"><input type="checkbox" data-dyn-nudge ${bond.nudge !== false ? 'checked' : ''}> Feelings push meters</label>
+            <label class="mw-toggle mw-dyn-nudge"><input type="checkbox" data-dyn-nudge ${bond.nudge !== false ? 'checked' : ''}> Feelings move meters</label>
             <label class="mw-toggle mw-dyn-nudge"><input type="checkbox" data-dyn-under ${bond.under !== false ? 'checked' : ''}> Dynamic underneath</label>
             ${canRead ? `<button type="button" class="mw-chip-btn mw-dyn-read" data-action="bond-reread" ${pending ? 'disabled' : ''}>${pending ? 'Reading\u2026' : '\u2727 Re-read the scene'}</button>` : ''}</div>
         <p class="mw-fine">Your sliders: ${esc(TIES[bond.ties]?.hint ?? TIES.balanced.hint)}. Pace (set on the Moods card): ${esc(PACE[pace].label)}. \u201cStory\u201d asks each reply to rename it when it shifts; \u201cMoods\u201d reads it from the meters and both of their feelings.</p></details>`;
@@ -142,7 +142,7 @@ export function dynamicsView({ bond, traits = null, n, u, genders, chatLength, a
     const optRow = (r, label) => `<label class="mw-dyn-opt" data-dyn-row="${esc(`${fill(r[0], n, u)} ${r[4] ?? ''} ${label} ${pronounize(r[2](n, u), n, u)} ${AFTER_OF[r[0]] ? `after ${AFTER_OF[r[0]]}` : ''}`.toLowerCase())}"><input type="checkbox" data-dyn-allow="${esc(r[0])}" ${blocked.has(r[0]) ? '' : 'checked'}>
                 <span><b>${esc(fill(r[0], n, u))}</b>${SLOW_ONLY.has(r[0]) ? ' <i class="mw-dyn-only">underneath only</i>' : ''}${r[1] ? '' : ' <i class="mw-dyn-only">story or you</i>'}<small>${esc(cap(pronounize(r[2](n, u), n, u)))}</small></span></label>`;
     const rowOf = new Map(dynamicRows().map(r => [r[0], r]));
-    const withKids = (r, label) => optRow(r, label) + (AFTERMATH[r[0]] ? `<div class="mw-dyn-after"><small>\u21b3 Later chapters \u00b7 open once this has run a while</small>${AFTERMATH[r[0]].map(k => rowOf.get(k)).filter(Boolean).map(k => optRow(k, GROUP[groupOf(k)]?.label ?? '')).join('')}</div>` : '');
+    const withKids = (r, label) => optRow(r, label) + (AFTERMATH[r[0]] ? `<div class="mw-dyn-after"><small>\u21b3 Can lead to \u00b7 unlocks after a while</small>${AFTERMATH[r[0]].map(k => rowOf.get(k)).filter(Boolean).map(k => optRow(k, GROUP[groupOf(k)]?.label ?? '')).join('')}</div>` : '');
     const groups = () => sortOf() !== 'groups' ? `${sortPills()}<div class="mw-dyn-flat">${sorted(dynamicRows().filter(r => r[0] !== 'Strangers' && !AFTER_OF[r[0]])).map(r => withKids(r, GROUP[groupOf(r)]?.label ?? '')).join('')}</div>` : sortPills() + UI_GROUPS.map(([id, label, icon]) => {
         const rows = dynamicRows().filter(r => groupOf(r) === id && r[0] !== 'Strangers' && !AFTER_OF[r[0]]); if (!rows.length) return '';
         const on = rows.filter(r => !blocked.has(r[0])).length;
@@ -156,6 +156,6 @@ export function dynamicsView({ bond, traits = null, n, u, genders, chatLength, a
             <div class="mw-dyn-tools"><button type="button" class="mw-primary" data-action="dyn-browse">\u2315 Open the catalogue</button>${blocked.size ? '<button type="button" class="mw-chip-btn" data-action="dyn-pool-clear">Switch every one on</button>' : ''}<button type="button" class="mw-chip-btn" data-action="dyn-pool-save">Save for ${esc(n)}\u2019s new chats</button>${savedPool ? '<button type="button" class="mw-chip-btn" data-action="dyn-pool-load">Use saved</button>' : ''}</div>`}</details>`;
     // How the layers combine: shown when one is live; the full list folds away for browsing.
     const combos = `<div class="mw-dyn-combos" data-anchor="dyn-combos">${d.combos?.length ? `<small>Together \u00b7 how the layers combine</small>${d.combos.map(c => `<div class="mw-combo"><b>${esc(c.name)}</b><span>${esc(cap(c.line))}</span></div>`).join('')}` : ''}
-        <details class="mw-combo-list"><summary>${d.combos?.length ? 'Other combos' : 'Layer combos'} <small>${COMBOS.length}</small></summary><p class="mw-fine">These switch on by themselves when who they are, right now, underneath and by nature line up. Family roles never combine with romance.</p><p class="mw-combo-names">${COMBOS.map(c => esc(c[0])).join(' \u00b7 ')}</p></details></div>`;
+        <details class="mw-combo-list"><summary>${d.combos?.length ? 'Other combos' : 'Layer combos'} <small>${COMBOS.length}</small></summary><p class="mw-fine">These switch on automatically when the layers match. Family roles never combine with romance.</p><p class="mw-combo-names">${COMBOS.map(c => esc(c[0])).join(' \u00b7 ')}</p></details></div>`;
     return `<section class="mw-dyn2">${who}${main}${pair}${oppRow}${combos}${opts}${catalogue}</section>`;
 }

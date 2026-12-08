@@ -10,7 +10,7 @@ import { fillLazy } from './render.js';
 
 const TRAITS = MOODS.filter(m => sectionOf(m) === 'trait' && !isAuthor(m));
 const GROUPS = CATEGORIES.filter(([id]) => TRAITS.some(m => m.category === id));
-const HOLDS = [[15, 'Thin', 'tells leak through'], [55, 'Holds in company', 'slips under pressure'], [90, 'Airtight', 'only real pressure cracks it']];
+const HOLDS = [[15, 'Weak', 'often slips'], [55, 'Medium', 'slips under pressure'], [90, 'Strong', 'only cracks under real pressure']];
 const holdAt = v => v < 30 ? 0 : v < 70 ? 1 : 2;
 const low = s => String(s).toLowerCase();
 

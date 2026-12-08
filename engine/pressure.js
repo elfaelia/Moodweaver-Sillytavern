@@ -90,4 +90,4 @@ export function compulsionLine(st, level, n, u) {
     return best ? `Compulsion: the strain has got hold of ${n}, and ${n} ${best[0](u)}. The pull stays until it's satisfied in the story, then lets go; how it shows, and whether ${n} gives in or fights it, is ${n}'s.` : '';
 }
 // The quiet-stretch line for the note.
-export const outsideLine = (what, n) => what ? `From outside, this reply: ${what}. It belongs to ${n}'s own life, stays a weight rather than a disaster, sits in the background unless ${n} brings it up, and the hidden line's stress counts it.` : '';
+export const outsideLine = (what, n) => what ? `From outside, this reply: ${what}. It belongs to ${n}'s own life: a worry, not a disaster. It stays in the background unless ${n} brings it up, and the hidden line's stress counts it.` : '';

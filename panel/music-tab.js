@@ -1,5 +1,6 @@
 // The \u266b Music tab: sign in to Spotify, what's playing and why, your playlists, the song sheet and song tags.
 // Everything is a tap: chips and big buttons, no sliders or dragging.
+import { liveState } from '../app/v5/view.js';
 import { tasteOf, dgPlaylistOf, setDgPlaylist, setMix, toggleStoryOnly, EXTRAS, ambienceBeds, toggleAmbience, markPeak, nowAt, playChosen, removeSong, untaggedText, seekBy, seekTo, characterNames, eraEnd, storyYear, exportSheet, extraChars, extraOn, feedback, finishSignIn, followName, forceMode, importSheet, loadPlaylists, mus, music, nextBest, radioOn, reRoll, setAmbLevel, toggleAmbKind, toggleVenues, setExtra, setOn, setTag, signOut, start, sync, thisCharName, toggleExtraFor, toggleLock, togglePlay, togglePlaylist, unlockSound, usableSongs } from '../app/music.js';
 import { BED_LABELS, needsTap } from '../app/ambience.js';
 import { canEdit, canReturn, prepareSignIn, redirectFor, signedIn } from '../app/spotify.js';
@@ -20,7 +21,7 @@ const chip = (attrs, on, label, title = '') => `<button type="button" class="mw-
 const choice = (field, value, now, label) => chip(`data-music="set" data-k="${field}" data-v="${esc(value)}"`, String(now) === String(value), label);
 const toneVars = t => `--mw-tone:${t.lead};--mw-shade:${t.shade}`;
 function tones() {
-    const char = moodTone(getState()?.moods), user = moodTone(getUserState()?.moods);
+    const char = moodTone(liveState('char')?.moods), user = moodTone(liveState('user')?.moods);
     return { char, user, both: char };
 }
 // \u2726 Fits, and once tapped for the song that's on, a lit \u2713 that says it took (with a short pop the first time).
@@ -118,7 +119,7 @@ function nowCard(m, tone) {
     return `<section class="mw-music-hero ${playing ? 'is-playing' : ''}" style="${toneVars(tone)}">
         <button type="button" class="mw-music-power" data-music="toggle-on" aria-pressed="${Boolean(m.on)}"><span aria-hidden="true"></span>${m.on ? 'Music on' : 'Music off'}</button>
         <div class="mw-music-planet ${n ? '' : 'is-idle'}" aria-hidden="true"><span class="mw-ring mw-ring-back"><b><i></i></b></span>${n?.art ? `<img class="mw-music-ball" src="${esc(n.art)}" alt="">` : '<span class="mw-music-ball">\u266b</span>'}<span class="mw-ball-glaze"></span><span class="mw-ring mw-ring-front"><b><i></i></b></span></div>
-        <h3 class="mw-music-title">${esc(n?.name || (m.on ? 'Waiting for the next scene' : 'The music is resting'))}</h3>
+        <h3 class="mw-music-title">${esc(n?.name || (m.on ? 'Waiting for the next reply' : 'Music off'))}</h3>
         <p class="mw-music-sub">${n ? `${esc(n.artist ?? '')}${n.device ? ` \u00b7 on ${esc(n.device)}` : ''}` : m.on ? 'A song starts after the next reply.' : 'Switch it on and the scene picks the songs.'}</p>
         ${n?.ms ? `<button type="button" class="mw-music-seek" data-music="seekbar" aria-label="Tap the path to jump to that spot in the song"><span class="mw-music-track"><i style="width:${pct.toFixed(1)}%;animation-duration:${Math.round(left)}ms;animation-play-state:${playing ? 'running' : 'paused'}"></i>${peakMark(m, n)}</span></button>
         <div class="mw-music-seekrow"><button type="button" class="mw-mchip" data-music="back15">\u221215s</button><button type="button" class="mw-mchip" data-music="markpeak" title="Save where the song is now as its peak">\u25c6 Mark peak here</button><button type="button" class="mw-mchip" data-music="fwd15">+15s</button></div>` : ''}
@@ -153,7 +154,7 @@ function playlistCard(m) {
     const all = Object.entries(m.playlists).sort((a, b) => a[1].name.localeCompare(b[1].name)), ticked = all.filter(([, p]) => p.on);
     const q = norm(ui.musicPlSearch ?? ''), others = all.filter(([, p]) => !p.on), found = q ? all.filter(([, p]) => norm(p.name).includes(q)) : ui.musicPlAll ? others : [];
     const row = ([id, p]) => `<button type="button" class="mw-music-row" data-music="playlist" data-id="${esc(id)}" aria-pressed="${Boolean(p.on)}"${p.owned ? '' : ' disabled title="Spotify only lets apps read playlists you made. Copy it into a new playlist of your own to use it."'}><span class="mw-music-tick" aria-hidden="true">${p.on ? '\u2726' : '\u2727'}</span><span class="mw-music-name">${esc(p.name)}${p.gone ? ' <small>(not found on Spotify)</small>' : ''}${dgOwners(m, id)}</span><small>${p.count ? p.count : ''}</small></button>`;
-    const body = `${ticked.length ? `<p class="mw-music-label">Playing from</p><div class="mw-music-rows">${ticked.map(row).join('')}</div>` : all.length ? '<p class="mw-music-note">Nothing lit yet: find a playlist and tap it.</p>' : ''}
+    const body = `${ticked.length ? `<p class="mw-music-label">Playing from</p><div class="mw-music-rows">${ticked.map(row).join('')}</div>` : all.length ? '<p class="mw-music-note">No playlists on yet: find one and tap it.</p>' : ''}
         ${all.length ? `<input type="search" class="mw-music-search" data-music-field="plsearch" value="${esc(ui.musicPlSearch ?? '')}" placeholder="\u2727  Find a playlist by name or emoji" aria-label="Find a playlist">
         ${q ? `<div class="mw-music-rows">${found.slice(0, 40).map(row).join('') || '<p class="mw-music-note">No playlist with that in its name.</p>'}</div>${found.length > 40 ? `<p class="mw-music-note">${found.length - 40} more: type a little more.</p>` : ''}`
             : `<button type="button" class="mw-music-quiet" data-music="plall">${ui.musicPlAll ? 'Hide the rest' : `Show all ${others.length} others`}</button>${ui.musicPlAll ? `<div class="mw-music-rows">${found.map(row).join('')}</div>` : ''}`}` : '<p class="mw-music-note">None loaded yet.</p>'}

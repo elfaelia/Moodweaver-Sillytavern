@@ -18,7 +18,7 @@ export const STARTS = [
     ['close', 'Close', ...same({ d: 0, a: 65, g: 55, t: 70, x: 0 }), { f: 80, r: 0, t: 70 },
         (n, u) => `${n} and ${u} are as close as two people get: shared history, shorthand and old jokes`],
     ['spark', 'Something there', ...same({ d: 40, a: 20, g: 25, t: 15, x: 0 }), { f: 20, r: 30, t: 15 },
-        (n, u) => `${n} and ${u} already know each other, and there has been something unspoken between them for a while`],
+        (n, u) => `${n} and ${u} already know each other, and there has been an attraction or tension between them for a while that neither has said out loud`],
     ['lovers', 'Lovers', ...same({ d: 65, a: 65, g: 45, t: 50, x: 0 }), { f: 45, r: 65, t: 50 },
         (n, u) => `${n} and ${u} are already lovers; they know each other's bodies, habits and tells, and nothing between them is new`],
     ['affair', 'Affair', ...same({ d: 75, a: 55, g: 35, t: 35, x: 0 }), { f: 30, r: 65, t: 35 },
@@ -176,6 +176,16 @@ export function applyStart(bond, id, list = [], { by = 'you', why = '', setMeter
     if (on.includes('hi')) setMore?.(bond, 'hi', hi, list);
     if (on.includes('kn')) setMore?.(bond, 'kn', kn, list);
     bond.start = { id, by: by === 'auto' ? 'auto' : 'you', pos, why: String(why ?? '').slice(0, 160) };
+    return true;
+}
+// 5: one side only, from a start's shape for that side (he's been in love for years, she only knows him). The other
+// side and the meters stay where they are. bond.start notes which side was set how.
+export function applyStartSide(bond, who, id, list = []) {
+    const s = START_BY_ID[id]; if (!s || !['c', 'u'].includes(who)) return false;
+    const pos = list.at(-1)?.pos ?? -1, sd = bond.sides ?? {}, set = { c: { ...(sd.set?.c ?? {}) }, u: { ...(sd.set?.u ?? {}) } };
+    set[who] = Object.fromEntries(Object.entries(s[who]).map(([k, v]) => [k, { v: clampDial(k, v), pos }]));
+    bond.sides = { ...sd, set };
+    bond.start = { ...(bond.start ?? { id: 'strangers', pos }), by: 'you', sides: { ...(bond.start?.sides ?? {}), [who]: id } };
     return true;
 }
 // One dial, one side, one level up or down from where it is now, as of the last reply.

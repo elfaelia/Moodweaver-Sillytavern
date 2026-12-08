@@ -12,7 +12,7 @@ import { chev, star4 } from './art.js';
 
 export const STOPS = [0, 5, 15, 30, 50, 70, 85, 95, 100];
 const SHOWN = 6;
-const LAYER = { unresolved: 'unresolved, stays until something settles it', sentiment: 'built up over many replies' };
+const LAYER = { unresolved: 'unresolved, stays until resolved', sentiment: 'built up over many replies' };
 export const whoKey = () => ui.who === 'cast' ? selectedCast()?.id ?? '' : ui.who;
 const cap = s => { const t = String(s ?? ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 
@@ -21,7 +21,7 @@ function row(f, open) {
     const detail = [level(f.value), f.about ? `at ${shortName(f.about)}` : '', LAYER[f.layer] ?? ''].filter(Boolean).join(' \u00b7 ');
     return `<div class="v2-fl" data-feel="${esc(f.id)}" data-v="${f.value}" data-open="${open}" style="--c:${c}">
         <button type="button" class="v2-fh" data-v2-open aria-expanded="${open}"><span class="v2-ml">${esc(f.label)}</span><span class="v2-tr" aria-hidden="true"><i style="width:${f.value}%"></i>${settle && !fades ? `<b style="left:${f.settles}%"></b>` : ''}</span><span class="v2-mv">${f.value}</span>${chev}</button>
-        <div class="v2-fx"><p><span class="v2-lv">${esc(detail)}</span>${f.why ? `<br>${esc(cap(f.why))}` : ''}${fades ? '<br>Fades as the scene moves on' : settle ? `<br>Settles at ${f.settles}` : ''}</p>
+        <div class="v2-fx"><p><span class="v2-lv">${esc(detail)}</span>${f.why ? `<br>${esc(cap(f.why))}` : ''}${fades ? '<br>Fades as the scene changes' : settle ? `<br>Settles at ${f.settles}` : ''}</p>
             <div class="v2-stp" role="group" aria-label="${esc(f.label)}"><button type="button" data-v2-step="-1" aria-label="Less ${esc(f.label.toLowerCase())}">\u2212</button><span>${f.value}</span><button type="button" data-v2-step="1" aria-label="More ${esc(f.label.toLowerCase())}">+</button></div></div></div>`;
 }
 
@@ -39,7 +39,7 @@ export function nowBlock(ch) {
     const rows = all.slice(0, SHOWN).map(f => row(f, open.has(f.id))).join('');
     const rest = all.slice(SHOWN);
     const panel = `<section class="v2-panel v2-feelings"><span class="v2-tab">Feelings</span>
-        ${anySettle ? '<div class="v2-mkey"><span><i class="kn"></i>now</span><span><i class="ks"></i>settles at</span></div>' : ''}
+        ${anySettle ? '<div class="v2-mkey"><span><i class="kn"></i>now</span><span><i class="ks"></i>heading to</span></div>' : ''}
         ${all.length ? rows : `<p class="v2-empty">No feelings yet. ${ui.who === 'char' ? 'The story moves them as it goes, or add some below.' : 'Add some below.'}</p>`}
         ${rest.length ? `<details class="v2-allfeel"><summary class="v2-more">All feelings (${all.length})${chev}</summary>${rest.map(f => row(f, open.has(f.id))).join('')}</details>` : ''}
         ${all.length ? '<button type="button" class="v2-more v2-clear" data-action="clear">Clear feelings</button>' : ''}</section>`;

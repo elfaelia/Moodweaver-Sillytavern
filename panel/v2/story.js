@@ -79,7 +79,7 @@ function plate(b, ch) {
     const nodes = spots.map(([h, x, y]) => { const [img, cls] = sprite(h.name, ch), word = h.wrong ? 'wrong' : STANCE[h.stance]?.[0] ?? h.stance;
         return `<div class="v2-kn ${cls}${y < cy - 30 ? ' is-top' : ''} is-${h.wrong ? 'w' : STANCE[h.stance]?.[1] ?? 'n'}" style="left:${(x / 402 * 100).toFixed(1)}%;top:${y.toFixed(0)}px"><img src="${art(img)}" alt="" decoding="async"><span>${esc(h.name)}<small><i></i>${esc(word)}${h.grew ? ' \u00b7 grew' : ''}${h.from ? ` \u00b7 from ${esc(h.from)}` : ''}</small></span></div>`; }).join('');
     return `<div class="v2-kart"><img class="v2-kplate" src="${art('plate')}" alt="" decoding="async"><svg class="v2-klines" viewBox="0 0 402 300" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
-        <div class="v2-kc"><span class="v2-eyb">The claim</span><b>${esc(b.claim)}</b>${b.wrong ? '<span class="v2-ktag is-w">not true</span>' : ''}</div>${nodes}</div>`;
+        <div class="v2-kc"><span class="v2-eyb">Claim</span><b>${esc(b.claim)}</b>${b.wrong ? '<span class="v2-ktag is-w">not true</span>' : ''}</div>${nodes}</div>`;
 }
 const counts = b => { const c = {}; for (const h of b.holders) { const k = h.wrong ? 'wrong' : h.stance === 'drops' ? 'dropped' : h.stance; c[k] = (c[k] ?? 0) + 1; }
     return Object.entries(c).map(([k, v]) => `${v} ${k === 'knows' ? (v === 1 ? 'knows' : 'know') : k === 'suspects' ? (v === 1 ? 'suspects' : 'suspect') : k === 'believes' ? (v === 1 ? 'believes' : 'believe') : k}`).join(', '); };

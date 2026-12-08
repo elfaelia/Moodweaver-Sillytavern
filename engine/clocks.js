@@ -88,12 +88,12 @@ export function clockTouched(c, scene = '') {
     return [...String(c.words ?? '').split(/\s+/), ...String(c.label ?? '').toLowerCase().split(/[^a-z']+/).filter(w => w.length > 3), ...(c.who ?? []).map(w => String(w).toLowerCase().split(' ')[0])]
         .filter(Boolean).some(w => t.includes(` ${w}`));
 }
-export function clockLines(list = [], n = '', u = '', { scene = '', now = 0 } = {}) {
+export function clockLines(list = [], n = '', u = '', { scene = '', now = 0, turn = now } = {}) {
     const out = [], touches = c => clockTouched(c, scene);
     for (const c of list) {
         if (c.mode === 'off' || c.landed !== null) continue;
         // 3.6.8: one reply in eight, not three, for a clock nobody mentioned.
-        if (!c.lands && !c.full && !touches(c) && now % 8 !== 0) continue;
+        if (!c.lands && !c.full && !touches(c) && turn % 8 !== 0) continue;
         if (c.lands) out.push(`${pt(c.label)} lands this reply: it happens now, in full, and the story deals with what it brings${c.who.length ? ` for ${pt(c.who.join(' and '))}` : ''}.`);
         else if (c.full) out.push(`${pt(c.label)} is right at the edge: everything points at it, and it hasn't happened yet.`);
         else if (c.filled / c.size >= 0.5) out.push(`Coming: ${pt(c.label)} (${Math.floor(c.filled)} of ${c.size}). Small signs build toward it${c.filled / c.size >= 0.75 ? ', and it is close' : ''}.`);

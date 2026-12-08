@@ -11,6 +11,12 @@ import { bondList } from './replies.js';
 import { parseBoard, replyHours, skipIn } from '../engine/board.js';
 import { REPLY_HOURS } from '../engine/moodpace.js';
 import { loreTies } from './lore.js';
+import { isV5, v5Meta } from './v5/engine.js';
+import { liveState } from './v5/view.js';
+import { sameName } from '../engine/report.js';
+import { BY_ID } from '../data/catalogue.js';
+import { dialEffects } from '../engine/dials.js';
+import { getStoryState } from './chat.js';
 import { TAG_WEB, buildWeb, isDormant, nodeKey, offscreenAt, webShapes } from '../engine/web.js';
 
 const SCALE = 4;
@@ -32,7 +38,22 @@ function sliderLinks(ch) {
 function sideLinks(ch, chat) {
     const bond = bondData(ch); if (!bond.on) return [];
     const s = computeSides(bond, bondList(ch, chat), paceOf(bond).cap), as = d => ({ w: Math.round(((d.d ?? 0) + (d.a ?? 0)) / 2), g: d.g ?? 0, t: d.t ?? 0, x: d.x ?? 0 });
-    return [{ a: ch.name, b: playerName(), marks: as(s.c), size: 1, pos: -1 }, { a: playerName(), b: ch.name, marks: as(s.u), size: 1, pos: -1 }];
+    const c = as(s.c), u = as(s.u);
+    // 5: the replies' reads no longer move the sides; the feelings each has toward the other (his from the story, hers
+    // only what she set) add to what she set, so triangles and affairs still find the two of them.
+    if (isV5(ch)) { mergeAimed(c, liveState('char', ch, chat), playerName()); mergeAimed(u, liveState('user', ch, chat), ch.name); }
+    return [{ a: ch.name, b: playerName(), marks: c, size: 1, pos: -1 }, { a: playerName(), b: ch.name, marks: u, size: 1, pos: -1 }];
+}
+// Feelings aimed at someone, as web marks: wanting (w), good or bad will (g), fear (x).
+const AIM = { love: 'w', desire: 'w', attachment: 'w', closeness: 'w', happy: 'g+', calm: 'g+', angry: 'g-', cruel: 'g-', cold: 'g-', scared: 'x' };
+function mergeAimed(marks, st, other) {
+    let w = 0, g = 0, x = 0;
+    for (const [id, v] of Object.entries(st?.moods ?? {})) {
+        if (!(v > 0) || !st.about?.[id] || !sameName(st.about[id], other)) continue;
+        const k = AIM[BY_ID[id]?.category]; if (!k) continue;
+        if (k === 'w') w = Math.max(w, v); else if (k === 'x') x = Math.max(x, v); else g += k === 'g+' ? v / 2 : -v;
+    }
+    marks.w = Math.max(marks.w, Math.round(w)); marks.x = Math.max(marks.x, Math.round(x)); marks.g = Math.max(-100, Math.min(100, Math.round(marks.g + g)));
 }
 const opinionLinks = (ch, chat) => opinionsNow(ch, chat).map(o => ({ a: ch.name, b: o.name, marks: { g: 1, ...(o.score >= 35 ? { w: 0.5 } : {}) }, size: o.score, pos: -1 }));
 // When each person was last named, by first name.
@@ -46,7 +67,9 @@ const memo = { key: '', val: null };
 export function webNow(ch, chat = liveChat()) {
     if (!ch || settings().web === false || !bondData(ch).on) return null;
     const cast = getCast(ch), bond = bondData(ch);
-    const key = [ch.avatar, chatStamp(chat), JSON.stringify(bond.sides ?? {}), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies())].join('|');
+    // 5: Who leads and Time speed up or slow down offscreen lives (the story dials' drift).
+    const drift = isV5(ch) ? dialEffects(getStoryState(ch), { v5: true }).drift ?? 1 : 1;
+    const key = [ch.avatar, chatStamp(chat), JSON.stringify(bond.sides ?? {}), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies()), drift, isV5(ch) ? `${v5Meta(false)?.rev ?? 0}|${v5Meta(false)?.edits?.length ?? 0}` : ''].join('|');
     if (memo.key === key) return memo.val;
     const n = ch.name, u = playerName(), now = Math.max(0, (chat?.length ?? 1) - 1), quiet = Number(settings().webQuiet) || 30;
     const people = [{ key: nodeKey(n), name: n.split(/\s+/)[0], kind: 'n', inScene: true }, { key: nodeKey(u), name: u.split(/\s+/)[0], kind: 'u', inScene: true },
@@ -58,11 +81,11 @@ export function webNow(ch, chat = liveChat()) {
         for (const s of w?.web ?? []) steps.push({ ...s, scale: SCALE, pos });
         if (mode === 'off') return;
         const prev = chat[pos - 1], hours = Math.max(skipIn(m.mes), skipIn(prev?.is_user ? prev.mes : ''), replyHours(prev ? parseBoard(prev.mes) : null, parseBoard(m.mes), REPLY_HOURS) || 0);
-        if (hours < 3) return;
+        if (hours * drift < 3) return;
         const t = ` ${String(m.mes).toLowerCase()} ${String(prev?.mes ?? '').toLowerCase()} `, keysNow = [...new Set([...people.map(p => p.key), ...[...base, ...steps].flatMap(l => [nodeKey(l.a), nodeKey(l.b)])])];
         const present = new Set([nodeKey(n), nodeKey(u), ...keysNow.filter(k => t.includes(` ${k} `) || t.includes(` ${k}'s `))]);
         const web = buildWeb(people, [...base, ...steps], seenIn(chat.slice(0, pos), keysNow));
-        const items = offscreenAt(web, webShapes(web, off), present, { mode, hours, seed: pos * 7919 + String(m.mes).length, quiet, now: pos });
+        const items = offscreenAt(web, webShapes(web, off), present, { mode, hours: hours * drift, seed: pos * 7919 + String(m.mes).length, quiet, now: pos });
         if (!items.length) return;
         away.push({ pos, items });
         for (const it of items) for (const l of it.links) steps.push({ ...l, scale: 2, pos });

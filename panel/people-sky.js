@@ -38,6 +38,6 @@ export function peopleSky({ peers, selectedKey, kindOf, center, main }) {
     return `<section class="mw-people-sky" data-anchor="people-sky" aria-label="${esc(center.name)}\u2019s people">
         <div class="mw-sky-chart" style="--h:${H}px"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${arcs}</svg>
             ${placed.map(btn).join('')}<span class="mw-sky-center">${planet(center.kind, 64)}</span></div>
-        <p class="mw-hint">Closer arcs, closer ties. Tap someone to see the two of them below.</p>${more}</section>`;
+        <p class="mw-hint">Closer rings mean closer ties. Tap someone to see the two of them below.</p>${more}</section>`;
 }
 export { planetOf };

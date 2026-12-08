@@ -18,6 +18,7 @@ import { sheetSwipe } from './panel/skills-tab.js';
 import { hasWeave, stripWeave } from './engine/weave.js';
 import { afterReply, initMusic, musicLine, onMusicChange } from './app/music.js';
 import { musicFold } from './panel/music-tab.js';
+import { refreshStars, wireStars } from './app/v5/keep.js';
 
 // Open SillyTavern with ?mwoff on the end of the address to start it with Moodweaver switched off on that device.
 const SAFE_OFF = /[?&]mwoff\b/i.test(location.search);
@@ -129,7 +130,10 @@ function setup() {
     // Lorebook cast (app/lore.js): people whose lorebook entries fire are offered on Scene.
     bus.on('lore', entries => loreActivated(entries));
     bus.on('stop', () => { cancelAnalysis(); stopGenerating(); queueBoard(); });
-    bus.on('end', () => { stopGenerating(); queueBoard(); });
+    bus.on('end', () => { stopGenerating(); queueBoard(); setTimeout(refreshStars, 300); });
+    // 5: Keep this moment, a star in each message's action bar (app/v5/keep.js).
+    try { wireStars(); } catch (err) { console.warn('[Moodweaver] keep-moment star', err); }
+    for (const topic of ['chat', 'more', 'change']) bus.on(topic, () => setTimeout(refreshStars, 300));
     bus.on('change', queueBoard);
     // The "Add the hidden line" button under a reply that came without one.
     for (const topic of ['chat', 'change', 'more', 'start', 'end', 'stop']) bus.on(topic, queueFillIn);

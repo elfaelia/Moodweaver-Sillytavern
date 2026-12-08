@@ -2,7 +2,9 @@
 // request to the roleplay model turns that into plain lines, and Moodweaver matches those words to its own catalogue
 // (feelings, facts, story rows, dial steps), so only real names come back. They show as chips; nothing goes in until
 // she adds them. What's added is a starting point the story keeps moving, unless \u25c6 holds it (a pin).
-import { BY_ID, MOODS, isAuthor } from '../data/catalogue.js';
+import { BY_ID, MOODS, analysed, isAuthor } from '../data/catalogue.js';
+import { isV5 } from './v5/engine.js';
+import { liveState, setFeel5 } from './v5/view.js';
 import { factsIn, feelingsFromBoard } from '../engine/board.js';
 import { DIALS } from '../engine/dials.js';
 import { shortName } from '../engine/util.js';
@@ -84,11 +86,19 @@ export async function directScene(text) {
 export async function applyDirect() {
     const kept = (ui.direct?.items ?? []).filter(i => i.on), ch = target();
     const states = { char: getState(ch), user: getUserState(), story: getStoryState(ch) }, touched = new Set();
+    const V5 = isV5(ch);
     const dyn = kept.find(i => i.kind === 'dyn');
     if (dyn) await editBond((b, steps) => { if (dyn.hold) b.fixed = dyn.id; else { const last = steps.at(-1); b.read = { name: dyn.id, why: 'you directed the scene', key: last?.key ?? '', pos: last?.pos ?? -1 }; } });
     for (const i of kept.filter(x => x.kind !== 'dyn')) {
         const st = states[i.who]; if (!st) continue;
         if (i.kind === 'dial') { if (i.key === 'turns') st.dial = i.step; else (st.dials ??= {})[i.key] = i.step; st.enabled = true; }
+        // 5: a feeling goes in as her edit at this point in the chat (v5 never reads the saved feelings), so later
+        // replies move on from it. Facts, traits and dials are saved as before; both engines read them.
+        else if (V5 && i.kind === 'mood' && (i.who === 'char' || i.who === 'user') && analysed(BY_ID[i.id])) {
+            const now = liveState(i.who, ch)?.moods?.[i.id] ?? 0;
+            if (i.value > now) await setFeel5(ch, i.who, i.id, i.value);
+            st.enabled = true;
+        }
         else {
             st.enabled = true; st.moods[i.id] = Math.max(st.moods[i.id] ?? 0, i.value);
             if (!st.loadout.includes(i.id)) st.loadout.push(i.id);
@@ -111,6 +121,6 @@ export function directBlock(n, u) {
     const groups = ['char', 'user', 'story', 'bond'].map(w => [w, r.items.map((i, k) => [i, k]).filter(([i]) => i.who === w)]).filter(([, l]) => l.length);
     return `<section class="mw-direct is-open"><h4>Direct the scene</h4>${box}<p class="mw-fine">Tap any you don\u2019t want. \u25c6 holds one so the story can\u2019t move it.</p>
         ${groups.map(([w, list]) => `<div class="mw-direct-group"><small>${escAttr(who[w])}</small><div class="mw-card-chips">${list.map(([i, k]) =>
-            `<span class="mw-direct-chip"><button type="button" class="mw-card-chip ${i.on ? 'is-on' : ''}" data-direct-pick="${k}" aria-pressed="${i.on}">${escAttr(i.label)}</button>${i.kind === 'dial' ? '' : `<button type="button" class="mw-direct-hold${i.hold ? ' is-on' : ''}" data-direct-hold="${k}" aria-pressed="${i.hold}" aria-label="Hold ${escAttr(i.label)}">\u25c6</button>`}</span>`).join('')}</div></div>`).join('')}
+            `<span class="mw-direct-chip"><button type="button" class="mw-card-chip ${i.on ? 'is-on' : ''}" data-direct-pick="${k}" aria-pressed="${i.on}">${escAttr(i.label)}</button>${i.kind === 'dial' || (isV5(target()) && i.kind === 'mood' && analysed(BY_ID[i.id])) ? '' : `<button type="button" class="mw-direct-hold${i.hold ? ' is-on' : ''}" data-direct-hold="${k}" aria-pressed="${i.hold}" aria-label="Hold ${escAttr(i.label)}">\u25c6</button>`}</span>`).join('')}</div></div>`).join('')}
         <div class="mw-card-actions"><button type="button" class="mw-primary" data-action="direct-apply">\uff0b Add ${r.items.filter(i => i.on).length}</button><button type="button" data-action="direct-cancel">Not now</button></div></section>`;
 }

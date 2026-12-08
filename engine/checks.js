@@ -6,7 +6,7 @@
 // The seed is new for every reply, swipe and regenerate (a random salt from main.js, 1.96.3), so a re-roll really
 // rolls again; it holds while one reply is written and through a continue. When the player's character loses a reading check, the narration has to hide the truth
 // from the player too. Pure functions.
-const d20 = (seed, key) => {
+export const d20 = (seed, key) => {
     let h = 2166136261 ^ seed;
     for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
@@ -24,19 +24,24 @@ const roll = (seed, key, level) => {
 const CONTESTS = [
     { att: ['lying', 'con_artistry', 'masking_emotions', 'manipulation', 'gaslighting', 'disguise', 'forgery', 'faking_it', 'playing_victim', 'love_bombing', 'appearances'], def: ['reading_people', 'psychology', 'psychiatry', 'intuition', 'interrogation'],
         moods: ['lying', 'compulsive_liar', 'two_faced', 'manipulative', 'manipulator', 'secretive', 'scheming', 'gaslighting', 'poker_face', 'masking_amusement', 'masking_warmth', 'masking_coldness', 'masking_emotive', 'masking_less_emotive', 'hiding_arousal', 'hiding_fear', 'hidden_heart', 'guarded'],
-        verb: 'deceives', win: '{d} believes it', lose: '{d} sees through it, or senses something is off', what: 'deceiving' },
+        verb: 'deceives', win: '{d} believes it', lose: '{d} sees through it, or senses something is off', what: 'deceiving',
+        her: ['{a} lies well: nothing in face or voice gives it away', '{a} gives something away that {d} could catch'] },
     { att: ['stealth', 'hiding', 'stalking', 'pickpocketing', 'sleight_of_hand', 'drugging'], def: ['surveillance', 'intuition', 'reading_people'],
-        verb: 'sneaks or palms something', win: '{d} doesn\u2019t notice', lose: '{d} notices', what: 'sneaking past' },
+        verb: 'sneaks or palms something', win: '{d} doesn\u2019t notice', lose: '{d} notices', what: 'sneaking past',
+        her: ['{a} leaves nothing for {d} to notice', '{a} leaves something {d} could notice'] },
     { att: ['seduction', 'charm', 'charisma', 'negotiation', 'salesmanship', 'begging', 'courtship', 'guilt_tripping', 'jealousy_games', 'debate'], def: ['reading_people', 'psychology', 'intuition'],
-        verb: 'tries to win over or persuade', win: 'it works on {d}', lose: '{d} isn\u2019t moved, and may see the effort', what: 'persuading' },
+        verb: 'tries to win over or persuade', win: 'it works on {d}', lose: '{d} isn\u2019t moved, and may see the effort', what: 'persuading',
+        her: ['{a} is at their most persuasive', 'the effort shows, and it comes out a little forced'] },
     { att: ['intimidation', 'interrogation', 'mental_torture', 'terrorising', 'disciplining'], def: ['masking_emotions', 'lying', 'emotional_maturity'],
-        verb: 'tries to break or frighten', win: '{d} cracks or gives something away', lose: '{d} holds firm', what: 'pressuring' },
+        verb: 'tries to break or frighten', win: '{d} cracks or gives something away', lose: '{d} holds firm', what: 'pressuring',
+        her: ['the pressure {a} puts on is real and frightening', 'the pressure comes out weaker than {a} meant'] },
     { att: ['restraining', 'rope_work', 'captivity'], def: ['escape_artistry', 'strength', 'self_defence'],
         verb: 'tries to hold or tie', win: '{d} can\u2019t get free', lose: '{d} slips loose', what: 'holding', oa: '{a} tries to hold or tie', od: '{a} is held by, and tries to get free of,' },
     { att: ['violence', 'knife_fighting', 'swordsmanship', 'ambush', 'strangling', 'blunt_weapons', 'boxing', 'martial_arts'], def: ['self_defence', 'violence', 'fitness', 'boxing', 'martial_arts'],
         verb: 'attacks', win: 'it lands on {d}', lose: '{d} gets clear or turns it', what: 'attacking', oa: '{a} fights', od: '{a} is attacked by' },
     { att: ['bratting'], def: ['brat_taming', 'domination', 'emotional_maturity'],
-        verb: 'pushes the buttons of', win: '{d} rises to it, and the provocation gets the reaction it wanted', lose: '{d} stays amused and in control', what: 'provoking' },
+        verb: 'pushes the buttons of', win: '{d} rises to it, and the provocation gets the reaction it wanted', lose: '{d} stays amused and in control', what: 'provoking',
+        her: ['{a}\u2019s provocation is sharp and well aimed', 'the provocation is clumsy'] },
 ];
 // Who is doing what (1.96.4). The scene's words call a skill for everyone who has it, so when one person is masking,
 // "reading people" lit up for them too. In a contest, the one doing it is the one in a matching mood (masking,
@@ -59,7 +64,9 @@ export function sideLit(people = []) {
 const DC = 12;
 // The bar a plain check has to beat (12) moves with the story's dials (3.5.5, engine/dials.js dialEffects), and a
 // Volatile or Chaos story swings wider: a 1 or 2 goes badly wrong and a 19 or 20 goes brilliantly.
-const tier = (roll, total, dc, swing = 0) => roll <= 1 + swing ? 'botch' : roll >= 20 - swing ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? 'pass' : total <= dc - 8 ? 'bad' : 'fail';
+// 5: worse (the danger dial's top steps) makes a miss land a shade harder: at 1 a near miss goes clearly wrong, at 2
+// every miss does. cost (Bittersweet and darker endings): a plain pass comes at a price.
+const tier = (roll, total, dc, swing = 0, worse = 0, cost = false) => roll <= 1 + swing ? 'botch' : roll >= 20 - swing ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? (cost ? 'paid' : 'pass') : total <= dc - 8 + 4 * worse ? 'bad' : 'fail';
 // Each tier has a few ways to say it, picked by the roll, so the same outcome isn't worded the same way every reply.
 // They say how well it goes, never exactly how: that is left to the writing.
 const PLAIN = {
@@ -67,6 +74,7 @@ const PLAIN = {
     bad: ['goes clearly wrong', 'misfires, and it shows', 'goes wrong in a way the other person notices'],
     fail: ['falls short or comes out a little wrong', 'half works, with a catch', 'doesn\u2019t quite land'],
     pass: ['works', 'works, more or less as meant', 'gets there'],
+    paid: ['works, but it costs something', 'gets there, at a price', 'works, and something is lost on the way'],
     great: ['works well, better than expected', 'goes smoothly', 'goes better than hoped'],
     crit: ['works brilliantly', 'goes perfectly, with something extra', 'could hardly have gone better'],
 };
@@ -103,12 +111,16 @@ const best = (all, ids) => all.filter(x => ids.includes(x.id)).sort((a, b) => b.
 // and persuading harder to pull off on anyone.
 const SHARP_WHAT = new Set(['deceiving', 'sneaking past', 'persuading']);
 export const dcFor = (name, { dc = DC, tiltDc = 0, player = '', char = '' } = {}) => dc + (name && name === player ? tiltDc : name && name === char ? -tiltDc : 0);
-export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0 } = {}) {
+// 5: v5 (her rule): when the player's character is on the receiving end of a social contest, the roll says how well the
+// attempt goes (c.her), never what she believes, feels or does. noDo: a name whose own attempts aren't rolled (her
+// "Roll for your character" switch off); she can still be on the receiving end.
+export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0, worse = 0, cost = false, v5 = false, noDo = '' } = {}) {
     const rolls = [], used = new Set(), bar = name => dcFor(name, { dc, tiltDc, player, char });
     const lean = (a, d) => (a === char && d === player ? tilt : a === player && d === char ? -tilt : 0);
     const [p, q] = people;
     const pairs = q ? [[p, q], [q, p]] : [];
     for (const c of CONTESTS) for (const [a, d] of pairs) {
+        if (noDo && a.name === noDo) continue;
         const litA = best(a.lit ?? [], c.att), hasA = best(a.all ?? [], c.att);
         const moody = c.moods && c.moods.some(id => (a.moods?.[id] ?? 0) >= 41);
         const sk = litA ?? (moody ? hasA ?? { id: c.att[0], prompt: c.att[0].replace(/_/g, ' '), level: 0 } : null);
@@ -120,9 +132,9 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
         used.add(`${a.name}:${sk.id}`);
         rolls.push({ kind: 'contest', a: a.name, d: d.name, skill: sk.prompt ?? sk.id, level: sk.level, roll: ra, total: ta, dskill: dk.prompt ?? dk.id, dlevel: dk.level, droll: rd, dtotal: td, win, what: c.what,
             hide: win && d.name === player && c.what === 'deceiving',
-            text: `If ${a.name} ${c.verb} ${d.name} (${sk.prompt ?? sk.id} against ${dk.prompt ?? dk.id}), ${(win ? c.win : c.lose).replaceAll('{d}', d.name).replaceAll('{a}', a.name)}.${c.oa && litA ? ` ${openContest(seed, a.name, sk, c, 'a', edge).text}` : ''}` });
+            text: `If ${a.name} ${c.verb} ${d.name} (${sk.prompt ?? sk.id} against ${dk.prompt ?? dk.id}), ${(v5 && c.her && d.name === player ? `${c.her[win ? 0 : 1]}. What {d} makes of it is the player\u2019s to write` : win ? c.win : c.lose).replaceAll('{d}', d.name).replaceAll('{a}', a.name)}.${c.oa && litA ? ` ${openContest(seed, a.name, sk, c, 'a', edge).text}` : ''}` });
     }
-    for (const person of people.slice(0, 2)) for (const sk of person.lit ?? []) {
+    for (const person of people.slice(0, 2)) for (const sk of noDo && person.name === noDo ? [] : person.lit ?? []) {
         if (used.has(`${person.name}:${sk.id}`) || rolls.some(r => r.a === person.name && r.skill === sk.prompt)) continue;
         const c = contestOf(sk.id);
         if (c) {
@@ -130,7 +142,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
             rolls.push({ kind: 'open', a: person.name, skill: sk.prompt, level: sk.level, roll: o.roll, total: o.total, olevel: o.olevel, oroll: o.oroll, win: o.win, text: o.text });
             continue;
         }
-        const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing);
+        const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing, worse, cost);
         rolls.push({ kind: 'check', a: person.name, skill: sk.prompt, level: sk.level, roll: r, total, tier: t,
             text: `If ${person.name} tries ${String(sk.prompt).replace(/\s*\([^)]*\)\s*$/, '')}, it ${PLAIN[t][r % PLAIN[t].length]}.` });
     }
@@ -141,7 +153,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
     const by = {};
     for (const r of order) (by[r.a] ??= []).push(r.text);
     const fooled = order.find(r => r.hide);
-    if (fooled) by[fooled.a].push(`If that deception happens, the reader is fooled along with ${player}: it reads as true on the page, with no knowing narration or tells pointed out, and surfaces later only through what happens.`);
+    if (fooled) by[fooled.a].push(v5 ? `If that lie happens, the narration doesn\u2019t point out tells or say it\u2019s a lie; it comes out later, if at all, through what happens.` : `If that deception happens, the reader is fooled along with ${player}: it reads as true on the page, with no knowing narration or tells pointed out, and surfaces later only through what happens.`);
     return { by, rolls: order };
 }
 
@@ -183,13 +195,14 @@ const ABILITY_WORDS = {
     bad: ['goes clearly wrong', 'goes wrong, and it shows'],
     fail: ['comes out a little wrong', 'half works, with a fumble or a slip'],
     pass: ['goes fine', 'gets there'],
+    paid: ['gets there, at a price', 'works, but it costs something'],
     great: ['goes well and looks easy', 'goes smoothly'],
     crit: ['goes beautifully', 'could hardly have gone better'],
 };
 const stems = text => String(text ?? '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4).map(w => w.slice(0, 5));
 // people: [{ name, moods, lit, scene, likes }]: scene is what's on screen for that person, likes their hobbies and
 // interests. Returns { by, rolls }.
-export function abilityLines(people = [], seed = 0, { dc = DC, swing = 0, tiltDc = 0, player = '', char = '' } = {}) {
+export function abilityLines(people = [], seed = 0, { dc = DC, swing = 0, tiltDc = 0, player = '', char = '', worse = 0, cost = false } = {}) {
     const by = {}, rolls = [];
     for (const person of people.slice(0, 3)) for (const [kind, a] of Object.entries(ABILITY)) {
         const text = String(person.scene ?? ''), hit = text.match(a.words); if (!hit) continue;
@@ -207,7 +220,7 @@ export function abilityLines(people = [], seed = 0, { dc = DC, swing = 0, tiltDc
         if (like) parts.push(['their hobbies and interests', 2]);
         const mod = Math.max(-8, Math.min(8, Math.round(parts.reduce((t, [, m]) => t + m, 0))));
         if (!mod) continue;
-        const r = roll(seed, `${person.name}:ability:${kind}`, mod), total = r + mod, t = tier(r, total, dcFor(person.name, { dc, tiltDc, player, char }), swing);
+        const r = roll(seed, `${person.name}:ability:${kind}`, mod), total = r + mod, t = tier(r, total, dcFor(person.name, { dc, tiltDc, player, char }), swing, worse, cost);
         const why = parts.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map(([w]) => w).join(', ');
         const line = `If ${person.name} ${a.label} this reply (${hit[0].toLowerCase()}, say), with no skill for it and ${why} in play, it ${ABILITY_WORDS[t][r % 2]}.`;
         rolls.push({ kind: 'ability', a: person.name, skill: `${kind} (${why})`, level: mod, roll: r, total, tier: t, text: line });

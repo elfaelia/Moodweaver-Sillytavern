@@ -16,6 +16,13 @@ export function eventsOf(w, n = '', u = '') {
     if (!w) return [];
     const out = [], add = (k, sig, text, who = '') => { if (text) out.push({ k, sig, text: String(text).slice(0, 200), who }); };
     if (w.remember) add('turning', 'major', w.remember);
+    // 5.0 the report: the moment itself, what each meant, and what is live going on (engine/report.js).
+    if (w.moment) add('moment', 'notable', w.moment);
+    for (const x of w.meant ?? []) add('meant', 'small', `${x.who || n} meant to ${x.aim.replace(/^to\s+/i, '')}`, x.who || n);
+    for (const x of w.stirred ?? []) add('stirred', 'small', `${x.who || n}: ${x.what}`, x.who || n);
+    for (const x of w.wantSteps ?? []) add('want', ['acted', 'dropped', 'planning'].includes(x.stage) ? 'notable' : 'small', `${x.who || n} wants ${x.want}: ${x.stage}`, x.who || n);
+    // The player's character, as Claude read her own message (5.1.2: applied to her feelings).
+    for (const x of w.herReadings ?? []) add('reading', 'small', `${u} seemed ${x.feeling}${x.about ? ` at ${x.about}` : ''} (from what you wrote)`, u);
     if (w.dynamic) add('dynamic', 'major', `the dynamic became ${w.dynamic}`);
     if (w.arc) add('arc', w.arc === 'next' ? 'major' : 'notable', w.arc === 'next' ? 'the arc moved on a stage' : w.arc === 'away' ? 'the story turned away from the arc' : `an arc began: ${w.arc}`);
     for (const c of w.crimes ?? []) add('crime', 'major', `crime: ${c}`, n);
@@ -25,7 +32,7 @@ export function eventsOf(w, n = '', u = '') {
     for (const c of w.clock ?? []) add('clock', 'notable', `clock: ${c.name} ${signed(c.step)}`);
     // Feelings: the biggest moves first, merged into one line when there are many small ones.
     const moods = [...(w.moods ?? [])].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
-    const word = x => `${x.name} ${x.delta <= -100 ? 'off' : signed(x.delta)}${x.about ? ` at ${x.about}` : ''}`;
+    const word = x => `${x.name} ${x.delta <= -100 ? 'off' : signed(x.delta)}${x.about ? ` at ${x.about}` : ''}${x.cause ? ` (${x.cause})` : ''}`;
     const big = moods.filter(x => bigness(x.delta) !== 'small'), small = moods.filter(x => bigness(x.delta) === 'small');
     for (const x of big) add('feeling', x.delta <= -100 ? 'notable' : bigness(x.delta), word(x), n);
     if (small.length) add('feeling', 'small', small.map(word).join(', '), n);

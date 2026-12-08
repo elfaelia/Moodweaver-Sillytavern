@@ -28,7 +28,7 @@ export const SHAPES = [
         moves: ['almost say it, then change the subject', 'do something for them in secret', 'watch them when they are not looking', 'take a small risk and see if it lands', 'hide the hurt behind a joke'] },
     { id: 'slow_burn', label: 'Slow burn', holder: 'none',
         wants: [(a, b) => `${a} wants to get closer without being the first to admit it`, (a, b) => `${b} wants to know if it is mutual before risking anything`],
-        moves: ['stand a little closer than needed', 'share something true and small', 'let a touch last a beat too long', 'notice a detail about them out loud', 'be interrupted at the worst moment'] },
+        moves: ['stand a little closer than needed', 'share something true and small', 'let a touch go on too long', 'notice a detail about them out loud', 'be interrupted at the worst moment'] },
     { id: 'lovers', label: 'Lovers', holder: 'none',
         wants: [(a, b) => `${a} wants to keep what they have and deepen it`, (a, b) => `${b} wants to be known all the way down`],
         moves: ['a private ritual between them', 'tease about something only they know', 'take care of them without being asked', 'disagree, and stay close while doing it', 'show the love in a practical way'] },
@@ -94,7 +94,7 @@ export const SHAPES = [
         moves: ['read something from a detail', 'test them with a small ask', 'show a little more than meant', 'guess wrong about them', 'find one thing in common'] },
     { id: 'drifting', label: 'Drifting apart', holder: 'none',
         wants: [(a, b) => `${a} wants to know if there is anything left`, (a, b) => `${b} wants the ease they used to have`],
-        moves: ['a silence that used to be comfortable', 'mention how it used to be', 'try, and miss', 'find a flicker of the old spark', 'leave early'] },
+        moves: ['a silence that used to be comfortable', 'mention how it used to be', 'try, and miss', 'find some of the old spark', 'leave early'] },
     { id: 'on_off', label: 'On and off', holder: 'none',
         wants: [(a, b) => `${a} wants ${b} back, or wants to be done for good`, (a, b) => `${b} wants the good part without the cycle`],
         moves: ['fall into it again', 'pick the old fight', 'swear this time is different', 'pull away first', 'make up too fast'] },
@@ -204,8 +204,21 @@ export const VAMPIRE_NAMES = { 'Defanged': 'Chipped', 'Maker and made': 'Sire an
 // tactic reads to Opus as an instruction, and the scene ends up bent around it. Each side's want is the whole line;
 // the moves stay in the data for the panel to show.
 // 4.4.0: label: false sends only what each of them wants, without naming the shape.
-export function shapeLine(id, n, u, who = 'n', { label = true } = {}) {
+// 4.10.2: named: [holder's wants, other's wants] as written on the Wants tab. A shape's want is generic ("wants her to
+// stop fighting it and want to stay") and read to Claude as what that person is after, every reply, whatever the scene.
+// With named given, a side's shape want goes only when one of that person's own wants says the same thing; neither
+// side named, no line. Without named (the panel, older callers) both go as before.
+const SHAPE_SKIP = new Set(['wants', 'want', 'that', 'this', 'with', 'from', 'them', 'their', 'they', 'have', 'into', 'about', 'what', 'will', 'would', 'make', 'back', 'some', 'more', 'just', 'other', 'each', 'there', 'than', 'then', 'even', 'only', 'still']);
+const stem = w => w.length > 5 ? w.replace(/(?:ing|ed|es|s)$/, '') : w;
+const wantWords = (t, skip) => new Set((String(t ?? '').toLowerCase().match(/[a-z']{4,}/g) ?? []).filter(w => !SHAPE_SKIP.has(w) && !skip.has(w)).map(stem));
+export function namedWant(text, named = [], names = []) {
+    const skip = new Set(names.flatMap(x => String(x ?? '').toLowerCase().split(/\s+/))), a = wantWords(text, skip);
+    return a.size > 0 && named.some(t => { const b = wantWords(t, skip); let hit = 0; for (const w of b) if (a.has(w)) hit++; return b.size > 0 && hit >= 1 && hit / b.size >= 0.5; });
+}
+export function shapeLine(id, n, u, who = 'n', { label = true, named = null } = {}) {
     const s = SHAPE_BY_ID[id]; if (!s) return '';
     const [a, b] = who === 'u' ? [u, n] : [n, u];
-    return label ? `what they're caught in, ${s.label.toLowerCase()}: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.` : `what each wants from the other: ${s.wants[0](a, b)}; ${s.wants[1](a, b)}.`;
+    const parts = [s.wants[0](a, b), s.wants[1](a, b)].filter((w, i) => !named || namedWant(w, named[i] ?? [], [n, u]));
+    if (!parts.length) return '';
+    return label ? `what they're caught in, ${s.label.toLowerCase()}: ${parts.join('; ')}.` : named ? `${parts.join('; ')}.` : `what each wants from the other: ${parts.join('; ')}.`;
 }

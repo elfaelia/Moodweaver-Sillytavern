@@ -6,6 +6,7 @@
 //   swipesOf(m)         every swipe of one reply: its opening words, what happened, the values it left.
 //   leaveOut(m, on)     "Leave out of the story": the reply stays in the chat (and in what Claude reads) but its
 //                       changes don't count. Different from SillyTavern's hide, which keeps it from Claude but counts.
+import { liveState } from './v5/view.js';
 import { eventsOf, pointDiff, pointOf } from '../engine/storylog.js';
 import { hasWeave, parseWeave, stripWeave } from '../engine/weave.js';
 import { chatStamp, shortName, stMsg, sysMsg } from '../engine/util.js';
@@ -41,7 +42,7 @@ export function storyLog(ch, chat = liveChat()) {
 export function recordPoint(ch, m, chat = liveChat()) {
     if (!ch || !m || m.is_user) return null;
     try {
-        const st = getState(ch), me = getUserState(), bond = bondData(ch), at = chat.indexOf(m);
+        const bond = bondData(ch), at = chat.indexOf(m), st = liveState('char', ch, chat), me = liveState('user', ch, chat);
         // The whole chat when this is its newest message, so the memoised bond list is reused.
         const upTo = at >= 0 && at < chat.length - 1 ? chat.slice(0, at + 1) : chat, list = bond.on ? bondList(ch, upTo) : [];
         const sides = bond.on ? computeSides(bond, list, paceOf(bond).cap) : null;

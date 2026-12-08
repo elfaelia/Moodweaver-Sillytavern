@@ -4,6 +4,9 @@ import { compareTarget, dynamicsSeen, storyLog, swipesOf } from '../app/storylog
 import { liveChat } from '../app/replies.js';
 import { BY_ID } from '../data/catalogue.js';
 import { ui } from '../app/state.js';
+import { isV5 } from '../app/v5/engine.js';
+import { whyOf } from '../app/v5/why.js';
+import { keptList } from '../app/v5/keep.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const label = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
@@ -15,8 +18,19 @@ const events = (list, max = 6) => {
 };
 const diffLine = d => d.k === 'dynamic' ? `dynamic: ${esc(d.b || 'none')} instead of ${esc(d.a || 'none')}` : `${esc(['feeling', 'you'].includes(d.k) ? `${d.k === 'you' ? 'your ' : ''}${label(d.id)}` : d.k === 'dial' ? `his ${d.id}` : d.k === 'your dial' ? `your ${d.id}` : d.id)} ${d.b} <small>(now ${d.a})</small>`;
 
+// 5: "Why did he do that?": what Claude was shown for this reply (kept for the last 60 messages) and what the reply's own
+// report says, kept apart, the second marked as a reading.
+function whyBox(ch, pos, n) {
+    let w = null; try { w = whyOf(ch, pos); } catch { return ''; }
+    if (!w) return '';
+    const list = (items, cls = '') => items.length ? `<ul class="mw-log-events${cls}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+    return `<details class="mw-why"><summary>Why did ${esc(n)} do that?</summary>
+        <h5>What Claude was shown</h5>${w.kept ? list(w.known) : '<p class="mw-fine">Only the last 60 messages keep their note.</p>'}${w.dice.length ? `<h5>Dice used</h5>${list(w.dice)}` : ''}
+        <h5>What the reply says about itself <small>a reading, can be wrong</small></h5>${list(w.inferred) || '<p class="mw-fine">Nothing in its hidden line.</p>'}</details>`;
+}
 export function storyLogView(ch, n, u) {
     if (!ch) return '';
+    const v5 = isV5(ch);
     const chat = liveChat(), log = storyLog(ch, chat), out = [];
     const m = compareTarget(ch, chat);
     if (m) {
@@ -29,6 +43,11 @@ export function storyLogView(ch, n, u) {
                 ${!r.on && !r.point && r.read ? '<p class="mw-fine">Written before 4.0, so only what its hidden line says is shown.</p>' : ''}</div>`).join('')}
             <p class="mw-fine">Swipe in the chat to switch. Only the swipe on show counts.</p></div>`);
     }
+    // 5: moments she kept with the star in the message bar.
+    const kept = v5 ? keptList(chat) : [];
+    if (kept.length) out.push(`<div class="mw-bond-block mw-kept" data-anchor="bond-kept"><h4>Kept moments <small>\u2605 in the message bar</small></h4>
+        <ul class="mw-log-events">${kept.slice(-12).reverse().map(k => `<li><span class="mw-log-pos">#${k.pos + 1}</span> ${esc(k.text.slice(0, 140))}${k.text.length > 140 ? '\u2026' : ''} <button type="button" class="mw-text-btn" data-keep-off="${k.pos}" aria-label="Stop keeping this moment">\u2715</button></li>`).join('')}</ul>
+        <p class="mw-fine">Kept for good. Claude gets one as a memory when the scene touches it.</p></div>`);
     const seen = dynamicsSeen(ch, chat);
     if (seen.length) {
         const said = new Map(log.map(r => [r.pos, r.said]));
@@ -41,6 +60,7 @@ export function storyLogView(ch, n, u) {
     if (recent.length) out.push(`<div class="mw-bond-block mw-story-log" data-anchor="bond-log"><h4>Story log <small>what each reply changed</small></h4>
         ${recent.map(r => `<details class="mw-log-row${r.out ? ' is-out' : ''}"${r === recent[0] ? ' open' : ''}><summary><span class="mw-log-pos">#${r.pos + 1}</span><span class="mw-log-said">${esc(r.said || '\u2026')}</span>${r.out ? '<span class="mw-swipe-tag">left out</span>' : r.hidden ? '<span class="mw-swipe-tag">hidden, still counts</span>' : ''}${!r.read ? '<span class="mw-swipe-tag">not read</span>' : ''}</summary>
             ${r.read ? events(r.events, 8) : '<p class="mw-fine">This reply has no hidden line, so only the board (if any) was read from it.</p>'}
+            ${v5 ? whyBox(ch, r.pos, n) : ''}
             <div class="mw-log-btns">${r.swipes > 1 ? `<small class="mw-fine">${r.swipes} swipes</small>` : ''}<button type="button" class="mw-text-btn" data-log-out="${r.pos}" data-log-on="${r.out ? '1' : ''}">${r.out ? 'Put back into the story' : 'Leave out of the story'}</button></div></details>`).join('')}
         ${log.length > recent.length || ui.logMore ? `<button type="button" class="mw-text-btn" data-action="log-more">${ui.logMore ? 'Show fewer' : `Show more (${log.length} replies)`}</button>` : ''}
         <p class="mw-fine">Leaving a reply out keeps it in the chat and in what Claude reads, but nothing in it counts here. Hiding it in SillyTavern does the opposite.</p></div>`);

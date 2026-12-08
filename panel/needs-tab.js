@@ -1,5 +1,7 @@
 // Sims-style needs board: the latest info board, tidied into a scene card, moodlet tiles and need bars.
 import { settings } from '../app/settings.js';
+import { isV5 } from '../app/v5/engine.js';
+import { target } from '../app/chat.js';
 import { escapeHtml as esc } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { CATEGORIES } from '../data/catalogue.js';
@@ -94,6 +96,13 @@ export function skyCard(live, people, { send = true, editing = false, extra = ''
         <div class="mw-sky-empty"><b>No board yet</b><p>${send ? 'The next reply starts with your info board, and it lands here.' : 'Turn on \u201cSend the board prompt\u201d below, or keep INFO BOARD in your preset. Either way the next board lands here.'}</p></div>`;
     return `<div class="mw-sky" data-sky="${sky.time}" data-weather="${sky.weather}"><i class="mw-sky-fx" aria-hidden="true"></i>${scene}${extra}</div>`;
 }
+// 5: her character's needs, from her own messages (what she wrote her character doing, eating, sleeping) and the
+// board's clock. Shown only; what she does about them is hers to write. Switch any off in Difficulty > Fine-tune.
+export function herNeedsBlock(list = [], name = '') {
+    if (!list.length) return '';
+    return `<div class="mw-board-block"><h4>Needs <small>${esc(name)}</small></h4><div class="mw-needs">${list.map(nd => needCell(nd, false)).join('')}</div>
+        <p class="mw-fine">From your own messages and the story\u2019s clock. Claude is told these as circumstance; what ${esc(name)} does about them is yours to write.</p></div>`;
+}
 export function boardView({ live, send, sync, charName, userName, people, editing, focus, pinsOn = false, memoriesOn = false, withWeave = true, weaveOn = true, savedMemories = 0, needOpts = null }) {
     const pins = live.meta.pins, owner = live.name || charName;
     const edit = editing ? `<section class="mw-board-edit">
@@ -113,7 +122,7 @@ export function boardView({ live, send, sync, charName, userName, people, editin
             ${needOpts ? `<details class="mw-need-settings"><summary>Needs over time <small>all chats</small></summary>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsSelf" ${needOpts.self !== false ? 'checked' : ''}> Everyday needs are seen to off-screen: only the story saying so keeps one low, and it comes back up once the story stops mentioning it</label>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsDrift" ${needOpts.drift ? 'checked' : ''}> Needs drain as in-world time passes</label>
-                <label class="mw-field">How fast<select data-setting-choice="needsSpeed" aria-label="How fast needs drain">${[['gentle', 'Gentle'], ['normal', 'Normal'], ['harsh', 'Harsh']].map(([v, l]) => `<option value="${v}" ${needOpts.speed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+                ${isV5(target()) ? '<p class="mw-fine">Needs drain speed is set by the Body dial (Story dials, under Difficulty).</p>' : `<label class="mw-field">How fast<select data-setting-choice="needsSpeed" aria-label="How fast needs drain">${[['gentle', 'Gentle'], ['normal', 'Normal'], ['harsh', 'Harsh']].map(([v, l]) => `<option value="${v}" ${needOpts.speed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsSkips" ${needOpts.skips ? 'checked' : ''}> Time jumps of more than 4 hours top needs back up, from the board\u2019s clock or words like \u201ca day later\u201d (they ate, slept and washed off-screen)</label>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsFloor" ${needOpts.floor ? 'checked' : ''}> Time alone never makes a need critical; only the story can</label>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsMood" ${settings().needsMood !== false ? 'checked' : ''}> Hungry, tired or uncomfortable makes feelings quicker to flare</label>
@@ -129,12 +138,12 @@ export function boardView({ live, send, sync, charName, userName, people, editin
             <label class="mw-toggle"><input type="checkbox" data-board-send ${send ? 'checked' : ''}> Send the board prompt in this chat</label>
             <label class="mw-toggle"><input type="checkbox" data-board-horny ${live.meta.includeHorny ? 'checked' : ''}> Include Horny on this chat\u2019s board</label>
             
-            <label class="mw-toggle"><input type="checkbox" data-board-sync ${sync ? 'checked' : ''}> Present line moves the cast in and out</label>
+            <label class="mw-toggle"><input type="checkbox" data-board-sync ${sync ? 'checked' : ''}> Board sets who's in the scene</label>
             <label class="mw-toggle"><input type="checkbox" data-board-feed ${live.meta.feed !== false ? 'checked' : ''}> Replies update ${esc(charName)}\u2019s feelings, needs and relationship</label>
             <p class="mw-fine">${weaveOn ? `The hidden line reports what each reply changed and the sliders follow, up or down.${withWeave ? ' The board\u2019s State words fill in anything it didn\u2019t mention.' : ''}` : 'The board\u2019s State words move feelings, and the Toward row moves how they feel about you.'} Words like \u201cterrified\u201d land higher than \u201cafraid\u201d; \u201cvery\u201d and \u201cslightly\u201d shift them; the first one listed counts most. Pinned \u25c6 sliders never move, and what you set by hand is never lowered by the board.</p>
             <label class="mw-toggle"><input type="checkbox" data-board-toward ${live.meta.includeToward ? 'checked' : ''}> Visible Toward ${esc(userName)} row on the board</label>
             <p class="mw-fine"><b>All chats:</b></p>
-            <label class="mw-toggle"><input type="checkbox" data-setting-bool="boardWithWeave" ${withWeave ? 'checked' : ''}> Board words move feelings too, alongside the hidden line</label>
+            <label class="mw-toggle"><input type="checkbox" data-setting-bool="boardWithWeave" ${withWeave ? 'checked' : ''}> Board words change feelings too, as well as the hidden line</label>
             <label class="mw-toggle"><input type="checkbox" data-setting-bool="boardPins" ${pinsOn ? 'checked' : ''}> Let me pin and correct things on the board</label>
             <label class="mw-toggle"><input type="checkbox" data-setting-bool="boardMemories" ${memoriesOn ? 'checked' : ''}> Save turning points as memories</label>
             ${!memoriesOn && savedMemories ? `<p class="mw-fine">${savedMemories} memor${savedMemories === 1 ? 'y' : 'ies'} saved earlier ${savedMemories === 1 ? 'isn\u2019t' : 'aren\u2019t'} being sent. <button type="button" class="mw-clear" data-action="board-memories-delete">Delete ${savedMemories === 1 ? 'it' : 'them'}</button></p>` : ''}
@@ -168,7 +177,7 @@ export function stressCard(s, name, you = false) {
     const lit = Math.round(s.value / 10), word = s.breaking ? 'breaking now' : s.after ? 'coming down from a break' : s.word;
     const stars = Array.from({ length: 10 }, (_, i) => `<i class="${i < lit ? 'is-lit' : ''}${i >= 9 ? ' is-edge' : ''}"></i>`).join('');
     // 3.6.0: your own card. The story never breaks your character for you: it offers a way, for you to play if you like.
-    const note = you ? (s.breaking || s.level >= 3 ? `${esc(name)} is at breaking point, and the others can see it.${s.breaking ? ` One way ${esc(name)} might break, if you want to play it: ${esc(s.breaking)}.` : ''}` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? 'The others can see it on you and react in their own way; what you do about it is yours to write.' : 'Nothing is sent below \u201cunder strain\u201d.')
+    const note = you ? (s.breaking || s.level >= 3 ? `${esc(name)} is at breaking point, and the others can see it.${s.breaking ? ` One way ${esc(name)} might break, if you want to play it: ${esc(s.breaking)}.` : ''}` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? 'The others can see it and react. What you do about it is yours to write.' : 'Nothing is sent below \u201cunder strain\u201d.')
         : s.breaking ? `This reply ${esc(name)} ${esc(s.breaking)}.` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? `Copes the way they do: ${esc(s.coping)}.` : s.conditions?.length ? 'Below \u201cunder strain\u201d only what they\u2019re carrying is sent.' : 'Nothing is sent below \u201cunder strain\u201d.';
     return `<section class="mw-board"><div class="mw-board-block mw-stress" data-anchor="stress"><h4>Stress <small>${esc(name)} \u00b7 ${esc(word)}</small></h4>
         <div class="mw-stress-stars" role="img" aria-label="Stress ${s.value} of 100">${stars}</div>
@@ -177,16 +186,16 @@ export function stressCard(s, name, you = false) {
         ${!you && s.lingering?.length ? `<p class="mw-fine">Still on ${esc(name)}\u2019s mind: ${s.lingering.map(l => `<b>${esc(l.label)}</b> <small>${l.left} repl${l.left === 1 ? 'y' : 'ies'}</small>`).join(', ')}.</p>` : ''}
         ${!you && s.conditions?.length ? `<div class="mw-conds"><span class="mw-pk-label">Carrying</span>${s.conditions.map(c => `<button type="button" class="mw-cond" data-cond-clear="${c.id}" aria-label="Clear ${esc(c.label)}"><b>${esc(c.label)}</b><small>until ${esc(name)} ${esc(c.clear)}</small><i aria-hidden="true">\u2715</i></button>`).join('')}</div>` : ''}
         ${helpedLine(s.helped ?? [], name)}
-        ${you ? `<p class="mw-fine">Builds from the feelings the story reads in what you write, crimes you helped with or know about, and your secrets coming out. Eases a little every reply, and more when you write ${esc(name)} coping in one of the ways below. The story settings move it too.</p>` : ''}
+        ${you ? `<p class="mw-fine">Builds from what happens to ${esc(name)} in the story, the feelings in what you write, crimes you helped with or know about, and your secrets coming out. Eases a little every reply, and more when you write ${esc(name)} coping in one of the ways below. The story settings move it too.</p>` : ''}
         <p class="mw-fine"${you ? ' hidden' : ''}>Builds when they act against what they believe, want or feel about someone (the dynamic included), or when strain, fear, guilt and empty needs pile up, and a little every reply from what weighs on them as things stand (bad feelings held, low needs, debt or a manhunt, their work unless they\u2019re off, a hard dynamic for someone it would get to, and the scene pressing on their Mind); eases with rest, comfort, release and their own ways of coping (how much by itself: \u2699 Settings \u203a Feelings and people \u203a How stress lets go). What in your words gets to them (by their traits), seeing you hurt, and anything that hit hard stay on their mind for a few replies. A hard hit leaves a condition (afraid, angry, guilty, hopeless or insecure) that stays until they do what clears it; tap one to clear it yourself. All five at once is a breaking point.${s.rate !== 1 ? ` Their nature makes it build ${s.rate > 1 ? 'faster' : 'slower'}.` : ''} Past what they can hold, they break once, in character.</p>
         <details class="mw-copes" data-stress-fold="copes"><summary>How ${esc(name)} copes: <b>${esc(s.copes?.ids.length ? s.copes.ids.map(copeName).join(', ') : 'not chosen')}</b><small>${s.copes?.auto ? 'from who they are \u00b7 tap to open and choose' : 'tap to open and change \u00b7 up to six'}</small></summary>${[['h', 'Healthy', 'eases it steadily, a little less if it\u2019s the same thing reply after reply'], ['m', 'Middling', 'eases it well when fresh, less the same way again; switch it up to refresh'], ['u', 'Unhealthy', 'eases it most at first, takes more over time, and the cost shows']].map(([k, title, note]) =>
             `<h5 class="mw-cope-head mw-cope-${k}">${title} <small>${note}</small></h5><div class="mw-card-chips">${COPES.filter(c => c.kind === k).map(c =>
             `<button type="button" class="mw-card-chip${s.copes?.ids.includes(c.id) ? ' is-on' : ''}" data-cope="${c.id}" aria-pressed="${s.copes?.ids.includes(c.id) ?? false}">${esc(c.label)}</button>`).join('')}</div>`).join('')}
-        <p class="mw-fine">Some ways show up under more than one heading: the same habit can steady one person and eat away at another. Each version is written for the story its own way, and picking one swaps out the other.</p>
+        <p class="mw-fine">Some habits appear under more than one heading, because they help some people and hurt others. Picking one swaps out the other.</p>
         <p class="mw-fine">When a reply shows ${esc(name)} coping one of these ways, stress comes down and doing it never counts as strain. Holding back by choice, for a reason they believe in, builds stress at half the rate.</p></details>
         ${copeWatch(s)}
         <details class="mw-copes mw-breaks" data-stress-fold="breaks"><summary>How ${esc(name)} breaks: <b>${esc((s.breaks ?? []).length ? (s.breaks ?? []).map(id => BREAKS.find(b => b[0] === id)[1]).join(', ') : 'from who they are')}</b><small>tap to open \u00b7 pick up to ${BREAK_MAX}, one is used at random</small></summary>
             <div class="mw-card-chips">${BREAKS.map(([id, label]) => `<button type="button" class="mw-card-chip${(s.breaks ?? []).includes(id) ? ' is-on' : ''}" data-break="${id}" aria-pressed="${(s.breaks ?? []).includes(id)}">${esc(label)}</button>`).join('')}</div>
-            <p class="mw-fine">With none picked, it\u2019s one their traits fit, weighted by how strong each trait is, so it isn\u2019t always the same. Picking a fourth drops the oldest. After a break they come out the other side with most of the stress let out.</p></details>
-        ${s.value > 0 ? '<button type="button" class="mw-chip-btn" data-action="stress-reset">Let it go (start from 0)</button>' : ''}</div></section>`;
+            <p class="mw-fine">With none picked, it\u2019s one their traits fit, weighted by how strong each trait is, so it isn\u2019t always the same. Picking a fourth drops the oldest. ${you ? `When ${esc(name)} hits breaking point, a pop-up tells you and you write it in. The stress stays until you write ${esc(name)} letting it out one of the ways picked here or under How ${esc(name)} copes.` : 'After a break they come out the other side with most of the stress let out.'}</p></details>
+        ${s.value > 0 ? '<button type="button" class="mw-chip-btn" data-action="stress-reset">Reset stress to 0</button>' : ''}</div></section>`;
 }

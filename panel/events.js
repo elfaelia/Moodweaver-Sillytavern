@@ -1,5 +1,8 @@
 // What happens when you type, tap or change something in the panel.
 import { stepFeeling, toggleFeeling } from './v2/now.js';
+import { setDiscovery, setSendMode5 } from '../app/v5/discover.js';
+import { setLinkOff } from '../app/v5/weave.js';
+import { keepMoment, refreshStars } from '../app/v5/keep.js';
 import { freeDial, stepDial, toggleDial } from './v2/dyn.js';
 import { answerReading, confirmPossible } from '../app/model.js';
 import { cleanVoice } from '../engine/voice.js';
@@ -17,19 +20,20 @@ import { loadLoreBook, loreFeelings, loreFor, loreGroupMembers, loreGroups, setL
 import { castLoreNames, castLoreText, filterCastLore } from './v2/castlore.js';
 import { forget, holdingNormal, keepChange, pin, setHoldNormal, softenChange, undoChange, unforget, unpin } from '../app/model.js';
 import { KEY, ctx, newId, put, run, ui } from '../app/state.js';
+import { ageNow, cleanProfile5, dayOfDate } from '../engine/v5/profile.js';
 import { EDIT_FIELDS, NO_BOARD, latestBoard, liveBoard, needWord } from '../engine/board.js';
 import { cleanDesire, computeBond, dynamicRows, paceOf, setDesire, setMeter } from '../engine/bond.js';
 import { groupOf, pickResults } from './dynamics-tab.js';
 import { filterMask } from './mask.js';
 import { addCastMember, castName, newCastId } from '../engine/cast.js';
 import { BY_ID, MOODS, RECIPES, STORY_RECIPES, sectionOf } from '../data/catalogue.js';
-import { dialsFromMoods } from '../engine/dials.js';
-import { BELIEF_MAX, CORE_MAX, MASK_MAX, WANT_KINDS, clearOpposites, cleanBeliefs, cleanCore, cleanMask, cleanScope, cleanWants, freshState, knowledgeEntry } from '../engine/state.js';
+import { DIFF_KEYS, DIFF_PRESETS, dialsFromMoods } from '../engine/dials.js';
+import { BELIEF_MAX, CORE_MAX, MASK_MAX, WANT_KINDS, cleanProse, clearOpposites, cleanBeliefs, cleanCore, cleanMask, cleanScope, cleanWants, freshState, knowledgeEntry } from '../engine/state.js';
 import { clamp, shortName } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { effectiveChat, untrack } from '../engine/ledger.js';
 import { MORE_PRESETS, cleanMore, setMore } from '../engine/meters.js';
-import { applyStart, setDial } from '../engine/starts.js';
+import { applyStart, applyStartSide, setDial } from '../engine/starts.js';
 import { computeSides as sidesNow, stepLevel } from '../engine/sides.js';
 import { MOOD_PACE } from '../engine/moodpace.js';
 import { droppedIds } from '../engine/overlap.js';
@@ -79,6 +83,7 @@ function markCut(s, id, was, next) {
 }
 // The picker's search box, focused once it's drawn.
 const focusPicker = () => requestAnimationFrame(() => { const box = ui.panel?.querySelector('[data-dyn-find]'); box?.focus({ preventScroll: true }); box?.closest('.mw-dyn-picker')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+const storyDay = () => dayOfDate(latestBoard(ctx().chat)?.board?.date);
 export function onPanelInput(e) {
     if (musicInput(e, () => render())) return;
     if (e.target.hasAttribute('data-filter-list')) { filterLocalLists(); return; }
@@ -213,6 +218,10 @@ export async function onPanelChange(e) {
         await changeState(s => { const set = cleanEvidenceSet(s.evidenceSet); set[k] = { ...(set[k] ?? {}), [f]: v }; s.evidenceSet = cleanEvidenceSet(set); }); return; }
     if (input.dataset.crimeAccNew) { const k = input.dataset.crimeAccNew, nm = input.value.replace(/[<>\n]/g, '').trim().slice(0, 40); if (!nm) return;
         await changeState(s => { const set = cleanCrimeSet(s.crimeSet); set[k] = { ...(set[k] ?? {}), acc: { ...(set[k]?.acc ?? {}), [nm]: 'loyal' } }; s.crimeSet = cleanCrimeSet(set); }); return; }
+    if (input.dataset.proseLine !== undefined) { const i = Number(input.dataset.proseLine), v = input.value.trim();
+        await changeState(s => { const p = cleanProse(s.prose), list = [...p.list]; if (i < list.length) { if (v) list[i] = v; else list.splice(i, 1); } else if (v) list.push(v); s.prose = cleanProse({ ...p, list }); }); return; }
+    if (input.dataset.proseSend !== undefined) { const v = input.value; await changeState(s => { s.prose = cleanProse({ ...cleanProse(s.prose), send: v }); }); return; }
+    if (input.dataset.proseN !== undefined) { const v = Number(input.value); await changeState(s => { s.prose = cleanProse({ ...cleanProse(s.prose), n: v }); }); return; }
     if (input.dataset.voiceLine) { const i = input.dataset.voiceLine, v = input.value.replace(/\s+/g, ' ').trim();
         if (i === 'new') ui.voiceDraft = false;
         await changeState(s => { const list = cleanVoice(s.voice, s.speechLines);
@@ -225,7 +234,38 @@ export async function onPanelChange(e) {
     if (input.dataset.voiceMoodAdd) { const i = Number(input.dataset.voiceMoodAdd), id = input.value; if (!id) return;
         await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[i]; if (!x || x.m.includes(id)) return; x.m.push(id); x.g = ''; s.voice = cleanVoice(list); }); return; }
     if (input.dataset.words) { const k = input.dataset.words, v = input.value; await changeState(s => { s[k] = cleanWords(v, k === 'speech' ? 1200 : k === 'speechLines' ? 800 : 400); }); return; }
-    if (input.dataset.profile) { const k = input.dataset.profile, v = input.value; await changeState(s => { s[k] = k === 'adult' ? input.checked : k === 'age' ? cleanAge(v) : k === 'height' ? cleanHeight(v) : k === 'religion' ? cleanReligion(v) : k === 'eyes' ? String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) : cleanInterests(v); }); return; }
+    // 5: Faces for someone (panel/sections.js faces5Block).
+    if (input.dataset.discRename !== undefined) { const name = String(input.value ?? '').trim().slice(0, 60); setDiscovery(target(), input.dataset.discRename, { name, state: 'kept' }).then(() => { syncPrompt(); render(); }); return; }
+    if (input.dataset.f5To !== undefined || input.dataset.f5 !== undefined) {
+        const [i, field] = input.dataset.f5To !== undefined ? [Number(input.dataset.f5To), 'to'] : [Number(input.dataset.f5.split('.')[0]), input.dataset.f5.split('.')[1]];
+        if (input.dataset.f5To !== undefined && input.value === '_type') { ui.f5Type = i; render(); return; }
+        if (field === 'to' && input.dataset.f5 !== undefined && !input.value.trim()) return;
+        ui.f5Type = null;
+        await changeState(s => { const p = cleanProfile5(s.profile5); if (!p.faces[i]) return; p.faces[i] = { ...p.faces[i], [field]: input.value }; s.profile5 = cleanProfile5(p); }); return; }
+    if (input.dataset.p5 !== undefined || input.dataset.p5Bmonth !== undefined || input.dataset.p5Bday !== undefined || input.dataset.p5CallWho !== undefined || input.dataset.p5CallWhotext !== undefined || input.dataset.p5CallName !== undefined) {
+        const today = storyDay(), key = input.dataset.p5CallWho ?? input.dataset.p5CallWhotext ?? input.dataset.p5CallName;
+        if (input.dataset.p5CallWho !== undefined && input.value === '_type') { ui.p5Type = key; render(); return; }
+        // A new name row is a draft until it has both who and the name, so a half-filled row isn't lost on redraw.
+        if (key === 'new') { const d = { ...(ui.p5Draft ?? { who: '', name: '' }) };
+            if (input.dataset.p5CallName !== undefined) d.name = input.value.trim(); else d.who = input.value.trim();
+            if (!(d.who && d.name)) { ui.p5Draft = d; if (input.dataset.p5CallWho !== undefined) ui.p5Type = null; return; }
+            ui.p5Draft = null; ui.p5Type = null;
+            await changeState(s => { const p = cleanProfile5(s.profile5); p.calls.push(d); s.profile5 = cleanProfile5(p); }); return; }
+        await changeState(s => { const p = cleanProfile5(s.profile5);
+            if (input.dataset.p5 !== undefined) { const [a, b] = input.dataset.p5.split('.'); const v = input.type === 'checkbox' ? input.checked : input.value; if (b) p[a] = { ...p[a], [b]: v }; else p[a] = v; }
+            if (input.dataset.p5Bmonth !== undefined || input.dataset.p5Bday !== undefined) {
+                const m = Number(ui.panel?.querySelector('[data-p5-bmonth]')?.value || 0), d = Math.min(31, Math.max(0, Number(ui.panel?.querySelector('[data-p5-bday]')?.value || 0)));
+                // Fold any birthdays already passed into the age, then count from the story's today.
+                const { age } = ageNow(s, today); if (age != null) s.age = age;
+                p.birthday = m && d ? `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : ''; p.ageDay = today;
+            }
+            if (key !== undefined) { const i = Number(key), row = { ...p.calls[i] };
+                if (input.dataset.p5CallName !== undefined) row.name = input.value; else row.who = input.value;
+                p.calls[i] = row; }
+            s.profile5 = cleanProfile5(p); });
+        if (input.dataset.p5CallWhotext !== undefined) ui.p5Type = null;
+        return; }
+    if (input.dataset.profile) { const k = input.dataset.profile, v = input.value; await changeState(s => { if (k === 'age') s.profile5 = { ...cleanProfile5(s.profile5), ageDay: storyDay() }; s[k] = k === 'adult' ? input.checked : k === 'age' ? cleanAge(v) : k === 'height' ? cleanHeight(v) : k === 'religion' ? cleanReligion(v) : k === 'eyes' ? String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) : cleanInterests(v); }); return; }
     if (input.hasAttribute('data-skill-pace')) { await changeState(s => { s.skillPace = cleanSkillPace(input.value); }); return; }
     if (input.hasAttribute('data-skill-lookback')) { const c = ctx(); settings(); c.extensionSettings[KEY].skillLookback = Number(input.value) || 1; c.saveSettingsDebounced(); await syncPrompt(); render(); return; }
     if (input.dataset.launch === 'show') { setLaunch({ show: input.checked }); return; }
@@ -465,6 +505,14 @@ export async function onPanelClick(e) {
     // 4.3.0: Hold normal life (Scene, under the beat): no new pressures from outside until it's lifted.
     if (button.dataset.v2Hold !== undefined) { setHoldNormal(target(), !holdingNormal()).then(() => render()); return; }
     if (button.dataset.dynSub) { ui.dynSub = button.dataset.dynSub; ui.nav = true; render(); return; }
+    // 5: Discoveries (panel/v2/dyn.js): her say on each one, and what Claude sees.
+    if (button.dataset.keepOff !== undefined) { keepMoment(Number(button.dataset.keepOff), false).then(() => { refreshStars(); syncPrompt(); render(); }); return; }
+    if (button.dataset.linkOff) { setLinkOff(button.dataset.linkOff).then(() => { syncPrompt(); render(); }); return; }
+    if (button.dataset.discSend) { setSendMode5(target(), button.dataset.discSend).then(() => { syncPrompt(); render(); }); return; }
+    if (button.dataset.discAct && button.dataset.discKey) {
+        const c = { keep: { state: 'kept' }, dismiss: { state: 'dismissed', pinned: false, lean: false }, back: { state: '' }, pin: { pinned: true, state: 'kept' }, unpin: { pinned: false }, lean: { lean: true }, unlean: { lean: false } }[button.dataset.discAct];
+        if (c) setDiscovery(target(), button.dataset.discKey, c).then(() => { syncPrompt(); render(); }); return;
+    }
     if (button.dataset.v2Change) { const f = { keep: keepChange, soften: softenChange, undo: undoChange }[button.dataset.v2Change]; if (f) f(target(), button.dataset.id).then(() => render()); return; }
     // 4.0.4: link a side character to lorebook entries (panel/v2/castlore.js).
     if (button.dataset.castLoreOpen !== undefined) { const person = selectedCast(); if (!person) return;
@@ -516,6 +564,7 @@ export async function onPanelClick(e) {
     // 3.1 Bond threads: clocks, strings and the shelf.
     if (button.dataset.bondPage) { ui.bondPage = button.dataset.bondPage; ui.webStar = ''; render(); return; }
     // 3.13.15: Where they stand (Bond \u203a Us): a start for both sides, or one side's dial a level up or down.
+    if (button.dataset.startSide) { const [who, id] = button.dataset.startSide.split(':'); await editBond((b, list) => applyStartSide(b, who, id, list)); return; }
     if (button.dataset.start) { const id = button.dataset.start; await editBond((b, list) => applyStart(b, id, list, { setMeter, setMore })); return; }
     if (button.dataset.sideStep) {
         const [who, k, d] = button.dataset.sideStep.split(':');
@@ -793,6 +842,13 @@ export async function onPanelClick(e) {
         const tabs = tabsFor(ui.who).map(([k]) => k).filter(k => dockOf(k) === 'person');
         openTab(tabs.includes(ui.lastTab?.person) ? ui.lastTab.person : tabs[0]); return;
     }
+    // 5: Difficulty sets every dial under it at once; Bond speed is the character's Pace.
+    if (button.dataset.storyDifficulty !== undefined) { const i = Number(button.dataset.storyDifficulty), p = DIFF_PRESETS[i]; if (!p) return;
+        await changeState(s => { s.dials = { ...s.dials, difficulty: i, ...Object.fromEntries(DIFF_KEYS.map((k, j) => [k, p[j]])) }; }); return; }
+    if (button.dataset.needOff) { const [who, id] = button.dataset.needOff.split(':'), st = who === 'user' ? getUserState() : getState(target()); if (!st) return;
+        const p = cleanProfile5(st.profile5), off = new Set(p.needsOff); if (off.has(id)) off.delete(id); else off.add(id);
+        st.profile5 = cleanProfile5({ ...p, needsOff: [...off] }); st.revision = (st.revision ?? 0) + 1; await persist(st); await syncPrompt(); render(); return; }
+    if (button.dataset.bondSpeed) { const v = button.dataset.bondSpeed; await editBond(b => { b.pace = MOOD_PACE[v] ? v : 'steady'; }); render(); return; }
     if (button.dataset.storyDials) { const key = button.dataset.storyDials, v = Number(button.dataset.step); await changeState(s => { s.dials = { ...s.dials, [key]: v }; }); return; }
     if (button.dataset.storyDial !== undefined) { const v = Number(button.dataset.storyDial); await changeState(s => { s.dial = v; }); return; }
     if (button.dataset.usSide) { ui.who = button.dataset.usSide; if (ui.who === 'cast' && ui.tab === 'dyn') ui.tab = 'rel'; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId; ui.selectedPeer = ''; ui.removingRelation = ''; ui.nav = true; render(); return; }
@@ -950,6 +1006,19 @@ export async function onPanelClick(e) {
     if (button.dataset.secretDel) { const i = Number(button.dataset.secretDel); await changeState(s => { const lines = secretList(s).map(x => x.text); lines.splice(i, 1); s.secrets = cleanSecrets(lines.join('\n')); }); return; }
     if (button.dataset.secretWho) { const k = button.dataset.secretWho, nm = button.dataset.secretName;
         await changeState(s => { const list = s.secretWho?.[k] ?? [], next = list.includes(nm) ? list.filter(x => x !== nm) : [...list, nm].slice(0, 6); s.secretWho = { ...(s.secretWho ?? {}), [k]: next }; }); return; }
+    if (button.dataset.f5Del !== undefined || button.dataset.f5Hold || button.dataset.f5Seen || button.dataset.action === 'f5-add') {
+        const other = shortName(ui.who === 'user' ? target()?.name ?? '' : playerName());
+        await changeState(s => { const p = cleanProfile5(s.profile5);
+            if (button.dataset.f5Del !== undefined) p.faces.splice(Number(button.dataset.f5Del), 1);
+            else if (button.dataset.f5Hold) { const [i, v] = button.dataset.f5Hold.split(':').map(Number); if (p.faces[i]) p.faces[i].hold = v; }
+            else if (button.dataset.f5Seen) { const [to, shows] = button.dataset.f5Seen.split('|'); p.faces.push({ to, shows, hides: '', why: '', hold: 55 }); }
+            else p.faces.push({ to: other || 'Strangers', shows: '', hides: '', why: '', hold: 55 });
+            s.profile5 = cleanProfile5(p); }); return; }
+    if (button.dataset.p5CallDel !== undefined) { const i = Number(button.dataset.p5CallDel);
+        await changeState(s => { const p = cleanProfile5(s.profile5); p.calls.splice(i, 1); s.profile5 = cleanProfile5(p); }); return; }
+    // A birthday the story passed: Keep folds the new age in; Undo leaves the age as it was. Either way it counts on from today.
+    if (button.dataset.p5Age) { const keep = button.dataset.p5Age === 'keep', today = storyDay();
+        await changeState(s => { if (keep) { const { age } = ageNow(s, today); if (age != null) s.age = age; } s.profile5 = { ...cleanProfile5(s.profile5), ageDay: today }; }); return; }
     if (button.dataset.action === 'fam-add' || button.dataset.famDel) { const del = button.dataset.famDel;
         await changeState(s => { const list = familyMembers(s); if (del != null) list.splice(Number(del), 1); else list.push({ role: '', name: '', info: '' }); s.family = familyString(list); });
         if (del == null) ui.panel.querySelector(`[data-fam-field="${familyMembers(viewState()).length - 1}:role"]`)?.focus(); return; }

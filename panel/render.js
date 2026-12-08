@@ -6,10 +6,11 @@ import { autoOpened, currentPeer, getKnowledge, getPair, getState, getUserState,
 import { syncPrompt } from '../app/note.js';
 import { costCheckHtml } from '../app/cost-check.js';
 import { readerProfile } from '../app/reader.js';
-import { boardMemoryCount, boardPeople, boardSend, bondAxes, bondData, bondDrivers, whyMap, bondList, bondOverlaps, liveFor, pronounsFor, needOpts, overlapNames, reactionTally, reactions, stressNow, userStressNow } from '../app/replies.js';
+import { boardMemoryCount, boardPeople, boardSend, bondAxes, bondData, bondDrivers, whyMap, bondList, bondOverlaps, liveFor, pronounsFor, needOpts, overlapNames, reactionTally, reactions, stressNow, userStressNow, userNeedsFor } from '../app/replies.js';
 import { settings } from '../app/settings.js';
 import { SELF, VERSION, ctx, folderOf, generationSnapshots, run, tintLauncher, ui } from '../app/state.js';
-import { boardView, stressCard } from './needs-tab.js';
+import { boardView, herNeedsBlock, stressCard } from './needs-tab.js';
+import { isV5 } from '../app/v5/engine.js';
 import { matchMood } from '../engine/board.js';
 import { bondMini } from './bonds-tab.js';
 import { dynamicsView } from './dynamics-tab.js';
@@ -60,7 +61,7 @@ const ROT_LABEL = Object.fromEntries(ROTATE_KINDS);
 function extraLegend(info, guide, fresh) {
     const out = [], g = run.guideCheck, price = Number(settings().pricePerM) || 0;
     if (info.trimmed?.length) out.push(`Taking turns this reply: ${info.trimmed.map(k => (ROT_LABEL[k] ?? k).toLowerCase()).join(', ')}`);
-    if (guide && g) out.push(g.held >= 1 ? `The guide has held for ${g.held + 1} replies, so it\u2019s cached` : g.changed ? 'The guide changed this reply (a setting moved), so it costs full price once' : 'The guide is cached from the next reply on');
+    if (guide && g) out.push(g.held >= 1 ? `The guide hasn\u2019t changed for ${g.held + 1} replies, so it\u2019s cached` : g.changed ? 'The guide changed this reply (a setting moved), so it costs full price once' : 'The guide is cached from the next reply on');
     if (price && info.tokens) { const cents = (fresh + guide * (g?.held >= 1 ? 0.1 : 1)) * price / 1e4; out.push(`About ${cents < 0.1 ? cents.toFixed(2) : cents.toFixed(1)}\u00a2 a reply for Moodweaver\u2019s part`); }
     return out.length ? `<br>${out.join(' \u00b7 ')}` : '';
 }
@@ -84,7 +85,7 @@ export function renderPreview() {
     const cost = ui.panel.querySelector('[data-cost-check]');
     if (cost) cost.innerHTML = costCheckHtml(esc);
     const preview = ui.panel.querySelector('[data-preview]');
-    if (preview) preview.textContent = info.prompt ? `${info.fixed ? `${info.fixed}\n\n` : ''}${info.prompt}${info.tail ? `\n\n[your message goes here]\n\n${info.tail}` : ''}` : 'No mood directions are being sent.';
+    if (preview) preview.textContent = info.prompt ? `${info.fixed ? `${info.fixed}\n\n` : ''}${info.prompt}${info.tail ? `\n\n[your message goes here]\n\n${info.tail}` : ''}` : 'Nothing is being sent.';
     const audit = ui.panel.querySelector('[data-audit]');
     if (audit) audit.textContent = `Every active mood, fact, relationship feeling and story setting is sent, using the same strength words shown on the sliders. Paused relationships and cast members off scene are left out. Numbers are not sent.\nFormat: ${info.fixed ? 'guide in the prompt above the chat (system role), notes as ' : ''}user role \u00b7 ${PLACE_WORDS[settings().noteOrder] ?? PLACE_WORDS.after}${info.overBudget ? `\n${info.overBudget} tokens above the ${info.target}-token target; nothing was dropped or shortened.` : ''}`;
     const last = ui.panel.querySelector('[data-last-prompt]');
@@ -196,7 +197,7 @@ function drawPanel() {
     const buildBody = () => !state ? '' : ui.settingsOpen ? settingsView(state)
         : ui.tab === 'tonight' ? `${findView()}${ui.scenePage === 'lore' ? `<button type="button" class="v2-backlink" data-scene-page="scene">${icon('back')}<span>Scene</span></button><header class="mw-head v2-head"><span class="v2-eyb">Scene</span><h1 class="v2-title">Lorebook</h1></header>` : ''}<div class="mw-view" data-anim="${anim}">${ui.scenePage === 'lore' ? lorePageNow(ch) : tonightView(ch, charState, live)}</div>`
         : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? (ui.tab === 'dyn' && ['char', 'user'].includes(ui.who) ? dynHero(ch) : usSides(ch)) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? storyNav() : tabBar()}
-        <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + factsContent(state, ch, active)
+        <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + (isV5(ch) ? herNeedsBlock(userNeedsFor(ch), shortName(playerName())) : '') + factsContent(state, ch, active)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
         : ui.who === 'story' && storyPage() === 'log' ? storyLogPage(ch, () => storyLogView(ch, shortName(ch.name), shortName(playerName())))
         : ui.who === 'story' && storyPage() === 'know' ? knowPage(ch)
@@ -223,7 +224,7 @@ function drawPanel() {
         ${state ? pageHead(ch, state, live) : '<header class="mw-head"><div class="mw-head-text"><h1 class="mw-title">Moodweaver</h1></div></header>'}</div>
     ${charState && members().length > 1 ? `<div class="mw-context"><label>Group chat \u00b7 main character<select data-field="character" aria-label="Main character">${members().map(m => `<option value="${esc(m.avatar)}" ${m.avatar === ch.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label></div>` : ''}`;
     // 4.0.1: the dock comes last, so on a short page it still sits on the bottom edge of the sheet.
-    const tailHtml = `<div data-status role="status" class="mw-status">${esc(run.status)}</div><div class="mw-footer"><span data-token-mini></span>Small shifts. Complicated feelings. \u00b7 v${VERSION}</div><button class="mw-to-top" data-action="top" aria-label="Back to top" title="Back to top" hidden>\u2191</button>
+    const tailHtml = `<div data-status role="status" class="mw-status">${esc(run.status)}</div><div class="mw-footer"><span data-token-mini></span>v${VERSION}</div><button class="mw-to-top" data-action="top" aria-label="Back to top" title="Back to top" hidden>\u2191</button>
     ${charState && state && !ui.settingsOpen ? dockBar(ch) : ''}`;
     const slots = panelSlots();
     morphSlot(slots.top, topHtml); morphSlot(slots.tail, tailHtml);
@@ -233,7 +234,7 @@ function drawPanel() {
     if (cached && cached.rev === run.uiRev && cached.stamp === stamp) { page = cached.el; ui.lazyBodies = cached.lazy; run.lastDraw = 'kept'; const bar = page.querySelector('[data-tabbar]'); if (bar) morphSlot(bar, tabBar()); }
     else {
         page = cached?.el ?? Object.assign(document.createElement('section'), { className: 'mw-page' });
-        const tpl = document.createElement('template'); tpl.innerHTML = !charState ? '<div class="mw-empty">Open a character chat to start weaving a mood.</div>' : state ? (ui.why = whyNow(), buildBody()) : ''; const fresh = tpl.content;
+        const tpl = document.createElement('template'); tpl.innerHTML = !charState ? '<div class="mw-empty">Open a character chat to use Moodweaver.</div>' : state ? (ui.why = whyNow(), buildBody()) : ''; const fresh = tpl.content;
         moonify(fresh); pillify(fresh); foldNotes(fresh);
         // A folded group you've opened keeps its rows: they're drawn into the new page before it's laid over.
         for (const body of fresh.querySelectorAll('details > [data-lazy]')) {
@@ -384,6 +385,7 @@ export function tapRangeMoon(button) {
 }
 export function onGroupToggle(e) {
     // The story dials' fold (2.0.40) is remembered across reloads.
+    if (e.target.matches?.('[data-dial-tune]')) { const k = e.target.dataset.dialTune, t = { ...(settings().dialsTune ?? {}) }; if (Boolean(t[k]) !== e.target.open) { t[k] = e.target.open; settings().dialsTune = t; ctx().saveSettingsDebounced(); } }
     if (e.target.matches?.('[data-dial-fold]') && Boolean(settings().dialsOpen) !== e.target.open) { settings().dialsOpen = e.target.open; ctx().saveSettingsDebounced(); }
     if (e.target.matches?.('details') && e.target.open) { const b = e.target.querySelector(':scope > [data-lazy]'); if (b) { fillLazy(b); filterRows(); } } }
 export function toggleTop() { const b = ui.panel?.querySelector('.mw-to-top'); if (b) b.hidden = ui.panel.scrollTop < 500; }

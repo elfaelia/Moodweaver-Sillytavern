@@ -1,17 +1,18 @@
 // Reading the chat's replies: the needs board, hidden weave lines, bond meters, and keeping
 // everything in line when replies are swiped, edited or deleted.
 import { checkpoint, msgKey, rewind } from '../engine/rewind.js';
+import { cleanProfile5, dayOfDate } from '../engine/v5/profile.js';
 import { getCast, getKnowledge, getPair, getState, getStoryState, getUserState, members, pairId, persist, playerName, resolveRelationName, target } from './chat.js';
 import { lastDynamic, movePace, syncPrompt, syncPromptNow, writingNow } from './note.js';
 import { settingsFor as settings } from './settings.js';
 import { KEY, ctx, newId, run, ui } from './state.js';
 import { knowledgeEntry, listAuto, pruneAuto, trimFeelings } from '../engine/state.js';
-import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn } from '../engine/board.js';
+import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn, simulateNeeds, NEED_LIST } from '../engine/board.js';
 import { METERS, cleanBond, computeBond, computeDesire, dynamicLean, paceOf, roleText, setMeter, sliderAxes, sparkTarget, storedSteps } from '../engine/bond.js';
 import { LIGHT_DESIRE } from '../data/catalogue/music.js';
 import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
-import { chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
+import { callName, chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
 import { leftOut, recordPoint } from './storylog.js';
 import { ROLE_HOMES, fill as fillDynamic } from '../engine/dynamics.js';
 import { diff, effectiveChat, ledgerKey, settle, track, untrack, untrackBy, weaveKey } from '../engine/ledger.js';
@@ -36,11 +37,16 @@ import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
+import { inStory } from '../engine/ooc.js';
+import { landedSplit } from '../engine/report.js';
+import { isV5 } from './v5/engine.js';
+import { view5 } from './v5/view.js';
+import { trackFor } from './v5/world.js';
 import { actsOf } from '../engine/recurring.js';
 import { pairSignals } from '../engine/signatures.js';
 import { arcNamed, arcState } from '../engine/arcs.js';
 import { pressureFrom } from '../engine/pressure.js';
-import { COPE_BY, computeStress, copesOf, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
+import { BREAKS, COPE_BY, breaksOf, computeStress, copesOf, crimeStrain, easyFor, standingStrain } from '../engine/stress.js';
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
@@ -66,18 +72,42 @@ function readOf(m) {
     const hit = readCache.get(m);
     if (hit && hit.mes === m.mes && hit.date === m.send_date) return hit;
     const weave = hasWeave(m.mes) ? parseWeave(m.mes) : null;
+    // 5.0: the report's "landed" feelings. The writer's own join the mood changes, side characters' join cast, and the
+    // player's character's are kept as readings too (and, on 5, applied to her feelings: engine/v5/fold.js).
+    if (weave?.landed?.length) { const sp = landedSplit(weave.landed, m.name ?? '', playerName());
+        if (sp.moods.length) { weave.moods = [...weave.moods, ...sp.moods].slice(0, 20); weave.hasMoods = true; }
+        if (sp.cast.length) weave.cast = [...(weave.cast ?? []), ...sp.cast].slice(0, 8);
+        weave.herReadings = sp.her; }
     const next = { mes: m.mes, date: m.send_date, weave, wkey: weave ? weaveKey(m) : '', lkey: weave ? ledgerKey(m) : '', boardKey: boardKeyOf(m) };
     readCache.set(m, next); return next;
 }
 export const weaveOf = m => readOf(m).weave;
 // Every key a reply can be known by: its weave line and its board. Both count as "still here", so
 // switching the weave line on or off never undoes a reply.
-const keysOf = m => { const r = readOf(m); return [...(r.lkey ? [r.lkey] : []), ...(r.wkey ? [r.wkey] : []), ...(r.boardKey ? [`b|${r.boardKey}`] : [])]; };
+export const keysOf = m => { const r = readOf(m); return [...(r.lkey ? [r.lkey] : []), ...(r.wkey ? [r.wkey] : []), ...(r.boardKey ? [`b|${r.boardKey}`] : [])]; };
 const solo = () => !ctx().groupId;
 export const writes = ch => m => Boolean(m && ch && !m.is_user && (solo() || m.name === ch.name));
 const writerOf = m => solo() ? target() : members().find(w => w.name === m?.name) ?? null;
 export function liveFor(ch = target(), chat = liveChat()) {
-    return liveBoard(latestBoard(chat), boardMeta(), { char: ch?.name ?? '', user: playerName() }, needSteps(chat), { pins: settings().boardPins, timeline: needTimeline(ch, chat), needs: needOpts(ch) });
+    const live = liveBoard(latestBoard(chat), boardMeta(), { char: ch?.name ?? '', user: playerName() }, needSteps(chat), { pins: settings().boardPins, timeline: needTimeline(ch, chat), needs: needOpts(ch) });
+    // 5: needs switched off for this person (Story dials > Body) are left out everywhere.
+    const off = getState(ch)?.profile5?.needsOff ?? [];
+    return off.length && live?.needs ? { ...live, needs: live.needs.filter(nd => !off.includes(nd.id)) } : live;
+}
+// 5: her character's needs, only from what she writes: her messages' own words, with the story's clock between them.
+// Looked after off-screen as soon as she stops mentioning one, so nothing is guessed for her.
+export function userNeedsFor(ch = target(), chat = liveChat()) {
+    if (!ch) return [];
+    const mine = writes(ch), steps = [];
+    (chat ?? []).forEach((m, i) => {
+        if (!m || sysMsg(m)) return;
+        if (m.is_user) { steps.push({ index: i, board: null, needs: needsInText(inStory(stripWeave(m.mes))), deltas: {}, skip: skipIn(m.mes) }); return; }
+        if (!mine(m)) return;
+        const b = hasBoard(m.mes) ? parseBoard(m.mes) : null;
+        steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes) });
+    });
+    const sim = simulateNeeds(steps, { ...needOpts(ch), self: true }), off = getUserState()?.profile5?.needsOff ?? [];
+    return NEED_LIST.filter(([id]) => !off.includes(id)).map(([id, label]) => ({ id, label, value: sim.values[id], known: Boolean(sim.known[id]) }));
 }
 // Each of the character's replies with a board or reported needs, oldest first, so needs can
 // drain with in-world time and come back up after a time jump. Read from the chat every time.
@@ -105,14 +135,21 @@ function needTimeline(ch, chat = liveChat()) {
 // share with it. Stress counts feelings about anyone but someone named ("at his wife"); those build opinions.
 // 3.1: a hold the player spends on the character is strain for them (counted with crimes, as a weight they carry).
 const spentOn = (w, name) => settings().strings !== false && (w.strings ?? []).some(x => x.act === 'spend' && whoOf(x.who, name, playerName()) === 'u');
+// 5: the roll for whether a push tips someone at the edge: fixed for each version of a reply (a swipe rolls again).
+const tipDraw = m => { let h = 2166136261; const t = `${msgKey(m ?? {})}|${String(m?.mes ?? '').length}|tip`; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; return ((Math.imul(h, 2654435761) >>> 0) % 10000) / 10000; };
 export function stressNow(ch, chat = liveChat()) {
-    const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false) return null;
+    // 5: stress runs for every version 5 character (it no longer waits on the bond meters), from the feelings the
+    // version 5 world gives them, with each reply's weight worked out as the reply was folded (app/v5/world.js).
+    const V5 = isV5(ch), saved = getState(ch); if (!saved?.enabled || !ch || (!V5 && !bondData(ch).on) || settings().stress === false) return null;
+    const st = V5 ? view5(saved, 'char', ch, chat) : saved, track = V5 ? trackFor(ch, chat) : null;
     const mine = writes(ch), entries = [], secret = secretSteps(ch, chat), bed = bedroomTraits(st), easy = easyFor(st), easySecrets = easy.secrets;
     // 2.0.65: crimes weigh on them, by who they are (engine/stress.js crimeStrain), and so does real heat.
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, crimes = cr?.crimes ?? [], weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
     // 3.13.0: a step that followed (then murder) weighs when the story logs it, at the reply it happened in.
     const crimeAt = i => crimes.reduce((t, c) => t + kindsOf(c).filter((k, j) => j ? c.chainAt?.[j - 1] === i : c.pos === i && c.by !== 'you').reduce((u, k) => u + crimeStrain(k, weight[k] ?? 12, st, easy, crimeView(st, c)), 0), 0);
-    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch)).heatStress).level : 0;
+    // 4.11.1: whether a crime at this reply is one they see as wrong (only then can it leave them Guilty).
+    const guiltAt = i => crimes.some(c => crimeView(st, c) === 'guilty' && kindsOf(c).some((k, j) => j ? c.chainAt?.[j - 1] === i : c.pos === i && c.by !== 'you'));
+    const heatAt = i => crimes.some(c => c.pos <= i) ? crimeHeat(crimes.filter(c => c.pos <= i), st, cr.cover, i, dialEffects(getStoryState(ch), { v5: V5 }).heatStress).level : 0;
     // 3.11.0: realising the player's character found evidence is strain, and so is the police getting some; going
     // back to a keepsake settles someone it would comfort.
     const ev = cr?.evidence ?? [], keeper = keepsTrophies(st, st.trophyPick);
@@ -120,11 +157,15 @@ export function stressNow(ch, chat = liveChat()) {
     const calmAt = i => keeper && ev.some(e => e.trophy && e.visited === i) ? -8 : 0;
     const standing = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ss).map(r => [r.k, r.ss]));
     const pressed = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.ps).map(r => [r.k, { v: r.ps, why: r.pw ?? [] }]));
+    const passed = new Map((ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).filter(r => r.hr).map(r => [r.k, r.hr]));
     (chat ?? []).forEach((m, i) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (!w) return;
-        entries.push({ pos: i, standing: standing.get(readOf(m).wkey) ?? 0, press: pressed.get(readOf(m).wkey), cleared: w.cleared ?? [], coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
-            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: (crimes.length ? crimeAt(i) : 0) + evAt(i), heat: crimes.length ? heatAt(i) : 0, ...(spentOn(w, ch.name) ? { crime: (crimes.length ? crimeAt(i) : 0) + evAt(i) + 6 } : {}) }); });
-    const fx = dialEffects(getStoryState(ch));
-    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest, ease: settings().stressEase, cleared: st.condCleared ?? {} });
+        const tr = track?.get(i);
+        entries.push({ pos: i, standing: tr ? tr.ss ?? 0 : standing.get(readOf(m).wkey) ?? 0, press: tr ? (tr.ps ? { v: tr.ps, why: tr.pw ?? [] } : undefined) : pressed.get(readOf(m).wkey), hours: tr ? tr.h ?? 0 : passed.get(readOf(m).wkey) ?? 0, cleared: w.cleared ?? [], coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
+            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, guilt: crimes.length ? guiltAt(i) : false, exposed: evAt(i) + (spentOn(w, ch.name) ? 6 : 0), heat: crimes.length ? heatAt(i) : 0 }); });
+    const fx = dialEffects(getStoryState(ch), { v5: V5 });
+    const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest, ease: settings().stressEase, cleared: st.condCleared ?? {},
+        ...(V5 ? { tip: pos => tipDraw(chat[pos]), habits: settings().copeHabits !== false, tipShift: fx.tipShift, slipRate: fx.slipRate } : {}) });
+    if (V5) { const lastAt = entries.at(-1)?.pos; return { ...out, weighing: (lastAt !== undefined ? track.get(lastAt)?.sw : null) ?? [] }; }
     const last = (ctx().chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? []).at(-1);
     return { ...out, weighing: last?.sw ?? [] };
 }
@@ -149,23 +190,73 @@ const YOU_COPE = {
     drink: /\b(?:pours? (?:herself|a) (?:a )?drink|takes? a (?:swig|shot)|downs? (?:a|the|her) (?:drink|shot|beer)|drink(?:s|ing)? (?:a |her |the )?(?:beer|wine|whiskey|vodka|shot))\b/i,
     smoke: /\b(?:cigarettes?|smok(?:es|ed|ing)|lights? (?:up|a cig)|vap(?:es|ed|ing))\b/i,
 };
+// Moodweaver 5: her character breaks too, but she writes it. These read her own message for letting it out in one of
+// the ways picked under "How she breaks". With none picked, any of them counts. Plain words only, as with coping.
+const YOU_BREAK = {
+    binge: /\b(?:drinks? (?:herself|himself|themself) (?:stupid|sick|under)|(?:gets?|got) (?:blind |black-?out |stupidly )?drunk|downs? (?:the|a) (?:bottle|whole bottle)|bender|binge\w*)\b/i,
+    rage: /\b(?:scream(?:s|ed|ing)?|shout(?:s|ed|ing)?|yell(?:s|ed|ing)?|smash(?:es|ed|ing)?|throws? (?:the|a|her|his)|threw (?:the|a|her|his)|punch(?:es|ed|ing)? the (?:wall|door|mirror)|rag(?:es|ed|ing)|explod(?:es|ed|ing))\b/i,
+    cruel: /\b(?:cruel(?:ly)?|spiteful(?:ly)?|vicious(?:ly)?|twist(?:s|ed)? the knife)\b/i,
+    control: /\b(?:locks? (?:every|all|the doors)|rearrang(?:es|ed|ing)|lists? and (?:rules|schedules)|scrub(?:s|bed|bing) until)\b/i,
+    penance: /\b(?:confess(?:es|ed|ing)?|prays? until|on (?:her|his|their) knees|punish(?:es|ed|ing)? (?:herself|himself|themself))\b/i,
+    crack: /\b(?:in front of (?:everyone|them all|people)|(?:mask|composure) (?:slips|cracks|breaks)|loses? it in public)\b/i,
+    vanish: /\b(?:walks? out|storms? out|disappears?|vanish(?:es|ed)|(?:leaves|left) without a word|doesn\u2019t come home|didn\u2019t come home)\b/i,
+    leave: /\b(?:packs? (?:a|her|his) (?:bag|suitcase)|packed (?:a|her|his) (?:bag|suitcase)|gets? in the car|drives? off|drove off|leaves? for good)\b/i,
+    cling: /\b(?:begs? (?:him|her|them) not to (?:leave|go)|please don\u2019t (?:leave|go)|clings?|clung)\b/i,
+    turn_on: /\b(?:blames? (?:him|her|them|you)|it\u2019s (?:all )?your fault|turns? on (?:him|her|them))\b/i,
+    manic: /\b(?:manic|can\u2019t sleep|hasn\u2019t slept|spends? (?:all|every)|racing thoughts)\b/i,
+    burn: /\b(?:quits?|burns? (?:the|that) bridge|throws? it (?:all )?away|threw it (?:all )?away)\b/i,
+    tears: /\b(?:cr(?:y|ies|ied|ying)|sob(?:s|bed|bing)?|tears? (?:come|came|spill|stream))\b/i,
+    collapse: /\b(?:curls? up|curled up|won\u2019t (?:eat|get up|talk)|can\u2019t get up|stays? in bed|stayed in bed)\b/i,
+    panic: /\b(?:panic(?:s|ked|king)?|hyperventilat\w+|can\u2019t breathe|freez(?:es|ing)|froze|bolts?|runs? (?:away|out))\b/i,
+    blank: /\b(?:dissociat\w+|zon(?:es|ed|ing) out|goes? (?:numb|blank|somewhere else)|went (?:numb|blank)|stares? at nothing)\b/i,
+    quiet: /\b(?:goes? (?:very )?(?:quiet|still|calm)|went (?:very )?(?:quiet|still|calm))\b/i,
+    truth: /\b(?:blurts?|blurted|says? it out loud|said it out loud|tells? (?:him|her|them) everything|told (?:him|her|them) everything)\b/i,
+    wreck: /\b(?:rips? up|ripped up|tears? up|tore up|destroys?|destroyed|smash(?:es|ed) (?:her|his|their) own)\b/i,
+    fixate: /\b(?:checks? (?:again|over and over)|can\u2019t stop (?:thinking|checking)|over and over|obsess(?:es|ed|ing))\b/i,
+    frenzy: /\b(?:works? (?:all night|through the night|until dawn)|worked (?:all night|through the night))\b/i,
+    throw_self: /\b(?:kiss(?:es|ed)? (?:a stranger|someone else)|throws? (?:herself|himself|themself) at|threw (?:herself|himself|themself) at)\b/i,
+    laugh: /\b(?:laugh(?:s|ed|ing)? (?:and can\u2019t stop|hysterically|until)|hysterical laughter)\b/i,
+    child: /\b(?:small and (?:scared|frightened)|pleads?|pleaded|wants? to be held)\b/i,
+    self: /\b(?:hurts? (?:herself|himself|themself)|hurt (?:herself|himself|themself)|cuts? (?:herself|himself|themself)|digs? (?:her|his|their) nails in|scratch(?:es|ed) at (?:her|his|their) (?:arms|skin))\b/i,
+};
 export function userStressNow(ch, chat = liveChat()) {
-    const st = getUserState(); if (!st?.enabled || !ch || !bondData(ch).on || settings().stress === false || settings().youStress === false) return null;
+    // 5: from what happens to her and what she writes (app/v5/world.js), never from Claude's reading of her.
+    const V5 = isV5(ch), saved = getUserState(); if (!saved?.enabled || !ch || (!V5 && !bondData(ch).on) || settings().stress === false || settings().youStress === false) return null;
+    const st = V5 ? view5(saved, 'user', ch, chat) : saved, track = V5 ? trackFor(ch, chat) : null;
     const mine = writes(ch), entries = [], easy = easyFor(st), secret = secretSteps(ch, chat).filter(x => x.who === 'u').map(x => ({ ...x, who: 'n' }));
     const cr = settings().crimeStress !== false ? crimesNow(ch, chat) : null, weight = Object.fromEntries(CRIME_KINDS.map(k => [k[0], k[2]]));
-    const crimeAt = i => (cr?.crimes ?? []).filter(c => ['helped', 'knows'].includes(c.her)).reduce((t, c) => t + kindsOf(c).filter((k, j) => (j ? c.chainAt?.[j - 1] : c.pos) === i).reduce((u, k) => u + crimeStrain(k, weight[k] ?? 12, st, easy), 0) * (c.her === 'helped' ? 1 : 0.5), 0);
+    const crimeAt = i => (cr?.crimes ?? []).filter(c => ['helped', 'knows'].includes(c.her)).reduce((t, c) => t + kindsOf(c).filter((k, j) => (j ? c.chainAt?.[j - 1] : c.pos) === i).reduce((u, k) => u + crimeStrain(k, weight[k] ?? 12, st, easy, crimeView(st)), 0) * (c.her === 'helped' ? 1 : 0.5), 0);
     const ids = copesOf(st).ids.map(id => COPE_BY[id]).filter(Boolean);
     // 3.6.1: only plain words for doing it count ("art" had matched inside "heart" and "start", so drawing helped
     // when she wasn't drawing). Ways with no clear words here don't ease it from your text.
     const copedIn = text => { const t = String(text ?? ''); return ids.find(c => YOU_COPE[c.base]?.test(t))?.label ?? ''; };
+    const ways = breaksOf(st), breakIds = ways.length ? ways : Object.keys(YOU_BREAK);
+    const brokeIn = text => { const t = inStory(String(text ?? '')); const id = breakIds.find(b => YOU_BREAK[b]?.test(t)); return id ? (BREAKS.find(b => b[0] === id)?.[1] ?? id) : ''; };
     let said = '';
     (chat ?? []).forEach((m, i) => { if (sysMsg(m)) return; if (m?.is_user) { said = stripWeave(m.mes ?? ''); return; }
         if (!mine(m)) return; const w = weaveOf(m); if (!w) return;
-        entries.push({ pos: i, coped: copedIn(said), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i),
-            rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) });
+        const tr = V5 ? track.get(i)?.u : null;
+        entries.push({ pos: i, coped: copedIn(said), ...(V5 ? { broke: brokeIn(said) } : {}), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i), guilt: crimeView(st) === 'guilty',
+            ...(V5 ? { standing: tr?.ss ?? 0, hours: track.get(i)?.h ?? 0, rose: (tr?.rose ?? []).filter(([id]) => !easy.feelings.has(id)) }
+                : { rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) }) });
         said = ''; });
     const fx = dialEffects(getStoryState(ch));
-    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest });
+    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest,
+        // 5: she can reach breaking point like anyone (the same roll, kept for the dice log), but the break is hers to
+        // write: a pop-up tells her, and the stress waits for her to let it out (owed). No habit easing between scenes
+        // for her, since only what she writes lets it out.
+        ...(V5 && settings().youBreaks !== false ? { ease: settings().stressEase, tip: pos => tipDraw(chat[pos]), owed: true } : V5 ? { ease: settings().stressEase } : {}) });
+}
+// 5: when her character reaches breaking point on the newest reply, a pop-up tells her once (never the note: Claude
+// only learns she's at breaking point and that what she does is hers to write).
+const herBreakSeen = new Set();
+export function herBreakNotice(ch = target(), chat = liveChat()) {
+    if (!ch || !isV5(ch)) return;
+    const s = userStressNow(ch, chat); if (!s?.breaking || !s.owed) return;
+    const key = `${ctx().chatId}|${msgKey(chat[s.owed.pos] ?? {})}`; if (herBreakSeen.has(key)) return; herBreakSeen.add(key);
+    const her = shortName(playerName() || 'Your character'), st = getUserState(), cope = copesOf(st).ids.map(id => COPE_BY[id]?.label).filter(Boolean), brk = breaksOf(st).map(id => BREAKS.find(b => b[0] === id)?.[1]).filter(Boolean);
+    const ways = [...brk, ...cope].map(x => x.toLowerCase());
+    globalThis.toastr?.warning(`${her} has hit breaking point. One way it could come out: ${s.breaking.replace(/\bthemself\b/g, 'herself')}. It\u2019s yours to write, whenever you\u2019re ready. ${her}\u2019s stress comes down once you write ${her} letting it out${ways.length ? ` (${ways.join(', ')})` : ''}.`, `Moodweaver \u00b7 ${her}`, { timeOut: 20000, extendedTimeOut: 10000, closeButton: true });
 }
 // Secrets and leverage (1.79, engine/secrets.js): each secret's state, from the story's steps in the chat and
 // your taps. Steps are read back from the chat, so a swipe takes them with it.
@@ -197,7 +288,7 @@ function evidenceLogged(ch, chat) {
 export function crimesNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || settings().crimes === false) return null;
     const raw = crimeList(crimesLogged(ch, chat), st.crimes, cleanCrimeSet(st.crimeSet)), now = Math.max(0, (chat?.length ?? 1) - 1);
-    const cover = st.crimeCover ?? 'none', dial = dialEffects(getStoryState(ch)).heat;
+    const cover = st.crimeCover ?? 'none', dial = dialEffects(getStoryState(ch), { v5: isV5(ch) }).heat;
     const heatAt = pos => crimeHeat(raw.filter(c => c.pos <= pos), st, cover, pos, dial).level;
     const evidence = settings().evidence === false ? [] : evidenceList({ logged: evidenceLogged(ch, chat), typed: cleanEvidence(st.evidence), set: cleanEvidenceSet(st.evidenceSet), crimes: raw, cover: coverOf(st), support: cover, heatAt, now });
     const crimes = raw.map(c => { const mine = evidence.filter(e => e.crime === c.key);
@@ -222,7 +313,7 @@ export function opinionsNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().opinions === false) return [];
     const mine = writes(ch), entries = [];
     (chat ?? []).forEach(m => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (!w) return;
-        entries.push(w.moods.map(aimed).filter(x => x.about && x.delta > 0 && aimedAway(x)).map(x => ({ about: x.about, id: feelingId(x.name), delta: x.delta })).filter(x => x.id)); });
+        entries.push(w.moods.map(aimed).filter(x => x.about && x.delta > 0 && aimedAway(x)).map(x => ({ about: x.about, id: feelingId(x.name), delta: x.delta, cause: x.cause })).filter(x => x.id)); });
     // Your corrections (2.0.26): a word you set holds until you tap Story decides; Not at all hides them.
     const set = st.opinionSet ?? {}, list = computeOpinions(entries, st), score = { adores: 60, 'fond of': 35, 'warm toward': 15, 'cool toward': -15, resents: -35, hates: -60, 'torn about': 0 };
     const known = new Set(list.map(o => o.key));
@@ -231,7 +322,7 @@ export function opinionsNow(ch, chat = liveChat()) {
     for (const [key, word] of Object.entries(set)) if (!known.has(key) && word !== 'off' && st.opinionNames?.[key]) fixed.push({ key, name: st.opinionNames[key], rel: '', word, score: score[word] ?? 0, warm: 0, cold: 0, feel: [], yours: true });
     return fixed;
 }
-export const needOpts = ch => ({ bias: ch ? needBias(getState(ch)?.moods) : {}, self: settings().needsSelf, drift: settings().needsDrift, speed: settings().needsSpeed, skips: settings().needsSkips, floor: settings().needsFloor });
+export const needOpts = ch => ({ bias: ch ? needBias(getState(ch)?.moods) : {}, self: settings().needsSelf, drift: settings().needsDrift, speed: ch && isV5(ch) ? dialEffects(getStoryState(ch), { v5: true }).needs : settings().needsSpeed, skips: settings().needsSkips, floor: settings().needsFloor });
 // Intimacy entries that are on can light up like turn-ons.
 const bedroomTraits = st => MOODS.filter(m => INTIMACY_CATEGORIES.has(m.category) && (st?.moods?.[m.id] ?? 0) > 0).map(m => ({ id: m.id, label: m.label }));
 const WANT_STOP = new Set(['the', 'and', 'her', 'his', 'them', 'their', 'she', 'him', 'get', 'make', 'for', 'with', 'from', 'being']);
@@ -257,8 +348,9 @@ export function autoWantsNow(ch, chat = liveChat(), bd = null) {
 // moved or blocked, fears touched, hot buttons pressed, wants that came true, wants it suggests, and
 // what it has done to your character's body. Swiping a reply takes all of it with it.
 export function reactions(ch, chat = liveChat(), live = null) {
-    const st = getState(ch), out = { turns: new Set(), traits: new Set(), free: [], wants: new Map(), done: new Set(), doneAt: new Map(), suggest: [], condition: [], craving: new Map(), cravingMet: new Set(), combos: [] };
-    if (!st || !ch || !bondData(ch).on) return out;
+    const V5 = isV5(ch), saved = getState(ch), out = { turns: new Set(), traits: new Set(), free: [], wants: new Map(), done: new Set(), doneAt: new Map(), suggest: [], condition: [], craving: new Map(), cravingMet: new Set(), combos: [] };
+    if (!saved || !ch || (!V5 && !bondData(ch).on)) return out;
+    const st = V5 ? view5(saved, 'char', ch, chat) : saved; out.v5 = V5;
     const mine = writes(ch), replies = [];
     (chat ?? []).forEach((m, i) => { if (mine(m) && !sysMsg(m)) { const w = weaveOf(m); if (w) replies.push([i, w]); } });
     const wants = (st.wants ?? []).filter(w => !w.done && w.text), kind = (...k) => wants.filter(w => k.includes(w.kind));
@@ -283,16 +375,30 @@ export function reactions(ch, chat = liveChat(), live = null) {
     // Cravings (strong turn-ons that haven't lit in a while) and combos (two things at once).
     const prefs = st.prefs ?? {}, bedroom = bedroomTraits(st);
     const litPer = replies.map(([, w]) => new Set((w.sparked ?? []).filter(sp => !sp.off).map(sp => sparkTarget(sp.text, prefs, bedroom).id).filter(Boolean)));
-    if (settings().cravingsOn) {
+    if (settings().cravingsOn && V5) {
+        // 5: cravings build over story time, not replies: a strong turn-on unmet for a day and a half of story time (half
+        // a day for an intense one) starts to pull. Lighting it again settles it.
+        const crave = dialEffects(getStoryState(ch), { v5: true }).crave; // the Stress dial
+        const track = trackFor(ch, chat), hrs = new Map(replies.map(([i]) => [i, track.get(i)?.h ?? 0]));
+        const sinceLit = (id, upto) => { let h = 0, n = 0; for (let k = upto; k >= 0; k--) { if (litPer[k].has(id)) return { h, n, lit: true }; h += hrs.get(replies[k][0]) ?? 0; n++; } return { h, n, lit: false }; };
+        // Only what can be done or had (in bed, kinks, fetishes, how they're treated), not looks or types of people.
+        const CRAVE = /^(?:In bed|Kinks|Fetishes|How they're treated)/;
+        const craving = upto => Object.entries(prefs).filter(([id, v]) => v >= 61 && CRAVE.test(TURN_BY_ID[id]?.group ?? '')).map(([id, v]) => ({ id, v, ...sinceLit(id, upto) }))
+            .filter(x => x.n >= 3 && x.h * crave >= (x.v >= 81 ? 12 : 36)).sort((a, b) => b.v - a.v || b.h - a.h).slice(0, 2);
+        const now = craving(litPer.length - 1), before = litPer.length > 1 ? craving(litPer.length - 2) : [];
+        out.craving = new Map(now.map(c => [c.id, Math.round(c.h)]));
+        out.cravingMet = new Set(before.filter(c => litPer.at(-1)?.has(c.id)).map(c => c.id));
+        out.cravingNew = new Set(now.filter(c => !before.some(b => b.id === c.id)).map(c => c.id));
+    } else if (settings().cravingsOn) {
         const before = cravingsFrom(prefs, litPer.slice(0, -1)), now = cravingsFrom(prefs, litPer);
         out.craving = new Map(now.map(c => [c.id, c.gap]));
         out.cravingMet = new Set(before.filter(c => litPer.at(-1)?.has(c.id)).map(c => c.id));
     }
     if (settings().combosOn && newest) {
-        const list = bondList(ch, chat), bond = bondData(ch), statuses = [...out.wants.values()];
+        const list = V5 ? [] : bondList(ch, chat), bond = V5 ? { more: {} } : bondData(ch), statuses = [...out.wants.values()];
         out.combos = findCombos({ lit: litPer.at(-1) ?? new Set(), litTraits: out.traits, moods: st.moods, pressed: statuses.includes('pressed'), blocked: statuses.includes('-'),
-            desire: bond.desire?.on ? computeDesire(bond, list) : null, more: computeMore(bond.more, list, paceOf(bond).cap).values, cravingMet: out.cravingMet,
-            needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)) }, cleanCombos(st.combos), shortName(ch.name), shortName(playerName())).slice(0, Number(settings().turnComboCap) || 2);
+            desire: V5 ? { a: Math.max(0, ...Object.entries(st.moods ?? {}).filter(([id]) => BY_ID[id]?.category === 'desire').map(([, v]) => v)) } : bond.desire?.on ? computeDesire(bond, list) : null, more: V5 ? {} : computeMore(bond.more, list, paceOf(bond).cap).values, cravingMet: out.cravingMet,
+            needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)) }, cleanCombos(st.combos), V5 ? callName(ch.name, st) : shortName(ch.name), V5 ? callName(playerName(), getUserState()) : shortName(playerName())).slice(0, V5 ? 3 : Number(settings().turnComboCap) || 2);
     }
     return out;
 }
@@ -331,12 +437,21 @@ export async function editBoard(mutate) {
 }
 // A reply arrived, or one was swiped, edited, continued or deleted. Bring everything into line with
 // the chat, save, and redraw.
+// A birthday set before the story had a date starts counting from the first date it shows (v5 profile).
+function anchorBirthdays() {
+    const ch = target(); if (!ch || !isV5(ch)) return;
+    const today = dayOfDate(latestBoard(ctx().chat)?.board?.date); if (today == null) return;
+    for (const st of [getState(ch), getUserState()]) { const p = st?.profile5;
+        if (p?.birthday && p.ageDay == null) { st.profile5 = { ...cleanProfile5(p), ageDay: today }; void persist(st); } }
+}
 async function boardChanged() {
     const out = reconcile();
     if (out.changed) { if (out.notes.length) run.status = out.notes.join(' '); await persist(); }
+    try { anchorBirthdays(); } catch (err) { console.warn('[Moodweaver] birthday anchor', err); }
     ui.litSeen = null; // what this reply lit pulses once more
     if (ui.panel?.open) render(true);
     await syncPromptNow();
+    try { herBreakNotice(); } catch (err) { console.warn('[Moodweaver] break notice', err); }
     // Music listens for the story moving on (app/music.js, wired in index.js).
     run.afterBoard?.();
 }
@@ -645,13 +760,15 @@ function sigFor(ch, b, roleIds = []) {
 // 2.3.1: Mind settings pair up too (with traits and with each other), under their own cap.
 const traitsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && (sectionOf(BY_ID[id]) === 'trait' || sectionOf(BY_ID[id]) === 'psyche' || BY_ID[id].category === 'sexual_nature') && !st?.about?.[id]));
 const mindOnly = st => Object.fromEntries(Object.entries(traitsOf(st)).filter(([id]) => sectionOf(BY_ID[id]) === 'psyche'));
-function natureNow(ch, st, me) {
+// 5: the same pairings, named the way the version 5 note names people.
+export const natureFor5 = (ch, st, me, names) => natureNow(ch, st, me, names);
+function natureNow(ch, st, me, names = null) {
     if (!st || !me?.enabled) return [];
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
     // Settings \u203a Combos \u203a Starred only: just the starred traits pair up.
     const only = settings().traitCombos === 'starred', pick = (x, core) => only ? { ...mindOnly(x), ...Object.fromEntries(Object.entries(traitsOf(x)).filter(([id]) => (core ?? []).includes(id))) } : traitsOf(x);
     const mind = new Set([...Object.keys(mindOnly(st)), ...Object.keys(mindOnly(me))]);
-    return natureOf(pick(st, st.core), pick(me, me.core), { n: new Set(st.core ?? []), u: new Set(me.core ?? []) }, { n: shortName(ch.name), u: shortName(playerName()) }, word, mind);
+    return natureOf(pick(st, st.core), pick(me, me.core), { n: new Set(st.core ?? []), u: new Set(me.core ?? []) }, names ?? { n: shortName(ch.name), u: shortName(playerName()) }, word, mind);
 }
 // 2.0.19: meters that are switched off still get a rough reading from his feelings and the ties set toward you,
 // so a dynamic you turned on that tests them can come up. Only meters something speaks to; the rest stay unread.
@@ -1184,8 +1301,10 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     if (Object.keys(rec.m).length || Object.keys(rec.r).length || rec.mem) st.revision = (st.revision || 0) + 1;
     // 2.3.3: what weighs on them as things stand this reply, kept with the reply for stress (engine/stress.js).
     if (settings().stress !== false) { const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${asked?.mes ?? ''}`, group: lastDynamic.get(writer.avatar) ?? '', needs: liveFor(writer)?.needs ?? [] }); if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }
+        // 4.11.1: story time this reply covers (a skip in words or the board clock), so stress can ease with time.
+        if (skipH >= 3) rec.hr = Math.round(Math.min(skipH, 24 * 30));
         // 3.13.9: what in your message got to them (their fears) and seeing you hurt (you as their touchstone).
-        const ps = pressureFrom(st, asked?.mes ?? '', (w?.seems ?? []).map(feelingId).filter(Boolean)); if (ps.v) { rec.ps = ps.v; rec.pw = ps.why; } }
+        const ps = pressureFrom(st, inStory(stripWeave(asked?.mes ?? '')), (w?.seems ?? []).map(feelingId).filter(Boolean)); if (ps.v) { rec.ps = ps.v; rec.pw = ps.why; } }
     return { rec, notes: [...new Set(notes)] };
 }
 // 3.14: an edited reply further back: its own moves come off by how much they moved, and the memory it saved goes.
@@ -1262,6 +1381,9 @@ export function reconcile(type = '') {
     let undone = 0;
     // Only characters who have something to settle: a record, or a reply near the end.
     for (const writer of members().filter(w => meta.applied[`char:${w.avatar}`]?.length || recent.some(([, m]) => writes(w)(m)))) {
+        // 5: a character on Moodweaver 5 is never read by the classic engine (app/v5/world.js folds the chat instead),
+        // so the classic state stays exactly where it was for going back.
+        if (isV5(writer)) continue;
         const st = getState(writer); if (!st) continue;
         const wkey = `char:${writer.avatar}`, mine = writes(writer), here = new Set();
         for (const m of chat) if (mine(m) && !leftOut(m)) for (const k of keysOf(m)) here.add(k);

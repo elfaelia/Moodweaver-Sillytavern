@@ -47,12 +47,13 @@ export function computeOpinions(entries = [], st = {}) {
             const side = WARM.has(m.category) ? 'warm' : COLD.has(m.category) ? 'cold' : ''; if (!side) continue;
             const o = map.get(p.key) ?? { ...p, warm: 0, cold: 0, feel: {} };
             o[side] += Math.min(20, x.delta) * 0.6;
+            if (x.cause) o.why = String(x.cause).slice(0, 60);
             const word = m.label.split('/')[0].trim().toLowerCase(); o.feel[word] = (o.feel[word] ?? 0) + x.delta;
             map.set(p.key, o);
         }
     }
     return [...map.values()].map(o => ({ key: o.key, name: o.name, rel: o.rel, score: Math.round(o.warm - o.cold), warm: Math.round(o.warm), cold: Math.round(o.cold),
-        feel: Object.entries(o.feel).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k), word: opinionWord(o.warm, o.cold) }))
+        feel: Object.entries(o.feel).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k), word: opinionWord(o.warm, o.cold), ...(o.why ? { why: o.why } : {}) }))
         .filter(o => o.word).sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).slice(0, 12);
 }
 export function opinionWord(warm, cold) {
@@ -65,5 +66,5 @@ export function opinionLines(list, n, scene = '') {
     const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z\u00e0-\u00ff' -]/g, ' ')} `;
     const fam = list.filter(o => [o.name.toLowerCase().split(' ')[0], ...(o.rel ? [o.rel] : [])].some(w => w && (t.includes(` ${w} `) || t.includes(` ${w}'s `))));
     if (!fam.length) return [];
-    return [`How ${pt(n)} has come to feel about others the scene brings up (from the story so far; let it shape how ${pt(n)} speaks of or to them): ${fam.slice(0, 4).map(o => `${pt(o.name)}: ${o.word}${o.feel.length ? ` (${o.feel.map(pt).join(', ')})` : ''}`).join('; ')}`];
+    return [`How ${pt(n)} has come to feel about others the scene brings up (from the story so far; let it shape how ${pt(n)} speaks of or to them): ${fam.slice(0, 4).map(o => `${pt(o.name)}: ${o.word}${o.feel.length ? ` (${o.feel.map(pt).join(', ')}${o.why ? `, last from: ${pt(o.why)}` : ''})` : ''}`).join('; ')}`];
 }

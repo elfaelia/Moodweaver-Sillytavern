@@ -40,7 +40,7 @@ export const CRAFT_SHORT = {
     prose_no_em_dashes: 'commas, full stops and new sentences in place of dashes',
     prose_no_assistant_voice: 'people saying what they want and keeping their reasons to themselves',
     prose_no_applause: 'a line left to stand while the next thing happens',
-    prose_speech_in_paragraphs: 'speech inside paragraphs, with something the speaker does',
+    prose_speech_in_paragraphs: 'speech inside paragraphs, with the scene around it',
     prose_plan_as_character: 'planning done as the character',
     prose_no_forced_jokes: 'humour only as a real person in that spot would make it',
     prose_whole_people: 'whole people, with their famous habits rare',
@@ -50,7 +50,7 @@ export const CRAFT_SHORT = {
     prose_one_detail: 'the one detail that matters',
     prose_no_tacked_pairs: 'one exact describing word, built into the sentence',
     prose_easy_flirt: 'offhand flirting that leaves room for an answer',
-    prose_people_misread: 'people who guess and sometimes misread',
+    prose_people_misread: 'people who guess at each other as well as they can',
     prose_ordinary: 'ordinary life where it would really come up',
     prose_no_parroting: 'answers in people\u2019s own words',
     prose_no_softening: 'no softening for the mood: people as hard as they are, with their own tenderness shown their own way',
@@ -59,8 +59,8 @@ export const CRAFT_SHORT = {
 // 3.7.1: the short forms go out grouped, each group with one reason, so the paragraph reads as a few principles
 // rather than fifty separate rules (instruction-following drops as rule counts climb). Research 2026-12-04.
 const HOUSE_GROUPS = [
-    ['Narration', ['prose_unmannered', 'prose_no_ai_tells', 'prose_no_not_but', 'prose_no_similes', 'prose_no_flourish_words', 'prose_one_detail', 'prose_no_tacked_pairs', 'prose_no_stock_senses', 'prose_no_em_dashes', 'prose_own_words', 'prose_dark_plain', 'prose_no_sass'], 'the people should carry the colour, not the prose'],
-    ['Speech', ['prose_real_dialogue', 'prose_no_assistant_voice', 'prose_say_less', 'prose_no_therapy_speak', 'prose_no_parroting', 'prose_no_signposts', 'prose_easy_flirt', 'prose_no_forced_jokes', 'prose_bed_talk'], 'talk should sound overheard rather than written, each person in their own register'],
+    ['Narration', ['prose_unmannered', 'prose_no_ai_tells', 'prose_no_not_but', 'prose_no_similes', 'prose_no_flourish_words', 'prose_one_detail', 'prose_no_tacked_pairs', 'prose_no_stock_senses', 'prose_no_em_dashes', 'prose_own_words', 'prose_dark_plain', 'prose_no_sass'], 'plain narration, so the chosen authors and the people set the colour'],
+    ['Speech', ['prose_real_dialogue', 'prose_no_assistant_voice', 'prose_say_less', 'prose_no_therapy_speak', 'prose_no_parroting', 'prose_no_signposts', 'prose_easy_flirt', 'prose_no_forced_jokes', 'prose_bed_talk'], 'each person in their own register'],
     ['Feeling', ['prose_feeling_in_action', 'prose_trust_reader', 'prose_no_pointing_out', 'prose_no_applause', 'prose_no_reflection_breaks'], 'the player reads it from what happens'],
     ['Bodies', ['prose_no_stock_gestures', 'prose_no_talking_body'], 'stock moves could belong to anyone'],
     ['Story', ['prose_no_echo', 'prose_lead_with_action', 'prose_follow_lead', 'prose_no_rerun', 'prose_use_whats_there', 'prose_unexpected', 'prose_no_empty_threats', 'prose_menace_no_speeches', 'prose_ordinary', 'prose_loose_ends', 'prose_plan_as_character'], 'the player already knows what they just wrote'],
@@ -69,16 +69,23 @@ const HOUSE_GROUPS = [
 ];
 // rules: the Cleaner writing rows on, strongest first. hits: craftHits(). seed: the reply number. cueOf: a row's full
 // rule. Returns the paragraphs, in order: the house style, then the rules caught or due this reply.
-export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue, strength = () => 0, cap = 6) {
+// opts.v5 (Moodweaver 5, prompt health findings 1, 2 and 10): no speech-naturalness row (speech has one home, in the
+// guide), no "stays brief" on danger or "paragraphs" ending mid-motion, and no claim to rank over the authors (the
+// guide's one ladder says what decides what).
+const V5_SKIP = new Set(['prose_real_dialogue']);
+const V5_SHORT = { prose_menace_no_speeches: 'danger that acts', prose_no_kickers: 'replies that end mid-motion, leaving the next word to the player' };
+export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = m => m.cue, strength = () => 0, cap = 6, opts = {}) {
+    if (opts.v5) rules = rules.filter(m => !V5_SKIP.has(m.id));
     if (!rules.length) return [];
+    const short = id => (opts.v5 && V5_SHORT[id]) || CRAFT_SHORT[id];
     const on = new Set(rules.map(m => m.id).filter(id => CRAFT_SHORT[id]));
     const parts = [];
     for (const [head, ids, why] of HOUSE_GROUPS) {
-        const got = ids.filter(id => on.delete(id)).map(id => CRAFT_SHORT[id]);
+        const got = ids.filter(id => on.delete(id)).map(short);
         if (got.length) parts.push(`${head}: ${got.join('; ')}${why && got.length > 1 ? `, because ${why}` : ''}.`);
     }
-    if (on.size) parts.push(`Also: ${[...on].map(id => CRAFT_SHORT[id]).join('; ')}.`);
-    const out = parts.length ? [`The player's house style, for every paragraph and inside any voice above (earlier replies may break it; don't copy them). ${parts.join(' ')}`] : [];
+    if (on.size) parts.push(`Also: ${[...on].map(short).join('; ')}.`);
+    const out = parts.length ? [`${opts.v5 ? `The player's house style` : `The player's house style, for every paragraph and inside any voice above`} (earlier replies may break it; don't copy them). ${parts.join(' ')}`] : [];
     // Rows with no short form (none today) go in full, as before.
     const full = rules.filter(m => !CRAFT_SHORT[m.id]).map(cueOf);
     // At most six caught rows a reply, the most persistent first, so a messy stretch doesn't flood the note.
@@ -111,9 +118,9 @@ const FIX = {
     prose_unmannered: 'where like, as if or as though brings in a comparison, end the sentence on the plain fact before it',
     prose_no_em_dashes: 'turn each dash into a comma, a full stop or and',
     prose_no_talking_body: 'where a body part is given opinions, a vote, a say or complaints, put the plain ache and what the person does about it in its place, or cut it',
-    prose_no_fragments: 'join any paragraph of one or two short sentences to the paragraph beside it',
-    prose_speech_in_paragraphs: 'move any line of speech standing on its own into the paragraph with what the speaker does',
-    prose_no_beat_lines: 'join any sentence of a few words to the sentence after it',
+    prose_no_fragments: 'join any paragraph of one or two short sentences to the paragraph beside it, without run-ons',
+    prose_speech_in_paragraphs: 'move any line of speech standing on its own into the paragraph around it',
+    prose_no_beat_lines: 'join any sentence of a few words to the sentence after it, without run-ons',
     prose_no_assistant_voice: 'cut any spoken phrase that explains, checks they understood or announces honesty, and keep what the person actually means',
     prose_no_pointing_out: 'where someone tells the other what their own body is doing, put what the speaker does about it in its place',
     prose_no_therapy_speak: 'put any counselling words in speech into this person\u2019s own everyday words',

@@ -9,7 +9,7 @@
 import { pt } from './util.js';
 
 export const STAGES = { tension: 'tension building', incident: 'the incident', reconcile: 'reconciliation', calm: 'calm' };
-export const CONSEQUENCES = [['off', 'Off'], ['body', 'Body only'], ['impulses', 'Body and impulses']];
+export const CONSEQUENCES = [['off', 'Off'], ['body', 'Body only'], ['impulses', 'Body and urges']];
 // One reply's step on the bonded side (how they feel toward the other), and the other's toward them.
 // harm: fear up or trust down hard; warmth: the other turns kind (their attachment, desire or regard up, or the
 // bonded one's attachment rising).

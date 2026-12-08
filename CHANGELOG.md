@@ -1,5 +1,138 @@
 # Changelog
 
+## 5.1.2
+Your character moves with the story again, from what you write.
+- **Your side of the bond** (desire, attachment, regard, trust, fear) now moves on its own from what your message shows: her words, thoughts and actions. Before, only his side moved and yours waited for your tap. "I steer" (Bonds) still keeps your side yours alone.
+- **Your feelings**, wants and what she learns also move from what the report reads in your message, the same way as his. They show on your pages marked as read from what you wrote, count toward your stress, and can be changed or undone like anything else.
+- Claude is only asked to read what your message shows, never to guess from its own prose, and it still never writes what your character says, does or feels. Feelings of yours reach the note only as what he can see.
+- Older guesses carried over from before Moodweaver 5 stay readings on your page.
+- Tests t62, t63, t77 updated; t78 checks your side and feelings move.
+
+## 5.1.1
+A look pass over the new Moodweaver 5 pages, and speed on long chats.
+- **Looks.** The "Why did he do that?" row is a real row now (it was nearly invisible). Discovery rows have room again (Rename was squeezed to a sliver). On Us, "How each sees it" is a two-sided card like the Now page, and What they have and Power by kind sit in wells. The Note page names every kind in plain words and shows the tiers as proper rows. On profiles, the example text in empty boxes no longer looks filled in, chip rows are even, and group headings are clearer.
+- **Faster.** On a 1,000-message chat, opening Moodweaver (the first rebuild of the story) takes less than half the time it did, and Dynamics › Us about 40% less. On 5 the old dynamic is read once instead of a dozen times on every new message, "How he handles things" works out stress once instead of once per situation, older parts of the chat keep fewer save points (the last 100 messages keep all of them, so swipes and edits are as quick as before), and your own words are read for feelings once, not on every rebuild.
+- Two skills (Cooking drugs, Martial arts) were still listed as merged into others although they are their own skills again; that leftover is gone. Nothing changes for your points.
+- Test t78 (an edit or delete far back gives exactly the same story as a fresh rebuild).
+
+## 5.1.0
+Moodweaver 5, all of it, in one release. Every character now runs on the new engine. To go back for one character: Settings › Just for [character] › **Go back to classic (4.11)**. Each engine keeps its own state, so switching back and forth loses nothing, and reinstalling 4.11.1 also picks up where classic left off.
+
+**Quick read**
+- Each reply ends with a short report (what happened, what someone meant, how it landed, what is still live, wants). The world is rebuilt from those reports, so swipes, edits and deletes stay safe.
+- Your character: things happen to her automatically (age on her birthday, health, stress, injuries, facts). What she says, does or feels is yours to write. Claude's guesses about her are kept as readings, never applied.
+- One Difficulty dial (Easy, Normal, Hard, Brutal, Merciless) with a Fine-tune fold, plus Time, Body, World, Bond speed, Stress, Dice and a Feelings dial (Subtle, Normal, Vivid).
+- New: the weave (what feeds or strains what), a dice tray with a dice log and fallout, named Discoveries, faces per audience, body needs for both of you, profiles with background, names, looks, health and principles, "Why did he do that?", and a ☆ Keep this moment star.
+- Continuing roleplays carry over without a restart or a paid read. Older feelings never fade just because they don't come up for a while.
+- Faster on long chats: the first note on a 1,000-message chat takes about half a second, then about 0.15 s.
+
+**The engine**
+- **Short report.** Replaces the long hidden line: *moment*, *meant*, *landed* (a feeling, how strongly in words, at whom and why), *stirred*, *want* (desire, considering, planning, restraining, acted, dropped), plus *links* for the weave, *drew* for dice, and the usual needs, facts, crimes, secrets, things and faces.
+- **Built from the reports.** Nothing is written into the old stores. A new reply folds in on its own; a swipe or edit just refolds.
+- **One budget, three tiers.** Always sent (a small core, voice samples first, matched to mood), sent when the scene touches it (established things, pins, kept forever), and pages only. The Note page shows which tier each part was in and its size.
+- **Carry-over.** A continuing chat starts from what classic already knew. Nothing carried over fades by reply count; only the story or you change it.
+
+**Dials** (Story page)
+- **Difficulty** sets Dice, Danger, Odds, Suspicion, Body, World and Stress together. Change anything in Fine-tune and it shows Custom.
+- **Time** (Slow, Normal, Fast, Skips ahead) replaces the Scene pace switch. **Bond speed** is the old per-character Pace, with **Mood fade** under it. **Body** sets how fast needs build. **World** replaces the crime pressure setting. **Stress** holds the old stress, coping and crime-stress settings. **Feelings** sets how much of what they feel shows.
+- Each step says what it does underneath it. Twists, Who leads, Angst, Ending and Talk stay as their own dials. Darkness stays dark at every step.
+
+**People**
+- **Feelings with causes**, once each, no repeats across systems.
+- **Stress for both main characters.** Stress builds from what happens and eases with story time and coping. Coping picks work Sims-style, including offscreen, with costs. At the edge, a die decides whether a push tips someone over; Claude decides how. **Your breaking points** pop up as a notice for you to write in, and only let stress go when you let it out in the ways you picked.
+- **Sore spots and fears** add strain and make things land harder when the scene touches them. Nothing has to fire.
+- **Cravings** (per-character switch) build over story time when a strong want goes unmet.
+- **Faces.** One system replaces the act: what someone shows to whom, what it hides, why, and how firmly it holds. Under strain it may show through or may hold; never forced. Your character's faces: only you decide if hers slip.
+- **Body.** Every need, each one switchable per person, including bladder. Small, occasional moments are allowed, never required, and never in the middle of a climax. Your needs come from what you write. Injuries and illness carry on.
+- **Mind** (autism, kinds of narcissism and the rest) works as a lens: "often, not every time".
+- **Wants** move up and down a ladder: desire, considering, planning, restraining, acted, dropped. Many stay underneath.
+- **Profiles**: background (era-neutral dropdowns), what people call them (by who's talking), looks, health notes, principles that can bend, hobbies (also as a way to cope), birthday that ages them on the story date (with undo), daily rhythm.
+
+**Between them**
+- **Us page**: how each of them sees the story (hers marked as Claude's reading, never sent), the relationship profile, power by kind, and the weave.
+- **The weave**: things one person carries that feed or strain each other ("his guilt strains his need to keep her"), with *when*, *pushed down* and *misread*. Sent only when the scene touches it, at most two. Tap ✕ to remove one.
+- **Starting relationship** can be different for each of them.
+- **Bonds sides** move from the story (his side; yours only by your tap).
+
+**Dice** (Skills page)
+- Three spare dice each reply, used only if someone tries something uncertain. Plus skill level, against a table set by the Dice dial. A 1 is a disaster and a 20 brilliant.
+- **Roll for your character** (switch): the dice decide how well her attempts go, never her feelings or choices.
+- **Dice log** shows every real roll and checks the sums. **Fallout**: a bad or brilliant roll can come back later, when the scene allows.
+
+**Discoveries** (Dynamics page, where Patterns was)
+- The story names what the two of them have become, specific to them. You can Keep, ★ Pin, More of this, ✕, Bring back or rename each one. Send them as names only (default), history only, both or off. A new one that grows from an older one replaces it.
+- The catalogue merges wait for your OK on the review sheet.
+
+**Pages**
+- **Why did he do that?** on the Story log: what the note actually told Claude on that reply, next to what the reply itself said, with readings of you marked.
+- **☆ Keep this moment** in each message's buttons. Kept moments come back as memory when the scene touches them, and are listed on the Story log.
+- Your needs on your page. A fact you set again by hand stays, even if the story took it off before.
+
+**Older systems on 5**
+- Kept and wired in: combos and clashes (one line a reply, up to 3 at once in Settings, rewritten as possibilities), snaps and breaking points (as above), sore spots, coping picks, cravings, shape clocks, Direct the scene and the Scene reader (as edits; never your feelings), Aftermath, Dark side in private, offscreen lives (slowed by Time), opposite facts, music, timeline and story threads, period lines, authors, voice samples, writing samples, pet names and catchphrases (the catchphrase reply picked by code), size facts, family, secrets, crime with each person's own moral view, the board (time, place, who's there, body).
+- Off by default on 5: things from outside and wildcards (turn on in Settings).
+- Retired on 5 (still in classic): the long hidden line, restraint-gives-way rolls, the act cracking on a schedule, and dynamic cue lines.
+
+**Not done yet**
+- Combos at once is one setting for everyone, not per character. Skill specialisations, quick skill words for side characters, and library shapes for discoveries come later. The four wording questions (artful gaze, ⓘ help, creative dynamic names, act to Face) still wait on your answer.
+
+Tests t62 to t77 and tests/literal.mjs (no line in the 5 note reads as an order to perform).
+
+## 5.0.0
+The first piece of Moodweaver 5, the foundation, behind a switch. Off by default; off, everything works exactly as in 4.11.1.
+- **Where:** Settings › Just for [character] › **Moodweaver 5 (test)**. Saved per character, so you can turn one continuing roleplay over, play a few replies, and turn it back. It includes the New note (the three parts).
+- **The short report.** Each reply now ends with a short report instead of the long hidden line: *moment* (what happened, one line), *meant* (what someone was trying to do), *landed* (how something was taken: a feeling, how strongly, at whom and why), *stirred* (what is still live going into the next reply) and *want* (a want moving between desire, considering, planning, restraining, acted and dropped). Strength is said in words (a little, clearly, strongly, overwhelmingly) and Moodweaver turns the words into steps, so Claude is never asked for amounts. Stress and his side of the relationship are reported in words too. Needs, facts, crimes, secrets, things, who knows what, unresolved feelings, faces and expectations are still reported as before.
+- **Your character is yours.** The report only gives the character's own side of the relationship. If Claude reads a feeling in what you wrote, it is kept as a reading (shown in the Story log as “a reading”) and never applied to your character.
+- **Feelings with their causes.** The note now says why he feels what he still feels (“Behind what he feels now: guilty (the lie)”), from the report, at most three, newest first.
+- **Still live.** What the last reply said is still live is carried into the next note as context, if the scene comes back to it.
+- **Continuing chats.** Until the first reply with the new report, the note says once that what it holds about feelings came from the old version and isn't confirmed, so the reply's own prose decides. Nothing is converted or lost: older replies keep counting exactly as before.
+- **For the pages (coming later):** each reply's moment, and editing unresolved items (rename, correct the reason, resolve, reopen).
+- Swipes, edits and deletes take the report's share with them, as everything else.
+- Not yet: the subtle-to-vivid dial, the shared budget across systems, and the rest of the design (body, coping, faces, relationships, the weave, dice, discoveries, pages), which come next, one step at a time.
+- Tests: t62, and tests/literal.mjs, which lists every line a literal reader could take as an order to perform.
+
+## 4.11.1
+Three fixes for problems found while reviewing 4.11 for the Moodweaver 5 design. They apply whether or not the New note test is on.
+- **Guilt only for crimes they see as wrong.** A crime seen as "Worth it" or "Sees nothing wrong" no longer leaves the Guilty stress condition. Someone finding out about a crime, evidence reaching the police, a hold being spent and heat on them still strain, but as fear: they can leave the Afraid condition, never Guilty, and the Stress card lists them as "the risk of being found out". Your own character's crimes (ones she knows of or helped with) now follow her own "Sees crime" setting instead of always counting as guilt.
+- **Fears read only the story.** What in your message gets to a character (another man named, being told no and so on) now reads only the in-story part, the same filter 4.10.2 added elsewhere: OOC notes, (( )), asides and what-if sentences no longer press on anyone.
+- **Stress eases with story time.** A reply that covers hours or days (the board clock moving, or a skip in words such as "two days later") now brings stress down on a curve: about 10 points for a night, 19 for a day and 39 for a week, out of 100. Lingering stressors wear off with time too. "Only when they cope" halves it and "By itself" adds half again. It only counts replies from now on, so earlier stress stays as it was.
+- Test t61.
+
+## 4.11.0
+A trial of the rethought note, behind a switch. Off by default, and with it off every prompt is exactly what 4.10.2 sends (checked byte for byte across seven settings mixes and every test).
+- **Where:** Settings › Just for [character] › New note (test). Saved per character, so you can try it on one roleplay and leave the others alone.
+- **The note in three parts.** With the switch on, the fresh note is split into:
+  - *Settled, already true and ordinary to them:* established facts (who they are to each other, what keeps them where they are and who holds what, known facts, period lines, things, side characters). Worded as already true, said once, not as something to act out.
+  - *Underneath, context rather than things to show:* feelings, reasons, traits, the relationship, threads, memories. Short, but no hard limit.
+  - *Foreground, this reply:* only real outcomes for this reply (dice results, a snap or hold that lands now, something arriving from outside, a wildcard). When there is none it says so, and the player's message and the scene lead.
+  The guide explains the three parts once (cached).
+- **Dropped from the note with the switch on:**
+  - the dynamic cue lines ("Right now, [dynamic]...") and the mood links ("X is [mood] inside [dynamic]");
+  - shape wants ("Lamb wants a way out") and anything else that says what your character wants;
+  - the default history line ("they already know each other") unless you or the intro set it;
+  - "power: even" and the separate pull line (who holds the circumstances is said once, in Settled);
+  - feelings about you that the story didn't show (your side's reasons and contagion lines);
+  - the "Strongest right now" line;
+  - reasons that only came from an OOC message (a reason recorded right after your OOC message, with words in common with it, is left out). OOC text is for correcting, establishing or steering, never something that happened.
+- **Guide changes with the switch on:**
+  - The era line gives the year only ("Keep the story set in America, in 1960."), with no decade span like "Kennedy to the moon landing", which handed Claude things that hadn't happened yet.
+  - The 4.9.1 line asking Claude to check references against the date is gone (it likely caused the Elvis lecture). In its place, the attention principle: how much attention something gets depends on the moment; people explain what the listener doesn't know or what they love talking about, and don't lecture on what's ordinary to both of them (a singer on the radio, a famous name, the news, their own work). "Nobody knows what hasn't happened yet by 1960" stays.
+  - A new rule: settled truths are ordinary to them and shape what they do without being shown or explained.
+  - The hidden line no longer gets the list of arc names to choose from.
+  - The relationships rule loses its dynamic parts (the frame that doesn't change, how the dynamic shows, strain against ties), since no dynamic lines are sent. The rest stays: both-ways vs one side's view, ties change slowly, meters are tendencies, memories really happened.
+  - A short OOC rule: out-of-character text corrects, establishes or steers; it is never an event in the story.
+- **"Already done lately" (new hidden-line tag `did:`).** Claude notes only when a reply escalated or explained again: a new rule, restriction, demand, threat or punishment, or re-explaining something already explained. Never routines, habits, rituals, ongoing talk or affection. The next replies get one line, "Already done lately, so it's background now and only something new needs saying (routines, habits and rituals carry on as usual): ...", with how long ago. It covers the last six replies, up to four items, and then drops out. This aims at Easterman adding restriction after restriction and re-explaining the programme, without stopping routines or obsessions.
+- Off is untouched, including two old wording slips that the new note avoids ("because because" in reasons, "held by held captive" in the freedom line).
+- New test t60 (an Easterman chat played with the switch off and on).
+
+## 4.10.2
+Stopgap fixes for things going wrong in a live roleplay. No new features.
+- **Out-of-character text no longer counts as something that happened.** Readings ("how he tends to take what she just did"), the repertoire's situations, the freedom line's "she's leaving" check, and everything that asks whether the scene touches something (skills, secrets, crimes and evidence, things, who's named) now read only the story. Left out: anything in (( )), (OOC: ...), [OOC: ...], a line starting OOC: or A/N:, a // line, a whole line in brackets, and sentences that only imagine (what if, hypothetically, suppose, let's say, if she ever..., he would... if, she wondered whether...). Speech in quotes is always kept, so a character asking "What if they find us?" still counts. Pacing still reads your OOC asks like "(OOC: skip to the morning)".
+- **"Every other reply" really is every other reply.** Timing used the chat's length, which grows by two each turn (your message, then the reply), so anything "every other reply" or "one in four" fired every time or never. The layer underneath in One/None was never sent since 4.10.0, and the full dynamic description went every other reply instead of one in four. Everything that times itself by replies now counts replies: the layer underneath, example lists, holds and clocks in the background, things from outside, facts and size reminders, memories, turn-on reminders, how natures fit, opposites attract, trait bends, type pairs, mood contagion, house-style rows that can't be checked, voice samples, freedom and pattern lines. A swipe gets the same number as the reply it replaces.
+- **A closing never guesses.** [resolved], [forgiven] or [accepted] now closes only the open reason it's about (enough words in common with that reason or with what would settle it). If nothing matches, nothing closes. Before, it fell back to the newest open reason on that dial. Matching also got better at word forms: "he admitted the lie" now finds "he lied about Thursday".
+- **No generic shape wants.** The "what each wants" line for the relationship's shape (like "Easterman wants Lamb to stop fighting it and want to stay") goes only when you wrote that want yourself on the Wants tab for that person. Otherwise nothing goes. The panel still shows them.
+- New test t59.
+
 ## 4.10.1
 Prompt wording only (point 11 of the 4.9.0 review).
 - The Mind rule said "when two pull against each other, the stronger decides what they do and the weaker shows in how they do it", which settled every inner conflict in advance and sat oddly beside "when two pull different ways, write both". It now says nothing settles it in advance: who they are in that moment (what they believe about themselves, their self-control, shame, what is at stake, who is watching) decides which one leads, and the other still shows, in how they do it or in what slips out. This is in the cached guide, so the cache refreshes once.

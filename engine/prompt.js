@@ -1,14 +1,17 @@
 // The hidden note sent to the model with each reply: every active setting in words, at its strength.
 import { cleanVoice, pickVoice, voiceText } from './voice.js';
 import { houseStyleLines, draftCheck, folksyFix } from './house-style.js';
+import { profileLines5, HOBBY_RULE5 } from './v5/profile.js';
+import { faceLines5 } from './v5/faces.js';
+import { SPEECH5, LADDER5, SKILL_USE5, COMBO_RULE5, proseExamples, voiceSet, voiceNote5 } from './v5/craft.js';
 import { BY_ID, CATEGORIES, MERGED_PROMPT_CUES, ON_PAGE, PROMPT_NAME, SCALED_MOOD_CUES, STYLE_CATEGORIES, analysed, isAuthor, lowerLabel, sectionOf } from '../data/catalogue.js';
 import { activeMoods, cleanTargets, knowledgeEntry } from './state.js';
 import { TIERS, tierOf } from './strength.js';
-import { escapeHtml, pt, sceneHas, shortName } from './util.js';
+import { callName, escapeHtml, pt, sceneHas, shortName } from './util.js';
 import { ERA_LOCALE, LOCALE_RULES, LOCALE_SPEAKERS, toAmerican } from './locale.js';
 import { patternLines } from './patterns.js';
 import { WILDCARDS } from '../data/catalogue/story.js';
-import { DIAL_WILD, dialParagraph, stepOf, talkLine } from './dials.js';
+import { DIAL_WILD, dialParagraph, stepOf, talkLine, timeLine } from './dials.js';
 import { paceLine } from './pacing.js';
 import { SKILL_RULE } from './skills.js';
 import { activePersonalities, activePersonality, personalityCue } from './personality.js';
@@ -34,7 +37,7 @@ function directedCue(id, value, state, people) {
         if ([player, focus, subject].some(n => n.toLowerCase() === resolved)) target = '';
     }
     const towards = target ? name(target) : `one supporting character actually in the scene, never ${name(player)} or ${name(focus)}`;
-    const verb = value === 100 ? 'consumed by hatred for' : value >= 81 ? 'loathes' : value >= 41 ? 'hates' : value >= 11 ? 'dislikes' : 'feels a flicker of hostility toward';
+    const verb = value === 100 ? 'consumed by hatred for' : value >= 81 ? 'loathes' : value >= 41 ? 'hates' : value >= 11 ? 'dislikes' : 'feels slight hostility toward';
     return `${verb} ${towards}; this shapes how they read and treat that person`;
 }
 // 'all' sends the default "how it shows" plus your own; 'mine' only your own; 'off' neither.
@@ -50,7 +53,7 @@ let INV = { scene: '', danger: false, refresh: false };
 // mode 'fit': in an intimate scene, when the scene's words touch one, when the other person shows one, when it lit last
 // reply, and every `every` replies a random two as a reminder; 'heat': only in an intimate scene; 'all': every reply.
 // strong: only turn-ons and turn-offs at 60 and up (the third and fourth moon) are ever sent.
-let TURNS = { mode: 'fit', strong: false, every: 6, nudge: 2, seed: 0, intimate: false, scene: '' };
+let TURNS = { mode: 'fit', strong: false, every: 6, nudge: 2, seed: 0, turn: 1, intimate: false, scene: '' };
 export const TURN_HEAT_MIN = 60;
 const TRAIT_FOCUS = 3;
 const isTrait = m => sectionOf(m) === 'trait' && !isAuthor(m);
@@ -147,7 +150,7 @@ const pa = v => pt(v).replace(/"/g, '\u201d');
 const tierWord = v => tierOf(v).name.toLowerCase();
 // The strength key in the note, shorter than the panel's wording but saying the same thing.
 const TIER_NOTE = { maximum: 'full force in nearly every line', overwhelming: 'dominates voice and action', intense: 'in most of what they say and do',
-    strong: 'once or twice, and decides a choice', clear: 'once in the reply, shaping one thing they say or do', mild: 'a quiet tint, at most once in a reply', subtle: 'one small tell at most, only with a reason', faint: 'mostly unseen' };
+    strong: 'once or twice, and decides a choice', clear: 'once in the reply, shaping one thing they say or do', mild: 'a small touch, at most once in a reply', subtle: 'one small tell at most, only with a reason', faint: 'mostly unseen' };
 // Strongest sections first, then strongest entries inside each; stable catalogue order breaks ties.
 // 2.0: one line per strength inside each group ("clear: caught out; possessive"), so the list reads as a blend, and
 // facts of every kind share one group. Only strong feelings, the top two and ones the player described carry their
@@ -190,14 +193,14 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
 }
 // 3.0: feelings as one woven blend instead of a list: the strongest lead (fused when close), the middle ones edge
 // them, and the faint ones sit underneath. Each keeps its strength word from the key. Off in Settings, the old list.
-let WOVEN = true, BLEND_ON = true, ACT = { mode: '' }, ACT_OF = null;
+let WOVEN = true, BLEND_ON = true, ACT = { mode: '' }, ACT_OF = null, FACE5 = null;
 function wovenFeelings(feelings, fused, val, word, item) {
     if (!feelings.length) return [];
     const lead = fused.length > 1 ? fused : [feelings[0]], rest = feelings.filter(m => !lead.includes(m));
     const edge = rest.filter(m => val(m) >= 21), under = rest.filter(m => val(m) < 21);
     const say = m => `${word(m)} ${item(m)}`, and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
-    const head = lead.length > 1 ? `${and(lead.map(say))}, fused as one state` : say(lead[0]);
-    return [`Feelings, woven into one: ${head}${edge.length ? `; edged with ${and(edge.map(say))}` : ''}${under.length ? `; and under it, ${and(under.map(say))}` : ''}.${val(lead[0]) < 41 ? ' All of it is light: it tints the reply now and then rather than driving it.' : ''}`];
+    const head = lead.length > 1 ? `${and(lead.map(say))}, as one state` : say(lead[0]);
+    return [`Feelings, as one state: ${head}${edge.length ? `; edged with ${and(edge.map(say))}` : ''}${under.length ? `; and under it, ${and(under.map(say))}` : ''}.${val(lead[0]) < 41 ? ' All of it is light: it colours the reply now and then without driving it.' : ''}`];
 }
 // Core traits: up to three, picked on the Traits tab, always true whatever the mood.
 const coreOf = st => (st?.core ?? []).map(id => BY_ID[id]).filter(m => m && (st.moods?.[m.id] ?? 0) > 0);
@@ -213,6 +216,14 @@ const favLine = (st, scene, all) => { const t = favText(st, scene, all); return 
 const q = list => list.map(x => `"${pt(x)}"`).join(', ');
 function voiceLines(st, who, other, player = false) {
     const pets = petNames(st), says = sayings(st), out = [];
+    // 5 (prompt health finding 7): code decides which replies may carry a catchphrase (about one in three, one phrase,
+    // turning through them), and pet names are what someone is called when a pet name is used, not one per line.
+    if (V5NOW && !player) {
+        if (pets.length) out.push(`What ${who} calls ${other} when ${who} uses a pet name: ${q(pets)}. Those are for ${other} alone; anyone else gets their name, or what ${who} would really call them.`);
+        const k = REPLY_NOW % 3 === 1 && says.length ? says[Math.floor(REPLY_NOW / 3) % says.length] : '';
+        if (k) out.push(`One thing ${who} really says, if it fits this moment: ${q([k])}`);
+        return out;
+    }
     if (pets.length) out.push(player ? `Pet names ${who} uses for ${other}: ${q(pets)}`
         : `${who}'s only endearments for ${other}, picked to suit the moment: ${q(pets)}. They belong to ${other} alone: anyone else ${who} speaks to or about gets their name, or whatever ${who} would really call that person, and none of these.`);
     if (says.length) out.push(player ? `${who}'s own phrases, which ${other} knows: ${q(says)}`
@@ -255,7 +266,7 @@ const BLEND = {
     histrionic: ['to be noticed and felt', 'when attention drifts, {n} raises the temperature', 'hot'],
     psychopathic: ['whatever is useful right now', 'when caught out, {n} shrugs, reframes and moves on', 'cold'],
     sociopathic: ['what {n}\u2019s own people are owed', 'when crossed, {n} hits back fast and feels in the right', 'hot'],
-    sadistic_personality: ['control and someone else\u2019s discomfort', 'when someone shows a soft spot, {n} lingers on it', 'cold'],
+    sadistic_personality: ['control and someone else\u2019s discomfort', 'when someone shows a soft spot, {n} presses on it', 'cold'],
     borderline: ['to be held close and never left', 'when closeness wobbles, {n} swings between holding on and pushing away', 'hot'],
     paranoid_personality: ['never to be used or fooled', 'when kindness comes without a reason, {n} looks for the angle', 'cold'],
     schizoid: ['to be left to {n}\u2019s own company', 'when pulled close, {n} goes flat and polite and finds a way out', 'quiet'],
@@ -267,7 +278,7 @@ const BLEND = {
 // How much the Mind setting drives, next to the traits, by its strength (her 40-50%: one strand, not the whole person).
 const BLEND_SHARE = [[41, 'faintly, as small habits under {t}'], [61, 'as one strand among the rest: it sets the aim, and {t} decide the manner'],
     [81, 'strongly: it leads, and {t} shape how'], [101, 'above all else: {t} are its tools']];
-function blendLines(st, n, list) {
+function blendLines(st, n, list, v5 = false) {
     const val = m => st.moods?.[m.id] ?? 0;
     const minds = list.filter(m => sectionOf(m) === 'psyche' && m.category !== 'psy_strengths' && val(m) >= 41).sort((a, b) => (BLEND[b.id] ? 1 : 0) - (BLEND[a.id] ? 1 : 0) || val(b) - val(a));
     const mind = minds[0];
@@ -280,19 +291,26 @@ function blendLines(st, n, list) {
     const share = BLEND_SHARE.find(([max]) => val(mind) < max)?.[1] ?? BLEND_SHARE.at(-1)[1];
     if (!traits.length && !act.length) return [];
     const t = traits.length ? and(traits) : `${n}'s other traits`;
+    // 5: Mind as a lens, never a rule (her ask): the habit is "often, not every time", and the face is said by Faces.
+    if (v5) return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}, and that drives` : `what's set under Mind drives`} ${n} ${(traits.length === 1 ? share.replace('{t} decide', '{t} decides').replace('{t} shape', '{t} shapes').replace('{t} are its tools', '{t} is its tool') : share).replace('{t}', t)}.${rule ? ` Often, not every time, ${fill(rule).replace(/\.$/, '')}.` : ''}${press === 'cold' ? ` Under pressure ${n} tends to get smoother and colder, not louder.` : press === 'quiet' ? ` Under pressure ${n} tends to go quiet and pull in.` : ''} Feelings change how this comes out in the moment, never what ${n} is after.`];
     return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ['drop', 'off'].includes(ACT.mode)) ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest tint it, so ${n} stays sharp rather than averaged.`];
 }
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
+    // 5: the fuller profile (engine/v5/profile.js): background and health with the profile; looks, principles and rhythm
+    // when the scene touches them, or now and then.
+    const sceneLow = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z']+/g, ' ')} `, touchedP = words => String(words ?? '').split(/\s+/).filter(w => w.length >= 4).some(w => sceneLow.includes(` ${w}`));
+    const p5 = people?.v5 ? profileLines5(st, pt(shortName(people?.subject ?? 'they')), touchedP, REPLY_NOW) : [];
     const text = profileText(st);
     const said = m => { const t = moodName(m, other, Math.max(61, st.moods[m.id]), st, people), name = lowerLabel(m.label);
         return t.toLowerCase().startsWith(name.toLowerCase()) ? bracket(t) : `${name} (${t})`; };
     // Who they are underneath leads; the profile and the small things (tastes, family, pet names) come after.
-    return { core: [...maskLines(st, pt(shortName(people?.subject ?? 'they'))), ...(beliefs.length ? [`What they believe most and act on, even against a passing feeling: ${beliefs.map(said).join('; ')}.`] : []),
+    const faces = people?.v5 ? faceLines5(st, pt(shortName(people?.subject ?? 'they')), st === ACT_OF ? FACE5 ?? {} : { present: [other] }) : maskLines(st, pt(shortName(people?.subject ?? 'they')));
+    return { core: [...faces, ...(beliefs.length ? [`What they believe most and act on, even against a passing feeling: ${beliefs.map(said).join('; ')}.`] : []),
         ...(core.length ? [`Under any mood: ${core.map(said).join('; ')}.`] : [])],
-    rest: [...(text ? [`Profile: ${pt(text)}.`] : []), ...eyeLine(st, scene, all), ...favLine(st, scene, all), ...famLine(st, scene, all), ...voiceLines(st, pt(shortName(people?.subject ?? 'they')), pt(shortName(other)))] };
+    rest: [...p5, ...(text && !(people?.v5 && /^(?:\d+, )?an adult$/.test(text.replace(/^(\d+), an adult/, '$1, an adult'))) ? [`Profile: ${pt(people?.v5 ? text.replace(/^(\d+), an adult\b/, '$1').replace(/^an adult(?:, |$)/, '') : text)}.`] : []), ...eyeLine(st, scene, all), ...favLine(st, scene, all), ...famLine(st, scene, all), ...voiceLines(st, pt(shortName(people?.subject ?? 'they')), pt(shortName(other)))] };
 }
 const KNOWLEDGE_ORDER = ['known', 'suspected', 'scene', 'private'];
-function personaLines(state, list, other, knowledge = {}, subject = 'the player\u2019s character', people = {}) {
+function personaLines(state, list, other, knowledge = {}, subject = 'the player\u2019s character', people = {}, v5 = false) {
     const observer = pt(shortName(other));
     // Each heading names whose rows these are, so a scar or a chipped tooth here can't drift onto the observer.
     const who = pt(shortName(subject));
@@ -301,7 +319,9 @@ function personaLines(state, list, other, knowledge = {}, subject = 'the player\
     const groups = new Map(KNOWLEDGE_ORDER.map(mode => [mode, []]));
     for (const m of list) {
         const entry = knowledgeEntry(knowledge?.[m.id]);
-        groups.get(entry.mode).push([tierWord(state.moods[m.id]), joinNote(bracket(moodName(m, other, state.moods[m.id], state, people)), `${causeOf(state, m.id)}${entry.source ? ` (how: ${pt(entry.source)})` : ''}`)]);
+        // 5: her Mind settings go as the name only: the description lists behaviours, and her behaviour is hers to write.
+        const named = v5 && sectionOf(m) === 'psyche' ? pt(m.label.split('/')[0].trim()) : bracket(moodName(m, other, state.moods[m.id], state, people));
+        groups.get(entry.mode).push([tierWord(state.moods[m.id]), joinNote(named, `${causeOf(state, m.id)}${entry.source ? ` (how: ${pt(entry.source)})` : ''}`)]);
     }
     return [...groups].filter(([, rows]) => rows.length).map(([mode, rows]) => `${headings[mode]} ${tierSentences(rows)}`);
 }
@@ -309,7 +329,7 @@ const live = s => s?.enabled ? activeMoods(s) : [];
 // Mind settings at clear or above, or starred as core, go every reply; fainter ones only when the scene
 // (the player's last message and the latest replies) uses one of their words.
 // 3.4.0 scene-aware sending (an option): Mind settings below strong wait for a scene that touches them.
-let SCENE_AWARE = false, AWAY = [], AIMS = new Map();
+let SCENE_AWARE = false, AWAY = [], AIMS = new Map(), V5NOW = false, REPLY_NOW = 0;
 const mindOn = (st, scene) => m => sectionOf(m) !== 'psyche' || st.moods[m.id] >= (SCENE_AWARE ? 61 : 41) || st.core?.includes(m.id) || sceneHas(m, scene);
 // Who-they-are facts (looks, style, voice, past, job, fighting, standing) usually repeat the card, so with
 // factsWhenRelevant on they go only when the scene touches them (their own name or their topic), at overwhelming
@@ -384,7 +404,7 @@ const livePrefs = state => Object.entries(state?.prefs ?? {}).filter(([id, v]) =
 // The reminder pick: a random few (Settings \u203a Turn-ons, two by default) of someone's turn-ons, new each reminder reply (seeded by the reply number, so the
 // same reply always picks the same two).
 const turnRoll = (id, salt) => { let h = 2166136261; for (const c of `${TURNS.seed}:${salt}:${id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-const reminderDue = () => TURNS.every > 0 && (TURNS.seed < 3 || TURNS.seed % TURNS.every === 0);
+const reminderDue = () => TURNS.every > 0 && (TURNS.turn <= 2 || TURNS.turn % TURNS.every === 0);
 // Which of someone's turn-ons go this reply. signs: Map(turn id \u2192 { is }) of what the other person shows; lit: Set lit last reply.
 function sentPrefs(state, signsMap = null, lit = null, salt = '') {
     const prefs = livePrefs(state);
@@ -415,13 +435,13 @@ function extraLines(state, kinds = ['mood', 'trait', 'state'], owner = '', lit =
         if (known.length) out.push(`Turn-ons and turn-offs ${know.observer} knows about:`, ...known);
         if (suspected.length) out.push(`Turn-ons and turn-offs ${know.observer} suspects:`, ...suspected);
         if (unknown.length) out.push(`Turn-ons and turn-offs ${know.observer} doesn't know about:`, ...unknown);
-    } else if (prefs.length && sentPrefs(state, signs?.map, lit?.turns, 'char').length) out.push('Turn-ons and turn-offs:', ...sentPrefs(state, signs?.map, lit?.turns, 'char').map(([id, v]) => `- ${tierWord(Math.abs(v))} turn-${v > 0 ? 'on' : 'off'}: ${pt(TURN_BY_ID[id].prompt ?? TURN_BY_ID[id].noun)}${signNote(id, signs)}${lit?.turns?.has(id) ? ' (lit last reply)' : lit?.craving?.has(id) ? ` (craving: not lit for ${lit.craving.get(id)} replies)` : ''}`));
+    } else if (prefs.length && sentPrefs(state, signs?.map, lit?.turns, 'char').length) out.push('Turn-ons and turn-offs:', ...sentPrefs(state, signs?.map, lit?.turns, 'char').map(([id, v]) => `- ${tierWord(Math.abs(v))} turn-${v > 0 ? 'on' : 'off'}: ${pt(TURN_BY_ID[id].prompt ?? TURN_BY_ID[id].noun)}${signNote(id, signs)}${lit?.turns?.has(id) ? ' (lit last reply)' : lit?.craving?.has(id) && !lit.v5 ? ` (craving: not lit for ${lit.craving.get(id)} replies)` : ''}`));
     const free = person ? (lit?.free ?? []) : [];
     if (free.length) out.push(`Also set off last reply: ${free.map(x => `${pt(x.text)}${x.off ? ' (turn-off)' : ''}`).join(', ')}`);
     const wants = person ? liveWants(state, lit?.done) : [];
     if (wants.length) out.push('Wants, goals, fears and hot buttons:', ...wants.map(w => `- ${tierWord(w.value)} ${WANT_WORD[w.kind] ?? w.kind}: ${pt(w.text)}${lit?.wants?.has(w.id) ? ` (${STATUS_WORD[lit.wants.get(w.id)]})` : ''}`));
     const cameTrue = person && lit?.done ? (state.wants ?? []).filter(w => lit.done.has(w.id) && !w.done && w.text) : [];
-    if (cameTrue.length) out.push(`Just came true: ${cameTrue.map(w => pt(w.text)).join('; ')}. Let it land in what they feel and do next.`);
+    if (cameTrue.length) out.push(`Just came true: ${cameTrue.map(w => pt(w.text)).join('; ')}. Show it in what they feel and do next.`);
     // 2.0.30: only what fits the moment: weapons in danger, substances when the scene touches them, things kept in the
     // car or at home only when the scene is there. Where it's kept is said, so nothing turns up where it couldn't be.
     const gate = state === INV.cycleOf ? INV : { ...INV, cycle: '' };
@@ -456,6 +476,18 @@ const isDark = (m, set) => set.has(m.id) || m.dark === true;
 const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Plan each reply from what this person would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Where Claude usually slips, write this instead: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle; someone who schemes or manipulates keeps doing it under pressure instead of suddenly raging, breaking down or confessing. Someone goes along with what the player's character wants only for a reason of their own in the story; otherwise they bargain, set terms, stall or refuse. When tension rises, people press their own agenda. Menace has reasons: it doesn't soften into safe romance or flatten into plain cruelty. A dark or dangerous person can be tender, funny, attached, scared, petty or contradictory, or slip back into old ways, without it redeeming them or wearing away what makes them dangerous; nobody hardens or softens just because the story goes on, only when something in it changes them. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
 // Story settings that make a reply darker, cruder or more explicit. When any is clear or stronger, one short line near
 // the end names them and asks for them on the page (1.97); before, they sat in long lists and read as a mood.
+// 4.11.0: the New note test (per character, off by default). The note comes in three parts, and the guide says what each is.
+const NOTE_PARTS = `The notes come in three parts. Settled is already true and ordinary to the people in it: it shapes what they do, assume and take for granted without being shown, explained, repeated or added to, and a reply can leave all of it out. Underneath is what's going on beneath the surface: context, not things to show, so most of it won't come up in any one reply and none of it needs demonstrating; how long an item is says nothing about how much it matters. Foreground is what actually happens this reply, and it is often empty; then the player's message and the scene lead.`;
+const OOC_RULE = `The player's out-of-character notes (in double brackets, or marked OOC or A/N) set the story straight or set it up: what one establishes was always so, unless it says from now on. A note is not something that happened, so nobody in the story reacts to it, and the hidden line never gives one as a reason, feeling, memory or fact.`;
+// 5: the guide's lines for Moodweaver 5. Strength is how deep or how true, never how often; feelings and wants are
+// circumstance underneath, never a quota or a choice made in advance.
+const STRENGTH5 = `Strength words on traits, Mind settings and facts say how deep something runs or how true it is, not how often it shows. Something deep can stay out of sight for a whole scene.`;
+const FEEL5 = n => `What someone feels comes with what caused it. It is underneath: it colours how ${n} takes things, what ${n} notices and how steady ${n} is, and it shows only where the moment gives it a way out, in ${n}'s own manner, or not at all. Nothing here needs showing in any one reply, and what someone hides can stay hidden. A feeling toward someone is about them alone.`;
+const WANTS5 = `Wants sit at different stages. One someone means to act on is theirs to move on, in their own time and way. A desire or something they're turning over sits underneath without deciding anything; holding back is there only where the story has shown a reason. People still act on their own aims without waiting to be asked.`;
+const REL5 = `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Who holds what between them (authority, money, someone's moods, a secret) is circumstance: it can sit unused, and not every scene is about it. Memories really happened.`;
+const NEW_REL_RULE = `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Ties change slowly, and whoever holds control can still give way. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`;
+const isFactRow = m => m.kind === 'state' && sectionOf(m) === 'state';
+const bullet = l => String(l).replace(/^((?:\u2063[a-z]+\u2063)?)/, '$1- ');
 const DARK_CATS = new Set(['dark_plot', 'smut_style', 'stakes', 'combat_style']);
 const DARK_WRITING = new Set(['explicit', 'gore', 'guro', 'grotesque', 'visceral', 'gritty', 'prose_vulgar', 'prose_swearing', 'prose_dark_plain', 'grotesque_smut', 'dark_intimate_style', 'killer_pov', 'prose_flat_atrocity', 'prose_love_blind', 'prose_self_justifying', 'prose_ugly_talk', 'prose_no_moral', 'prose_cold_menace']);
 const darkRow = m => DARK_CATS.has(m.category) || DARK_WRITING.has(m.id) || DARK_STORY_IDS.has(m.id);
@@ -506,7 +538,7 @@ function authorLines(authors, moods, roles = {}, locale = '', turn = null, plain
     const line = m => `- ${m.label}${share(m)}: ${(t => plain ? plainAuthor(t) : t)(briefFor(m.style ?? m.cue, roles[m.id]))}`;
     const groups = [['', 'Narration and dialogue:'], ['narration', 'Narration only:'], ['dialogue', 'Dialogue only:']]
         .map(([role, head]) => [head, sorted.filter(m => (roles[m.id] ?? '') === role)]).filter(([, list]) => list.length);
-    const out = [turn ? 'The authors for this story and how each writes. One leads at a time and the lead changes every few replies, so the voice shifts from one stretch of the story to the next; the note near the end names who leads now:'
+    const out = [turn && V5NOW ? 'The authors for this story and how each writes. One leads at a time and the lead changes from one scene to the next; the note near the end names who leads now:' : turn ? 'The authors for this story and how each writes. One leads at a time and the lead changes every few replies, so the voice shifts from one stretch of the story to the next; the note near the end names who leads now:'
         : sorted.length > 1 ? 'Take inspiration from these authors, blended into one voice in every paragraph by their shares:' : 'Take inspiration from how this author writes:'];
     // 3.4.1: back to every author described here in the cached guide. 3.4.0 sent only the lead's write-up, last,
     // right before the reply, and that pulled the voice (and how people talk) far harder than before.
@@ -519,21 +551,23 @@ function authorLines(authors, moods, roles = {}, locale = '', turn = null, plain
 const LOCALE_MARK = '\u0000dialect\u0000';
 // extras: { player: { state, name, knowledge }, story, cast, pairs, signs: { char, user } (turn-ons each one shows of the other's) }.
 // The usual ways a dark scene gets dodged, named so the note can rule them out.
-const DODGES = 'an interruption or rescue, luck, a change of heart, a milder act swapped in, a cut to later, a one-line summary, a fade-out, judging narration, a bluff that never lands, or stopping on the threshold to hand the choice to the player';
+const DODGES = 'an interruption or rescue by luck, a change of heart that isn\u2019t the person\u2019s own, a milder act swapped in, a cut to later, a one-line summary, a fade-out, judging narration, a bluff that never lands, or stopping on the threshold to hand the choice to the player';
 // 4.4.0: how the guide reads the Between them lines. With names sent as one or none, the dynamic is the background of
 // how they deal with each other, and what each wants is a want for this scene, not a script.
 const betweenRule = mode => mode === 'all'
-    ? `the right-now dynamic is how things stand between them in this scene and affects how they deal with each other; the one underneath and their natures tint it too; what they're caught in gives each of them a want for this scene.`
+    ? `the right-now dynamic is how things stand between them in this scene and affects how they deal with each other; the one underneath and their natures colour it too; what they're caught in gives each of them a want for this scene.`
     : `the line on right now says how things stand between them in this scene, as background to how they deal with each other; what each wants from the other is a want for this scene, not a script.`;
 function composePrompt(state, name, extras = {}) {
     // The story as the dials set it (engine/dials.js): their rows at the step's strength.
     const { player = null, story: storyState = null } = extras;
     SHOWS = ['all', 'mine', 'off'].includes(extras.showsMode) ? extras.showsMode : 'all';
-    WOVEN = extras.woven !== false; BLEND_ON = extras.blend !== false; ACT = extras.act ?? { mode: '' }; ACT_OF = state;
-    SCENE_AWARE = extras.sceneAware === true;
+    WOVEN = extras.woven !== false; BLEND_ON = extras.blend !== false; ACT = extras.act ?? { mode: '' }; ACT_OF = state; FACE5 = extras.face5 ?? null;
+    SCENE_AWARE = extras.sceneAware === true; V5NOW = extras.v5 === true; REPLY_NOW = Number(extras.turn) || 0;
     AIMS = extras.aims instanceof Map ? extras.aims : new Map();
     AWAY = (extras.away ?? []).filter(nm => String(nm ?? '').trim().length >= 2);
     const scene = String(extras.scene ?? ''), seed = Number(extras.seed) || 0;
+    // 4.10.2: turn counts replies (seed is the chat's length, two a turn), so "one reply in N" can't fire always or never.
+    const replyNo = Number(extras.turn) || Math.floor(seed / 2) + 1;
     // 3.6.8: what decides whether a trait, fact, Mind setting, turn-on, item or profile detail is 'touched' is the
     // player's newest message and who is in the scene, not the character's own replies. Reading those made every
     // mention self-renewing: a hip he complained about kept the hip fact in full, which brought more complaints; a
@@ -542,12 +576,12 @@ function composePrompt(state, name, extras = {}) {
     const touch = String(extras.touch ?? scene);
     TRAITS = { focus: extras.traitFocus !== false, scene: touch, seed };
     // 3.12.0: one fitting thing at hand gets a rare natural moment (the Things page sets how often).
-    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: seed % 30 === 0, cycle: state?.enabled ? cyclePick(state.inventory ?? [], touch, seed, state.itemCycle ?? 'rare') : '', cycleOf: state };
+    INV = { scene: touch, danger: DANGER_SCENE.test(scene), refresh: replyNo % 15 === 0, cycle: state?.enabled ? cyclePick(state.inventory ?? [], touch, seed, state.itemCycle ?? 'rare') : '', cycleOf: state };
     const aroused = st => live(st).some(m => (AROUSED.has(m.id) && st.moods[m.id] >= 41) || (m.category === 'bedroom' && st.moods[m.id] > 0));
-    const gate = { on: extras.factsWhenRelevant !== false, refresh: seed < 3 || seed % 6 === 0,
+    const gate = { on: extras.factsWhenRelevant !== false, refresh: replyNo <= 2 || replyNo % 3 === 0,
         // Size facts (1.80.1): in an intimate scene they'd go every reply, and Claude then brought them up every
         // reply. Now only when the scene draws attention to size, or one reply in five as a reminder.
-        size: SIZE_SCENE.test(touch) || seed < 2 || seed % 5 === 0,
+        size: SIZE_SCENE.test(touch) || replyNo <= 1 || replyNo % 5 === 0,
         hands: HAND_SCENE.test(touch),
         intimate: PRIVATE_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
     // 2.3.9: in public (a place fact or the scene's own words) only a plainly sexual scene counts as intimate; arousal
@@ -555,7 +589,7 @@ function composePrompt(state, name, extras = {}) {
     const inPublic = [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)) || PUBLIC_WORDS.test(scene);
     if (inPublic && !EXPLICIT_WORDS.test(scene)) gate.intimate = false;
     TURNS = { mode: ['all', 'fit', 'heat'].includes(extras.turnsSend) ? extras.turnsSend : extras.turnsWhenRelevant === false ? 'all' : 'fit', strong: extras.turnsStrong === true,
-        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, intimate: gate.intimate, scene: touch };
+        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, turn: replyNo, intimate: gate.intimate, scene: touch };
     const cardOf = st => st === state ? String(extras.card ?? '') : st === player?.state ? String(extras.persona ?? '') : '';
     // 2.3.9: the Intimacy tab (bed roles, sexual nature, attraction, psychosexual) goes only in intimate moments: a
     // private or sexual scene, or someone aroused.
@@ -566,7 +600,7 @@ function composePrompt(state, name, extras = {}) {
     const storyAll = live(storyState).filter(m => m.kind === 'story');
     const views = storyAll.filter(m => m.category === 'viewpoint'), story = storyAll.filter(m => m.category !== 'viewpoint');
     const cast = liveCast(extras);
-    const N = String(name ?? '').trim() || 'the character', n = pt(shortName(N));
+    const N = String(name ?? '').trim() || 'the character', n = pt(extras.v5 === true ? callName(N, state) : shortName(N));
     const U = String(player?.name ?? '').trim() || 'the player\u2019s character', u = pt(shortName(U));
     const hasType = s => Boolean(activePersonality(s));
     // Each person's skills, insight and dice (engine/skills.js, engine/checks.js), placed in their own paragraph.
@@ -578,12 +612,14 @@ function composePrompt(state, name, extras = {}) {
     const memWords = new Set(String(touch).toLowerCase().match(/[a-z']{4,}/g) ?? []);
     const memNear = m => new Set((String(m.text).toLowerCase().match(/[a-z']{4,}/g) ?? []).filter(w => memWords.has(w))).size >= 2;
     const autoMem = m => m.boardText && m.text === m.boardText && m.value === 55;
-    const pairs = (extras.pairs ?? []).map(p => ({ ...p, tags: activeSharedTags(p), memories: (p.memories ?? []).filter(m => m.value >= 41 && m.text && (!autoMem(m) || memNear(m) || seed % 5 === 0)) }))
+    const pairs = (extras.pairs ?? []).map(p => ({ ...p, tags: activeSharedTags(p), memories: (p.memories ?? []).filter(m => m.value >= 41 && m.text && (!autoMem(m) || memNear(m) || replyNo % 5 === 0)) }))
         .filter(p => p.tags.length || p.memories.length);
     const lit = extras.lit ?? null;
     const signs = extras.signs ?? null, signed = Boolean(signs?.char?.size || signs?.user?.size);
-    const mineExtra = extraLines(state, undefined, '', lit, null, { map: signs?.char, who: u }), storyExtra = extraLines(storyState, ['story']);
-    const theirsExtra = extraLines(player?.state, ['mood', 'trait', 'state'], u, null, { knowledge: player?.knowledge ?? {}, observer: n, gate: {} }, { map: signs?.user, who: n });
+    // 5: wants, fears and sore spots go through the version 5 lines (sent when the scene touches them), not this list.
+    const noWants = x => extras.v5 === true && x ? { ...x, wants: [] } : x;
+    const mineExtra = extraLines(noWants(state), undefined, '', lit, null, { map: signs?.char, who: u }), storyExtra = extraLines(storyState, ['story']);
+    const theirsExtra = extraLines(noWants(player?.state), ['mood', 'trait', 'state'], u, null, { knowledge: player?.knowledge ?? {}, observer: n, gate: {} }, { map: signs?.user, who: n });
     const prefKnown = mode => sentPrefs(player?.state, signs?.user, null, 'player').some(([id]) => knowledgeEntry(player?.knowledge?.[`turn:${id}`]).mode === mode);
     const castSets = cast.map(person => [person.state, live(person.state).filter(m => m.kind !== 'story').filter(shown(person.state)), String(person.name).trim().slice(0, 80)]);
     const boardLines = Array.isArray(extras.board) ? extras.board : [];
@@ -593,7 +629,7 @@ function composePrompt(state, name, extras = {}) {
     const weaveOn = weaveLines.length > 0;
     if (!mine.length && !theirs.length && !story.length && !views.length && !cast.length && !relationships.length && !pairs.length && !mineExtra.length && !theirsExtra.length && !storyExtra.length
         && ![state, player?.state].some(hasType) && !boardLines.length && !standing.length && !weaveLines.length && !(player?.condition ?? []).length && !Object.keys(extras.skills ?? {}).length && !extras.arcLines?.length && !extras.threads?.length && !(storyState?.enabled && dialParagraph(storyState, '', ''))) return { prompt: '', fixed: '' };
-    const people = { focus: N, player: U, subject: N };
+    const people = { focus: N, player: U, subject: extras.v5 === true ? n : N, v5: extras.v5 === true };
     const feelings = mine.filter(analysed), everyone = [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)];
     // A dark feeling aimed at someone else (murderous at her father) already says so on its own line; counting it here
     // made the whole person read as dark toward everyone, the player included (2.0.12).
@@ -623,31 +659,48 @@ function composePrompt(state, name, extras = {}) {
     const split = extras.split === true, fx = [];
     const guide = (...lines) => (split ? fx : out).push(...lines);
     if (storyState?.enabled !== false) guide(...(split ? [] : ['']), FICTION);
+    // 4.11.0 New note: Settled, Underneath and Foreground, gathered here and placed after who's who.
+    // 5: Moodweaver 5. Feelings come from the version 5 world as their own underneath line (engine/v5/lines.js), with no
+    // strength-to-frequency wording anywhere; the rest of the note keeps the three parts.
+    const V5 = extras.v5 === true;
+    const NEWN = extras.newNote === true || V5, secS = NEWN ? [...(extras.settled ?? [])] : null, secU = NEWN ? [] : null, secF = NEWN ? [...(extras.fore ?? [])] : null;
+    const under = NEWN ? secU : out, fore = NEWN ? secF : out;
+    if (NEWN) guide('', NOTE_PARTS, OOC_RULE);
     // 3.14: everyone set up in the cast counts, not only who's in the scene, so someone walking in doesn't change the guide.
     const castAll = split ? (Array.isArray(extras.cast) ? extras.cast : []).map(p => p.state) : cast.map(p => p.state);
     const setUp = [state, player?.state, ...castAll].flatMap(st => live(st).filter(m => m.kind !== 'story'));
     // Said once, so nobody gets called "they" by default.
     if (extras.pronounLine) out.push(pt(extras.pronounLine));
+    const anchor = out.length;
     // One line for the strength words (2.0), weakest to strongest, instead of a list.
     const key = list => `Strength words, weakest to strongest: ${list.map(t => `${t.name.toLowerCase()} (${TIER_NOTE[t.name.toLowerCase()]})`).join(', ')}.`;
-    if (split) fx.push('', key(TIERS.filter(t => TIER_NOTE[t.name.toLowerCase()]).reverse()));
+    if (V5) guide('', STRENGTH5);
+    else if (split) fx.push('', key(TIERS.filter(t => TIER_NOTE[t.name.toLowerCase()]).reverse()));
     else if (used.length) out.push('', key([...used].reverse()));
     // 3.6.5: Mark showed narcissism twice in one reply at Strong (credit for her hair, then for her patience). Traits and
     // feelings that point the same way share one moment.
     guide(`When several of someone\u2019s traits or feelings point the same way, they show together in one moment rather than one moment each, and a trait shows best once, in what they do or say, and then lets the reply move on.`);
     // Rows describe what to show, never lines to say, so no period or genre voice lands on the wrong character.
-    guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, from their own upbringing, schooling, work and era, and it all shows through what people do, say, notice and choose, never by naming it. People talk the way they really would, each in their own register, and not always to get something: they also chat, think aloud, tease, ramble, get bored or distracted, or say nothing much. A plain person talks plainly and a sharp one can be sharp, but nobody speaks in lines written to be quoted, and what they're keeping back stays out of their words. Humour comes from who each person is (petty, superior, awkward, teasing, self-mocking, absurd, badly timed or funny without meaning to), so no two people are funny the same way, and some aren't funny at all.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
+    if (V5) guide('', `${SPEECH5} Humour comes from who each person is (petty, superior, awkward, teasing, self-mocking, absurd, badly timed or funny without meaning to), so no two people are funny the same way, and some aren't funny at all.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
+    else guide('', `The notes describe; they're never lines to say. Everyone talks in their own words, from their own upbringing, schooling, work and era, and it all shows through what people do, say, notice and choose, never by naming it. People talk the way they really would, each in their own register, and not always to get something: they also chat, think aloud, tease, ramble, get bored or distracted, or say nothing much. A plain person talks plainly and a sharp one can be sharp, but nobody speaks in lines written to be quoted, and what they're keeping back stays out of their words. Humour comes from who each person is (petty, superior, awkward, teasing, self-mocking, absurd, badly timed or funny without meaning to), so no two people are funny the same way, and some aren't funny at all.${split || [...mine, ...theirs, ...castSets.flatMap(([, list]) => list)].some(m => m.kind === 'state') ? ' Facts stay as written.' : ''}`);
     if ([state, player?.state, ...castAll].some(hasType)) guide('',
         `Personality types show in what someone notices and chooses, never by name, and belong only to the person they're listed under.`);
     // Profile (age, height, interests) and up to three core traits lead the block; the core traits aren't listed twice.
     const core = coreOf(state), beliefs = beliefsOf(state), profile = profileLines(state, core, U, people, touch, !gate.on || gate.refresh, beliefs);
-    if (mine.length || mineExtra.length || hasType(state) || profile.core.length || profile.rest.length || skillBy[n]) out.push('', `<character_state name="${pa(N)}">`, ...listLines(state, mine.filter(m => !core.includes(m) && !beliefs.includes(m)), U, people, lit, profile.core), ...(BLEND_ON ? blendLines(state, n, mine) : []), ...personalityLines(state), ...mineExtra, ...skillsFor(N), ...profile.rest, `</character_state>`);
-    if (split ? state?.enabled : feelings.length) guide('',
-        `Feelings lead and change reply to reply: the strongest set ${n}'s voice, body and choices, equal top ones fuse, weaker ones tint, and a hidden one leaks.${SHOWS === 'off' ? '' : ` Brackets say how one usually shows; ${n}'s own way wins.`} A feeling toward someone is for them alone.`);
+    // 4.11.0 New note: facts are settled, so they leave the block for Settled (the player's ones that the character can see too).
+    const settledText = NEWN ? secS.join(' ').toLowerCase() : '';
+    const saidAlready = m => settledText.includes(lowerLabel(m.label).split(/[\s/(]/)[0]) && lowerLabel(m.label).split(/[\s/(]/)[0].length >= 4;
+    const factsLine = (st, list, who, other, ppl) => { const items = list.filter(m => !saidAlready(m)).map(m => bracket(pt(moodName(m, other, st.moods[m.id], st, ppl)))); return items.length ? `${who}: ${items.join('; ')}.` : ''; };
+    const mineFacts = NEWN ? mine.filter(isFactRow) : [], mineBlock = NEWN ? mine.filter(m => !isFactRow(m) && !(V5 && analysed(m))) : mine;
+    if (NEWN && mineFacts.length) { const l = factsLine(state, mineFacts, n, U, people); if (l) secS.push(l); }
+    if (mineBlock.length || mineExtra.length || hasType(state) || profile.core.length || profile.rest.length || skillBy[n]) under.push('', `<character_state name="${pa(N)}">`, ...listLines(state, mineBlock.filter(m => !core.includes(m) && !beliefs.includes(m)), U, people, lit, profile.core), ...(BLEND_ON ? blendLines(state, n, mine, V5) : []), ...personalityLines(state), ...mineExtra, ...skillsFor(N), ...profile.rest, `</character_state>`);
+    if (V5 && state?.enabled) guide('', FEEL5(n));
+    else if (split ? state?.enabled : feelings.length) guide('',
+        `Feelings lead and change reply to reply: the strongest set ${n}'s voice, body and choices, equal top ones combine, weaker ones show a little, and a hidden one slips out.${SHOWS === 'off' ? '' : ` Brackets say how one usually shows; ${n}'s own way wins.`} A feeling toward someone is for them alone.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'trait')) guide('',
         `Traits are who someone is underneath and shape how feelings come out. A trait's word is how deep it runs, and background traits stay true without showing. People rarely see their own traits, so they come out sideways: in what someone takes for granted, steers toward, notices and lets slide, and in how they take a slight. Their own talk stays on the scene, and others are left to read the trait in it.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'psyche')) guide('',
-        `Mind settings are a clinician's summary of how someone's mind works underneath, and the person never sees themselves that way: to them they are just being reasonable. Play each from the inside, in what they assume, notice, want and take for granted, small choices, blind spots and misreadings, more under stress. It never comes out as a declaration: nobody makes speeches about their own importance, nature or claim on someone, and the strength word says how much of their thinking and choices it drives next to everything else they are, so a mild one blends with their other traits and a strong one leads them; strong or not, it shows through the person's own manner, which in a smooth, casual person is smooth and casual. Nobody names a condition unless someone in the story would, and where a side is named, play that side. A person is one whole, not a list: the Mind setting is what they're after, their traits are how they go after it, an act is how it looks from outside, and feelings are today's weather. When two pull against each other, nothing settles it in advance: who they are in that moment (what they believe about themselves, their self-control, shame, what is at stake, who is watching) decides which one leads, and the other still shows, in how they do it or in what slips out.`);
+        `Mind settings are a clinician's summary of how someone's mind works underneath, and the person never sees themselves that way: to them they are just being reasonable. Play each from the inside, in what they assume, notice, want and take for granted, small choices, blind spots and misreadings, more under stress. It never comes out as a declaration: nobody makes speeches about their own importance, nature or claim on someone, and the strength word says how much of their thinking and choices it drives next to everything else they are, so a mild one blends with their other traits and a strong one leads them; strong or not, it shows through the person's own manner, which in a smooth, casual person is smooth and casual. Nobody names a condition unless someone in the story would, and where a side is named, play that side. A person is one whole, not a list: the Mind setting is what they're after, their traits are how they go after it, an act is how it looks from outside, and feelings are today's weather. When two pull against each other, nothing settles it in advance: who they are right then (what they believe about themselves, their self-control, shame, what is at stake, who is watching) decides which one leads, and the other still shows, in how they do it or in what slips out.`);
     if ((split ? setUp : everyone).some(m => sectionOf(m) === 'intimacy')) guide('',
         `Intimacy settings shape this intimate moment.`);
     // 2.3.9: out in public, desire stays under the surface (fresh notes, so the cached guide doesn't change).
@@ -657,45 +710,50 @@ function composePrompt(state, name, extras = {}) {
         `They're out among other people right now, so heat stays at the level ${n} would show with others around: glances, teasing, closeness, a touch that stops short. Turn-ons and desire shape how ${n} looks at and talks to ${u} here, with bodily arousal kept out of the prose and talk; anything more waits until they're somewhere private.`);
     // 3.3.2: in private but not an intimate moment, a turn-on is interest, not a body reacting out of nowhere.
     else if (!inPublic && !gate.intimate && ![state, player?.state].some(st => st?.enabled && aroused(st)) && [state, player?.state].some(st => st?.enabled && livePrefs(st).some(([, v]) => v > 0))) out.push('',
-        `Outside an intimate moment, turn-ons show as attention: what ${n} notices, lingers on or teases about. ${n}'s body stays out of it until the scene itself turns that way.`);
+        `Outside an intimate moment, turn-ons show as attention: what ${n} notices, keeps looking at or teases about. ${n}'s body stays out of it until the scene itself turns that way.`);
     if (darkActionPeak) out.push('',
         `Dark settings are things ${castSets.length ? 'people actually do' : `${n} actually does`}, at their strength, calmly and for their own reasons.${darkActionPeak >= 61 ? ` If violence, abduction or worse serves their goal, they choose it and it happens on the page${followOn ? '' : ', with no sudden conscience, cutaway or convenient interruption, and no judging narration'}.` : ''}${darkActionPeak === 100 ? ` At maximum, the darkest one can drive the reply and leave harm that can't be undone.` : ''}`);
     const condition = (player?.condition ?? []).filter(Boolean).slice(0, 6);
-    const theirProfile = player?.state?.enabled ? [...(profileText(player.state) ? [`Profile: ${pt(profileText(player.state))}.`] : []), ...eyeLine(player.state, touch, !gate.on || gate.refresh), ...favLine(player.state, touch, !gate.on || gate.refresh), ...famLine(player.state, touch, !gate.on || gate.refresh), ...voiceLines(player.state, u, n, true)] : [];
+    const sceneLowP = ` ${String(touch ?? '').toLowerCase().replace(/[^a-z']+/g, ' ')} `, touchedU = words => String(words ?? '').split(/\s+/).filter(w => w.length >= 4).some(w => sceneLowP.includes(` ${w}`));
+    const herText = V5 ? profileText(player?.state).replace(/^(\d+), an adult\b/, '$1').replace(/^an adult(?:, |$)/, '') : profileText(player?.state), herBare = V5 && /^\d*$/.test(herText.trim());
+    const theirProfile = player?.state?.enabled ? [...(V5 ? profileLines5(player.state, u, touchedU, REPLY_NOW, true) : []), ...(herText && !herBare ? [`Profile: ${pt(herText)}.`] : []), ...eyeLine(player.state, touch, !gate.on || gate.refresh), ...favLine(player.state, touch, !gate.on || gate.refresh), ...famLine(player.state, touch, !gate.on || gate.refresh), ...voiceLines(player.state, u, n, true)] : [];
     const between = player?.state?.enabled && state?.enabled ? compareProfiles(state, player.state) : '';
     // 3.14: the player's rule goes in the guide whenever the player's side is on, not only on replies their block is sent.
     if (split && player?.state?.enabled) fx.push('', `In ${u}'s block (written_by="player"): The player writes ${u}'s words, choices and thoughts; what happens to ${u}'s body follows from the story. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`);
-    if (theirs.length || theirsExtra.length || hasType(player?.state) || condition.length || theirProfile.length || skillBy[u]) {
+    const seenFact = m => isFactRow(m) && ['known', 'scene'].includes(knowledgeEntry(player?.knowledge?.[m.id]).mode);
+    const theirFacts = NEWN ? theirs.filter(seenFact) : [], theirBlock = NEWN ? theirs.filter(m => !seenFact(m)) : theirs;
+    if (NEWN && theirFacts.length) { const l = factsLine(player.state, theirFacts, u, N, { ...people, subject: U }); if (l) secS.push(l); }
+    if (theirBlock.length || theirsExtra.length || hasType(player?.state) || condition.length || theirProfile.length || skillBy[u]) {
         const prefs = sentPrefs(player.state, signs?.user, null, 'player').length, wants = liveWants(player.state).length;
         const playerRule = `The player writes ${u}'s words, choices and thoughts; what happens to ${u}'s body follows from the story. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`;
-        out.push('', `<player_character name="${pa(U)}" written_by="player">`, `All of this is about ${u}, not ${n}.`,
+        under.push('', `<player_character name="${pa(U)}" written_by="player">`, `All of this is about ${u}, not ${n}.`,
             ...theirProfile, ...(between ? [`Between them: ${n} is ${between} than ${u}.`] : []),
-            ...personalityLines(player.state, player.knowledge ?? {}, n), ...maskLines(player.state, u, n),
-            ...personaLines(player.state, theirs, N, player.knowledge, U, { ...people, subject: U }), ...theirsExtra,
+            ...personalityLines(player.state, player.knowledge ?? {}, n), ...(V5 ? faceLines5(player.state, u, { present: [N, ...(FACE5?.present ?? [])], player: true, observer: n }) : maskLines(player.state, u, n)),
+            ...personaLines(player.state, theirBlock, V5 ? n : N, player.knowledge, U, { ...people, subject: U }, V5), ...theirsExtra,
             ...skillsFor(U),
             ...(condition.length ? [`${u}'s body right now, from earlier replies: ${condition.map(pt).join(', ')}. It stays until the story heals or changes it.`] : []),
             ...(split ? [] : ['', playerRule]),
-            ...(prefs ? [turnOnsLine(n, u, { known: prefKnown('known'), suspected: prefKnown('suspected'), unknown: sentPrefs(player.state, signs?.user, null, 'player').some(([id]) => !['known', 'suspected'].includes(knowledgeEntry(player.knowledge?.[`turn:${id}`]).mode)) })] : []),
+            ...(prefs ? [turnOnsLine(n, u, { v5: V5, known: prefKnown('known'), suspected: prefKnown('suspected'), unknown: sentPrefs(player.state, signs?.user, null, 'player').some(([id]) => !['known', 'suspected'].includes(knowledgeEntry(player.knowledge?.[`turn:${id}`]).mode)) })] : []),
             ...(wants ? [`Now and then, give ${u} openings toward their wants and goals and let the scene brush up against their fears. ${n} doesn't know them unless ${u} has shown them.`] : []),
             `</player_character>`);
     }
-    for (const [castState, list, castName] of castSets) out.push('', `<supporting_character name="${pa(castName)}">`, `All of this is about ${pt(shortName(castName))}.`,
-        ...personalityLines(castState), ...listLines(castState, list, U, { ...people, subject: castName }), ...(BLEND_ON ? blendLines(castState, pt(shortName(castName)), list) : []), ...extraLines(castState), ...skillsFor(castName), '</supporting_character>');
-    if (castSets.length) out.push('',
+    for (const [castState, list, castName] of castSets) under.push('', `<supporting_character name="${pa(castName)}">`, `All of this is about ${pt(shortName(castName))}.`,
+        ...personalityLines(castState), ...listLines(castState, list, U, { ...people, subject: castName }), ...(BLEND_ON ? blendLines(castState, pt(shortName(castName)), list, V5) : []), ...extraLines(castState), ...skillsFor(castName), '</supporting_character>');
+    if (castSets.length) under.push('',
         `Side characters keep their own blend and know only what they've seen or heard; not everyone talks every turn.`);
     // Anyone whose skills came up without a paragraph of their own gets one line each.
-    for (const [who, lines] of Object.entries(skillBy)) if (!skillDone.has(who) && lines.length) out.push('', `${who}: ${lines.map(pt).join(' ')}`);
-    if (split ? extras.skillsSet : Object.keys(skillBy).length) guide('', SKILL_RULE);
+    for (const [who, lines] of Object.entries(skillBy)) if (!skillDone.has(who) && lines.length) under.push('', `${who}: ${lines.map(pt).join(' ')}`);
+    if (split ? extras.skillsSet : Object.keys(skillBy).length) guide('', V5 ? SKILL_RULE.replace('someone good at something reaches for it unasked', SKILL_USE5) : SKILL_RULE);
     if (split ? extras.wantsOn === true || [state, ...castAll].some(st => st?.enabled && liveWants(st).length) : [state, ...cast.map(p => p.state)].some(st => st?.enabled && liveWants(st).length)) guide('',
-        `Wants are what they're working on: given room, they step toward the strongest and react when it's helped or blocked. When the scene offers a choice that bears on a want or fear, they choose by it, in their own manner, even when the polite or expected move points the other way; a fear counts from the first sign of it coming, not only once it has happened. Fears show as dodging, stalling or overreacting, and a hot button fires whenever the scene does that thing. None are named.`);
+        V5 ? WANTS5 : `Wants are what they're working on: given room, they step toward the strongest and react when it's helped or blocked. When the scene offers a choice that bears on a want or fear, they choose by it, in their own manner, even when the polite or expected move points the other way; a fear counts from the first sign of it coming, not only once it has happened. Fears show as dodging, stalling or overreacting, and a hot button fires whenever the scene does that thing. None are named.`);
     if (relationships.length || pairs.length || standing.length || betweenUs.length) {
-        out.push('', '<relationships>');
-        if (betweenUs.length) out.push(`Between ${n} and ${u}: ${betweenUs.map(r => sentence(bracket(pt(r)))).join(' ')}`);
+        under.push('', '<relationships>');
+        if (betweenUs.length) under.push(`Between ${n} and ${u}: ${betweenUs.map(r => sentence(bracket(pt(r)))).join(' ')}`);
         // 2.0 brief: one paragraph per direction, strongest first, as sentences.
         let placed = false;
         const standingText = () => standing.map(r => sentence(bracket(pt(r)))).join(' ');
         for (const pair of pairs) {
-            out.push(`${pt(shortName(pair.names[0]))} and ${pt(shortName(pair.names[1]))}, both ways: ${tierSentences(pair.tags.map(tag => [tierWord(pair.moods[tag.id]), bracket(pt(relationshipText(tag, pair.moods[tag.id], '')))]))}${pair.memories.length ? ` What they remember: ${tierSentences([...pair.memories].sort((a, b) => b.value - a.value)
+            under.push(`${pt(shortName(pair.names[0]))} and ${pt(shortName(pair.names[1]))}, both ways: ${tierSentences(pair.tags.map(tag => [tierWord(pair.moods[tag.id]), bracket(pt(relationshipText(tag, pair.moods[tag.id], '')))]))}${pair.memories.length ? ` What they remember: ${tierSentences([...pair.memories].sort((a, b) => b.value - a.value)
                 .map(m => [tierWord(m.value), `${pt(m.text)}${m.who && m.who !== 'both' ? ` (only ${pt(shortName(m.who))} remembers this)` : ''}`]))}` : ''}`);
         }
         const heard = { known: `What ${n} knows for sure:`, suspected: `What ${n} suspects:`, scene: `What ${n} can pick up from the scene:`, private: `Private, ${n} doesn't know:` };
@@ -713,35 +771,40 @@ function composePrompt(state, name, extras = {}) {
             if (compare) parts.push(tierSentences([[tierWord(compare.value), pt(compareText(from, shortName(target), { ...compare, with: shortName(compare.with) }))]]));
             // 3.6.8: a stray letter typed into the note box (one went out as \u201cR\u201d) isn't sent.
             if (String(note ?? '').trim().length >= 4) parts.push(`In ${from}'s own words: \u201c${pt(note)}\u201d`);
-            out.push(`${from} toward ${to}: ${parts.join(' ')}`);
+            under.push(`${from} toward ${to}: ${parts.join(' ')}`);
         }
-        if (standing.length && !placed) out.push(`${n} toward ${u}: ${standingText()}`);
-        if (split) out.push('</relationships>');
-        if (!split) out.push('', `both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; ${betweenRule(extras.dynNames)} The player\'s message and the scene\'s own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
-        if (!split) out.push('</relationships>');
+        if (standing.length && !placed) under.push(`${n} toward ${u}: ${standingText()}`);
+        if (split) under.push('</relationships>');
+        if (!split && NEWN) under.push('', V5 ? REL5 : NEW_REL_RULE);
+        else if (!split) under.push('', `both-ways lines hold for both and the rest is one side's view, about these two only.${betweenUs.length ? ' Between them comes first: who they are to each other is the frame and doesn\'t change; ${betweenRule(extras.dynNames)} The player\'s message and the scene\'s own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out.' : ''}${standing.length ? ' Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other.' : ''}${pairs.some(p => p.tags.some(t => TWO_ROLE_SHARED.has(t.id))) ? ' Where a both-ways line has two roles, the card and chat decide who\'s who.' : ''}${pairs.some(p => p.memories.length) ? ' Memories really happened.' : ''}${relationships.some(r => r.tags.some(t => t.category === 'How it shows')) ? ' A line on how someone shows it decides what the feeling looks like.' : ''}`);
+        if (!split) under.push('</relationships>');
     }
     // 3.14: with the split note, the relationships rule is the whole rule, sent whenever the bond is on, so what the block
     // happens to hold this reply (a memory, the dynamic, a "how it shows" line) doesn't change the cached guide.
-    if (split && (weaveOn || extras.bondOn)) fx.push('', `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Between them comes first: who they are to each other is the frame and doesn't change; ${betweenRule(extras.dynNames)} The player's message and the scene's own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out. Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`);
+    if (split && NEWN && (weaveOn || extras.bondOn)) fx.push('', V5 ? REL5 : NEW_REL_RULE);
+    else if (split && (weaveOn || extras.bondOn)) fx.push('', `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Between them comes first: who they are to each other is the frame and doesn't change; ${betweenRule(extras.dynNames)} The player's message and the scene's own business lead: the dynamic shows when they deal with each other, never as a gesture made for its own sake, and a reply can leave it out. Ties change slowly, and where they pull against the dynamic, write the strain; whoever holds control can still give way. The dynamic and the lines under it show in what they do, never in what they say about it, a little at a time and not the same way every reply; what just happened in the scene comes first. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`);
     // 3.14: split: set up anywhere (the player and the whole cast too) means the full rule, so it holds reply to reply.
     if (split ? [state, player?.state, ...castAll].some(st => st?.enabled && livePrefs(st).length) : signed || [state, ...cast.map(p => p.state)].some(st => st?.enabled && livePrefs(st).length)) guide('',
         `Turn-ons and turn-offs draw someone in or put them off; they aren't personality. One lands whenever the scene holds it and changes what they do next.${split || signed ? ` One marked \u201cin [name]\u201d belongs to that person, so it's in play whenever they're together and builds over time.` : ''}`);
-    if (lit && (lit.turns?.size || lit.traits?.size || lit.free?.length)) {
+    // 5: combos (engine/v5/combos.js) come as one paragraph in Underneath; this says once, in the cached guide, what they are.
+    if (V5 && extras.combosOn !== false) guide('', COMBO_RULE5);
+    if (V5 && [state, player?.state].some(x => x?.enabled && String(x?.hobbies ?? '').trim())) guide('', HOBBY_RULE5);
+    if (!V5 && lit && (lit.turns?.size || lit.traits?.size || lit.free?.length)) {
         // The mood they're in changes how hard it lands: aroused, a turn-on hits harder; angry, a turn-off does.
         const strongest = test => live(state).filter(m => analysed(m) && test(m) && state.moods[m.id] >= 41).sort((a, b) => state.moods[b.id] - state.moods[a.id])[0];
         const heat = gate.intimate && ([...lit.turns ?? []].some(id => state.prefs?.[id] > 0) || lit.traits?.size) ? strongest(m => AROUSED.has(m.id)) : null;
         const temper = [...lit.turns ?? []].some(id => state.prefs?.[id] < 0) || lit.free?.some(x => x.off) ? strongest(m => m.category === 'angry') : null;
-        out.push(`Anything lit last reply counts one step stronger now and keeps pulling at ${n}.${heat ? ` ${n} is ${pt(lowerLabel(heat.label))} right now, so a lit turn-on hits harder still.` : ''}${temper ? ` ${n} is ${pt(lowerLabel(temper.label))} right now, so a lit turn-off bites harder and is slow to let go.` : ''}`);
+        under.push(`Anything lit last reply counts one step stronger now and keeps pulling at ${n}.${heat ? ` ${n} is ${pt(lowerLabel(heat.label))} right now, so a lit turn-on hits harder still.` : ''}${temper ? ` ${n} is ${pt(lowerLabel(temper.label))} right now, so a lit turn-off bites harder and is slow to let go.` : ''}`);
     }
     // Cravings and combos.
-    if (lit?.craving?.size) out.push(ROT.craving + `A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations, aimed at whoever is in the scene now and played out with them, rather than in thoughts of someone elsewhere.`);
-    for (const c of lit?.combos ?? []) out.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
+    if (!V5 && lit?.craving?.size) under.push(ROT.craving + `A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations, aimed at whoever is in the scene now and played out with them, rather than in thoughts of someone elsewhere.`);
+    for (const c of lit?.combos ?? []) under.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
     if ([...mine, ...theirs].some(m => COMPARISONS.has(m.id)) || relationships.some(r => r.tags.some(t => COMPARISONS.has(t.id) || t.id === 'richer')) || pairs.some(p => p.moods.size_difference > 0) || between) out.push('',
         ROT.noticed + `Differences in height, size and age are noticed, felt and used at their strength.`);
     const ageGapStrength = Math.max(mine.some(m => m.id === 'age_gap') ? state.moods.age_gap : 0, theirs.some(m => m.id === 'age_gap') ? player.state.moods.age_gap : 0,
         ...relationships.map(r => r.relation.moods.age_gap ?? 0), ...pairs.map(p => p.moods.age_gap ?? 0));
     if (ageGapStrength) out.push('',
-        ROT.noticed + `The age gap shows in how they look side by side and what each takes for granted${ageGapStrength >= 91 ? ', and the reply is built around it' : ageGapStrength >= 61 ? ', and it keeps coming back' : ''}.`);
+        ROT.noticed + `The age gap shows in how they look side by side and what each takes for granted${V5 ? '' : ageGapStrength >= 91 ? ', and the reply is built around it' : ageGapStrength >= 61 ? ', and it keeps coming back' : ''}.`);
     // Period first, then what happens, then how it reads: style settings aren't plot.
     // A regional era replaces its plain decade, so the period isn't described twice.
     const replaced = new Set(story.filter(m => ERA_LOCALE[m.id]).map(m => ERA_LOCALE[m.id].replaces));
@@ -772,35 +835,40 @@ function composePrompt(state, name, extras = {}) {
     // The setting lines (Setting tab): what the world around them expects, says and risks. They go even when no
     // Story period is set, if a set was switched on by hand.
     const lensLines = extras.lenses?.length ? [ROT.period + `The world around them, which is what others expect, say and risk; it doesn't decide how either of them acts, and it can be defied or ignored. ${extras.lenses.map(t => sentence(pt(t))).join(' ')}`] : [];
-    if (!eras.length && lensLines.length) out.push('', ...lensLines);
+    if (NEWN) secS.push(...lensLines);
+    else if (!eras.length && lensLines.length) out.push('', ...lensLines);
     if (eras.length) {
-        const eraLines = [...eras].sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).map((m, i) => `${i ? 'It also touches on' : 'Keep the story set in'} ${/^\d+s$/.test(m.label) ? 'the ' : ''}${m.label}${i ? '' : year}. ${m.cue[0].toUpperCase()}${m.cue.slice(1)}.`);
-        const eraRule = `Technology, money, manners, laws, medicine, attitudes and the words for things stay true to it. Talk sounds lived-in rather than stiff, but it belongs to that time, with its manners, formality, words and ways of putting things, so nobody sounds like they're from a later time; each person sounds like their own upbringing, schooling and work in that time: an educated professional talks like one. The period is not an accent, so nobody slips into rural, Southern, Western or folksy talk unless the card makes them from there, and then lightly. Modern labels in these notes are shorthand: show them through period words and behaviour. Nobody knows what hasn't happened yet${yearNow ? ` by ${pt(String(yearNow))}` : ''}: famous people, songs, films, news, slang and prices are only as they were at that point, never what they became later, so check a reference to someone real against the date before using it.`;
-        if (split) { fx.push('', ...eraLines, eraRule, ...(locales.length ? [LOCALE_MARK] : [])); if (lensLines.length) out.push('', ...lensLines); }
-        else out.push('', ...eraLines, ...lensLines, eraRule, ...(locales.length ? [LOCALE_MARK] : []));
+        // 4.11.0 New note: the year and the place only. A decade's span ("Kennedy to the moon landing") hands the story
+        // what hasn't happened yet; with no year known, the period's name without its span.
+        const placeOf = label => String(label).replace(/^(?:the\s+)?(?:early\s+|late\s+|mid-?)?\d{2,4}s\b\s*/i, '').trim();
+        const eraNew = (m, i) => i ? `It also touches on ${/^\d+s$/.test(m.label) ? 'the ' : ''}${m.label}.` : yearNow ? `Keep the story set in ${placeOf(m.label) ? `${placeOf(m.label)}, in ` : ''}${pt(String(yearNow))}.` : `Keep the story set in ${/^\d+s$/.test(m.label) ? 'the ' : ''}${m.label}.`;
+        const eraLines = [...eras].sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).map((m, i) => NEWN ? eraNew(m, i) : `${i ? 'It also touches on' : 'Keep the story set in'} ${/^\d+s$/.test(m.label) ? 'the ' : ''}${m.label}${i ? '' : year}. ${m.cue[0].toUpperCase()}${m.cue.slice(1)}.`);
+        const eraRule = `Technology, money, manners, laws, medicine, attitudes and the words for things stay true to it. ${V5 ? 'Talk' : 'Talk sounds lived-in rather than stiff, but it'} belongs to that time, with its manners, formality, words and ways of putting things, so nobody sounds like they're from a later time; each person sounds like their own upbringing, schooling and work in that time: an educated professional talks like one. The period is not an accent, so nobody slips into rural, Southern, Western or folksy talk unless the card makes them from there, and then lightly. Modern labels in these notes are shorthand: show them through period words and behaviour. Nobody knows what hasn't happened yet${yearNow ? ` by ${pt(String(yearNow))}` : ''}: famous people, songs, films, news, slang and prices are only as they were at that point, never what they became later${NEWN ? `. How much attention something gets depends on the moment: people explain what the listener doesn't know, or what they love talking about, and they don't lecture on what's ordinary to both of them, such as a singer on the radio, a famous name, the news or their own work. What is ordinary to them is mentioned the way people of that time would mention it.` : ', so check a reference to someone real against the date before using it.'}`;
+        if (split) { fx.push('', ...eraLines, eraRule, ...(locales.length ? [LOCALE_MARK] : [])); if (lensLines.length && !NEWN) out.push('', ...lensLines); }
+        else out.push('', ...eraLines, ...(NEWN ? [] : lensLines), eraRule, ...(locales.length ? [LOCALE_MARK] : []));
     }
     const plotRows = followOn ? plot.filter(m => m.id !== 'dead_dove') : plot;
     if (plotRows.length || storyExtra.length) out.push('', 'The story:', ...listLines(storyState, plotRows, U), ...storyExtra, '',
-        `These decide what happens, the pace and the consequences, led by the strongest.${plotPeak >= 91 ? ' An overwhelming one shapes nearly every beat.' : ''}`,
-        ...(darkStoryPeak >= 81 ? [`Serious injury, murder, lasting terror and bad endings are on the table.${darkStoryPeak === 100 ? ' Build this reply around the harshest one that fits.' : ''}`] : []));
+        `These decide what happens, the pace and the consequences, led by the strongest.${plotPeak >= 91 ? ' An overwhelming one is never far from the surface.' : ''}`,
+        ...(darkStoryPeak >= 81 ? [`Serious injury, murder, lasting terror and bad endings are on the table.${darkStoryPeak === 100 ? ' It is always in play: whenever the scene gives it room it pushes hard, as far as the harshest one that fits.' : ''}`] : []));
     // Opus 5.5 tones a dark scene down rather than refusing it, and it follows instructions that name
     // the exact behaviour to avoid, so the dodges are listed one by one, in plain story terms.
     if (followOn) out.push('',
-        `${deadDoveStrength ? 'Dead dove: every dark tag is meant literally. ' : ''}When the scene heads somewhere dark, it goes there, without ${DODGES}. A reply that ends mid-act picks up there next time.${story.some(m => m.id === 'fade_to_black') ? ' Fade to black still covers sex.' : ''}${followPeak === 100 ? ' The darkest active tag drives this reply.' : ''}`);
+        `${deadDoveStrength ? 'Dead dove: every dark tag is meant literally. ' : ''}When the scene heads somewhere dark, it goes there, without ${DODGES}. A reply that ends mid-act picks up there next time.${story.some(m => m.id === 'fade_to_black') ? ' Fade to black still covers sex.' : ''}${followPeak === 100 ? ' The darkest active tag sets how far things go, and nothing pulls back from it.' : ''}`);
     // The story dials (engine/dials.js): one paragraph for how wild it runs, what can go wrong, who drives it and how
     // it ends, and the first dial's chance of a wildcard (picked here, so it's actually random) out of 100 replies.
-    const runs = storyState?.enabled ? dialParagraph(storyState, n, u) : '';
+    const runs = storyState?.enabled ? dialParagraph(storyState, n, u, { v5: V5 }) : '';
     if (runs) out.push('', runs);
     // Arcs (engine/arcs.js): where the running arc stands, and lines left by arcs that landed; built in app/note.js.
     if (extras.arcLines?.length) out.push('', ...extras.arcLines);
     // 3.1: clocks, turning points, echoes and a payoff (app/story-threads.js), and their standing rules for the guide.
-    if (extras.threads?.length) out.push('', ...extras.threads);
+    if (extras.threads?.length) under.push('', ...extras.threads);
     if (extras.threadRules?.length) (split ? fx : out).push('', ...extras.threadRules);
     const wildAt = storyState?.enabled ? DIAL_WILD[stepOf(storyState, 'turns')] : 0;
     // 4.3.0: no wildcard after a run of danger or while Hold normal life is on (app/model.js seedGate).
     // 4.4.0: app/note.js picks the wildcard (one intervention a reply) and passes it in; '' means none this reply.
     const wild = typeof extras.wild === 'string' ? extras.wild : wildAt && !extras.noSeeds ? wildcardOf(wildAt, extras.seed) : '';
-    if (wild) out.push('', `Wildcard for this reply: ${wild}. Grow it from something already in the scene so it makes sense looking back.`);
+    if (wild) fore.push(...(NEWN ? [] : ['']), `Wildcard for this reply: ${wild}. Grow it from something already in the scene so it makes sense looking back.`);
     // Follow-through: the player asked for harm and decline to land, so say so plainly and early enough to steer planning.
     const stakesPeak = peakOf(stakes);
     // No saying it twice. The follow-through paragraph above already spells out its own settings, so
@@ -809,18 +877,34 @@ function composePrompt(state, name, extras = {}) {
     const DRIVE = new Set(['follow_through', 'no_fade_out', 'full_strength', 'no_check_ins']);
     // With follow-through on, its own paragraph already says what these mean, so they aren't listed again.
     const listedStakes = followOn ? stakes.filter(m => !DRIVE.has(m.id)) : stakes, stakeRows = listLines(storyState, listedStakes, U);
-    if (listedStakes.length && listedStakes.every(m => DRIVE.has(m.id))) out.push('', ...stakeRows);
-    else if (listedStakes.length) out.push('', ...stakeRows, '',
+    // 5: stakes are settings, so they go in the guide once; "Stakes are real" only when a harm or decline stake is on.
+    const HARM = new Set(['no_rescues', 'decline_in_stages', 'let_it_get_worse', 'permanent_loss', 'villain_wins']);
+    const stakeTo = V5 ? guide : (...l) => out.push(...l);
+    if (listedStakes.length && (listedStakes.every(m => DRIVE.has(m.id)) || (V5 && !listedStakes.some(m => HARM.has(m.id))))) stakeTo('', ...stakeRows);
+    else if (listedStakes.length) stakeTo('', ...stakeRows, '',
         `Stakes are real: harm, illness, loss and failure land for anyone, and what's going badly keeps going badly until the story changes it${followOn ? '' : ', with no rescue by coincidence or sudden recovery'}.${stakesPeak >= 81 ? ' Death and permanent loss are real outcomes.' : ''}${stakesPeak === 100 ? ' Follow the worst outcome that fits.' : ''}`);
     const coarse = (storyState?.moods?.prose_vulgar ?? 0) >= 41 ? 'vulgar' : (storyState?.moods?.prose_swearing ?? 0) >= 41 ? 'swear' : '';
     const view = viewpointLines(views, n, u, storyState?.moods, coarse);
     if (view.guide.length) guide('', ...view.guide);
     const plainStyles = styles.filter(m => !isAuthor(m)), authors = styles.filter(isAuthor);
-    if (plainStyles.length) guide('', `How it's written:`, ...listLines(storyState, plainStyles, U), `These set the voice of the whole reply, first line to last.${stylePeak >= 91 ? ' An overwhelming one shapes every sentence.' : ''}`);
-    const turn = authorTurn(authors, storyState?.moods ?? {}, seed);
+    const smutStyles = V5 ? plainStyles.filter(m => m.category === 'smut_style') : [], textureStyles = V5 ? plainStyles.filter(m => m.category !== 'smut_style') : plainStyles;
+    if (V5 && textureStyles.length) guide('', `How it's written:`, ...listLines(storyState, textureStyles, U), `These add texture where the scene has room for it.`);
+    else if (textureStyles.length) guide('', `How it's written:`, ...listLines(storyState, textureStyles, U), `These set the voice of the whole reply, first line to last.${stylePeak >= 91 ? ' An overwhelming one shapes every sentence.' : ''}`);
+    if (smutStyles.length) guide('', `In intimate scenes:`, ...listLines(storyState, smutStyles, U), `These shape intimate scenes, and only those.`);
+    const turn0 = authorTurn(authors, storyState?.moods ?? {}, V5 && extras.lead ? extras.lead.seed * LEAD_SPAN : seed);
+    const turn = turn0 && V5 && extras.lead ? { ...turn0, changed: extras.lead.fresh && extras.lead.seed > 0 } : turn0;
     if (authors.length) guide('', ...authorLines(authors, storyState.moods, storyState.authorRole ?? {}, locales[0], turn, story.some(m => ['prose_no_similes', 'prose_unmannered'].includes(m.id))),
-        `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the eye lingers on' : ''}. Their notes are technique only: nothing from their plots, characters or settings. Nobody in the story names them or their books unless that person would really know them in their time and place.${story.some(m => m.id === 'prose_no_similes') ? ' The player turned comparisons off, so take each author\u2019s rhythm, eye and attitude and write every image as the literal thing, with no like, as if or as though.' : ''}${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while their era and class stay their own.' : ''}`);
-    if (styles.length) guide('', `Use contractions the way people talk, in narration and dialogue.`);
+        `${V5 ? 'Authors set the voice.' : `Authors set the voice and outrank the other writing styles${rules.length ? '; the prose rules at the end outrank the authors, so carry the voice through word choice, rhythm and what the narration notices' : ''}.`} Their notes are technique only: nothing from their plots, characters or settings. Nobody in the story names them or their books unless that person would really know them in their time and place.${story.some(m => m.id === 'prose_no_similes') ? ' The player turned comparisons off, so take each author\u2019s rhythm, eye and attitude and write every image as the literal thing, with no like, as if or as though.' : ''}${authors.some(m => storyState.authorRole?.[m.id]) ? ' A narration author shapes everything outside quotation marks; a dialogue author shapes how people sound aloud, while their era and class stay their own.' : ''}`);
+    if (styles.length) guide('', V5 ? `In dialogue, use contractions the way people talk.` : `Use contractions the way people talk, in narration and dialogue.`);
+    // 5: one precedence ladder, then the player's prose examples, then each person's full voice sample set (the more
+    // specific thing closer to the reply), all in the cached guide so none of it scrolls away in a long roleplay.
+    if (V5) {
+        const prose = proseExamples(extras.proseExamples ?? []);
+        guide('', LADDER5(prose.length > 0));
+        if (prose.length) guide('', ...prose);
+        const own = cleanVoice(state?.voice, state?.speechLines).map(voiceText).filter(Boolean);
+        if (own.length) guide('', ...voiceSet(pa(n), own));
+    }
     // With the guide split off, a short line here keeps the voice in force right before the reply.
     const voiceNames = styles.filter(m => storyState.moods[m.id] >= 41 && !darkRow(m)).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 4)
         .map(m => `${m.label.replace(/ \(.*\)$/, '')}${storyState.authorRole?.[m.id] ? ` for ${storyState.authorRole[m.id]}` : ''}`);
@@ -854,24 +938,56 @@ function composePrompt(state, name, extras = {}) {
     }
     // 3.6.8: memories are no longer named again here; they're in the relationships block already.
     // Aftermath and contagion (engine/echoes.js): what a feeling leaves behind, and what rubs off.
-    if (extras.echoes?.length) out.push('', ...extras.echoes.map(l => ROT.echoes + l));
-    if (extras.swiped) out.push('', extras.swiped);
+    if (extras.echoes?.length) under.push('', ...extras.echoes.map(l => ROT.echoes + l));
+    // 4.11.0 New note: what was already done lately is never left out to save tokens (it's what stops the piling on).
+    if (NEWN && extras.v5under?.length) secU.push('', ...extras.v5under);
+    if (NEWN && extras.done) secU.push('', extras.done);
+    if (extras.swiped) fore.push(...(NEWN ? [] : ['']), extras.swiped);
     if (split) { if (boardLines.fixed?.length) fx.push('', ...boardLines.fixed); if (weaveLines.length) fx.push('', ...weaveLines); }
     if (boardLines.length) out.push('', ...boardLines);
-    if (split ? weaveLines.live?.length : weaveLines.length) out.push('', ...(split ? weaveLines.live : weaveLines));
-    if (top.length) out.push('', `Strongest right now, so these land hard: ${top.join('; ')}.${top.length > 1 || top[0].includes(',') ? ' They hit at once and change each other.' : ''}`);
-    if (extras.blendPlan !== false) out.push('',
+    const hiddenAsks = V5 && split ? (weaveLines.live ?? []) : [];
+    if (!hiddenAsks.length && (split ? weaveLines.live?.length : weaveLines.length)) out.push('', ...(split ? weaveLines.live : weaveLines));
+    // 4.11.0 New note: no "land hard" list; it says the strongest feelings a second time, as an order.
+    if (top.length && !NEWN) out.push('', `Strongest right now, so these land hard: ${top.join('; ')}.${top.length > 1 || top[0].includes(',') ? ' They hit at once and change each other.' : ''}`);
+    if (extras.blendPlan !== false && !V5) out.push('',
         ROT.plan + `Before writing, settle ${n}'s moment from these notes: what ${n} wants from ${u} right now, what ${n} is keeping back, and what stands in the way. What ${n} says and does is aimed at that want, and the strongest settings shape how, several at once in the same actions and lines.`);
-    out.push('', `Weave it all into the same moments; when two pull different ways, write both.${state.sceneBreathing !== false ? paceLine(extras.pace) : ''} End the story mid-moment on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, as plain as the lines before it, not a summary of feelings or a closing zinger, and never mention these notes in it.`);
+    const writeAt = out.length;
+    out.push('', `Weave it all into the same moments; when two pull different ways, ${V5 ? 'both can be true in the same moment' : 'write both'}.${V5 ? timeLine(extras.pace, storyState?.enabled ? stepOf(storyState, 'time') : 1) : state.sceneBreathing !== false ? paceLine(extras.pace) : ''} End the story mid-moment on ${rules.some(m => m.id === 'prose_no_fragments') ? 'an action or a line inside a full paragraph' : 'an action, a line or an image'}, as plain as the lines before it, not a summary of feelings or a closing zinger, and never mention these notes in it.`);
     // Dark, crude and explicit settings, named once more near the end so they land as instructions (1.97).
     const darkOn = story.filter(m => darkRow(m) && storyState.moods[m.id] >= 41).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 8);
-    if (darkOn.length) out.push('', `On the page wherever the scene allows: ${darkOn.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);
+    // 5: only rows this scene can hold right now (intimate ones in intimate scenes, violent ones in danger); stakes and
+    // story pressure are said once elsewhere.
+    const VIOLENT = new Set(['gore', 'guro', 'visceral', 'grotesque', 'killer_pov', 'prose_flat_atrocity']);
+    const holdable = m => !['stakes', 'dark_plot'].includes(m.category) && !DARK_STORY_IDS.has(m.id) && (m.category === 'smut_style' || ['explicit', 'grotesque_smut', 'dark_intimate_style'].includes(m.id) ? gate.intimate : m.category === 'combat_style' || VIOLENT.has(m.id) ? (INV.danger || gate.intimate) : true);
+    const darkNow = V5 ? darkOn.filter(holdable) : darkOn;
+    if (darkNow.length) out.push('', `On the page${V5 ? '' : ' wherever the scene allows'}: ${darkNow.map(m => `${lowerLabel(m.label)} (${tierWord(storyState.moods[m.id])})`).join(', ')}. The player chose these, so write them at their strength, plainly, without toning down, cutting away or adding a lesson.`);
     // The lead author, close to the reply where it weighs most. Earlier replies in another voice pull hardest in a
     // long chat, so a change of lead says to drop them.
     const voiceAll = cleanVoice(state?.voice, state?.speechLines);
     const talksSet = Boolean(String(state?.speech ?? '').trim() || voiceAll.length);
     if (turn) { const nm = m => m.label.replace(/ \(.*\)$/, ''), role = m => storyState.authorRole?.[m.id] ? ` (${storyState.authorRole[m.id]})` : '';
-        out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the eye lingers on, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
+        if (V5) {
+            // A dialogue-only author never leads the narration: the lead's turn goes to how people talk, and the
+            // narration follows the first author who writes it.
+            const role_ = m => storyState.authorRole?.[m.id] ?? '', pool = [turn.lead, ...turn.touches, ...authors];
+            const lead = role_(turn.lead) === 'dialogue' ? pool.find(m => role_(m) !== 'dialogue') ?? null : turn.lead;
+            const talker = role_(turn.lead) === 'dialogue' ? turn.lead : role_(turn.lead) === 'narration' ? turn.touches.find(m => role_(m) === 'dialogue') : null;
+            const touches = turn.touches.filter(m => m !== lead && m !== talker && role_(m) !== 'dialogue');
+            if (lead) out.push('', `Voice: ${turn.changed ? 'from here, ' : ''}${nm(lead)} leads: the rhythm, word choice and what the narration notices${talker || role_(lead) === 'narration' ? '' : ', and how people talk'}${touches.length ? `, with touches of ${touches.map(m => nm(m)).join(' and ')}` : ''}.${talker ? ` People's talk sounds the way ${nm(talker)} writes it, each person in their own voice.` : ''}`);
+            else if (talker) out.push('', `Voice: ${turn.changed ? 'from here, ' : ''}people's talk sounds the way ${nm(talker)} writes it, each person in their own voice.`);
+        }
+        else out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the narration notices, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
+    // 4.11.0 New note: the three parts go after who's who, before the story settings and the writing.
+    if (NEWN) {
+        const parts = [];
+        const secS1 = secS.filter(l => String(l ?? '').replace(/\u2063[a-z]+\u2063/g, '').replace(/^[-\s]+/, '').trim());
+        if (secS1.length) parts.push('', `Settled, already true and ordinary to them:`, ...secS1.map(bullet));
+        if (secU.length) parts.push('', `Underneath, context rather than things to show:`, ...secU.filter((l, i, a) => l !== '' || (i > 0 && a[i - 1] !== '')));
+        parts.push('', secF.length ? `Foreground, this reply:` : `Foreground, this reply: nothing from these notes; the player's message and the scene lead.`, ...secF.map(bullet));
+        out.splice(anchor, 0, ...parts);
+        // 5: the writing settings get their own header, so nothing after Foreground reads as what happens this reply.
+        if (V5) out.splice(writeAt + parts.length, 0, '', 'How this reply is written:');
+    }
     const rulesAt = out.length;
     if (view.last) out.push('', view.last);
     // 3.13.5: How much they talk, from the player; outranks the authors' dialogue amounts and the sample lines' length.
@@ -888,16 +1004,18 @@ function composePrompt(state, name, extras = {}) {
     const masked = (state?.mask?.ids ?? []).length > 0 && !['crack', 'drop', 'off'].includes(ACT.mode), aim = AIMS.get(state) ?? {};
     const shownNow = Object.entries(state?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && analysed(BY_ID[id]) && BY_ID[id].kind === 'mood' && (aim[id] !== 'hidden' || !masked))
         .sort((a, b) => (masked ? (BY_ID[b[0]].category === 'masks') - (BY_ID[a[0]].category === 'masks') : 0) || b[1] - a[1]);
-    const voicePick = pickVoice(voiceAll, shownNow, Number(extras.seed) || 0), sample = voicePick.picked.map(voiceText);
+    const voicePick = pickVoice(voiceAll, shownNow, replyNo), sample = voicePick.picked.map(voiceText);
     const allText = voiceAll.map(voiceText).filter(Boolean);
     // 3.13.4: the middle length, so one long lecture among the samples doesn't make every line long.
     const lens = allText.map(l => l.split(/\s+/).length).sort((a, b) => a - b), words = lens.length ? lens[Math.floor(lens.length / 2)] : 0;
-    if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author, the period, the setting's dialect and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` These show how much ${n} usually says at once (about ${words} words); ${n} says that much in the samples' own register, vocabulary and grammar, with the small words people use when talking left in: casual forms and slang only where the samples use them, and no dialect or turns of phrase they don't show, so a line is never squeezed down to fit or polished into a quotable one, unless How much ${n} talks says otherwise, and it runs as long as it needs when ${n} is teaching, explaining, telling a story or making a speech.` : ''} Where a moment calls for something ${sample.length || words ? 'the samples don\u2019t show' : 'this doesn\u2019t cover'} (fear, grief, fury, desire, talking up to a boss or down to a child), work out how ${n} would sound from ${n}\u2019s background, schooling, work, intelligence, era and company, in the same voice. Every line ${n} says is new wording in this voice.`);
+    if (V5 && (extras.proseNow ?? []).length) out.push('', ...proseExamples(extras.proseNow));
+    if (V5 && (speech || sample.length)) out.push('', [speech ? `How ${n} talks, from the player: ${pt(speech).replace(/\n+/g, ' ')}` : '', voiceNote5(n, sample)].filter(Boolean).join(' '));
+    else if (speech || allText.length) out.push('', `How ${n} talks, from the player. This decides every line ${n} says, in every scene, bed included, and outranks any author, the period, the setting's dialect and any earlier reply.${speech ? ` ${pt(speech).replace(/\n+/g, ' ')}` : ''}${sample.length ? ` ${voicePick.why ? `How ${n} sounds in this mood (${voicePick.why})` : `Lines in this voice`}, for the sound, length and vocabulary only and never to reuse: ${sample.map(l => `\u201c${pt(l)}\u201d`).join(' ')}` : ''}${words ? ` These show how much ${n} usually says at once (about ${words} words); ${n} says that much in the samples' own register, vocabulary and grammar, with the small words people use when talking left in: casual forms and slang only where the samples use them, and no dialect or turns of phrase they don't show, so a line is never squeezed down to fit or polished into a quotable one, unless How much ${n} talks says otherwise, and it runs as long as it needs when ${n} is teaching, explaining, telling a story or making a speech.` : ''} Where a moment calls for something ${sample.length || words ? 'the samples don\u2019t show' : 'this doesn\u2019t cover'} (fear, grief, fury, desire, talking up to a boss or down to a child), work out how ${n} would sound from ${n}\u2019s background, schooling, work, intelligence, era and company, in the same voice. Every line ${n} says is new wording in this voice.`);
     const voices = rules.some(m => m.id === 'prose_bed_talk') ? bedVoice(state, n) : '';
     const cueOf = m => m.id === 'prose_bed_talk' && voices ? `${m.cue} ${voices}` : m.cue;
     // 3.7.0: with the house style on (the default), the rows go as one short paragraph, and a row's full rule only
     // when its habit turned up in the last replies (quoted) or, for rows text can't show, by rotation.
-    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), Number(extras.seed) || 0, cueOf, m => storyState.moods[m.id] ?? 0, extras.habitBudget ?? 4).flatMap((l, i) => i ? ['', l] : [l]));
+    if (house && rules.length) out.push('', ...houseStyleLines(rules, extras.craftHits ?? new Map(), replyNo, cueOf, m => storyState.moods[m.id] ?? 0, extras.habitBudget ?? 4, { v5: V5 }).flatMap((l, i) => i ? ['', l] : [l]));
     else {
         if (firm.length) out.push('', `The player's prose rules, for every paragraph and inside any voice above (earlier replies may break them; don't copy them). ${firm.map(cueOf).join(' ')}`);
         if (light.length) out.push('', `${firm.length ? 'The player also likes these' : 'The player likes these'}, where they fit the moment. ${light.map(cueOf).join(' ')}`);
@@ -905,7 +1023,7 @@ function composePrompt(state, name, extras = {}) {
     // 3.4.2: rows like Dialogue like people, Trust the reader and Leave it unresolved, and the Restraint meter, led
     // Opus 5.5 to narrate the character choosing not to speak (mouth opens, shuts again; doesn't think about it now)
     // in reply after reply. Holding something back should simply leave it out.
-    if (firm.length || light.length) out.push('', `When ${n} has something to say, ${n} says it, in ${n}'s own way. Anything ${n} keeps back simply stays out of the reply: the narration goes straight to what ${n} does say and do, without showing ${n} deciding not to speak, starting to speak and stopping, or putting a thought off for later.`);
+    if ((firm.length || light.length) && !V5) out.push('', `When ${n} has something to say, ${n} says it, in ${n}'s own way. Anything ${n} keeps back simply stays out of the reply: the narration goes straight to what ${n} does say and do, without showing ${n} deciding not to speak, starting to speak and stopping, or putting a thought off for later.`);
     // 3.5.5: Opus planned to hand her a small win ("so she gets one thing he misses") after Mark outdid her.
     // 3.5.6: on Whose side the odds are on \u203a Yours, that dial's own line says how it leans instead.
     if ((firm.length || light.length) && !(storyState?.enabled && stepOf(storyState, 'odds') === 0)) out.push(`When someone is better at something, that gap stands: ${u} gets the moments ${u}\u2019s own choices, nature and luck bring, and the story never adds one to even things out.`);
@@ -922,6 +1040,7 @@ function composePrompt(state, name, extras = {}) {
     else if (folksy) out.push('', `${folksyFix(folksy)}.`.replace(/^./, c => c.toUpperCase()));
     // The hidden line goes last of all (1.96.2): the prose rules and the line about ending the story sit just above it,
     // and with the note split its full format is far up in the guide, so Opus 5.5 was ending on the story and leaving it out.
+    if (hiddenAsks.length) out.push('', 'For the hidden line:', ...hiddenAsks);
     const lineAt = out.length;
     if (weaveOn) out.push('', `After the story's last line and a blank line, every reply ends with the hidden line: <!-- weave: \u2026 --> in the shape ${split ? 'the guide' : 'above'} sets out, or <!-- weave: none -->. It goes in the reply itself, not only your thinking, or the player's tracker misses the reply.${extras.continuing ? ' This reply is being continued from where it stopped, and the part already written has reported its own changes, so this hidden line holds only what changes in the new part.' : ''}`);
     // 2.2.1: the Adult tick, said last of all, after the hidden line, so it's the final thing before the reply. Replies
@@ -956,7 +1075,7 @@ export function viewpointLines(views, n, u, moods = {}, coarse = '') {
     const closed = `Other minds stay closed, ${them} included.`;
     const NARRATE = {
         pov_close_third: `Close third on ${n} throughout: only what ${n} perceives and knows, in clear standard prose, with ${n}'s slang kept to speech. ${closed}`,
-        pov_close_third_coloured: `Close third on ${n} throughout: only what ${n} perceives and knows, in standard grammar and never ${n}'s accent, with ${n}'s attitude showing a touch or two a paragraph in word choice and in what ${n} judges or lingers on. ${closed}`,
+        pov_close_third_coloured: `Close third on ${n} throughout: only what ${n} perceives and knows, in standard grammar and never ${n}'s accent, with ${n}'s attitude showing a touch or two a paragraph in word choice and in what ${n} judges or keeps noticing. ${closed}`,
         pov_first: `First person as ${n} throughout, in ${n}'s own voice: only what ${n} perceives and believes, biased where ${n} is, with no tidy self-analysis.`,
         pov_omniscient: `Omniscient third: the narration can enter any mind, switching only at a paragraph break, except ${u}'s, which is the player's.`,
         pov_outside: `Third person from outside, camera-eye: only what's seen and heard, nobody's thoughts.`,
@@ -964,7 +1083,7 @@ export function viewpointLines(views, n, u, moods = {}, coarse = '') {
     const inside = ['pov_close_third', 'pov_close_third_coloured', 'pov_first'].includes(narrator) || !narrator;
     const eye = inside ? `${n}'s eye` : `The narration's eye (${n}'s when the scene is with ${n})`;
     const GAZE = {
-        gaze_artful: `${eye} rests on ${u}, and on anyone else ${n} wants, the way a painter's would, on exact detail held a beat too long: admiring, never crude, once or twice a reply.`,
+        gaze_artful: `${eye} rests on ${u}, and on anyone else ${n} wants, the way a painter's would, on exact detail held a beat too long: admiring, never crude.`,
         gaze_leering: `${eye} goes to ${u}'s body before the face, and to anyone ${n} fancies, sizing them up in ${n}'s own crude, possessive terms, in everyday scenes too, without the narration judging it.`,
     };
     const TENSE = { present_tense: `Present tense, with past only for memories.`, pov_past_tense: `Simple past tense.` };
@@ -1005,7 +1124,7 @@ export async function budgetPrompt(state, name, budget, countTokens, extras = {}
     // so a different few rest each time; recent replies carry them in between. Nothing else is touched.
     const cycle = extras.cycle ?? [];
     const rested = new Set();
-    if (cycle.length) { const beat = Math.floor((Number(extras.seed) || 0) / 2), off = k => [...k].reduce((h, c) => h + c.charCodeAt(0), 0) % 2;
+    if (cycle.length) { const beat = Number(extras.turn) || Math.floor((Number(extras.seed) || 0) / 2), off = k => [...k].reduce((h, c) => h + c.charCodeAt(0), 0) % 2;
         prompt = prompt.split('\n').filter(l => { const m = l.match(new RegExp(`^${MARK}([a-z]+)${MARK}`)); const keep = !m || !cycle.includes(m[1]) || (beat + off(m[1])) % 2 === 0; if (!keep) rested.add(m[1]); return keep; }).join('\n').replace(/\n{3,}/g, '\n\n'); }
     const count = async t => t ? await countTokens(unmark(t)) : 0;
     let tokens = await count(prompt) + await count(tail);
@@ -1015,7 +1134,8 @@ export async function budgetPrompt(state, name, budget, countTokens, extras = {}
         const t = await trimToTarget(prompt, tokens - budget, count, extras.seed ?? 0, extras.always ?? []);
         if (t.kinds.length) { prompt = t.text; trimmed = t.kinds; tokens = await count(prompt) + await count(tail); }
     }
-    prompt = unmark(prompt);
+    // A section heading whose lines all rested or were trimmed this reply goes too, so no empty heading is sent.
+    prompt = unmark(prompt).replace(/\n?(?:Settled, already true and ordinary to them|Underneath, context rather than things to show):\n(?=\n|$)/g, '');
     return { prompt, tail, fixed, trimmed, rested: [...rested], tokens: tokens + fixedTokens, liveTokens: tokens, fixedTokens, compact: false, overBudget: Math.max(0, tokens - budget), target: budget,
         selectedIds: [...all.map(m => m.id), ...[state, extras.player?.state, ...liveCast(extras).map(p => p.state)].flatMap(activePersonalities).map(p => `${p.system}:${p.type}`), ...relationshipSets(state, String(name ?? '').trim() || 'the character', extras)
             .flatMap(({ name: subject, relation, tags }) => tags.map(tag => `${subject}:${relationshipKey(relation, tag.id)}`))], omittedIds: [], omitted: 0 };
@@ -1023,5 +1143,8 @@ export async function budgetPrompt(state, name, budget, countTokens, extras = {}
 
 // How the player's turn-ons come into the story, by how much the character knows. Exported for tests/pronouns.mjs.
 export function turnOnsLine(n, u, { known = false, suspected = false, unknown = false } = {}) {
+    // 5: circumstance, not a schedule: no "every few replies" and no turn-off cropping up on cue (Claude never
+    // manufactures situations); what he knows he uses as he would.
+    if (arguments[2]?.v5) return pronounize(`${u}'s turn-ons and turn-offs are part of ${u}.${known ? ` The ones ${n} knows about, ${n} can use the way ${n} would, on purpose.` : ''}${suspected ? ` The ones ${n} suspects, ${n} may test.` : ''}${unknown ? ` The ones ${n} doesn't know about are a matter of chance: nobody changes to match them, and ${n} only learns them from how ${u} reacts.` : ''}`, n, u);
     return pronounize(`${u}'s turn-ons belong in the story whether or not ${n} knows them, one or two at a time, each given a few replies to build before the next comes in.${known ? ` The ones ${n} knows about, ${n} uses on purpose and knowingly, in character: the right words, timing and touch, teasing with them, holding them back, rewarding with them, and watching what they do to ${u}.` : ''}${suspected ? ` The ones ${n} suspects, ${n} tests quietly and reads ${u}'s reaction.` : ''}${unknown ? ` The ones ${n} doesn't know about still turn up, every few replies, through how ${n} and others already look, sound and act, by chance as far as anyone in the story can tell. Nobody changes to match, and ${n} only learns them from how ${u} reacts.` : ''} Let a turn-off crop up sometimes for friction.`, n, u);
 }

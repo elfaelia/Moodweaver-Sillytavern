@@ -75,9 +75,13 @@ export function sideStep(items, charName, userName) {
     const out = {}, r = {};
     for (const x of items) {
         const key = { a: 'c', b: 'u' }[whichName(x.who, charName, userName)] ?? '';
-        if (!key || out[key]) continue;
-        out[key] = x.steps;
-        if (x.why || x.life) r[key] = Object.fromEntries(Object.keys(x.steps).map(k => [k, { why: x.why?.[k] ?? '', life: x.life?.[k] ?? '', until: x.until?.[k] ?? '' }]));
+        if (!key) continue;
+        // 5: the same person can come in several entries ("Easterman desire up strongly (x); Easterman trust down clearly (y)");
+        // each dial keeps its first step, so a later entry adds dials instead of being dropped.
+        const add = Object.keys(x.steps ?? {}).filter(k => !(k in (out[key] ?? {})));
+        if (!add.length) continue;
+        out[key] = { ...(out[key] ?? {}), ...Object.fromEntries(add.map(k => [k, x.steps[k]])) };
+        if (x.why || x.life) r[key] = { ...(r[key] ?? {}), ...Object.fromEntries(add.map(k => [k, { why: x.why?.[k] ?? '', life: x.life?.[k] ?? '', until: x.until?.[k] ?? '' }])) };
     }
     if (Object.keys(r).length) out.r = r;
     return out;
@@ -119,17 +123,24 @@ export const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; 
 export const defaultLife = (d, major = false) => (major || Math.abs(d) >= 8 ? 'l' : 'p');
 export const AGAIN = /\b(again|another|once more|second time|third time|yet again|one more time|keeps?|kept on)\b/i;
 export const CLOSING = new Set(['r', 'fg', 'ac']);
-// closingsOf(list): Map "i|who|k" of each open reason -> { at, kind, by } for the reply that closed it.
+// 4.10.2: closings match by meaning-bearing words, stemmed and down to three letters, so "he admitted the lie" finds
+// "he lied about Thursday" (lie/lied/lies/lying are one word here). Only used to match a closing to its open reason.
+const SHORT_STOP = new Set(['the', 'and', 'for', 'but', 'not', 'you', 'she', 'her', 'him', 'his', 'was', 'are', 'had', 'has', 'did', 'too', 'all', 'any', 'out', 'one', 'two', 'its', 'our', 'who', 'how', 'why', 'now', 'yet', 'off', 'own', 'got', 'get', 'let', 'may', 'can', 'way', 'new', 'old', 'saw', 'see', 'say', 'put', 'set', 'use', 'try', 'ask']);
+const closeStem = w => w.length <= 4 && /ie[ds]$/.test(w) ? w.slice(0, -1) : /ying$/.test(w) && w.length <= 6 ? `${w.slice(0, -4)}ie` : w.length > 5 ? w.replace(/(?:ing|ed|es|s)$/, '') : w.length > 3 ? w.replace(/(?<!s)s$/, '') : w;
+const closeWords = t => new Set((String(t ?? '').toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(w => !STOP.has(w) && !SHORT_STOP.has(w)).map(closeStem));
+// closingsOf(list): Map "i|who|k" of each open reason -> { at, kind, by } for the reply that closed it. Only a reason
+// whose words match (a quarter of the shorter one's words in common, with that reason or what would settle it) closes.
 export function closingsOf(list = []) {
     const closed = new Map(), open = { c: [], u: [] };
     list.forEach((x, i) => { const r = x.s?.sd?.r; if (!r) return; for (const who of ['c', 'u']) for (const [k, y] of Object.entries(r[who] ?? {})) {
-        if (y.life === 'u') { open[who].push({ i, k, words: reasonWords(`${y.why} ${y.until}`) }); continue; }
+        if (y.life === 'u') { open[who].push({ i, k, words: closeWords(`${y.why} ${y.until}`) }); continue; }
         if (!CLOSING.has(y.life) || !open[who].length) continue;
-        const words = reasonWords(y.why);
+        const words = closeWords(y.why);
         let best = null, score = 0;
         for (const o of open[who]) { const sc = overlap(words, o.words) + (o.k === k ? 0.05 : 0); if (sc > score) { best = o; score = sc; } }
-        if (!best || score < 0.25) best = [...open[who]].reverse().find(o => o.k === k) ?? null;
-        if (!best) continue;
+        // 4.10.2: no guessing. A closing whose words match no open reason closes nothing (it used to close the newest
+        // open one on its dial, so a hug [resolved] could quietly settle the lie about Thursday).
+        if (!best || score < 0.25) continue;
         open[who] = open[who].filter(o => o !== best);
         closed.set(`${best.i}|${who}|${best.k}`, { at: i, kind: y.life, by: y.why });
     } });
@@ -142,7 +153,7 @@ export function computeSides(bond, list = [], cap = 10, opts = {}) {
     // Where each open reason was settled: index of the resolving reply, per side and dial (first [resolved] after it).
     // 4.9.1: the reason that closes is the one it is about (the most words in common with its reason or with what
     // would settle it, on any of that person's dials: returning the ring settles the stolen ring, not the Thursday
-    // lie), else the newest open one on the same dial. Never simply the oldest.
+    // lie). 4.10.2: when nothing matches, nothing closes. Never simply the oldest or the newest.
     const closedAt = closingsOf(list);
     // A reason that repeats a recent one on the same side and dial (the same words, a few replies on) counts for a
     // quarter: Claude echoing the notes, or the same thing happening again, which wears thinner each time.
@@ -186,7 +197,7 @@ export function computeSides(bond, list = [], cap = 10, opts = {}) {
 
 // ---- Words ----
 const WORDS = {
-    d: [[80, 'aching desire'], [55, 'wants'], [30, 'drawn'], [12, 'a flicker of interest'], [-11, ''], [-40, 'put off'], [-70, 'turned off'], [-101, 'repelled']],
+    d: [[80, 'aching desire'], [55, 'wants'], [30, 'drawn'], [12, 'a little interest'], [-11, ''], [-40, 'put off'], [-70, 'turned off'], [-101, 'repelled']],
     a: [[80, 'can\u2019t do without'], [55, 'attached'], [30, 'fond'], [12, 'warming'], [-11, ''], [-40, 'distant'], [-70, 'cold'], [-101, 'wants nothing to do with']],
     g: [[80, 'worships'], [55, 'admires'], [30, 'respects'], [12, 'thinks well of'], [-11, ''], [-40, 'unimpressed'], [-70, 'scorn'], [-101, 'contempt']],
     t: [[75, 'trusts completely'], [40, 'trusts'], [15, 'mostly trusts'], [-14, ''], [-40, 'wary'], [-70, 'distrusts'], [-101, 'no trust at all']],

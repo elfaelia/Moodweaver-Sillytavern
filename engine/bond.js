@@ -509,7 +509,9 @@ export function sparkTarget(text, prefs = {}, traits = []) {
 
 // Rows for the relationships block, under "[character] toward [player]". Words only: a number tells the
 // model less than "wary" does. The request for the hidden line is built in weave.js.
-export function bondStanding({ bond, chatLength, n, u, axes = null, list = null, mood = null }) {
+// 4.11.0 New note (plain): power is the circumstances only, and nothing when they're even; pull is left out, because it
+// is read from the player's side as well as the character's. plain 'nopower': the settled "what keeps them" line says it.
+export function bondStanding({ bond, chatLength, n, u, axes = null, list = null, mood = null, plain = false }) {
     if (!bond?.on) return [];
     const d = computeBond(bond, chatLength, n, u, axes, list), word = w => w === 'Even' ? 'even' : pt(w);
     // 3.0: each side in its own words, then the two kinds of power: control (literal: the door, the money, the
@@ -518,7 +520,8 @@ export function bondStanding({ bond, chatLength, n, u, axes = null, list = null,
     const sd = computeSides(bond, list ?? [], paceOf(bond).cap), feels = sideWords(sd.c, undertows(sd.c, mood?.aimed?.c ?? {}));
     return [
         ...(feels ? [`feels: ${feels}`] : []),
-        ...(bond.extra ? [`power: control ${word(d.control)}; pull ${word(pullWordOf(pullOf(d.l, sd), n, u))}`] : []),
+        ...(bond.extra && !plain ? [`power: control ${word(d.control)}; pull ${word(pullWordOf(pullOf(d.l, sd), n, u))}`] : []),
+        ...(bond.extra && plain === true && d.control !== 'Even' ? [`power: control ${word(d.control)}`] : []),
         // 3.6.8: the three strongest only. Six pet-name-like phrases every reply (my blue girl, my blushing student) came back
         // as the character's epithets in the prose.
         ...(d.thinks.length ? [`${pt(n)} thinks ${pt(u)} is: ${d.thinks.slice(0, 3).map(t => pt(String(t.text).replace(new RegExp(`^(?:${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|she|he|they)\\s+(?:is|are)\\s+`, 'i'), ''))).join(', ')}`] : []),
@@ -535,6 +538,16 @@ export function bondStanding({ bond, chatLength, n, u, axes = null, list = null,
 // four (at), the core before the list on the others, so the substance stays and the props don't repeat. The layer
 // underneath can go without its name (under.unnamed) so its substance isn't lost when names are off or one.
 const EXAMPLES = /\b(the|a|an|his|her|their|\w+'s) [a-z]+/gi;
+// 4.10.2: whether the layer underneath goes this reply, and how: 'named', 'unnamed' or null. at is the reply number.
+// A different kind from the one right now goes every other reply (named one reply in four in One mode), the same kind
+// one reply in four unnamed; All sends it every reply by name.
+export function underPlan(bd, mode = 'one', at = 0) {
+    if (!bd?.under || bd.under.key === bd.dynamic?.key) return null;
+    if (mode === 'all') return 'named';
+    const otherKind = bd.under.group !== bd.dynamic?.group;
+    if (!(otherKind ? at % 2 === 0 : at % 4 === 0)) return null;
+    return mode === 'one' && otherKind && at % 4 === 0 ? 'named' : 'unnamed';
+}
 export function cueNow(cue, at = 0) {
     const t = String(cue ?? ''), i = t.indexOf(':');
     if (i < 0 || at % 4 === 1) return t;
@@ -543,7 +556,7 @@ export function cueNow(cue, at = 0) {
 }
 export function bondBetween(d, n, u, roles = [], { names = true, at = 1 } = {}) {
     const low = s => s.toLowerCase(), swing = d?.swing ? `. Lately the upper hand keeps changing hands, so either of them can take it` : '';
-    const under = d?.under ? (d.under.unnamed ? `underneath, slower to change: ${pt(cueNow(d.under.cue, at))}. It tints what they have right now rather than replacing it, and a few good moments don't undo it` : `underneath, slower to change, ${low(d.under.name)}: ${pt(cueNow(d.under.cue, at))}. It tints the dynamic above rather than replacing it`) : '';
+    const under = d?.under ? (d.under.unnamed ? `underneath, slower to change: ${pt(cueNow(d.under.cue, at))}. It colours what they have right now without replacing it, and a few good moments don't undo it` : `underneath, slower to change, ${low(d.under.name)}: ${pt(cueNow(d.under.cue, at))}. It tints the dynamic above rather than replacing it`) : '';
     return [
         ...(roles.length ? [`who they are to each other, which holds whatever the mood: ${roles.map(r => pt(r.text)).join('; ')}`] : []),
         ...(d ? [names ? `right now, ${low(d.dynamic.name)}: ${pt(cueNow(d.dynamic.cue, at))}${swing}` : `what they have right now: ${pt(cueNow(d.dynamic.cue, at))}${swing}`] : []),
@@ -629,7 +642,7 @@ function desireLines(bond, list, n, u) {
     if (x.f >= 31) tags.push(`frustration ${frustrationWord(x.f)}`);
     const how = x.after ? `just after release: spent, loose and slow${on('h') && x.h >= 41 ? ', until the shame comes in' : ''}`
         : x.a <= 10 ? `desire isn't part of this moment; don't add it`
-        : x.a <= 40 ? `a flicker: ${n} notices ${u}'s body in passing${on('b') && x.b <= 20 ? ' and hides it' : on('b') && x.b >= 61 ? ' and lets it show' : ''}`
+        : x.a <= 40 ? `slight: ${n} notices ${u}'s body in passing${on('b') && x.b <= 20 ? ' and hides it' : on('b') && x.b >= 61 ? ' and lets it show' : ''}`
         : on('s') && x.s >= 61 ? `${n} wants ${u} and is fighting it: it leaks into looks, standing too close and touches pulled back`
         : on('b') ? BOLD_HOW[scaleWord('b', x.b)](n, u) : `it shows in looks, closeness and loaded words, and ${n} takes openings`;
     const extra = [

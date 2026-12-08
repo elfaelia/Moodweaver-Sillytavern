@@ -23,8 +23,8 @@ function groups(ch) {
     out.push(['Open threads', safe(() => threads(ch)).filter(x => x.forget).sort((a, b) => (b.when ?? 0) - (a.when ?? 0)).map(x => [x.title, x.forget, at(x.when)])]);
     out.push(['What they expect', ['char', 'user'].flatMap(who => safe(() => expectations(ch, who)).map(x => [`${who === 'char' ? n : u}: ${x.text}${x.state === 'broken' ? ' (broken)' : ''}`, x.forget, '']))]);
     out.push(['Who knows what', safe(() => beliefs(ch)).map(b => [b.claim + (b.wrong ? ' (wrong)' : ''), b.forget, b.holders.map(h => `${h.name} ${STANCE[h.stance] ?? h.stance}`).join(', ')])]);
-    out.push(['In their own words', ['char', 'user'].map(who => { const s = selfImage(ch, who); return s?.quote ? [`${who === 'char' ? n : u}: \u201c${s.quote}\u201d`, s.forget, ''] : null; }).filter(Boolean)]);
-    out.push(['Maybe offscreen', safe(() => possible(ch)).filter(x => x.forget).map(x => [x.text, x.forget, ''])]);
+    out.push(['Self-image', ['char', 'user'].map(who => { const s = selfImage(ch, who); return s?.quote ? [`${who === 'char' ? n : u}: \u201c${s.quote}\u201d`, s.forget, ''] : null; }).filter(Boolean)]);
+    out.push(['Possible offscreen events', safe(() => possible(ch)).filter(x => x.forget).map(x => [x.text, x.forget, ''])]);
     return out.filter(([, rows]) => rows.length);
 }
 const MORE = 5;
@@ -37,5 +37,5 @@ export function heldView(ch) {
         return `<div class="v2-held-g"><span class="v2-eyb">${esc(title)} <i>${rows.length}</i></span>${shown.map(([text, token, sub]) => `<div class="v2-held-row"><p>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</p>${forgetBtn(token, text)}</div>`).join('')}
             ${all ? '' : `<button type="button" class="v2-held-more" data-v2-held-all="${esc(title)}">Show all ${rows.length}</button>`}</div>`; }).join('');
     const removed = gone.length ? `<details class="v2-held-gone" data-anchor="held-gone"><summary>Removed <i>${gone.length}</i></summary>${gone.map(g => `<div class="v2-held-row is-gone"><p>${esc(g.text || 'Removed item')}</p><button type="button" class="v2-held-back" data-v2-unforget="${esc(g.token)}">Bring back</button></div>`).join('')}</details>` : '';
-    return `<section class="v2-held" data-anchor="v2-held"><header><span class="v2-tab">Kept in mind</span><p>Tap \u00d7 to stop sending one. A later reply can bring it back.</p></header>${body}${removed}</section>`;
+    return `<section class="v2-held" data-anchor="v2-held"><header><span class="v2-tab">Remembered</span><p>Tap \u00d7 to stop sending one. A later reply can bring it back.</p></header>${body}${removed}</section>`;
 }

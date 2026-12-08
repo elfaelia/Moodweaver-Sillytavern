@@ -1,0 +1,198 @@
+// Moodweaver 5: the world for this chat, folded from the reports still in it (engine/v5/fold.js).
+// Memoised by the chat's stamp; a new reply folds only itself, from the nearest checkpoint, so a long chat stays fast
+// on a phone. A swipe, edit or delete changes the messages' keys, and folding restarts from the last checkpoint
+// before the change.
+import { ctx, KEY } from '../state.js';
+import { members, playerName, target } from '../chat.js';
+import { keysOf, liveChat, weaveOf, writes } from '../replies.js';
+import { parseBoard, replyHours, skipIn, factId } from '../../engine/board.js';
+import { REPLY_HOURS } from '../../engine/moodpace.js';
+import { chatStamp, sysMsg } from '../../engine/util.js';
+import { msgKey } from '../../engine/rewind.js';
+import { stripWeave } from '../../engine/weave.js';
+import { cloneWorld, feelMap, freshWorld, seedWorld, stepWorld, touches } from '../../engine/v5/fold.js';
+import { getState, getUserState } from '../chat.js';
+import { herFeelings } from '../../engine/v5/herfeel.js';
+import { sameName } from '../../engine/report.js';
+import { standingStrain } from '../../engine/stress.js';
+import { pressureFrom } from '../../engine/pressure.js';
+import { inStory } from '../../engine/ooc.js';
+import { feelingId } from '../../engine/board.js';
+import { settings } from '../settings.js';
+import { getStoryState } from '../chat.js';
+import { dialEffects } from '../../engine/dials.js';
+import { rawState, rawUser, v5Meta } from './engine.js';
+import { DICE_KEY } from '../../engine/v5/dice.js';
+import { BY_ID, analysed } from '../../data/catalogue.js';
+
+const CHECK_EVERY = 25;
+// 5.1.1: copying the whole world is most of a cold fold on a long chat, and swipes and edits are nearly always near the
+// end, so older stretches keep one checkpoint every CHECK_OLD messages and only the last CHECK_NEAR keep every 25.
+const CHECK_OLD = 100, CHECK_NEAR = 100;
+const checkAt = (i, len) => i % (i >= len - CHECK_NEAR ? CHECK_EVERY : CHECK_OLD) === 0;
+const hash = s => { let h = 2166136261; const t = String(s ?? ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const memo = new Map(); // chatId -> { stamp, keys, checks: Map(i -> world), world, track: Map(i -> record) }
+
+// Where the chat stood when it moved to version 5, taken once per character from the classic engine's saved state
+// (read, never written). A chat that starts on version 5 takes it from the start.
+export function baseFor(ch = target()) {
+    const m = v5Meta(); if (!m || !ch) return null;
+    const key = `char:${ch.avatar}`;
+    if (!m.base[key]) {
+        const chat = liveChat(), st = rawState(key), me = rawUser();
+        const cast = ctx().chatMetadata?.[KEY]?.cast?.[key] ?? [];
+        const auto = id => st?.fromStory?.includes(id);
+        // Where the classic engine stopped: just after the newest reply it read for this character. Replies after that
+        // (and every reply of a chat that starts on version 5) are folded from their reports.
+        const applied = new Set((ctx().chatMetadata?.[KEY]?.applied?.[key] ?? []).map(r => r.k));
+        let at = 0; chat.forEach((x, i) => { if (x && !x.is_user && keysOf(x).some(k => applied.has(k))) at = i + 1; });
+        m.base[key] = {
+            at, when: Date.now(),
+            people: [
+                // Wants she set stay in her settings and are read live (never copied in here); the old engine's guessed wants
+                // aren't carried over, since they were never established.
+                { name: ch.name, role: 'char', moods: feelingsOnly(st?.moods), about: { ...(st?.about ?? {}) } },
+                { name: playerName(), role: 'user', moods: feelingsOnly(me?.moods), about: { ...(me?.about ?? {}) } },
+                ...cast.filter(p => p?.name).map(p => ({ name: p.name, role: 'cast', moods: feelingsOnly(p.state?.moods), about: { ...(p.state?.about ?? {}) } })),
+            ],
+            auto: Object.keys(st?.moods ?? {}).filter(auto),
+        };
+    }
+    return m.base[key];
+}
+function feelingsOnly(moods = {}) {
+    // Only feelings; traits, facts and settings stay where she saved them.
+    return Object.fromEntries(Object.entries(moods ?? {}).filter(([id, v]) => v > 0 && FEELING(id)));
+}
+const FEELING = id => analysed(BY_ID[id]);
+
+// How fast feelings move for this character (Pace: Slow burn to Volatile), as a multiplier on each step.
+const PACE5 = { slow: 0.6, steady: 1, quick: 1.3, volatile: 1.6 };
+const paceMul = ch => PACE5[ctx().chatMetadata?.[KEY]?.bond?.[`char:${ch?.avatar}`]?.pace] ?? 1;
+// How long passing moods last: bond speed (slow burn lingers, volatile flares and goes) times the Passing moods dial.
+const FADE5 = { slow: 1.5, steady: 1, quick: 0.7, volatile: 0.5 };
+const fadeMul = ch => (FADE5[ctx().chatMetadata?.[KEY]?.bond?.[`char:${ch?.avatar}`]?.pace] ?? 1) * dialEffects(getStoryState(ch), { v5: true }).fade;
+
+// The world for this chat as it stands for the next reply. ch: the focus character (whose base it starts from).
+export function worldFor(ch = target(), chat = liveChat()) {
+    if (!ch || !ctx().chatId) return freshWorld();
+    const opp = settings().factOpposites !== false, tune = `${paceMul(ch)}|${fadeMul(ch)}|${opp}`, id = `${ctx().chatId}|${ch.avatar}`, stamp = `${chatStamp(chat)}|${editsStamp()}|${tune}|${chat.slice(-3).map(m => m?.extra?.[DICE_KEY]?.s ?? '').join(',')}`;
+    const hit = memo.get(id);
+    if (hit?.stamp === stamp) return hit.world;
+    const base = baseFor(ch), names = { char: ch.name, player: playerName(), members: members().map(x => x.name) };
+    const keys = chat.map(m => m ? `${msgKey(m)}|${hash(m.mes)}|${sysMsg(m) ? 's' : ''}|${m.extra?.[DICE_KEY]?.s ?? ''}` : '');
+    // How far the cached fold still holds.
+    let same = 0; if (hit) { const n = Math.min(hit.keys.length, keys.length); while (same < n && hit.keys[same] === keys[same]) same++; }
+    let start = -1, W = null;
+    // A change of bond speed or how long moods last refolds from the start.
+    if (hit && hit.baseAt === base.at && hit.tune === tune) for (const [i, w] of hit.checks) if (i < same && i > start) { start = i; W = w; }
+    const reuse = hit && hit.baseAt === base.at && hit.tune === tune;
+    const checks = new Map(reuse ? [...hit.checks].filter(([i]) => i <= start) : []);
+    // What each of the focus character's replies weighed on them (stress), worked out as the reply is folded, with the
+    // feelings they had right then. Kept beside the fold, not in it, so checkpoints stay small.
+    const track = new Map(reuse ? [...(hit.track ?? [])].filter(([i]) => i <= start) : []);
+    const saved = getState(ch), still = saved ? Object.fromEntries(Object.entries(saved.moods ?? {}).filter(([id, v]) => v > 0 && !FEELING(id))) : {};
+    W = W ? cloneWorld(W) : seedWorld(freshWorld(), base.people, names);
+    const edits = editsByPos(), pace = () => paceMul(ch), fadeNow = fadeMul(ch);
+    let prevBoard = null, prevUser = null;
+    // The board before the first message folded (for hours) and the player's message before each reply.
+    for (let i = start; i >= 0 && !prevBoard; i--) { const m = chat[i]; if (m && !m.is_user && !sysMsg(m)) prevBoard = parseBoard(m.mes); }
+    for (let i = start + 1; i < chat.length; i++) {
+        const m = chat[i]; if (!m) continue;
+        if (sysMsg(m)) { if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W)); continue; }
+        if (m.is_user) { prevUser = m; stepWorld(W, { pos: i, key: keys[i], user: true, who: names.player, hours: 0, text: stripWeave(m.mes) }, names, edits.get(i)); }
+        else {
+            const board = parseBoard(m.mes), clockH = replyHours(prevBoard, board, REPLY_HOURS);
+            const said = Math.min(24 * 400, Math.max(skipIn(m.mes), skipIn(prevUser?.mes ?? '')));
+            const hours = Math.max(said, clockH);
+            const own = members().length < 2 || writes(ch)(m) || members().some(x => writes(x)(m));
+            const report = own && i >= base.at ? prepared(weaveOf(m)) : null;
+            // A sore spot or fear of his that her message touched: what lands on him this reply lands harder.
+            const sore = own && report ? soreHits(saved, inStory(stripWeave(prevUser?.mes ?? ''))) : [];
+            const paceNow = sore.length ? (who => (who && sameName(who, ch.name) ? 1.3 : 1) * pace()) : pace;
+            const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
+            stepWorld(W, { pos: i, key: keys[i], user: false, who: m.name, hours, report, pace: paceNow, fade: fadeNow, opposites: opp, dice: m.extra?.[DICE_KEY] ?? null }, names, edits.get(i));
+            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
+            prevBoard = board ?? prevBoard; prevUser = null;
+        }
+        if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W));
+    }
+    W.base = { at: base.at };
+    memo.set(id, { stamp, tune, keys, checks, world: W, baseAt: base.at, track });
+    if (memo.size > 6) memo.delete(memo.keys().next().value);
+    return W;
+}
+// The focus character's stress records, by message position: { h: story hours, ss: standing strain, sw: its reasons,
+// ps / pw: pressure from the player's message and why }. Same shape as the classic engine's applied records.
+export function trackFor(ch = target(), chat = liveChat()) {
+    worldFor(ch, chat);
+    return memo.get(`${ctx().chatId}|${ch?.avatar}`)?.track ?? new Map();
+}
+// The focus character's feelings right now, and the strong ones a reply let go of (for Aftermath: was 41 or more,
+// which is what "strongly" lands at in v5, and fell by 25 or more), in the classic applied records' shape
+// { id: [before, after] }.
+export const AFTER5 = { was: 41, drop: 25, still: 25 };
+const charMoods = W => feelMap(Object.values(W.people).find(x => x.role === 'char')).moods ?? {};
+function dropped(before, after) {
+    const out = {};
+    for (const [id, v] of Object.entries(before ?? {})) { const now = after[id] ?? 0; if (v >= AFTER5.was && now <= v - AFTER5.drop) out[id] = [v, now]; }
+    return Object.keys(out).length ? out : null;
+}
+// One reply's weight on them, from who they were right then (their saved traits and Mind with the feelings they had).
+function weighed(W, saved, still, m, prevUser, report, hours) {
+    const rec = { h: hours };
+    if (!saved || settings().stress === false) return rec;
+    const p = Object.values(W.people).find(x => x.role === 'char'), fm = feelMap(p);
+    const st = { ...saved, moods: { ...still, ...fm.moods }, about: fm.about };
+    for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(st.moods[id] > 0)) st.moods[id] = x.v;
+    for (const id of Object.keys(p?.facts?.off ?? {})) if (!saved.pins?.[id]) st.moods[id] = 0;
+    const needs = Object.entries(report?.needs ?? {}).filter(([, v]) => Number.isFinite(v)).map(([id, value]) => ({ id, value }));
+    const said = stripWeave(prevUser?.mes ?? '');
+    const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${said}`, group: '', needs });
+    if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }
+    // What he read in her, weighing on him too (seeing her hurt).
+    const seen = (report?.herReadings ?? []).map(x => feelingId(x.feeling)).filter(Boolean);
+    const ps = pressureFrom(st, inStory(said), seen);
+    // Sore spots and fears she touched add their own strain (up to two, the strongest first).
+    for (const w of soreHits(saved, inStory(said)).slice(0, 2)) { ps.v = Math.min(10, ps.v + 2 + 4 * Math.min(1, (w.value ?? 50) / 80)); ps.why.push(w.kind === 'fear' ? `a fear brushed (${w.text})` : `a sore spot (${w.text})`); }
+    if (ps.v) { rec.ps = Math.round(ps.v * 10) / 10; rec.pw = ps.why; }
+    // Her character, from what happened to her and what she wrote, never from his reading of her: what weighs on her
+    // right then (pain and illness from her story facts, her Mind meeting the scene, pressing circumstances, feelings she
+    // set) and the feelings her own words plainly name.
+    const me = getUserState();
+    if (me?.enabled && settings().youStress !== false) {
+        const q = Object.values(W.people).find(x => x.role === 'user'), her = inStory(said);
+        const ust = { ...me, moods: { ...herBase(me) } };
+        for (const f of Object.values(q?.feel ?? {})) if ((f.src === 'you' || f.src === 'read') && f.id && f.v > 0) ust.moods[f.id] = Math.max(ust.moods[f.id] ?? 0, f.v);
+        for (const id of q?.facts?.story?.ids ?? []) if (!(ust.moods[id] > 0)) ust.moods[id] = 60;
+        const us = standingStrain(ust, { text: `${her} ${stripWeave(m.mes)}`, group: '', needs: [] });
+        rec.u = { ss: us.v, sw: us.why.slice(0, 4), rose: herFeelings(her) };
+    }
+    return rec;
+}
+// Her saved values that aren't feelings, worked out once per save (the fold weighs every reply with them).
+const herBases = new WeakMap();
+function herBase(me) {
+    const hit = herBases.get(me); if (hit?.rev === (me.revision ?? 0)) return hit.moods;
+    const moods = Object.fromEntries(Object.entries(me.moods ?? {}).filter(([id, v]) => v > 0 && !FEELING(id)));
+    herBases.set(me, { rev: me.revision ?? 0, moods }); return moods;
+}
+// His sore spots (hot buttons) and fears that a text touches, strongest first.
+export function soreHits(st, text) {
+    if (!text) return [];
+    return (st?.wants ?? []).filter(w => w?.text && !w.done && (w.kind === 'button' || w.kind === 'fear') && touches(w.text, text)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+}
+// The parts of a report the fold reads, with facts matched to the catalogue.
+function prepared(w) {
+    if (!w) return null;
+    return { ...w, facts: (w.facts ?? []).map(x => ({ id: factId(x.name, false, true), off: x.off })).filter(x => x.id),
+        youIds: Array.isArray(w.you) ? w.you.map(x => factId(x, false, true)).filter(Boolean) : null };
+}
+// The player's own edits, by the position she made them at (stored with the chat's version 5 data).
+function editsByPos() {
+    const out = new Map(), m = v5Meta(false);
+    for (const e of m?.edits ?? []) { const at = Math.max(0, Math.min(e.at ?? 0, (liveChat().length || 1) - 1)); const x = out.get(at) ?? { feel: [] }; x.feel.push(e); out.set(at, x); }
+    return out;
+}
+const editsStamp = () => { const m = v5Meta(false); return `${m?.edits?.length ?? 0}|${m?.rev ?? 0}`; };
+export const forgetWorlds = () => memo.clear();

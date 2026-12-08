@@ -10,7 +10,8 @@ let clock = Date.parse('2026-01-01T10:00:00.000Z');
 const stamp = () => new Date(clock += 60000).toISOString();
 export function reset(opts = {}) {
   C.chat.length = 0; for (const k of Object.keys(C.chatMetadata)) delete C.chatMetadata[k]; C.prompts = {};
-  C.extensionSettings = opts.settings ? { moodweaver: { ...opts.settings } } : {};
+  // 5: the classic tests run on the classic engine; Moodweaver 5 tests pass { v5: true }.
+  C.extensionSettings = { moodweaver: { ...(opts.v5 ? {} : { engine: 'classic' }), ...(opts.settings ?? {}) } };
   C.chatId = opts.chatId ?? 'chat1';
 }
 export const user = text => { const m = { name: C.name1, is_user: true, is_system: false, mes: text, send_date: stamp() }; C.chat.push(m); return m; };

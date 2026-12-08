@@ -1,10 +1,12 @@
 import { msgKey } from '../engine/rewind.js';
+import { liveState } from './v5/view.js';
 import { sysMsg } from '../engine/util.js';
 // 3.1: strings, clocks, trauma bonds, turning points and Chekhov's shelf for the character and the player, read back
 // from the hidden lines still in the chat (so a swipe takes its share with it) plus what was set by hand on Bond.
 import { bondData, bondList, crimesNow, liveChat, secretsNow, weaveOf, writes } from './replies.js';
 import { getCast, getState, getStoryState, getUserState, playerName } from './chat.js';
 import { dialEffects } from '../engine/dials.js';
+import { isV5 } from './v5/engine.js';
 import { settingsFor as settings } from './settings.js';
 import { paceOf } from '../engine/bond.js';
 import { computeSides } from '../engine/sides.js';
@@ -68,7 +70,7 @@ export function clocksNow(ch, chat = liveChat()) {
     // 3.2: offscreen lives tick a clock at a time skip (by its kind, Found out and the rest).
     const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).map(i => ({ name: i.clock, step: 1 }))]));
     const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? [])], shape: shapeOf(pos), words: wordsOf(m), present }));
-    return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1, wild: dialEffects(getStoryState(ch)).clocks });
+    return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1, wild: dialEffects(getStoryState(ch), { v5: isV5(ch) }).clocks });
 }
 // 3.14: a clock the notes added on their own goes again if the reply that brought its shape is swiped or deleted
 // before you've touched it.
@@ -101,8 +103,8 @@ export function cyclesNow(ch, chat = liveChat()) {
     const steps = list.filter(x => x.s?.sd).map(x => ({ pos: x.pos, c: x.s.sd.c ?? {}, u: x.s.sd.u ?? {} }));
     const control = bond.pins?.p ?? Math.max(-100, Math.min(100, (bond.base?.p ?? 0) + list.reduce((t, x) => t + (x.s?.p ?? 0), 0))), alone = !getCast(ch).some(x => x.inScene);
     return {
-        u: { ...computeCycle(steps.map(s => ({ pos: s.pos, me: s.u, them: s.c })), sides.u, { power: Math.max(0, control), alone }), response: responseOf(getUserState()?.moods) },
-        c: { ...computeCycle(steps.map(s => ({ pos: s.pos, me: s.c, them: s.u })), sides.c, { power: Math.max(0, -control), alone }), response: responseOf(getState(ch)?.moods) },
+        u: { ...computeCycle(steps.map(s => ({ pos: s.pos, me: s.u, them: s.c })), sides.u, { power: Math.max(0, control), alone }), response: responseOf(liveState('user', ch, chat)?.moods) },
+        c: { ...computeCycle(steps.map(s => ({ pos: s.pos, me: s.c, them: s.u })), sides.c, { power: Math.max(0, -control), alone }), response: responseOf(liveState('char', ch, chat)?.moods) },
     };
 }
 

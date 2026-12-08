@@ -195,6 +195,12 @@ function comboOf(p, other, seed) {
     const text = hits[Math.abs(seed) % hits.length][2].replaceAll('{n}', p.name).replaceAll('{u}', other);
     return pronounize(text[0].toUpperCase() + text.slice(1), p.name, other);
 }
+// 5: every pair of one person's lit skills that has a combo, as combo candidates (engine/v5/combos.js picks).
+export function skillPairs5(people = [], other = '') {
+    return people.flatMap(p => { const ids = new Set((p.lit ?? []).map(x => x.id)), them = people.find(q => q !== p)?.name ?? other;
+        return SKILL_COMBOS.filter(([a, b]) => ids.has(a) && ids.has(b)).map(([a, b, t]) => ({ key: `skill:${p.name}:${a}:${b}`, kind: 'Skill combo', who: p.name, uses: [`${p.name}:${a}`, `${p.name}:${b}`],
+            text: pronounize(t.replaceAll('{n}', p.name).replaceAll('{u}', them), p.name, them) })); });
+}
 // 2.0.45: a strong feeling (clear or more) or a defining trait (core, or clear or more) bends how a lit skill comes out.
 const GROUP_OF = Object.fromEntries(SKILL_GROUPS.flatMap((g, i) => g.rows.map(r => [r.id, GROUP_KEYS[i]])));
 const TRAIT_KIND_OF = Object.fromEntries(Object.entries(TRAIT_KINDS).flatMap(([kind, ids]) => ids.map(id => [id, kind])));

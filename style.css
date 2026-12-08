@@ -2620,3 +2620,52 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 /* 4.9.0 signs that matched a dynamic (Dynamics > Patterns) */
 #moodweaver-panel .v2-pr small.v2-signs{display:block;margin-top:3px;font-style:italic;opacity:.72;font-size:.86em}
 #moodweaver-panel .v2-stx small.v2-signs{display:block;margin-top:6px;font-style:italic;opacity:.75;font-size:.9em}
+.mw-profile-p5{margin-top:12px;display:grid;gap:8px}.mw-profile-p5 .mw-profile-sub{margin:6px 0 0}.mw-p5-call input{width:100%;margin-top:6px}.mw-p5-call select{flex:1}
+.mw-p5-aged{margin:0;padding:8px 10px;border-radius:10px;background:rgba(227,195,143,.12);color:#e3c38f;font-size:13px}.mw-p5-more summary{cursor:pointer;color:var(--mw-muted);font-size:12px;padding:4px 0}
+.mw-dial-head .mw-dial-fx{display:block;color:#e3c38f;opacity:.85;margin-top:2px}
+/* 5.1.1 look pass (UI thread): the v5 parts brought into the round-13 look. */
+/* Us: how each sees it, as a seam card (his on paper, hers on the dark side), like Now's shows/feels card. */
+#moodweaver-panel .v2-sees{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:26px 16px 0;border-radius:18px;overflow:visible;box-shadow:var(--o-e2)}
+#moodweaver-panel .v2-sees>div{padding:22px 14px 16px;min-height:120px}
+#moodweaver-panel .v2-sees-a{background:var(--v2-paper);color:var(--v2-paper-ink);border-radius:18px 0 0 18px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%);margin-right:-12px;padding-right:22px!important}
+#moodweaver-panel .v2-sees-a .v2-eyb{color:var(--v2-paper-eyb)}
+#moodweaver-panel .v2-sees-b{background:#3a2f8a url(art/v2/half.webp) center/cover;color:#f3f0fb;border-radius:0 18px 18px 0;padding-left:20px!important}
+#moodweaver-panel .v2-sees p{margin:6px 0 0;font:400 19px/1.15 var(--v2-serif)}
+#moodweaver-panel .v2-sees p.is-none{font:italic 14px/1.3 -apple-system,system-ui,sans-serif;opacity:.7}
+#moodweaver-panel .v2-sees .v2-la{display:block;margin-top:8px;font:italic 12px/1.3 -apple-system,system-ui,sans-serif;color:#d6cff2}
+#moodweaver-panel .v2-sees>.v2-tab{left:14px}
+/* Discoveries: the row is a block (not the Patterns icon grid), full-width answers, a full-width rename box. */
+#moodweaver-panel .v2-pr.v2-disc{display:block}
+#moodweaver-panel .v2-disc b{display:block;font:400 22px/1.1 var(--v2-serif);color:#f3f0fb}
+#moodweaver-panel .v2-disc small{display:block;margin-top:3px;font-size:12.5px;color:var(--v2-ink-2)}
+#moodweaver-panel .v2-disc .v2-ans{display:grid;grid-template-columns:1fr 1fr 1.3fr 48px;margin-top:10px;width:100%}
+#moodweaver-panel .v2-disc .v2-ans button{min-height:40px;font-size:13px}
+#moodweaver-panel .v2-disc .mw-field{display:flex;align-items:center;gap:10px;margin-top:10px}
+#moodweaver-panel .v2-disc .mw-field span{flex:none;font-size:12.5px;color:var(--v2-ink-2)}
+#moodweaver-panel .v2-disc .mw-field input{flex:1;min-width:0;width:auto;min-height:40px}
+#moodweaver-panel .v2-grp>.v2-seg{margin:6px 0 10px}
+#moodweaver-panel .v2-grp>.v2-seg button{min-height:40px;padding:0 4px;font-size:12.5px;line-height:1.1}
+/* Story log: "Why did he do that?" (details.mw-why) shares a class with the old faint why-hints; make it a real row. */
+#moodweaver-panel details.mw-why{margin:8px 0 4px;font:inherit;font-style:normal;color:var(--v2-ink)}
+#moodweaver-panel details.mw-why>summary{display:flex;align-items:center;gap:8px;min-height:40px;list-style:none;cursor:pointer;font:500 14px/1.2 -apple-system,system-ui,sans-serif;color:#c9bfff}
+#moodweaver-panel details.mw-why>summary::-webkit-details-marker{display:none}
+#moodweaver-panel details.mw-why>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+#moodweaver-panel details.mw-why[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
+#moodweaver-panel details.mw-why[open]{padding:4px 12px 10px;border-radius:12px;background:var(--v2-well);box-shadow:inset 0 0 0 1px rgba(214,208,255,.08)}
+#moodweaver-panel details.mw-why :is(p,li){font-size:13px;line-height:1.4;color:var(--v2-ink-2)}
+/* Note: the tiers as rows with a chevron, size on the right, not bullet triangles with run-on text. */
+#moodweaver-panel .v2-tier{border-top:1px solid var(--v2-rule)}
+#moodweaver-panel .v2-tiers>.v2-tab+.v2-tier{border-top:0}
+#moodweaver-panel .v2-tier>summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;list-style:none;cursor:pointer}
+#moodweaver-panel .v2-tier>summary::-webkit-details-marker{display:none}
+#moodweaver-panel .v2-tier>summary b{font:400 19px/1.15 var(--v2-serif);color:#f3f0fb}
+#moodweaver-panel .v2-tier>summary small{grid-column:1/-1;font-size:12.5px;line-height:1.35;color:var(--v2-ink-2)}
+#moodweaver-panel .v2-tier ul{margin:0 0 10px;padding-left:16px;font-size:12.5px;line-height:1.4;color:var(--v2-ink-2)}
+/* Profile: placeholders read as hints, not values; size chips on one even row; group heads stand above field labels. */
+#moodweaver-panel input::placeholder,#moodweaver-panel textarea::placeholder{color:rgba(188,181,216,.45);font-style:italic}
+#moodweaver-panel .mw-size-row{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
+#moodweaver-panel .mw-size-row>span{flex:0 0 52px}
+#moodweaver-panel .mw-size-row .mw-size-chip{flex:1 1 0;min-width:0;padding:8px 2px;white-space:nowrap;font-size:12.5px}
+#moodweaver-panel .mw-profile-p5 .mw-profile-sub,#moodweaver-panel .mw-profile-favs>.mw-profile-sub,#moodweaver-panel .mw-profile-voice>.mw-profile-sub{margin-top:18px;padding-top:14px;border-top:1px solid var(--v2-hair);font:italic 400 20px/1.1 var(--v2-serif);letter-spacing:0;text-transform:none;color:#f3f0fb}
+#moodweaver-panel .mw-profile-p5 .mw-profile-sub,#moodweaver-panel .mw-profile-favs>.mw-profile-sub,#moodweaver-panel .mw-profile-voice>.mw-profile-sub{display:block}
+#moodweaver-panel .mw-profile-sub small{display:block;margin-top:3px;font:12px/1.3 -apple-system,system-ui,sans-serif;color:var(--v2-ink-2)}

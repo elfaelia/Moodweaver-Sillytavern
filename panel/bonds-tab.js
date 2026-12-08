@@ -88,8 +88,8 @@ function overlapBlock(list = []) {
         ${o.held?.length ? `<span class="mw-overlap-held">not sent, but stays on because it feeds the meters: ${o.held.map(esc).join(', ')}</span>` : ''}
         ${o.also.length ? `<span class="mw-overlap-also">also a moodlet: ${o.also.map(esc).join(', ')}</span>` : ''}</div>
         ${o.drop.length ? `<button type="button" class="mw-overlap-tidy" data-overlap-tidy="${esc(o.key)}" aria-label="Turn off the extra ${esc(o.label)} copies">Tidy</button>` : ''}</li>`;
-    return `<details class="mw-overlap" data-anchor="bond-overlap"><summary><span>\u29c9 Doubled up</span><small>${shown.length} idea${shown.length === 1 ? '' : 's'} in more than one place</small></summary>
-        <p class="mw-fine">These say the same thing twice. Tidy switches off the crossed-out copies.</p>
+    return `<details class="mw-overlap" data-anchor="bond-overlap"><summary><span>\u29c9 Duplicates</span><small>${shown.length} idea${shown.length === 1 ? '' : 's'} in more than one place</small></summary>
+        <p class="mw-fine">These say the same thing twice. Tidy turns off the crossed-out copies.</p>
         <ul class="mw-overlap-list">${shown.map(row).join('')}</ul>
         ${tidy.length > 1 ? `<button type="button" class="mw-overlap-all" data-overlap-tidy="">Tidy all ${tidy.length}</button>` : ''}</details>`;
 }
@@ -143,5 +143,5 @@ export function driversLine(drivers, n, u) {
     if (!drivers || (!drivers.ties.length && !drivers.warm && !drivers.offer)) return '';
     const o = drivers.offer, offer = o ? `<span class="mw-dyn-offer"><button type="button" class="mw-dyn-driver is-offer" data-tie-offer="${esc(o.id)}" title="${esc(`${o.dynamic} has held a while. Tap to add this on ${n}\u2019s side at 50; it isn\u2019t set unless you do`)}">\uff0b ${esc(o.label.replace(/\s*\{other\}\s*/g, ' ').trim())}?</button><button type="button" class="mw-dyn-offer-x" data-tie-skip="${esc(o.id)}" aria-label="Don\u2019t suggest this again">\u00d7</button></span>` : '';
     const side = { n: `${n}\u2019s side`, u: `${u}\u2019s side`, both: 'both ways' };
-    return `<div class="mw-dyn-drivers"><small>Shaped by</small>${drivers.ties.map(t => `<span class="mw-dyn-driver">${esc(t.label)} <i>${esc(side[t.side])} \u00b7 ${t.value}</i></span>`).join('')}${drivers.warm ? `<span class="mw-dyn-driver ${drivers.warm < 0 ? 'is-off' : ''}">${drivers.warm > 0 ? '\u2661' : '\u2715'} turn-ons in play <i>romance ${drivers.warm > 0 ? '+' : ''}${drivers.warm}</i></span>` : ''}${offer}</div>`;
+    return `<div class="mw-dyn-drivers"><small>From</small>${drivers.ties.map(t => `<span class="mw-dyn-driver">${esc(t.label)} <i>${esc(side[t.side])} \u00b7 ${t.value}</i></span>`).join('')}${drivers.warm ? `<span class="mw-dyn-driver ${drivers.warm < 0 ? 'is-off' : ''}">${drivers.warm > 0 ? '\u2661' : '\u2715'} turn-ons in play <i>romance ${drivers.warm > 0 ? '+' : ''}${drivers.warm}</i></span>` : ''}${offer}</div>`;
 }

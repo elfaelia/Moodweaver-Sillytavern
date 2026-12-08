@@ -56,7 +56,7 @@ function usTop(args, n, u, list2 = false) {
         const who = holderOf(shape, d, now), [a, b] = who === 'u' ? [u, n] : [n, u], move = shape.moves[(list.length + SHAPES.indexOf(shape)) % shape.moves.length];
         card = `<div class="mw-bond-block mw-shape-card" data-anchor="bond-shape"><h4>${esc(shape.label)} <small>this reply</small></h4>
             <p class="mw-shape-wants">${esc(shape.wants[0](a, b))}. ${esc(shape.wants[1](a, b))}.</p><p class="mw-shape-move"><b>Move:</b> ${esc(move)}</p>
-            <p class="mw-fine">${[d.dynamic, d.second].filter(Boolean).map(c => `<span class="mw-card-tag is-${c.dark ? 'dark' : 'light'}">${esc(c.name)}</span>`).join(' ')} <button type="button" class="mw-text-btn" data-tab="dyn">Shapes and cards \u203a</button></p></div>`;
+            <p class="mw-fine">${[d.dynamic, d.second].filter(Boolean).map(c => `<span class="mw-card-tag is-${c.dark ? 'dark' : 'light'}">${esc(c.name)}</span>`).join(' ')} <button type="button" class="mw-text-btn" data-tab="dyn">Dynamics \u203a</button></p></div>`;
     }
     // Side by side (the other look): each side as a column of star rows, one per dial.
     const col = (key, name) => `<div class="mw-side-col"><div class="mw-side-name">${esc(name)}</div>${[['d', 'Desire'], ['a', 'Attach'], ['g', 'Regard'], ['t', 'Trust'], ['x', 'Fear']].map(([k, l]) => `<div class="mw-side-row"><small>${l}</small>${stars(Math.max(0, Math.round(now[key][k] / 20)), 5, k === 'x' ? 'is-cold' : '')}</div>`).join('')}</div>`;
@@ -110,10 +110,13 @@ function startCard(args, n, u, open) {
     const step = (who, k, d) => `<button type="button" class="mw-step" data-side-step="${who}:${k}:${d}" aria-label="${esc(`${who === 'c' ? n : u}: ${DIAL_LABELS[k]} ${d > 0 ? 'up' : 'down'}`)}">${d > 0 ? '+' : '\u2212'}</button>`;
     const cell = (who, k) => `<div class="mw-start-cell is-${who}">${step(who, k, -1)}<span>${esc(word(who, k))}</span>${step(who, k, 1)}</div>`;
     const rows = DIALS.map(k => `<div class="mw-start-row"><b>${DIAL_LABELS[k]}</b>${cell('c', k)}${cell('u', k)}</div>`).join('');
-    return `<details class="mw-bond-block mw-start-card" data-anchor="bond-start"${open ? ' open' : ''}><summary><span>Where they stand</span><small>${esc(said)}</small></summary>
+    return `<details class="mw-bond-block mw-start-card" data-anchor="bond-start"${open ? ' open' : ''}><summary><span>Starting relationship</span><small>${esc(said)}</small></summary>
         <p class="mw-fine">Already know each other? Tap what they are, and both sides start there. The story moves them on from it.</p>
         <div class="mw-start-grid" role="group" aria-label="Where they start">${pills}</div>
         ${st?.by === 'auto' && st.why ? `<p class="mw-hint">Found by itself from ${esc(st.why)}. Tap another to change it.</p>` : ''}
+        <details class="mw-start-each"${st?.sides ? ' open' : ''}><summary>Different for each of them</summary>
+            ${[['c', n], ['u', u]].map(([who, name]) => `<p class="mw-fine"><b>${esc(name)}</b>${st?.sides?.[who] ? ` \u00b7 ${esc(START_BY_ID[st.sides[who]]?.label ?? '')}` : ''}</p><div class="mw-start-grid" role="group" aria-label="${esc(name)} starts">${STARTS.map(x => `<button type="button" class="mw-start-pill" data-start-side="${who}:${x.id}" aria-pressed="${st?.sides?.[who] === x.id}">${esc(x.label)}</button>`).join('')}</div>`).join('')}
+            <p class="mw-fine">Sets only that side (say he has loved her for years and she only knows him). The other side stays.</p></details>
         <div class="mw-start-sides"><div class="mw-start-row is-head"><b></b><span class="is-c">${esc(n)}</span><span class="is-u">${esc(u)}</span></div>${rows}</div>
         <p class="mw-fine">\u2212 / + moves one side a level, from now on. To hold one still, use \u25c6 in Two sides further down.</p></details>`;
 }

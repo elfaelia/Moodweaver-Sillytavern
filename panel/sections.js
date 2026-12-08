@@ -12,9 +12,15 @@ import { cardReadBlock } from '../app/card-read.js';
 import { KEY, ctx, run, ui } from '../app/state.js';
 import { cleanBoardMeta, latestBoard } from '../engine/board.js';
 import { computeBond } from '../engine/bond.js';
-import { DIALS, stepOf } from '../engine/dials.js';
+import { BOND_SPEED, DIALS, DIALS5, DIFF_KEYS, DIFFICULTY, PACE_KEYS, dialEffectText, diffNow, stepOf } from '../engine/dials.js';
 import { BY_ID, CATEGORIES, MERGED_SEARCH_NAMES, MOODS, RECIPES, STORY_RECIPES, isAuthor, sectionOf } from '../data/catalogue.js';
-import { KNOWLEDGE_MODES, activeMoods, cleanScope, knowledgeEntry } from '../engine/state.js';
+import { KNOWLEDGE_MODES, activeMoods, cleanProse, cleanScope, knowledgeEntry } from '../engine/state.js';
+import { isV5 } from '../app/v5/engine.js';
+import { FACES_MAX, FACE_HOLDS, holdStep } from '../engine/v5/faces.js';
+import { NEED_LIST } from '../engine/board.js';
+import { person5 } from '../app/v5/view.js';
+import { worldFor } from '../app/v5/world.js';
+import { CLASSES, SCHOOLING, ageNow, cleanProfile5, dayOfDate } from '../engine/v5/profile.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 import { secretList } from '../engine/secrets.js';
 import { VOICE_MAX, cleanVoice } from '../engine/voice.js';
@@ -40,7 +46,7 @@ function knowledgePanel(state, ch) {
             const entry = knowledgeEntry(knowledge[m.id]);
             return `<div class="mw-knowledge-row" data-knowledge-row="${m.id}" data-filter-item="knowledge" data-search="${esc(tagLabel(m) + ' ' + m.cue + ' ' + (MERGED_SEARCH_NAMES[m.id] ?? []).join(' '))}"><label for="mw-knowledge-${m.id}">${esc(tagLabel(m))} <small>${level(state.moods[m.id])} \u00b7 ${state.moods[m.id]}%</small></label>
                 <select id="mw-knowledge-${m.id}" data-knowledge="${m.id}" aria-label="What ${esc(ch.name)} knows: ${esc(m.label)}">${KNOWLEDGE_MODES.map((mode, i) => `<option value="${mode}" ${entry.mode === mode ? 'selected' : ''}>${['Scene only', 'Private', 'Suspected', 'Known'][i]}</option>`).join('')}</select>
-                ${['known', 'suspected'].includes(entry.mode) ? `<input type="text" maxlength="120" data-knowledge-source="${m.id}" aria-label="Source for ${esc(m.label)}" placeholder="How they learned it (optional)" value="${esc(entry.source)}">` : ''}</div>`;
+                ${['known', 'suspected'].includes(entry.mode) ? `<input type="text" maxlength="120" data-knowledge-source="${m.id}" aria-label="Source for ${esc(m.label)}" placeholder="Source (optional)" value="${esc(entry.source)}">` : ''}</div>`;
         }).join('') : '<p class="mw-fine">Nothing on yet.</p>'}
         <p class="mw-fine" data-filter-empty="knowledge" hidden>No matching active traits or moods.</p>
         </details>`;
@@ -189,6 +195,7 @@ export function profileCard(state, ch) {
             <label class="mw-pf mw-pf-wide"><span>Interests <small>things they like and know a bit about</small></span><input type="text" data-profile="interests" maxlength="120" enterkeyhint="done" placeholder="computers, old films, true crime" value="${esc(state.interests ?? '')}"></label>
             <label class="mw-pf mw-pf-wide"><span>Hobbies <small>what they actually spend time doing</small></span><input type="text" data-profile="hobbies" maxlength="120" enterkeyhint="done" placeholder="restores old radios, plays chess on Sundays" value="${esc(state.hobbies ?? '')}"></label>
         </div>
+        ${isV5(ch) && ui.who !== 'cast' ? profile5Block(state, ch, vs[1]) : ''}
         ${genderRow(ch)}
         ${orientRow(state)}
         ${sizeRow(state, ch)}
@@ -207,6 +214,103 @@ export function profileCard(state, ch) {
         <div class="mw-profile-core"><span>Beliefs</span>${beliefs.length ? beliefs.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2726 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2726 Star up to three in Morals &amp; views or Alignment</button>'}</div>
         ${gap ? `<p class="mw-profile-vs">${esc(shortName(subjectName()))} is ${esc(gap)} than ${esc(vs[1])}.</p>` : ''}
     </section>`;
+}
+// Moodweaver 5 profile (her picks, Dec 7): background, what people call them, looks, health, principles, rhythm,
+// birthday and hobby-as-coping. Things that happen to them (a birthday passing) update it on their own, with undo.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// 5: Faces for someone in particular, under the everyone face (the act above). Each: who it's for, what it shows, what
+// it keeps out of sight, why, and how well it holds. Faces the story has seen them put on can be added in one tap.
+// 5: which needs are tracked for each of them (Body). Tap one to switch it off or on.
+function needsTune(ch) {
+    const row = (who, name, st) => { const off = new Set(st?.profile5?.needsOff ?? []);
+        return `<div class="mw-fine">${esc(name)}</div><div class="mw-card-chips">${NEED_LIST.map(([id, label]) => `<button type="button" class="mw-card-chip ${off.has(id) ? '' : 'is-on'}" data-need-off="${who}:${id}" aria-pressed="${!off.has(id)}">${esc(label)}</button>`).join('')}</div>`; };
+    return `<div class="mw-dial-one"><div class="mw-dial-head"><b>Needs</b><small>Tap to switch one off</small></div>${row('char', shortName(ch?.name ?? ''), getState(ch))}${row('user', 'Yours', getUserState())}</div>`;
+}
+export function faces5Block(state, ch) {
+    const p = cleanProfile5(state.profile5), other = shortName(ui.who === 'user' ? ch?.name ?? '' : playerName());
+    const known = [other, 'Strangers', 'Family', 'Work', 'The police', ...getCast(ch).map(c => shortName(c.name))].filter((x, i, a) => x && a.indexOf(x) === i);
+    const row = (f, i) => { const typed = f.to && !known.includes(f.to);
+        return `<div class="mw-secret mw-face5"><div class="mw-secret-top">
+            <select data-f5-to="${i}" aria-label="Who this face is for">${known.map(k => `<option ${k === f.to ? 'selected' : ''}>${esc(k)}</option>`).join('')}<option value="_type" ${typed || ui.f5Type === i ? 'selected' : ''}>Someone else\u2026</option></select>
+            <button type="button" class="mw-fam-del" data-f5-del="${i}" aria-label="Remove this face">\u2715</button></div>
+            ${typed || ui.f5Type === i ? `<input type="text" data-f5="${i}.to" maxlength="40" enterkeyhint="done" placeholder="her mother, his patients" value="${esc(typed ? f.to : '')}">` : ''}
+            <input type="text" data-f5="${i}.shows" maxlength="140" enterkeyhint="done" placeholder="Shows: a devoted husband, a patient doctor" value="${esc(f.shows)}">
+            <input type="text" data-f5="${i}.hides" maxlength="140" enterkeyhint="done" placeholder="Hides (optional): the killings, the affair" value="${esc(f.hides)}">
+            <input type="text" data-f5="${i}.why" maxlength="100" enterkeyhint="done" placeholder="Why (optional): to keep her, to stay free" value="${esc(f.why)}">
+            <div class="mw-dial-row" role="radiogroup" aria-label="How well it holds" style="--mw-steps:3">${FACE_HOLDS.map(([v, label], k) => `<button type="button" role="radio" data-f5-hold="${i}:${v}" aria-checked="${k === holdStep(f.hold)}" class="${k === holdStep(f.hold) ? 'is-on' : ''}">${label}</button>`).join('')}</div></div>`; };
+    const seen = (person5(worldFor(ch), ui.who === 'user' ? 'user' : 'char')?.faces ?? []).filter(x => x.to && x.shows && !p.faces.some(f => f.to.toLowerCase() === String(x.to).toLowerCase()))
+        .filter((x, i, a) => a.findIndex(y => String(y.to).toLowerCase() === String(x.to).toLowerCase()) === i).slice(-4);
+    return `<section class="mw-faces5"><div class="mw-section-label">Faces for someone<span>${p.faces.length} of ${FACES_MAX}</span></div>
+        <p class="mw-fine">The act above is the face for everyone. Add one for a person or a kind of person when they show them something else.</p>
+        ${p.faces.map(row).join('')}
+        ${p.faces.length < FACES_MAX ? `<button type="button" class="mw-chip-add" data-action="f5-add">\uff0b Add a face</button>` : ''}
+        ${seen.length ? `<p class="mw-fine">Seen in the story:</p><div class="mw-card-chips">${seen.map(x => `<button type="button" class="mw-card-chip" data-f5-seen="${esc(String(x.to))}|${esc(String(x.shows))}">\uff0b ${esc(String(x.to))}: ${esc(String(x.shows))}</button>`).join('')}</div>` : ''}</section>`;
+}
+export function profile5Block(state, ch, other) {
+    const p = cleanProfile5(state.profile5), name = esc(shortName(ui.who === 'user' ? playerName() : subjectName()));
+    const opt = (list, v) => `<option value="">Not set</option>${list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+    const known = ['The narration', 'Strangers', other, ...getCast(ch).map(c => shortName(c.name))].filter((x, i, a) => x && a.indexOf(x) === i);
+    const callRow = (c, i) => { const typed = c.who && !known.includes(c.who);
+        return `<div class="mw-secret mw-p5-call"><div class="mw-secret-top">
+            <select data-p5-call-who="${i}" aria-label="Who calls them this"><option value="">Who\u2026</option>${known.map(k => `<option ${k === c.who ? 'selected' : ''}>${esc(k)}</option>`).join('')}<option value="_type" ${typed ? 'selected' : ''}>Someone else\u2026</option></select>
+            ${i === 'new' ? '' : `<button type="button" class="mw-fam-del" data-p5-call-del="${i}" aria-label="Remove this name">\u2715</button>`}</div>
+            ${typed || ui.p5Type === i ? `<input type="text" data-p5-call-whotext="${i}" maxlength="40" enterkeyhint="done" placeholder="her mother, the boys at work" value="${esc(typed ? c.who : '')}">` : ''}
+            <input type="text" data-p5-call-name="${i}" maxlength="40" enterkeyhint="done" placeholder="the name they use" value="${esc(c.name ?? '')}"></div>`; };
+    const today = dayOfDate(latestBoard(ctx().chat)?.board?.date), aged = ageNow(state, today);
+    const [bm, bd] = p.birthday ? p.birthday.split('-').map(Number) : [0, 0];
+    return `<div class="mw-profile-p5">
+        ${aged.up ? `<p class="mw-p5-aged">\u2605 ${name} turned ${aged.age} when the story passed their birthday. <button type="button" class="mw-chip-btn" data-p5-age="keep">Keep</button> <button type="button" class="mw-chip-btn" data-p5-age="undo">Undo</button></p>` : ''}
+        <div class="mw-profile-grid">
+            <label class="mw-pf"><span>Birthday month</span><select data-p5-bmonth aria-label="Birthday month"><option value="">Not set</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${bm === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+            <label class="mw-pf"><span>Day</span><input type="number" data-p5-bday min="1" max="31" inputmode="numeric" enterkeyhint="done" placeholder="\u2014" value="${bd || ''}"></label>
+        </div>
+        <p class="mw-fine">With a birthday set, the age goes up by itself when the story's date passes it.</p>
+        <span class="mw-profile-sub">Background <small>always sent, briefly</small></span>
+        <div class="mw-profile-grid">
+            <label class="mw-pf"><span>Class</span><select data-p5="background.cls" aria-label="Class">${opt(CLASSES, p.background.cls)}</select></label>
+            <label class="mw-pf"><span>Schooling</span><select data-p5="background.school" aria-label="Schooling">${opt(SCHOOLING, p.background.school)}</select></label>
+            <label class="mw-pf mw-pf-wide"><span>Grew up</span><input type="text" data-p5="background.grewUp" maxlength="80" enterkeyhint="done" placeholder="a mill town in Ohio, army bases, a farm" value="${esc(p.background.grewUp)}"></label>
+            <label class="mw-pf mw-pf-wide"><span>Accent or first language</span><input type="text" data-p5="background.accent" maxlength="60" enterkeyhint="done" placeholder="a soft Boston accent, Italian at home" value="${esc(p.background.accent)}"></label>
+        </div>
+        <span class="mw-profile-sub">What people call ${name} <small>the narration's name is what the story calls them</small></span>
+        ${p.calls.map(callRow).join('')}${p.calls.length < 8 ? callRow(ui.p5Draft ?? { who: '', name: '' }, 'new') : ''}
+        <span class="mw-profile-sub">Looks <small>sent when looks come up, and now and then</small></span>
+        <div class="mw-profile-grid">
+            <label class="mw-pf"><span>Hair</span><input type="text" data-p5="looks.hair" maxlength="60" enterkeyhint="done" placeholder="slicked-back black" value="${esc(p.looks.hair)}"></label>
+            <label class="mw-pf"><span>Build</span><input type="text" data-p5="looks.build" maxlength="60" enterkeyhint="done" placeholder="broad, heavy hands" value="${esc(p.looks.build)}"></label>
+            <label class="mw-pf mw-pf-wide"><span>Marks</span><input type="text" data-p5="looks.marks" maxlength="120" enterkeyhint="done" placeholder="scar through the left eyebrow, a navy tattoo" value="${esc(p.looks.marks)}"></label>
+        </div>
+        <label class="mw-pf mw-pf-wide"><span>Health notes <small>always sent; one per line</small></span><textarea data-p5="health" rows="2" maxlength="400" placeholder="bad knee from the war&#10;migraines">${esc(p.health)}</textarea></label>
+        <label class="mw-pf mw-pf-wide"><span>Principles <small>${ui.who === 'user' ? 'sent when they come up' : 'held, not rigid: they can bend, at a cost'}; one per line</small></span><textarea data-p5="principles" rows="2" maxlength="400" placeholder="never hits a woman&#10;pays his debts">${esc(p.principles)}</textarea></label>
+        <details class="mw-p5-more"><summary>Daily rhythm</summary><label class="mw-pf mw-pf-wide"><span>Rhythm <small>sent when mornings, nights or meals come up</small></span><input type="text" data-p5="rhythm" maxlength="120" enterkeyhint="done" placeholder="up at five, coffee black, bed after the late news" value="${esc(p.rhythm)}"></label></details>
+        <label class="mw-toggle mw-pf-wide"><input type="checkbox" data-p5="hobbyCopes" ${p.hobbyCopes ? 'checked' : ''}><span><b>Hobbies help them cope</b> <small>when strained they may turn to one</small></span></label>
+    </div>`;
+}
+// Moodweaver 5 dials (her asks, Dec 7): Difficulty sets the dials under it, which open in a Fine-tune fold
+// (Difficulty shows Custom once one is moved). Settings that belong to a dial sit in its fold.
+const tog = (key, title, note = '') => `<label class="mw-toggle mw-set-row"><input type="checkbox" data-setting-bool="${key}" ${settings()[key] !== false ? 'checked' : ''}><span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span></label>`;
+const pick = (key, title, options) => `<label class="mw-field mw-set-row mw-set-choice"><span><b>${title}</b></span><select data-setting-choice="${key}" aria-label="${title}">${options.map(([v, l]) => `<option value="${v}" ${String(settings()[key]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+export function dialBlock5(state, ch) {
+    const row5 = d => dialRow(d.title, d.steps, stepOf(state, d.key), d.key === 'turns' ? 'data-story-dial' : `data-story-dials="${d.key}" data-step`, dialEffectText(d.key, stepOf(state, d.key)));
+    const by = key => [...DIALS, ...DIALS5].find(d => d.key === key);
+    const diff = diffNow(state), open = key => settings().dialsTune?.[key] ? ' open' : '';
+    const fold = (key, inner) => `<details class="mw-dial-tune" data-dial-tune="${key}"${open(key)}><summary>Fine-tune</summary>${inner}</details>`;
+    const diffRow = `<div class="mw-dial-one"><div class="mw-dial-head"><b>Difficulty</b><small>${diff < 0 ? 'Custom: you\u2019ve changed the dials below.' : DIFFICULTY.steps[diff][2]}</small></div>
+        <div class="mw-dial-row" role="radiogroup" aria-label="Difficulty" style="--mw-steps:${DIFFICULTY.steps.length}">${DIFFICULTY.steps.map(([icon, label], i) => `<button type="button" role="radio" data-story-difficulty="${i}" aria-checked="${i === diff}" class="${i === diff ? 'is-on' : ''}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}</div></div>`;
+    const pace = PACE_KEYS.indexOf(bondData(ch).pace); const paceAt = pace < 0 ? 1 : pace;
+    const speedRow = `<div class="mw-dial-one"><div class="mw-dial-head"><b>${BOND_SPEED.title}</b><small>${BOND_SPEED.steps[paceAt][2]}</small></div>
+        <div class="mw-dial-row" role="radiogroup" aria-label="${BOND_SPEED.title}" style="--mw-steps:4">${BOND_SPEED.steps.map(([icon, label], i) => `<button type="button" role="radio" data-bond-speed="${PACE_KEYS[i]}" aria-checked="${i === paceAt}" class="${i === paceAt ? 'is-on' : ''}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}</div></div>`;
+    const stressTune = settings().stress !== false ? `${pick('stressEase', 'Stress recovery', [['self', 'By itself'], ['slow', 'Slowly'], ['cope', 'Only when they cope']])}${tog('copeSlip', 'Coping can turn unhealthy (test)')}${tog('copeRecover', 'Unhealthy coping can recover')}${tog('copeEscalate', 'Coping tolerance')}${tog('crimeStress', 'Crimes add stress')}` : '';
+    const now = [diff < 0 ? 'Custom' : DIFFICULTY.steps[diff][1], ...['turns', 'time', 'drive', 'heart', 'ending', 'talk'].map(k => by(k).steps[stepOf(state, k)]?.[1])].filter(Boolean).join(' \u00b7 ');
+    return `<details class="mw-dial-fold" data-dial-fold${settings().dialsOpen ? ' open' : ''}><summary><b>Story dials</b><small>${esc(now)}</small></summary>
+    <div class="mw-dial">
+        ${diffRow}${fold('difficulty', `${DIFF_KEYS.map(k => row5(by(k))).join('')}${needsTune(ch)}${stressTune}`)}
+        ${row5(by('turns'))}
+        ${row5(by('time'))}${fold('time', `<div class="mw-fine">Quiet scenes stay quiet unless Time is Fast or Skips ahead. When recent replies keep repeating the same moment, or you ask to move on, it moves on.</div>`)}
+        ${speedRow}${fold('pace', row5(by('fade')))}
+        ${row5(by('vivid'))}
+        ${['drive', 'heart', 'ending', 'talk'].map(k => row5(by(k))).join('')}
+    </div></details>`;
 }
 // 3.13.5 (her ask): a search box under Specific moods finds several moods at once; each tap adds one and the
 // results stay up, so a handful can go on in a row. Matches the mood's name or its group's.
@@ -346,12 +450,12 @@ const HERO_EMPTY = { mood: 'Feelings', trait: 'Traits', psyche: 'Mind', intimacy
 export function sectionContent(state, kind, ch, active) {
     if (kind === 'state') return factsContent(state, ch, active);
     const face = kind === 'trait' && maskOn() ? faceSwitch(state) : '';
-    if (face && ui.traitFace === 'shows') return face + maskView(state, ui.who === 'char' ? lastAct.get(ch?.avatar) : null);
+    if (face && ui.traitFace === 'shows') return face + maskView(state, ui.who === 'char' ? lastAct.get(ch?.avatar) : null) + (isV5(ch) ? faces5Block(state, ch) : '');
     const shown = kind === 'turn' ? [] : active.filter(m => sectionOf(m) === kind && m.category !== 'relationship');
     const turnsSet = kind === 'turn' ? Object.entries(state.prefs ?? {}).filter(([id, v]) => v && TURN_BY_ID[id]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])) : [];
     const whose = ui.who === 'story' ? 'the story' : subjectName();
     const heading = { mood: 'Feeling now', trait: 'Traits', psyche: 'Mind', intimacy: 'Intimacy', turn: 'Turn-ons & turn-offs', state: 'Facts', story: 'Story' }[kind];
-    const empty = { mood: `No feelings set. ${ui.who === 'char' ? 'The story moves them as it goes, or add some below.' : 'Add some below.'}`, trait: 'No traits yet. Add who they are underneath, kind or cruel.', psyche: 'Nothing in the mind yet: fears, defences, the way they think.', intimacy: 'Nothing set. These lead only in intimate scenes.', turn: 'No turn-ons or turn-offs yet.', state: 'Nothing yet.', story: 'Nothing set for this chat yet: genre, authors, tone and rules all live here.' }[kind];
+    const empty = { mood: `No feelings set. ${ui.who === 'char' ? 'The story moves them as it goes, or add some below.' : 'Add some below.'}`, trait: 'No traits yet. Add some below.', psyche: 'No Mind settings yet.', intimacy: 'Nothing set. These lead only in intimate scenes.', turn: 'No turn-ons or turn-offs yet.', state: 'Nothing yet.', story: 'Nothing set yet. Genre, authors, tone and rules go here.' }[kind];
     const onHere = sectionCount(state, kind), what = SECTION_LABEL[kind];
     const sparks = ['turn', 'intimacy'].includes(kind) && ui.who === 'char' && bondData(ch).on ? computeBond(bondData(ch), Infinity, 'one', 'the other', null, bondList(ch)).sparks.filter(x => kind === 'turn' ? !x.trait : x.trait) : [];
     const lit = new Set(sparks.filter(x => x.fresh && x.id).map(x => x.id)), litTraits = new Set(sparks.filter(x => x.fresh && x.trait).map(x => x.trait));
@@ -370,7 +474,7 @@ export function sectionContent(state, kind, ch, active) {
     const chips = turnsSet.map(([id, v]) => xWrap(`turn:${id}`, TURN_BY_ID[id].label, `<button data-jump="turn:${id}" class="mw-chip mw-chip-turn ${v < 0 ? 'is-off' : ''} ${lit.has(id) ? `is-lit${calm(`turn:${id}`)}` : ''} ${shows.has(id) && !lit.has(id) ? 'is-shown' : ''}" style="--mw-accent:${TURN_BY_ID[id].color}" title="${lit.has(id) ? 'Set off in the last reply. ' : shows.has(id) ? `${esc(shows.get(id))}. ` : ''}Adjust ${esc(TURN_BY_ID[id].label)}"><span>${lit.has(id) ? '\u2727' : shows.has(id) ? '\u2665' : v > 0 ? '\u2661' : '\u2715'} ${esc(TURN_BY_ID[id].label)}</span><b>${Math.abs(v)}</b><i style="width:${Math.abs(v)}%"></i></button>`)).join('')
         + shown.map(m => chipOf(m)).join('');
     const explainer = ui.who === 'user' && kind === 'turn' ? `${esc(ch.name)} only learns these from how you react.`
-        : kind === 'turn' ? 'Lit \u2727 means the last reply touched it.'
+        : kind === 'turn' ? 'Lit \u2727 means the last reply brought it up.'
         : ui.who === 'user' && ['mood', 'trait', 'psyche', 'intimacy'].includes(kind) ? `${esc(ch.name)} reacts to these but never writes for you. Choose what ${esc(ch.name)} knows below.`
         : kind === 'psyche' ? 'Clear and stronger ones go with every reply; fainter ones only when the scene touches them. Star \u2605 one to send it every reply. Some can lean healthier or darker.' : '';
     return `${face}<div class="mw-summary mw-hero" data-chapter="${kind}"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">${shown.length || turnsSet.length ? heading : HERO_EMPTY[kind] ?? heading}<span>${shown.length + turnsSet.length} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off this tab\u2019s ${what}, pins too. Other tabs stay as they are">Clear ${what}</button>` : ''}</span></div>
@@ -383,8 +487,9 @@ export function sectionContent(state, kind, ch, active) {
     ${kind === 'mood' ? readerBlock(state) : ''}
     ${explainer ? `<p class="mw-explainer">${explainer}</p>` : ''}
     ${kind === 'trait' ? typesBlock(state, ch) : ''}
-    ${kind === 'story' ? dialBlock(state) : ''}
-    ${kind === 'story' ? voicesBlock(state) : ''}
+    ${kind === 'story' ? dialBlock(state, ch) : ''}
+    ${kind === 'story' ? voicesBlock(state, ch) : ''}
+    ${kind === 'story' && isV5(ch) ? proseBlock(state) : ''}
     ${kind === 'story' ? blendsBlock(state, ch) : ''}
     ${kind === 'story' ? eraBlock(state) : ''}
     ${['mood', 'trait', 'psyche', 'intimacy'].includes(kind) && ui.who === 'user' ? knowledgePanel(state, ch) : ''}${kind === 'turn' && ui.who === 'user' ? turnKnowledgeRows(state, ch, knowledgeNow(ch)) : ''}
@@ -392,14 +497,16 @@ export function sectionContent(state, kind, ch, active) {
 }
 // The story's dials (2.0): one tap each for how wild it runs, how much can go wrong, who drives it and how it
 // ends up, instead of hunting rows to switch on. The last three own their rows (engine/dials.js).
-const dialRow = (title, steps, at, attr) => `<div class="mw-dial-one"><div class="mw-dial-head"><b>${title}</b><small>${steps[at][2]}</small></div>
+const dialRow = (title, steps, at, attr, fx = '') => `<div class="mw-dial-one"><div class="mw-dial-head"><b>${title}</b><small>${steps[at][2]}</small>${fx ? `<small class="mw-dial-fx">\u2726 ${esc(fx)}</small>` : ''}</div>
     <div class="mw-dial-row" role="radiogroup" aria-label="${title}" style="--mw-steps:${steps.length}">${steps.map(([icon, label], i) => `<button type="button" role="radio" ${attr}="${i}" aria-checked="${i === at}" class="${i === at ? 'is-on' : ''}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}</div></div>`;
 // 2.0.40: folded into one line (what each dial is on now) so the Story tab scrolls quicker; a tap opens it, and it
 // stays open or shut as you left it.
-function dialBlock(state) {
+function dialBlock(state, ch) {
+    const V = isV5(ch);
+    if (V) return dialBlock5(state, ch);
     const now = DIALS.map(d => d.steps[stepOf(state, d.key)]?.[1]).filter(Boolean).join(' \u00b7 ');
-    return `<details class="mw-dial-fold" data-dial-fold${settings().dialsOpen ? ' open' : ''}><summary><b>How the story runs</b><small>${esc(now)}</small></summary>
-    <div class="mw-dial">${DIALS.map(d => dialRow(d.title, d.steps, stepOf(state, d.key), d.key === 'turns' ? 'data-story-dial' : `data-story-dials="${d.key}" data-step`)).join('')}</div></details>`;
+    return `<details class="mw-dial-fold" data-dial-fold${settings().dialsOpen ? ' open' : ''}><summary><b>Story dials</b><small>${esc(now)}</small></summary>
+    <div class="mw-dial">${DIALS.map(d => dialRow(d.title, d.steps, stepOf(state, d.key), d.key === 'turns' ? 'data-story-dial' : `data-story-dials="${d.key}" data-step`, V ? dialEffectText(d.key, stepOf(state, d.key)) : '')).join('')}</div></details>`;
 }
 // Setting lines live on each person's Setting tab; the Story tab just points there.
 function eraBlock(state) {
@@ -419,8 +526,20 @@ function blendsBlock(state, ch) {
         ${authors.length ? `<div class="mw-blend-save"><input type="text" data-blend-name maxlength="40" placeholder="Name this blend" aria-label="Name for this author blend"><button type="button" class="mw-chip-btn" data-action="blend-save">Save ${authors.length} author${authors.length === 1 ? '' : 's'}</button></div>` : ''}
         <p class="mw-fine">Saved for ${esc(shortName(ch.name))} only. Using one swaps out the authors that are on now.</p></details>`;
 }
+// 5: the player's own writing samples, under the authors: up to three pasted passages (narration, dialogue or both)
+// that show how the writing should read. Claude takes the feel from them, never their people, names or lines.
+function proseBlock(state) {
+    const p = cleanProse(state.prose), rows = [...p.list, ...(p.list.length < 3 ? [''] : [])];
+    const send = [['always', 'Every reply'], ['first', 'First replies only'], ['every', 'Every few replies']];
+    return `<details class="mw-blends mw-prose" data-anchor="prose-samples"${p.list.length ? '' : ''}><summary><span>\u270d Writing samples</span><small>${p.list.length ? `${p.list.length} of 3 \u00b7 ${esc(send.find(x => x[0] === p.send)[1].toLowerCase())}` : 'none yet'}</small></summary>
+        <p class="mw-fine">Paste a passage you love from anywhere (a book, a fic, your own writing). Narration, dialogue or both. Claude takes how it reads (how plain, how close, how fast) and never its people, names or lines. About 150 words each works best.</p>
+        ${rows.map((t, i) => `<textarea class="mw-prose-box" data-prose-line="${i}" rows="5" maxlength="2400" placeholder="${i ? 'Another sample (optional)' : 'Paste a passage here'}" aria-label="Writing sample ${i + 1}">${esc(t)}</textarea>`).join('')}
+        <label class="mw-secret-pick"><span>Sent</span><select data-prose-send aria-label="How often the writing samples go">${send.map(([k, l]) => `<option value="${k}"${p.send === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${p.send === 'always' ? '' : `<label class="mw-secret-pick"><span>${p.send === 'first' ? 'For the first' : 'Every'}</span><input type="number" min="2" max="50" inputmode="numeric" data-prose-n value="${p.n}" aria-label="Replies"><span>replies</span></label>`}
+        <p class="mw-fine">${p.send === 'always' ? 'Best for most stories: they sit in the cached part of the prompt, so after the first reply they cost very little.' : p.send === 'first' ? 'They set the feel at the start, then step back. The cached part changes once, when they stop.' : 'They go with the note on those replies only, which costs full price each time but leaves the cached part alone.'}</p></details>`;
+}
 // Who writes what, at a glance, once any author is on: narration, dialogue, or both.
-function voicesBlock(state) {
+function voicesBlock(state, ch = null) {
     const on = MOODS.filter(m => m.books && state.moods[m.id] > 0).sort((a, b) => state.moods[b.id] - state.moods[a.id]);
     if (!on.length) return '';
     const of = role => on.filter(m => (state.authorRole?.[m.id] ?? '') === role).map(m => esc(m.label)).join(', ');
@@ -428,7 +547,7 @@ function voicesBlock(state) {
     // 2.0.42: with three or more, one leads at a time; say who, and roughly when it moves on.
     const seed = effectiveChat(ctx().chat ?? []).length, turn = authorTurn(on, state.moods, seed);
     const left = turn ? Math.max(1, Math.ceil((LEAD_SPAN - seed % LEAD_SPAN) / 2)) : 0;
-    const lead = turn ? `<span><b>Leading now:</b> ${esc(turn.lead.label)}, with touches of ${turn.touches.map(m => esc(m.label)).join(' and ')} \u00b7 next change in about ${left} ${left === 1 ? 'reply' : 'replies'}</span>` : '';
+    const lead = turn ? `<span><b>Leading now:</b> ${esc(turn.lead.label)}, with touches of ${turn.touches.map(m => esc(m.label)).join(' and ')} \u00b7 ${ch && isV5(ch) ? 'changes with the next scene' : `next change in about ${left} ${left === 1 ? 'reply' : 'replies'}`}</span>` : '';
     return `<div class="mw-voices">${lead}${parts.map(([k, names]) => `<span><b>${k}:</b> ${names}</span>`).join('')}</div>`;
 }
 export function lastMoodRec(ch) {
@@ -452,14 +571,14 @@ function storyMoodBlock(state, ch) {
     return `<details class="mw-storymood" data-anchor="story-moods" ${on ? 'open' : ''}><summary><span>\u263e The story moves moods</span><small>${on ? `${esc(pace.label)}${fade ? ', fading' : ''}` : 'off'}</small></summary>
         <label class="mw-toggle"><input type="checkbox" data-mood-auto ${on ? 'checked' : ''}> Each reply moves ${esc(ch.name)}\u2019s feelings (free, no extra request)</label>
         ${blocked ? `<p class="mw-fine mw-scope-none">${blocked}</p>` : ''}
-        ${on ? `<div class="mw-storymood-row"><label>Speed<select data-pace aria-label="How fast everything moves: feelings, Bonds meters and desire">${Object.entries(MOOD_PACE).map(([k, v]) => `<option value="${k}" ${MOOD_PACE[k] === pace ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
+        ${on ? `<div class="mw-storymood-row"><label>Speed<select data-pace aria-label="Bond speed (feelings, Bonds meters and desire)">${Object.entries(MOOD_PACE).map(([k, v]) => `<option value="${k}" ${MOOD_PACE[k] === pace ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
             <label class="mw-toggle"><input type="checkbox" data-mood-fade ${fade ? 'checked' : ''}> Fade</label></div>
         ${on ? '<p class="mw-fine mw-storymood-link">Speed sets the pace for feelings, relationship meters and desire.</p>' : ''}
-        <label class="mw-storymood-which">Which feelings<select data-mood-scope aria-label="Which feelings the story can set">
+        <label class="mw-storymood-which">Which feelings<select data-mood-scope aria-label="Feelings the story can change">
             <option value="any" ${state.moodScope !== 'list' ? 'selected' : ''}>Any of the ${FEELINGS_COUNT} moods</option>
             <option value="list" ${state.moodScope === 'list' ? 'selected' : ''}>Only ${esc(ch.name)}\u2019s list (${listedFeelings(state).length})</option></select></label>
         ${state.moodScope === 'list' ? `<p class="mw-fine">The story can only move feelings on this list. Add more from the list below.</p>` : ''}
-        <p class="mw-fine">${esc(pace.label)}, ${esc(pace.hint)}: up to ${moves.step} a reply.${fade ? ` A feeling nobody mentions for ${moves.after} repl${moves.after === 1 ? 'y' : 'ies'} loses ${moves.fade} a reply after that.` : ' Feelings stay until the story turns them down.'} Pinned \u25c6 ones never move.${moves.temper ? ` ${esc(moves.temper.slice(0, 2).map(id => BY_ID[id].label).join(' and '))} ${moves.temper.length > 1 ? 'shift' : 'shifts'} this: ${moves.swings > 0.2 ? 'feelings swing harder and let go sooner' : moves.swings < -0.2 ? 'feelings move less and hold on longer' : 'feelings hang on longer'}.` : ''}${moves.low?.length ? ` Low ${esc(moves.low.join(' and '))} make${moves.low.length > 1 ? '' : 's'} them quicker to flare.` : ''}</p>
+        <p class="mw-fine">${esc(pace.label)}, ${esc(pace.hint)}: up to ${moves.step} a reply.${fade ? ` A feeling nobody mentions for ${moves.after} repl${moves.after === 1 ? 'y' : 'ies'} loses ${moves.fade} a reply after that.` : ' Feelings stay until the story lowers them.'} Pinned \u25c6 ones never move.${moves.temper ? ` ${esc(moves.temper.slice(0, 2).map(id => BY_ID[id].label).join(' and '))} ${moves.temper.length > 1 ? 'shift' : 'shifts'} this: ${moves.swings > 0.2 ? 'feelings swing harder and let go sooner' : moves.swings < -0.2 ? 'feelings move less and hold on longer' : 'feelings hang on longer'}.` : ''}${moves.low?.length ? ` Low ${esc(moves.low.join(' and '))} make${moves.low.length > 1 ? '' : 's'} them quicker to flare.` : ''}</p>
         ${snapNote(ch, lastSnap.get(ch.avatar))}${(r => r && settings().snaps !== false ? `<p class="mw-fine mw-snap-odds">\u26a1 If a moment breaks through, ${esc(ch.name)}\u2019s restraint would give way about ${r.chance}% of the time.</p>` : '')(lastRestraint.get(ch.avatar))}
         ${moved.length ? `<div class="mw-moodlast"><small>Last reply</small><div>${moved.map(step).join('')}</div><button type="button" data-action="mood-undo-last">\u21b6 Undo</button></div>` : rec?.undone ? '<p class="mw-fine">Last reply\u2019s changes were undone.</p>' : ''}` : ''}</details>`;
 }
@@ -478,7 +597,7 @@ function breakerSection(state) {
     const n = rows.length + habits.length;
     const list = !c || !state?.enabled ? '<p class="mw-fine">Nothing read yet: this fills in once the character has replied.</p>'
         : n ? `<ul class="mw-caught-list">${rowHtml}${habitHtml}</ul>` : '<p class="mw-fine">\u2713 Nothing caught in the last five replies.</p>';
-    return `<details class="mw-caught mw-breaker" data-caught="lately" open><summary><b>\u2702 Caught lately</b> <small>${n ? `${n} habit${n === 1 ? '' : 's'} in the last replies` : 'nothing caught'}</small></summary>
+    return `<details class="mw-caught mw-breaker" data-caught="lately" open><summary><b>\u2702 Habits caught</b> <small>${n ? `${n} habit${n === 1 ? '' : 's'} in the last replies` : 'nothing caught'}</small></summary>
         <p class="mw-fine">Moodweaver reads the last five replies. A caught habit gets its full rule and these quotes sent with the next reply until it stops.</p>
         ${pb && state?.moods ? `<div class="mw-breaker-row">${row(pb, { ...state, pins: state.pins ?? {}, moods: { ...state.moods, pattern_breaker: state.moods.pattern_breaker ?? 0 } })}</div>` : ''}${list}</details>`;
 }

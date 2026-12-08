@@ -3,8 +3,10 @@
 // never a trigger that already fired in the player's previous two messages, so it can't become a habit in every reply.
 import { RULES, TRIGGERS } from '../data/catalogue/reading-rules.js';
 import { BY_ID } from '../data/catalogue.js';
+import { inStory } from './ooc.js';
 
-const plain = t => String(t ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ');
+// 4.10.2: OOC notes and hypotheticals are not things the player did (engine/ooc.js).
+const plain = t => inStory(String(t ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' '));
 export const triggersIn = text => Object.keys(TRIGGERS).filter(k => TRIGGERS[k].re.test(plain(text)));
 const fill = (t, n, u) => t.replace(/\{n\}/g, n).replace(/\{u\}/g, u);
 const strong = moods => Object.entries(moods ?? {}).filter(([id, v]) => v >= 41 && RULES[id]).sort((a, b) => b[1] - a[1]);

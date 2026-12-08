@@ -1,0 +1,44 @@
+// 5: needs. Each can be switched off per person (bladder included); a small body moment comes up now and then by
+// story hours (the Body dial), allowed not required; her needs come only from her own words.
+import { C, reset, user, bot, rec, ch, w, note, CH } from './sim.mjs';
+const { bodyMoment, bodyMomentLine, herNeedsLine } = await import('../../engine/v5/body.js');
+const R = await import('../../app/replies.js');
+const { dialEffects } = await import('../../engine/dials.js');
+let bad = 0; const ok = (c, m, got) => { if (!c) { bad++; console.log('FAIL', m, got === undefined ? '' : JSON.stringify(got)); } else console.log('ok  ', m); };
+const needs = [{ id: 'bladder', value: 40 }, { id: 'hunger', value: 70 }];
+ok(bodyMoment(needs, [2, 2, 3], 6)?.id === 'bladder', 'crossing 6 story hours allows a moment, lowest need first');
+ok(bodyMoment(needs, [2, 2, 1], 6) === null, 'not before the hours pass');
+ok(bodyMoment([{ id: 'hunger', value: 70 }], [6], 6) === null, 'nothing when every need is fine');
+ok(/allowed, not required/.test(bodyMomentLine({ cue: 'needing the toilet' }, 'Easterman')), 'the line allows, never orders');
+ok(dialEffects({ enabled: true, dials: { body: 3 } }, { v5: true }).bodyEvery === 3 && dialEffects({ enabled: true, dials: { body: 0 } }, { v5: true }).bodyEvery === 10, 'the Body dial sets how often');
+ok(/Lamb's body right now: hunger low\. What Lamb does about it is the player's to write\./.test(herNeedsLine([{ id: 'hunger', label: 'Hunger', value: 30 }], 'Lamb')), 'her needs line is state, and hers to write');
+reset({ v5: true });
+C.name1 = 'Lamb'; C.name2 = 'Doctor Easterman';
+C.characters[0] = { name: 'Doctor Easterman', avatar: 'easterman.png', description: 'Doctor Easterman is a man, 41.', personality: '', scenario: '', first_mes: '', mes_example: '' };
+const st = CH.getState(ch()); st.enabled = true; st.gender = 'he'; const me = CH.getUserState(); me.enabled = true;
+user('Lamb sits down, starving, her stomach growling.'); rec();
+bot('He sets down a plate.' + w('moment: Easterman feeds Lamb | needs: bladder low')); rec();
+ok(R.userNeedsFor(ch(), C.chat).find(n => n.id === 'hunger')?.value <= 35, 'her hunger comes from her own words');
+ok((R.liveFor(ch(), C.chat)?.needs ?? []).some(n => n.id === 'bladder'), 'his bladder is tracked');
+st.profile5 = { ...(st.profile5 ?? {}), needsOff: ['bladder'] }; st.revision = (st.revision ?? 0) + 1;
+ok(!(R.liveFor(ch(), C.chat)?.needs ?? []).some(n => n.id === 'bladder'), 'switched off, his bladder is gone everywhere');
+me.profile5 = { ...(me.profile5 ?? {}), needsOff: ['hunger'] };
+ok(!R.userNeedsFor(ch(), C.chat).some(n => n.id === 'hunger'), 'and hers can be switched off too');
+me.profile5 = { ...(me.profile5 ?? {}), needsOff: [] };
+const { note: n1 } = await note();
+ok(/From the player's own words, Lamb's body right now: hunger (?:low|critical)/.test(n1), 'her low need reaches the note as state', n1.match(/From the player[^\n]*/));
+const { dialBlock5 } = await import('../../panel/sections.js');
+const story = CH.getStoryState(ch()); story.enabled = true;
+const page = dialBlock5(story, ch());
+ok(/data-need-off="char:bladder"[^>]*aria-pressed="false"/.test(page) && /data-need-off="user:bladder"[^>]*aria-pressed="true"/.test(page), 'the Body fine-tune shows each need for both, off ones unpressed');
+// The Feelings dial (subtle to vivid) is a story dial now, per character.
+ok(/data-story-dials="vivid"/.test(page), 'the Feelings dial is on the Story dials page');
+bot('He is furious with her.' + w('moment: Lamb lied | landed: Doctor Easterman: furious strongly at Lamb / she lied')); rec();
+story.dials = { ...story.dials, vivid: 2 }; story.revision = (story.revision ?? 0) + 1;
+const { note: vivid } = await note();
+ok(/feels, close to the surface:/.test(vivid), 'Vivid puts feelings close to the surface', vivid.match(/What [^\n]*feels[^\n]*/));
+story.dials = { ...story.dials, vivid: 0 }; story.revision++;
+const { note: subtle } = await note();
+ok(/feels, quietly:/.test(subtle), 'Subtle puts them quietly', subtle.match(/What [^\n]*feels[^\n]*/));
+console.log(bad ? `${bad} failing` : 'all passing');
+process.exit(bad ? 1 : 0);

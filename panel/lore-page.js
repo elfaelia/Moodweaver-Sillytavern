@@ -90,6 +90,6 @@ export function lorePage(ch) {
         ${shelves}
         ${quiet.length ? `<details class="mw-lp-quiet"><summary>Quiet <small>${quiet.length}, never read</small></summary>${quiet.map(entry).join('')}</details>` : ''}
         ${empty}
-        <p class="mw-fine">Kept for ${esc(n)}\u2019s chats only. No extra tokens: SillyTavern already sends the entries; this only says what each one is.</p>
+        <p class="mw-fine">Saved for ${esc(n)} only. No extra tokens.</p>
     </section>`;
 }

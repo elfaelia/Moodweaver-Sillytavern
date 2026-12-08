@@ -62,12 +62,12 @@ export function stringNudges(list = []) {
 }
 const near = (s, scene) => { const t = ` ${String(scene ?? '').toLowerCase().replace(/[^a-z' ]/g, ' ')} `, ws = wordsOf(s.text); return ws.length && ws.filter(w => t.includes(` ${w}`)).length >= Math.min(2, ws.length); };
 // The lines for this reply. now: the chat length; every: how often a quiet reminder goes.
-export function stringLines({ list = [], n, u, scene = '', now = 0, every = 4 } = {}) {
+export function stringLines({ list = [], n, u, scene = '', now = 0, turn = now, every = 4 } = {}) {
     const name = h => pt(h === 'n' ? n : u), other = h => pt(h === 'n' ? u : n), out = [], used = new Set();
     const held = list.filter(s => s.spent === null);
     for (const s of list) if (s.spent !== null && now - s.spent <= 1) { out.push(`${name(s.holder)} just used the hold over ${other(s.holder)} (${pt(s.text)}); it's spent now, and ${other(s.holder)} feels the cost.`); used.add(s.key); }
     for (const s of held) if (!used.has(s.key) && s.at >= 0 && now - s.at <= 2) { out.push(`${name(s.holder)} now holds something over ${other(s.holder)}: ${pt(s.text)}. It shifts the balance between them.`); used.add(s.key); }
     for (const s of held) if (!used.has(s.key) && near(s, scene)) { out.push(`The scene comes near something ${name(s.holder)} holds over ${other(s.holder)}: ${pt(s.text)}. It can be kept, hinted at or spent.`); used.add(s.key); }
-    if (!out.length && held.length && every > 0 && now % every === 0) { const s = held[Math.floor(now / every) % held.length]; out.push(`Still held, in the background: ${name(s.holder)} has something over ${other(s.holder)} (${pt(s.text)}).`); }
+    if (!out.length && held.length && every > 0 && turn % every === 0) { const s = held[Math.floor(turn / every) % held.length]; out.push(`Still held, in the background: ${name(s.holder)} has something over ${other(s.holder)} (${pt(s.text)}).`); }
     return out.slice(0, 3);
 }

@@ -15,20 +15,22 @@ const WAKE = {
     angry: 'the shakes of spent adrenaline, a short fuse for a while, and pride or embarrassment about how far it went',
     sad: 'heavy tiredness, swollen eyes or a tight throat, quiet, and being easy to set off again',
     desire: 'a body that still remembers it: warm skin, slower breathing, and a new awareness of the other person',
-    cruel: 'a strange calm afterwards: satisfaction, emptiness or a flicker of something like regret, whichever fits who they are',
+    cruel: 'a strange calm afterwards: satisfaction, emptiness or a little regret, whichever fits who they are',
 };
 // Feelings in those kinds too light to leave a wake.
 const LIGHT = new Set(['butterflies', 'jumpy', 'grumpy', 'huffy', 'indignant', 'mopey', 'snarky', 'petty', 'nitpicking', 'checking_out', 'teasing_cruelly']);
 const AFTER_REPLIES = 2, WAS_STRONG = 61, DROP = 30;
 
 // records: the applied records for this chat, newest last ({ m: { id: [before, after] } }). st: the character now.
-export function aftermathLines(records = [], st, n) {
+// lim: the v5 engine's levels (a feeling landing strongly sits lower there), { was, drop, still }.
+export function aftermathLines(records = [], st, n, lim = {}) {
+    const WAS = lim.was ?? WAS_STRONG, FELL = lim.drop ?? DROP, STILL = lim.still ?? 41;
     const seen = new Set(), out = [];
     for (const rec of records.slice(-AFTER_REPLIES).reverse()) {
         for (const [id, [before, after]] of Object.entries(rec?.m ?? {})) {
             const m = BY_ID[id], wake = m && WAKE[m.category];
             if (!wake || seen.has(m.category) || LIGHT.has(id) || sectionOf(m) !== 'mood') continue;
-            if (!(before >= WAS_STRONG && after <= before - DROP) || (st?.moods?.[id] ?? 0) >= 41) continue;
+            if (!(before >= WAS && after <= before - FELL) || (st?.moods?.[id] ?? 0) >= STILL) continue;
             seen.add(m.category);
             out.push(`Aftermath: ${pt(n)} was ${pt(lower(m))} a short while ago. It has passed, but it leaves ${wake}. Let it show for a reply or two, in ${pt(n)}'s own way, then fade.`);
         }

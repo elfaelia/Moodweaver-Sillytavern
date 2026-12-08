@@ -2,6 +2,8 @@
 import { subjectName } from '../app/chat.js';
 import { panelLit } from '../app/note.js';
 import { settings } from '../app/settings.js';
+import { isV5 } from '../app/v5/engine.js';
+import { diceLog } from '../app/v5/dicelog.js';
 import { run, ui } from '../app/state.js';
 import { escapeHtml as esc } from '../engine/util.js';
 import { fillLazy, searchText } from './render.js';
@@ -11,6 +13,15 @@ import { SKILL_BY_ID, SKILL_GROUPS, SKILL_PACE, cleanPins, cleanSkillPace, clean
 function diceBox() {
     const rolls = settings().diceShow && run.rolls?.list?.length ? run.rolls.list : [];
     return rolls.length ? `<details class="mw-dice"><summary>\ud83c\udfb2 Dice for the next reply <small>${rolls.length}</small></summary><ul>${rolls.map(r => `<li>${esc(r.text)}</li>`).join('')}</ul></details>` : '';
+}
+// 5: the dice log (same switch): the last replies with dice, what was used and whether the hidden line's sums add up.
+const RES = { brilliant: 'brilliant', good: 'good', mixed: 'mixed', poor: 'poor', disaster: 'disaster' };
+function diceLogBox(ch) {
+    if (!settings().diceShow || !ch || !isV5(ch)) return '';
+    const rows = diceLog(ch).filter(r => r.used.length).slice(0, 8);
+    if (!rows.length) return '';
+    const one = d => `${esc(d.who || '?')}, ${esc(d.what || 'an attempt')}: ${d.roll ?? '?'} ${d.level < 0 ? '\u2212' : '+'} ${Math.abs(d.level ?? 0)} = ${d.total ?? '?'}, ${esc(RES[d.want ?? d.result] ?? d.result ?? '')}${d.ok === false ? ` <b class="mw-bad">doesn\u2019t add up: ${esc((d.why ?? []).join('; '))}</b>` : ''}`;
+    return `<details class="mw-dice"><summary>\ud83c\udfb2 Dice log <small>${rows.length}</small></summary><ul>${rows.map(r => `<li><small>Reply ${r.at + 1}${r.offered.length ? `, spare dice ${r.offered.join(', ')}` : ''}</small><br>${r.used.map(one).join('<br>')}</li>`).join('')}</ul></details>`;
 }
 // The star list: one slim row per skill (name, a small balanced meter, the number). Tapping a row or a chip
 // opens a sheet at the bottom of the panel with a half-orbit dial from \u221210 on the left to +10 on the right,
@@ -69,14 +80,14 @@ export function skillsView(state, ch) {
         return `<details data-skill-group="${esc(g.name)}" style="--mw-accent:${g.color}"><summary><span class="mw-category-icon">${g.icon}</span><span>${esc(g.name)}</span><small>${on ? `${on} of ${g.rows.length}` : g.rows.length}</small></summary><div class="mw-category-body mw-sk-list" ${open ? '' : `data-lazy="${esc(key)}"`}>${open ? g.rows.map(row).join('') : ''}</div></details>`; }).join('');
     return `<div class="mw-summary mw-hero" data-chapter="skills"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Skills<span>${skillsOf(state).length} set</span></div>
         <div class="mw-chips">${chips || `<p class="mw-hero-empty">Nothing set. Tap \uff0b Add and pick what ${whose} can do.</p>`}</div>
-        ${diceBox()}
+        ${diceBox()}${diceLogBox(ch)}
         <p class="mw-skill-now">${going.length ? `Going to Claude this reply: ${going.map(x => `${esc(x.label)} ${signed(x.level)}`).join(', ')}` : 'None this reply: skills go when the scene calls for them.'}</p></div>
     <div class="mw-tools"><input type="search" class="mw-search" data-skill-search placeholder="${browsing ? 'Search all\u2026' : 'Search\u2026'}" aria-label="Search skills">${browsing ? '<button data-action="browse-done" class="mw-primary">\u2713 Done</button>' : '<button data-action="browse" class="mw-primary">\uff0b Add skills</button>'}</div>
     <p class="mw-explainer">${browsing ? `Tap a skill to give it to ${whose}: +1 to +10 for good at it, \u22121 to \u221210 for bad at it.` : `Every skill runs from \u221210 (hopeless) through 0 to +10 (master). Tap one to change it. \u2727 means it\u2019s in play this reply; \u25c6 means it\u2019s pinned.`}</p>
     <div class="mw-categories">${groups}</div>
     <p class="mw-fine" data-skill-empty hidden>No matching skills.</p>
-    ${browsing ? '' : `<div class="mw-skill-opts"><label class="mw-field">Growth<select data-skill-pace aria-label="How fast skills grow and slip">${Object.entries(SKILL_PACE).map(([k, p]) => `<option value="${k}" ${pace === k ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
-        <label class="mw-field">Look back<select data-skill-lookback aria-label="How far back skills look">${[[1, 'Your message + the last reply'], [2, '+ the last 2 replies'], [3, '+ the last 3 replies']].map(([v, l]) => `<option value="${v}" ${settings().skillLookback === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`}
+    ${browsing ? '' : `<div class="mw-skill-opts"><label class="mw-field">Growth<select data-skill-pace aria-label="Skill growth">${Object.entries(SKILL_PACE).map(([k, p]) => `<option value="${k}" ${pace === k ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
+        <label class="mw-field">Look back<select data-skill-lookback aria-label="Messages read for skills">${[[1, 'Your message + the last reply'], [2, '+ the last 2 replies'], [3, '+ the last 3 replies']].map(([v, l]) => `<option value="${v}" ${settings().skillLookback === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`}
     ${open ? sheet() : ''}`;
 }
 export function filterSkills() {

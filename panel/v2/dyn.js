@@ -20,6 +20,10 @@ import { pronounize } from '../../engine/pronouns.js';
 import { escapeHtml as esc, shortName } from '../../engine/util.js';
 import { art, star4 } from './art.js';
 import { forgetBtn } from './held.js';
+import { isV5 } from '../../app/v5/engine.js';
+import { discoveries5, sendMode5 } from '../../app/v5/discover.js';
+import { sendable } from '../../engine/v5/discover.js';
+import { us5 } from './us5.js';
 
 const safe = (f, d = []) => { try { return f() ?? d; } catch { return d; } };
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -49,7 +53,8 @@ export function dynHero(ch) {
 }
 export function dynSeg() {
     const at = dynSub();
-    return `<div class="v2-seg v2-dyn-seg" role="group" aria-label="Views" style="--n:${DYN_SUBS.length}">${DYN_SUBS.map(([k, l]) => `<button type="button" data-dyn-sub="${k}" aria-pressed="${k === at}">${l}</button>`).join('')}</div>`;
+    const v5 = isV5(target());
+    return `<div class="v2-seg v2-dyn-seg" role="group" aria-label="Views" style="--n:${DYN_SUBS.length}">${DYN_SUBS.map(([k, l]) => `<button type="button" data-dyn-sub="${k}" aria-pressed="${k === at}">${v5 && k === 'patterns' ? 'Discoveries' : l}</button>`).join('')}</div>`;
 }
 
 // ---- Us ----
@@ -89,7 +94,7 @@ function usView(ch, n, u) {
     // 4.8.0: what keeps happening between them (history; fades when it stops).
     const rec = safe(() => recurring(ch)).slice(0, 6), REC = { active: 'keeps happening', forming: 'twice so far', fading: 'not lately' };
     const recBox = rec.length ? `<section class="v2-dash v2-exp v2-rep"><span class="v2-tab is-o">What keeps happening</span>${rec.map(x => `<div class="v2-held-row"><p>${esc(x.text)} <em class="v2-last">${REC[x.state] ?? ''}</em></p></div>`).join('')}</section>` : '';
-    return `<div class="v2-wants">${want('char', n, w.char)}${want('user', u, w.user)}</div>${dialRows(safe(() => dials(ch)), n, u, { c: safe(() => reasons(ch, 'c')), u: safe(() => reasons(ch, 'u')) })}${power}${recBox}${keepBox}${expBox}${repBox}`;
+    return `<div class="v2-wants">${want('char', n, w.char)}${want('user', u, w.user)}</div>${dialRows(safe(() => dials(ch)), n, u, { c: safe(() => reasons(ch, 'c')), u: safe(() => reasons(ch, 'u')) })}${power}${recBox}${keepBox}${expBox}${repBox}${isV5(ch) ? safe(() => us5(ch, n, u, playerName()), '') : ''}`;
 }
 
 // ---- Patterns ----
@@ -100,7 +105,7 @@ function patternsView(ch, n, u) {
     if (!list.length) return '<p class="v2-empty">Patterns show once the story has a few replies read.</p>';
     const fresh = [...list].filter(p => p.state === 'emerging').sort((a, b) => (b.firstSeen ?? 0) - (a.firstSeen ?? 0))[0] ?? list.find(p => p.state === 'active') ?? list[0];
     // 4.9.0: the signs that matched what's known, and how sure the reading is.
-    const READ = { early: 'too early to tell', alongside: 'two things at once', 'another reading': 'another way to read it', 'not now': 'doesn\u2019t fit what\u2019s known now', ahead: 'the story is ahead of the numbers' };
+    const READ = { early: 'too early to tell', alongside: 'both at once', 'another reading': 'could be something else', 'not now': 'doesn\u2019t fit what\u2019s known now', ahead: 'the story shows it before the meters do' };
     const signLine = p => (p.signs?.length || READ[p.reading]) ? `<small class="v2-signs">${esc([...(p.signs ?? []).slice(0, 3), READ[p.reading] ?? ''].filter(Boolean).join(' \u00b7 '))}</small>` : '';
     const row = p => `<div class="v2-pr"><img src="${art(`ph-${PHASE[p.state] ?? 'full'}`)}" alt="" decoding="async"><div><b>${esc(p.name)}</b><small>${esc(cueOf(p.name, n, u) || p.words || '')}</small>${signLine(p)}</div><span class="v2-sw">${STATE[p.state] ?? ''}</span></div>`;
     const grp = (cls, tab, rows) => rows.length ? `<section class="${cls} v2-grp"><span class="v2-tab${cls === 'v2-panel' ? '' : ' is-o'}">${tab}</span>${rows.map(row).join('')}</section>` : '';
@@ -111,6 +116,25 @@ function patternsView(ch, n, u) {
         + grp('v2-well', 'Underneath', list.filter(p => p.state === 'underlying'));
 }
 
+// ---- Discoveries (5) ----
+// Names for what the story has become: proposed by the story (seen in how many replies), or the library's current fit,
+// with what each grew from. Her say: keep, rename, dismiss, pin, "More of this" (her steering, marked as hers), and
+// what reaches Claude for this character.
+const SEND = [['labels', 'Names only'], ['substance', 'History only'], ['both', 'Both'], ['off', 'Off']];
+function discoveriesView(ch) {
+    const list = safe(() => discoveries5(ch)), mode = sendMode5(ch), going = new Set(sendable(list.filter(d => d.state !== 'dismissed')).map(d => d.key));
+    const pills = `<div class="v2-seg" role="group" aria-label="What Claude sees" style="--n:4">${SEND.map(([k, l]) => `<button type="button" data-disc-send="${k}" aria-pressed="${k === mode}">${l}</button>`).join('')}</div>`;
+    const tag = d => d.state === 'kept' ? 'Kept' : d.state === 'dismissed' ? 'Dismissed' : d.src === 'library' ? 'Library fit' : 'Proposed';
+    const btn = (d, act, label, on = false) => `<button type="button" data-disc-act="${act}" data-disc-key="${esc(d.key)}" aria-pressed="${on}">${label}</button>`;
+    const row = d => `<div class="v2-pr v2-disc"><div><b>${esc(d.shown)}</b><small>${esc(tag(d))}${d.seen.length ? ` \u00b7 named in ${d.seen.length} ${d.seen.length === 1 ? 'reply' : 'replies'}` : ''}${d.grewFrom ? ` \u00b7 grew from ${esc(d.grewFrom)}` : ''}${going.has(d.key) && mode !== 'off' ? ' \u00b7 sent' : ''}</small>
+        <div class="v2-ans" role="group" aria-label="${esc(d.shown)}">${d.state === 'dismissed' ? btn(d, 'back', 'Bring back') : `${d.state === 'kept' ? '' : btn(d, 'keep', 'Keep')}${btn(d, d.pinned ? 'unpin' : 'pin', '\u2605 Pin', d.pinned)}${btn(d, d.lean ? 'unlean' : 'lean', 'More of this', d.lean)}${btn(d, 'dismiss', '\u2715')}`}</div>
+        ${d.state === 'dismissed' ? '' : `<label class="mw-field"><span>Rename</span><input type="text" data-disc-rename="${esc(d.key)}" value="${esc(d.shown)}" maxlength="60"></label>`}</div></div>`;
+    const live = list.filter(d => d.state !== 'dismissed'), gone = list.filter(d => d.state === 'dismissed');
+    return `<section class="v2-panel v2-grp"><span class="v2-tab">What Claude sees</span>${pills}<small class="v2-signs">Only kept ones, or ones the story named twice or more. \u201cMore of this\u201d is your steering and is sent as yours.</small></section>`
+        + (live.length ? `<section class="v2-panel v2-grp"><span class="v2-tab">Discoveries</span>${live.map(row).join('')}</section>` : '<p class="v2-empty">Nothing named yet. The story proposes a name when a pattern is plain, and the library offers its closest fit.</p>')
+        + (gone.length ? `<section class="v2-well v2-grp"><span class="v2-tab is-o">Dismissed</span>${gone.map(row).join('')}</section>` : '');
+}
+
 // ---- History ----
 function historyView(ch, n, u) {
     const big = safe(() => bigChanges(ch)), pc = safe(() => profile(ch, 'char'), null), pu = safe(() => profile(ch, 'user'), null);
@@ -119,13 +143,13 @@ function historyView(ch, n, u) {
     const dir = [...(pc?.direction ?? []), ...(pu?.direction ?? [])];
     const dirBox = dir.length ? `<section class="v2-dash v2-dir"><span class="v2-tab is-o">Over the last 30 replies</span>${dir.map(d => `<p><i class="${d.delta > 0 ? 'is-up' : 'is-down'}">${d.delta > 0 ? '\u2197' : '\u2198'}</i>${esc(d.text)}</p>`).join('')}</section>` : '';
     const came = [[pc, n], [pu, u]].flatMap(([p, name]) => p ? [['attachment', 'Attachment'], ['fear', 'Fear']].flatMap(([k, label]) => (p.came?.[k] ?? []).slice(0, 2).map(x => [name, label, x])) : []);
-    const cameBox = came.length ? `<section class="v2-well v2-came"><span class="v2-tab is-o">Where it came from</span>${came.map(([name, label, x]) => `<div class="v2-came-r"><span>${esc(name)} \u00b7 ${label.toLowerCase()}</span><p>${esc(x.text)}</p><small>message ${x.pos + 1}</small></div>`).join('')}</section>` : '';
+    const cameBox = came.length ? `<section class="v2-well v2-came"><span class="v2-tab is-o">Causes</span>${came.map(([name, label, x]) => `<div class="v2-came-r"><span>${esc(name)} \u00b7 ${label.toLowerCase()}</span><p>${esc(x.text)}</p><small>message ${x.pos + 1}</small></div>`).join('')}</section>` : '';
     return bigBox + dirBox + cameBox || '<p class="v2-empty">Nothing big has moved between them yet.</p>';
 }
 
 export function dynBody(ch, choose) {
     const n = shortName(ch.name), u = shortName(playerName()), at = dynSub();
-    const body = at === 'patterns' ? patternsView(ch, n, u) : at === 'history' ? historyView(ch, n, u) : at === 'choose' ? choose() : usView(ch, n, u);
+    const body = at === 'patterns' ? (isV5(ch) ? discoveriesView(ch) : patternsView(ch, n, u)) : at === 'history' ? historyView(ch, n, u) : at === 'choose' ? choose() : usView(ch, n, u);
     return `${dynSeg()}<div class="v2-dyn v2-dyn-${at}">${body}</div>`;
 }
 

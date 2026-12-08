@@ -8,11 +8,15 @@ import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { computeBond, paceOf } from '../engine/bond.js';
 import { computeSides, DIALS, DIAL_LABELS, dialWord, LIFE_HALF, stepWeight, defaultLife, reasonWords, overlap, closingsOf, AGAIN } from '../engine/sides.js';
 import { feelingId } from '../engine/board.js';
-import { chatStamp, clamp, shortName, sysMsg } from '../engine/util.js';
+import { chatStamp, clamp, shortName, sysMsg, turnOf } from '../engine/util.js';
 import { pointDiff } from '../engine/storylog.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID } from '../engine/relationships.js';
 import { ctx, KEY, run } from './state.js';
 import { settings, settingsFor } from './settings.js';
+import { isV5 } from './v5/engine.js';
+import { person5, setFeel5 } from './v5/view.js';
+import { worldFor } from './v5/world.js';
+import { isLasting as isLasting5 } from '../engine/v5/fold.js';
 import { getCast, getState, getUserState, persist, playerName } from './chat.js';
 import { bondAxes, bondData, bondList, editBond, liveChat, pronounsFor, secretsNow, stressNow, weaveOf, writes } from './replies.js';
 import { clocksNow, cyclesNow, pointsNow, shelfNow, stringsNow } from './story-threads.js';
@@ -94,6 +98,7 @@ const nameHit = (a, b) => { const x = String(a ?? '').toLowerCase().split(/\s+/)
 //   line). sentiment: built up over many replies, holds. disposition: a core trait that makes some feelings likelier.
 export function feelings(ch, who = 'char', chat = liveChat()) {
     const st = holderState(ch, who); if (!ch || !st) return [];
+    if (isV5(ch)) return feelings5(ch, who, chat);
     return memo(`feelings:${who}`, stamp(ch, chat, `${st.revision ?? 0}|${modelStamp()}`), () => {
         const list = replies(ch, chat), name = holderName(ch, who), last = new Map(), ups = new Map(), about = new Map();
         const note = (id, r, a = '') => { if (!id) return; if (!last.has(id)) last.set(id, r); ups.set(id, (ups.get(id) ?? 0) + 1); if (a && !about.has(id)) about.set(id, a); };
@@ -118,9 +123,56 @@ export function feelings(ch, who = 'char', chat = liveChat()) {
         return out.sort((a, b) => (a.layer === 'disposition') - (b.layer === 'disposition') || b.value - a.value);
     });
 }
+// 5: feelings from the version 5 world: [{ id, label, value, settles, why, causes, at, layer, about, src }] strongest first.
+// layer: reaction (a passing mood, eases with story time), sentiment (aimed at someone or a bond: holds), carried (from
+// before the move to version 5: holds until the story or she changes it), yours (set by hand), disposition (core trait).
+function feelings5(ch, who, chat) {
+    const st = holderState(ch, who), W = worldFor(ch, chat), p = person5(W, who === 'char' || who === 'user' ? who : holderName(ch, who));
+    const out = Object.values(p?.feel ?? {}).filter(f => f.v > 0).map(f => ({ id: f.id || null, label: f.label, value: Math.round(f.v), settles: isLasting5(f) ? Math.round(f.v) : 0,
+        why: f.causes?.[0]?.text ? short(f.causes[0].text, 80) : null, causes: (f.causes ?? []).map(c => ({ text: c.text, at: c.at })), at: f.at >= 0 ? f.at : null,
+        layer: f.src === 'you' ? 'yours' : f.src === 'old' ? 'carried' : isLasting5(f) ? 'sentiment' : 'reaction', about: f.about || null, src: f.src }));
+    for (const id of st?.core ?? []) if (isTrait(id) && (st.moods?.[id] ?? 0) > 0) out.push({ id, label: lab(id), value: Math.round(st.moods[id]), settles: Math.round(st.moods[id]), why: 'core trait', at: null, layer: 'disposition', about: null });
+    return out.sort((a, b) => (a.layer === 'disposition') - (b.layer === 'disposition') || b.value - a.value);
+}
+// 5: what Moodweaver read in her character (never sent as hers): [{ feeling, about, cause, at, old }] newest first.
+export function readings5(ch, chat = liveChat()) { return [...(person5(worldFor(ch, chat), 'user')?.readings ?? [])].reverse(); }
 // Unresolved feelings (4.1 hidden line `unresolved` / `resolved`), newest record wins, while the chat still has them.
 export function unresolvedOf(ch, who = 'char', chat = liveChat()) {
-    return kept(unresolvedAll(ch, who, chat));
+    return kept(edited(unresolvedAll(ch, who, chat)));
+}
+// 5.0 (for the pages): her edits to an item, by its .forget token. model.edits[token] = { text, why, resolved, at }.
+// text renames it, why corrects the reason, resolved closes it (until a reply after that brings it up again). The
+// x (forget) still dismisses. Nothing here changes a reply.
+const editsOf = () => readModel().edits ?? {};
+const edited = list => { const ed = editsOf(); return list.map(x => { const e = x.forget && ed[x.forget]; return e && (e.text || e.why) ? { ...x, ...(e.text ? { text: e.text } : {}), ...(e.why ? { why: e.why } : {}), edited: true } : x; })
+    .filter(x => { const e = x.forget && ed[x.forget]; return !(e?.resolved && (x.pos ?? -1) <= e.at); }); };
+async function editWith(token, change) {
+    const m = modelMeta(); if (!m || !token) return;
+    const e = { ...((m.edits ??= {})[token] ?? {}), ...change, at: ctx().chat?.length ?? 0 };
+    for (const k of Object.keys(e)) if (e[k] === '' || e[k] === null || e[k] === undefined) delete e[k];
+    if (Object.keys(e).length > 1) m.edits[token] = e; else delete m.edits[token];
+    m.rev = (m.rev ?? 0) + 1; await saved(null);
+}
+// renameItem(ch, token, text): what it's called; correctItem(ch, token, why): why it's there; resolveItem /
+// reopenItem: close it or open it again; clearEdits(ch, token): back to what the story said.
+export const renameItem = (ch, token, text) => editWith(token, { text: short(text, 90) });
+export const correctItem = (ch, token, why) => editWith(token, { why: short(why, 120) });
+export const resolveItem = (ch, token) => editWith(token, { resolved: true });
+export const reopenItem = (ch, token) => editWith(token, { resolved: '' });
+export async function clearEdits(ch, token) { const m = modelMeta(); if (!m?.edits?.[token]) return; delete m.edits[token]; m.rev = (m.rev ?? 0) + 1; await saved(null); }
+// 5.0 moments(ch): one per reply that carried a report, oldest first: { pos, text, meant, stirred, feelings, wants,
+// her (readings of the player's character's own message), forget }. stirredNow(ch): what the newest reply said is
+// still live, each { who, what, forget }.
+export function moments(ch, chat = liveChat()) {
+    if (!ch) return [];
+    return kept(memo('moments', stamp(ch, chat), () => replies(ch, chat).filter(r => r.w.moment || r.w.landed?.length || r.w.stirred?.length).map(r => ({
+        pos: r.pos, text: r.w.moment ?? '', meant: r.w.meant ?? [], stirred: r.w.stirred ?? [], feelings: (r.w.landed ?? []).filter(x => !nameHit(x.who, playerName())),
+        wants: r.w.wantSteps ?? [], her: r.w.herReadings ?? [], forget: `moment|${r.pos}` }))));
+}
+export function stirredNow(ch, chat = liveChat()) {
+    if (!ch) return [];
+    const last = replies(ch, chat).at(-1); if (!last) return [];
+    return kept(edited((last.w.stirred ?? []).map((x, i) => ({ ...x, pos: last.pos, forget: `stirred|${last.pos}|${i}` }))));
 }
 function unresolvedAll(ch, who, chat) {
     return memo(`unres:${who}`, stamp(ch, chat), () => {
@@ -230,7 +282,9 @@ function bondNow(ch, chat) {
     const bond = bondData(ch); if (!ch || !bond.on) return null;
     return memo('bond', stamp(ch, chat, JSON.stringify(bond)), () => {
         const list = bondList(ch, chat);
-        let bd = null; try { if (bond.extra) bd = computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), list); } catch { bd = null; }
+        // 5.1.1: on 5 the classic dynamic is only a backdrop (frame, power lean, roles), so it is read once (raw), without the
+        // no-flicker and underneath windows that re-read the whole bond a dozen times on every new message.
+        let bd = null; try { if (bond.extra) bd = computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), list, isV5(ch)); } catch { bd = null; }
         return { bond, list, bd };
     });
 }
@@ -400,8 +454,9 @@ export function origins(ch, who = 'c', key = 'a', chat = liveChat()) {
 // settled), then what holds (lasting, formative), then what's still raw from the last few replies. At most four, so
 // Claude gets the reasons as background, never a list to act out.
 const DIR = (k, d) => `${DIAL_LABELS[k].toLowerCase()} ${d > 0 ? 'up' : 'down'}`;
-export function reasonLine(ch, who = 'c', chat = liveChat(), avoid = '') {
-    const all = reasons(ch, who, chat).filter(r => r.why && r.state !== 'settles' && !r.echo); if (!all.length) return '';
+// 4.11.0 (New note test) skip: a test that leaves a reason out (one that only repeats the player's out-of-character note).
+export function reasonLine(ch, who = 'c', chat = liveChat(), avoid = '', skip = null) {
+    const all = reasons(ch, who, chat).filter(r => r.why && r.state !== 'settles' && !r.echo && !(skip && skip(r))); if (!all.length) return '';
     const low = String(avoid).toLowerCase(), fresh = r => !low.includes(r.why.toLowerCase().slice(0, 30));
     const pick = [], add = r => { if (pick.length < 4 && !pick.includes(r) && fresh(r)) pick.push(r); };
     all.filter(r => ['open', 'pushed down', 'eased for now'].includes(r.state)).slice(0, 2).forEach(add);
@@ -421,7 +476,7 @@ const SIGW = { major: 30, notable: 12, small: 3 };
 const HOT = { angry: 'conflict', resentful: 'conflict', contemptuous: 'conflict', irritated: 'conflict', afraid: 'danger', terrified: 'danger', desire: 'romantic', aroused: 'romantic', lustful: 'romantic', jealous: 'conflict', guilty: 'psychological', ashamed: 'psychological', anxious: 'psychological' };
 function kindOf(e) {
     if (KIND[e.k]) return KIND[e.k];
-    if (e.k === 'feeling' || e.k === 'you') { const id = feelingId(String(e.text).replace(/\s*([+-]\d+|off)$/, '')); return HOT[id] ?? (BY_ID[id]?.category === 'desire' ? 'romantic' : 'psychological'); }
+    if (e.k === 'feeling' || e.k === 'you') { const id = feelingId(String(e.text).replace(/\s*\([^()]*\)$/, '').replace(/\s*([+-]\d+|off)(\s+at\s.*)?$/, '')); return HOT[id] ?? (BY_ID[id]?.category === 'desire' ? 'romantic' : 'psychological'); }
     if (e.k === 'bond') return /desire/.test(e.text) ? 'romantic' : /fear/.test(e.text) ? 'danger' : 'conflict';
     return 'psychological';
 }
@@ -432,7 +487,7 @@ export function tension(ch, chat = liveChat()) {
     return memo('tension', stamp(ch, chat), () => storyLog(ch, chat).filter(r => !r.out).map(r => {
         const by = {};
         // Ordinary feelings (not hot, not desire) and small facts add a little; the kinds that make tension add fully.
-        for (const e of r.events) { const k = kindOf(e), hot = !['feeling', 'you', 'fact', 'need', 'skill', 'want', 'cast', 'motive', 'face'].includes(e.k) || HOT[feelingId(String(e.text).replace(/\s*([+-]\d+|off)(\s+at\s.*)?$/, ''))] || k === 'romantic'; by[k] = (by[k] ?? 0) + SIGW[e.sig] * (hot ? 1 : 0.4); }
+        for (const e of r.events) { const k = kindOf(e), hot = !['feeling', 'you', 'fact', 'need', 'skill', 'want', 'cast', 'motive', 'face', 'moment', 'meant', 'stirred', 'reading'].includes(e.k) || HOT[feelingId(String(e.text).replace(/\s*\([^()]*\)$/, '').replace(/\s*([+-]\d+|off)(\s+at\s.*)?$/, ''))] || k === 'romantic'; by[k] = (by[k] ?? 0) + SIGW[e.sig] * (hot ? 1 : 0.4); }
         const stress = r.point?.s ?? null;
         if (stress !== null) by.psychological = (by.psychological ?? 0) + stress * 0.25;
         const kind = Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'psychological';
@@ -518,7 +573,7 @@ export function secrets(ch, chat = liveChat()) {
 }
 
 // ---- Scene ----
-const KIND_WORD = { romantic: 'Romantic', conflict: 'Conflict', psychological: 'Under strain', danger: 'Danger', suspense: 'Suspense', social: 'Social stakes' };
+const KIND_WORD = { romantic: 'Romantic', conflict: 'Conflict', psychological: 'Strain', danger: 'Danger', suspense: 'Suspense', social: 'Social' };
 // beat(ch): { title, tension 0-10, rising } from the last few replies.
 export function beat(ch, chat = liveChat()) {
     const t = tension(ch, chat); if (!t.length) return { title: 'Quiet', tension: 0, rising: false };
@@ -559,6 +614,8 @@ export const forgotten = () => Object.entries(goneOf()).map(([token, e]) => ({ t
 // setFeeling(ch, who, id, value): set a feeling by hand; 0 takes it off.
 export async function setFeeling(ch, who, id, value) {
     const st = holderState(ch, who); if (!st || !BY_ID[id]) return;
+    // 5: a feeling set by hand is her edit in version 5 (app/v5/view.js); traits and facts are still saved as always.
+    if (isV5(ch) && isFeeling(id)) return setFeel5(ch, who === 'char' || who === 'user' ? who : holderName(ch, who), id, value);
     const was = st.moods[id] ?? 0, v = clamp(Math.round(Number(value) || 0));
     st.moods[id] = v;
     st.loadout ??= []; if (v > 0 && !st.loadout.includes(id)) st.loadout.push(id);
@@ -614,10 +671,13 @@ export async function confirmPossible(ch, id) {
 // ---- What goes to Claude (the fresh note, never the cached guide) ----
 // Unresolved feelings of the people in the scene (they stay until something deals with them), and the readings you
 // agreed with. A reading you said no to is never sent; the others aren't sent at all until you answer.
-export function noteLines(ch, chat = liveChat()) {
+// 4.11.0 (New note test) opts.tagged: returns { kind, line } so the note can put each in Settled or Underneath; the
+// freedom line is then settled circumstance (sent every reply it has something, as background).
+export function noteLines(ch, chat = liveChat(), opts = {}) {
     if (!ch || settings().deepPeople === false) return [];
+    const tagged = opts.tagged === true;
     const out = [], who = [['char', ch.name], ['user', playerName()], ...getCast(ch).filter(p => p.inScene && p.name).map(p => [p.id, p.name])];
-    const sent = (kind, line) => { if (line) { out.push(line); ledger.sent.push({ kind, text: line }); } };
+    const sent = (kind, line) => { if (line) { out.push(tagged ? { kind, line } : line); ledger.sent.push({ kind, text: line }); } };
     const left = (kind, text, why, token = '') => ledger.left.push({ kind, text: short(text, 90), why, token });
     const open = [];
     for (const [w, name] of who) for (const x of unresolvedOf(ch, w, chat).slice(-3)) open.push(`${shortName(name)}: ${lab(x.id).toLowerCase()}${x.at ? ` at ${x.at}` : ''}${x.why ? ` (${x.why})` : ''}`);
@@ -636,7 +696,7 @@ export function noteLines(ch, chat = liveChat()) {
     const takes = takesNow(ch, chat); if (takes.length) sent('takes', readingLine(takes, shortName(ch.name), shortName(playerName())));
     if (settingsFor(ch).repertoire !== false) sent('ways', repertoireNoteLine(ch, chat, takes));
     if (settingsFor(ch).recurring !== false) { const rl = recurringLine(ch, chat); if (rl.line) sent('recurring', rl.line); else if (rl.text) left('recurring', rl.text, rl.why); }
-    if (settingsFor(ch).freedom !== false) { const fl = freedomLine(ch, chat); if (fl.line) sent('freedom', fl.line); else if (fl.why) left('freedom', fl.text, fl.why); }
+    if (settingsFor(ch).freedom !== false) { const fl = freedomLine(ch, chat, { settled: tagged }); if (fl.line) sent('freedom', fl.line); else if (fl.why) left('freedom', fl.text, fl.why); }
     const all = readings(ch, 'char', chat), agreed = all.filter(r => r.answer === 'yes' || r.answer === 'partly');
     for (const r of all) if (!r.answer) left('reading', r.text, 'waiting for your answer'); else if (r.answer === 'no') left('reading', r.text, 'you said no');
     if (agreed.length) sent('readings', `Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
@@ -871,8 +931,10 @@ export function handledSeen(ch, who = 'char', chat = liveChat()) {
         return out;
     });
 }
-const waysOpts = (ch, who, chat, situation) => {
-    const st = holderState(ch, who), seen = handledSeen(ch, who, chat).filter(x => x.situation === situation);
+// 5.1.1: what doesn't depend on the situation (attachment, strain, coping picks, who's watching, what the story showed)
+// is worked out once and shared, so a list of every situation doesn't re-read stress a dozen times.
+const waysBase = (ch, who, chat) => {
+    const st = holderState(ch, who), seenAll = handledSeen(ch, who, chat);
     let attached = 0, strain = 0;
     if (who === 'char' || who === 'user') {
         try { attached = dials(ch, chat).find(d => d.key === 'a')?.[who]?.settles ?? 0; } catch { /* no bond */ }
@@ -880,16 +942,21 @@ const waysOpts = (ch, who, chat, situation) => {
     }
     let copes = [];
     try { copes = copesOf(st).ids.map(id => String(id).split(':')[0]); } catch { /* none */ }
-    return { copes, attached, strain, label: id => BY_ID[id]?.label ?? id, watched: getCast(ch).some(p => p.inScene && p.id !== who),
-        seen: seen.map(x => ({ way: x.way, did: x.did, age: chat.length - x.pos })) };
+    return { copes, attached, strain, label: id => BY_ID[id]?.label ?? id, watched: getCast(ch).some(p => p.inScene && p.id !== who), seenAll };
 };
+const waysFrom = (base, chat, situation) => {
+    const { seenAll, ...rest } = base;
+    return { ...rest, seen: seenAll.filter(x => x.situation === situation).map(x => ({ way: x.way, did: x.did, age: chat.length - x.pos })) };
+};
+const waysOpts = (ch, who, chat, situation) => waysFrom(waysBase(ch, who, chat), chat, situation);
 // repertoire(ch, who): every situation this person has known ways for, for a "How they handle things" list:
 // [{ id, label, ways: [{ id, text, weight, from }], last: { did, pos, ago } | null }].
 export function repertoire(ch, who = 'char', chat = liveChat()) {
     const st = holderState(ch, who); if (!ch || !st) return [];
+    const base = waysBase(ch, who, chat);
     return SITUATION_IDS.map(id => {
-        const ways = waysFor(id, st.moods ?? {}, waysOpts(ch, who, chat, id)).filter(w => w.weight >= WAY_MIN).slice(0, 5);
-        const l = handledSeen(ch, who, chat).filter(x => x.situation === id).at(-1);
+        const ways = waysFor(id, st.moods ?? {}, waysFrom(base, chat, id)).filter(w => w.weight >= WAY_MIN).slice(0, 5);
+        const l = base.seenAll.filter(x => x.situation === id).at(-1);
         return { id, label: SITUATIONS[id].label, ways, last: l ? { did: l.did, pos: l.pos, ago: chat.length - l.pos } : null };
     }).filter(x => x.ways.length || x.last);
 }
@@ -949,15 +1016,19 @@ export function powerNow(ch, chat = liveChat()) {
 }
 // The note's line: only when it can matter. A `stays:` in the last six replies, your newest message about leaving, or
 // one reply in five while something real holds them (held by force, papers or a hold, or wanting to stay and go).
-export function freedomLine(ch, chat = liveChat()) {
+// 4.11.0 (New note test) opts.settled: worded as settled circumstance, nothing worked out for the player's character,
+// power as circumstances only and never "even".
+export function freedomLine(ch, chat = liveChat(), opts = {}) {
     const n = shortName(ch.name), u = shortName(playerName()), fc = freedom(ch, 'char', chat), fu = freedom(ch, 'user', chat), k = powerNow(ch, chat) ?? {};
-    const parts = [freedomPart(n, fc), freedomPart(u, fu)].filter(Boolean), pw = powerPart(n, u, k);
+    const plain = opts.settled === true;
+    const parts = [freedomPart(n, fc, { plain }), freedomPart(u, fu, { plain, onlySaid: plain })].filter(Boolean), pw = powerPart(n, u, k, plain);
+    if (plain) return { line: parts.length || pw ? `What keeps them${pw ? ', and who holds what' : ''}: ${[...parts, ...(pw ? [`${pw[0].toUpperCase()}${pw.slice(1)}`] : [])].join('. ')}.` : '' };
     if (!parts.length && !k.crossed) return { line: '' };
     const text = `${parts.join('. ')}${pw ? `${parts.length ? '. ' : ''}Power: ${pw}` : ''}`;
     const fresh = [fc, fu].some(f => f?.since !== null && f?.since !== undefined && chat.length - f.since <= 6);
     const last = chat.filter(m => !sysMsg(m)).at(-1), leaving = last?.is_user && triggersIn(last.mes).includes('leaving');
     const deep = [fc, fu].some(f => f && (f.wants === 'both' || f.ties.some(t => t.sort === 'held') || f.can !== f.thinks)) || k.crossed;
-    if (!(fresh || leaving || (deep && chat.length % 5 === 0))) return { line: '', text, why: 'rests between changes (one reply in five)' };
+    if (!(fresh || leaving || (deep && turnOf(chat) % 5 === 0))) return { line: '', text, why: 'rests between changes (one reply in five)' };
     return { line: `What keeps them, and who holds what (circumstances, not a script; it can shift): ${text}.` };
 }
 // ---- What keeps happening between them (4.8.0) ----
@@ -982,7 +1053,7 @@ export function recurringLine(ch, chat = liveChat()) {
     const all = recurring(ch, chat).filter(x => x.state !== 'fading' && !x.cycle);
     if (!all.length) return { line: '' };
     const fresh = all.filter(x => x.state === 'active' && x.since <= 1 && x.count === (x.need ?? 3));
-    const pick = fresh.length ? fresh : chat.length % 8 === 0 ? all.filter(x => x.state === 'active' && x.since <= 6) : [];
+    const pick = fresh.length ? fresh : turnOf(chat) % 8 === 0 ? all.filter(x => x.state === 'active' && x.since <= 6) : [];
     const text = all.slice(0, 2).map(x => x.text).join('; ');
     if (!pick.length) return { line: '', text, why: 'rests between changes (new ones go at once, the rest one reply in eight)' };
     return { line: `What has kept happening between them (history, not a plan; patterns break, and plenty of scenes are just ordinary): ${pick.slice(0, 2).map(x => x.text).join('; ')}.` };

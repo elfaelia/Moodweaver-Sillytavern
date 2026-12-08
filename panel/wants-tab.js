@@ -21,11 +21,11 @@ const WANT_META = {
     fear: ['\u263e', 'Fears', 'What they dread or avoid', '#b0a5e8', 'e.g. being left again'],
     button: ['\u26a1', 'Hot buttons', 'When this happens \u2192 how they react', '#e79a7a', 'e.g. someone is kind to them \u2192 awkward, deflects with a joke'],
 };
-const STATUS_BADGE = { '+': ['is-up', '\u2191 closer last reply'], '-': ['is-down', '\u2193 blocked last reply'], touched: ['is-down', '\u263e came near last reply'], pressed: ['is-hot', '\u26a1 pressed last reply'] };
+const STATUS_BADGE = { '+': ['is-up', '\u2191 closer last reply'], '-': ['is-down', '\u2193 blocked last reply'], touched: ['is-down', '\u263e came up last reply'], pressed: ['is-hot', '\u26a1 pressed last reply'] };
 function wantRow(w, status = '') {
     const badge = STATUS_BADGE[status];
     return `<div class="mw-mood mw-want ${badge ? `mw-want-lit ${badge[0]}` : ''}" data-want-row="${esc(w.id)}" data-filter-item="wants"><textarea class="mw-want-text" data-want-text="${esc(w.id)}" maxlength="120" rows="1" aria-label="${esc(w.kind)}">${esc(w.text)}</textarea>
-        <div class="mw-want-controls"><input type="range" min="0" max="100" step="1" value="${w.value}" data-want-value="${esc(w.id)}" style="--mw-fill:${w.value}%" aria-label="How much it drives them">
+        <div class="mw-want-controls"><input type="range" min="0" max="100" step="1" value="${w.value}" data-want-value="${esc(w.id)}" style="--mw-fill:${w.value}%" aria-label="Strength">
         <span data-lvl>${level(w.value)}</span><o>${w.value}%</o>
         <button type="button" class="mw-list mw-tick" data-want-done="${esc(w.id)}" title="${['fear', 'button'].includes(w.kind) ? 'Over it: stop sending' : 'Came true: stop sending'}" aria-label="Done">\u2713</button><button type="button" class="mw-list" data-want-remove="${esc(w.id)}" title="Delete" aria-label="Delete">\u00d7</button></div>
         ${badge ? `<small class="mw-want-status">${badge[1]}</small>` : ''}${w.read ? '<small class="mw-from-scene">\u2727 picked up from the scene</small>' : ''}</div>`;
@@ -36,7 +36,7 @@ function autoCard(ch) {
     const on = settings().autoWants === true, a = on ? autoWantsNow(ch) : { live: [], done: [] };
     const from = c => `${METER_NAME[c.key.replace('-', '')] ?? c.key}${c.key.endsWith('-') ? ' (low)' : ''}`;
     return `<div class="mw-want-card mw-want-auto" style="--mw-accent:#c9a96e"><div class="mw-want-head"><span class="mw-want-icon">\u2726</span><div><b>From the meters</b><small>When a Bonds meter runs strong, they want what follows from it. Two at most; each goes once the story says it came true. \u2715 takes one away for good in this chat.</small></div></div>
-        <label class="mw-toggle"><input type="checkbox" data-setting-bool="autoWants" ${on ? 'checked' : ''}> Wants from the meters</label>
+        <label class="mw-toggle"><input type="checkbox" data-setting-bool="autoWants" ${on ? 'checked' : ''}> Wants from Bonds meters</label>
         ${on ? a.live.map(c => `<div class="mw-done-row"><span>\u2606 ${esc(c.text)} <small>${esc(from(c))} ${c.value}</small></span><button type="button" class="mw-list" data-auto-off="${esc(c.key)}" aria-label="Never want this" title="Never want this">\u2715</button></div>`).join('') || '<p class="mw-want-empty">No meter is strong enough yet (61 or more).</p>' : ''}
         ${(getState(ch)?.autoOff ?? []).length ? `<button type="button" class="mw-list" data-auto-off-clear="1">Bring back ${(getState(ch).autoOff).length} taken away</button>` : ''}
         ${a.done.map(c => `<div class="mw-done-row is-done"><span>\u2713 ${esc(c.text)} <small>came true</small></span></div>`).join('')}</div>`;
@@ -45,7 +45,7 @@ export function wantsView(state, ch) {
     const items = state.wants ?? [], name = subjectName(), done = items.filter(w => w.done);
     const react = ui.who === 'char' ? reactions(ch) : null, storyDone = react ? items.filter(w => !w.done && react.done.has(w.id)) : [];
     const intro = ui.who === 'user' ? `${esc(ch.name)} doesn\u2019t know these unless you show them.`
-        : 'They light up when the story moves them closer, blocks them or touches a fear.';
+        : '\u2727 shows when the story helps, blocks or touches one.';
     return `<section class="mw-wants"><div class="mw-summary mw-hero" data-chapter="wants"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Wants</div><p class="mw-hero-empty">${intro}</p></div>
         ${storyDone.length ? `<div class="mw-want-card mw-want-story" style="--mw-accent:#8fd18a"><div class="mw-want-head"><span class="mw-want-icon">\u2713</span><div><b>The story says these came true</b><small>No longer sent. Swiping that reply brings them back.</small></div></div>
             ${storyDone.map(w => `<div class="mw-done-row"><span>${WANT_META[w.kind][0]} ${esc(w.text)}</span><button type="button" class="mw-list" data-want-done="${esc(w.id)}" title="Keep it done">\u2713</button><button type="button" class="mw-list" data-want-notyet="${esc(w.id)}" data-at="${react.doneAt.get(w.id) ?? -1}" title="Not yet: keep sending it">\u21ba</button></div>`).join('')}</div>` : ''}
@@ -108,7 +108,7 @@ export function youView(state, ch, live, people = []) {
     return `<section class="mw-you mw-board" style="--mw-aura:${tone.lead};--mw-aura-2:${tone.shade}">
         ${live ? skyCard(live, people, { send: boardSend() }) : ''}
         <div class="mw-you-hero">
-            <div class="mw-you-id"><small class="mw-you-kicker">${esc(me)} right now</small><b>${lead ? esc(lead.label) : 'Even keel'}</b>
+            <div class="mw-you-id"><small class="mw-you-kicker">${esc(me)} right now</small><b>${lead ? esc(lead.label) : 'Steady'}</b>
                 ${lead ? `<button type="button" class="mw-you-mood" data-tab="mood" style="--mw-accent:${tone.lead}">${esc(level(state.moods[lead.id]))} \u00b7 change</button>`
                 : '<button type="button" class="mw-you-mood is-empty" data-tab="mood">\uff0b Set a mood</button>'}</div>
         </div>

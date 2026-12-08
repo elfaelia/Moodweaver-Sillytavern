@@ -1,12 +1,14 @@
 // Music: your Spotify songs, picked for the scene by plain code (engine/music.js) and played on your Spotify.
 // Runs after each reply (afterReply), at the end of each song (a timer) and when you tap in the Music tab.
 // Nothing here is sent to Claude unless Settings \u203a "Let the story feel the music" is on.
+import { liveState } from './v5/view.js';
 import { PUBLIC_PLACES as CAT_PUBLIC } from '../data/catalogue/music.js';
 import { getCast, getState, getUserState, playerName, target } from './chat.js';
 import { bondAxes, bondData, bondList, liveFor } from './replies.js';
 import { KEY, ctx, run, ui } from './state.js';
 import { BY_ID } from '../data/catalogue.js';
 import { computeBond } from '../engine/bond.js';
+import { isV5 } from './v5/engine.js';
 import { GOOD_ENOUGH, MODES, MOOD_LIST, cleanTags, cueHits, describe, emptyTags, hasTags, learnKeys, lineup, mergeTags, norm, pick, rank, shiftOf, snapshot } from '../engine/music.js';
 import { readSheet, sheetFile } from '../engine/sheet.js';
 import { readCsv, readXlsx } from '../engine/xlsx.js';
@@ -108,7 +110,7 @@ export const modeLabel = id => (MODES.find(x => x.id === id)?.label ?? id).toLow
 const factsOf = st => Object.fromEntries(Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id]?.kind === 'state'));
 export function sceneNow(deep = false) {
     const ch = target(); if (!ch) return null;
-    const st = getState(ch), you = getUserState(), m = music(), follow = m.follow;
+    const st = liveState('char', ch), you = liveState('user', ch), m = music(), follow = m.follow;
     const people = [], who = [];
     // Story (film score): both of you, as one scene. Feelings are averaged over the last few replies so the music
     // carries the scene's mood instead of jumping with each line, like a score that holds a cue.
@@ -127,7 +129,7 @@ export function sceneNow(deep = false) {
     for (const p of getCast(ch).filter(p => p.inScene)) Object.assign(facts, Object.fromEntries(Object.entries(factsOf(p.state)).filter(([id]) => BY_ID[id]?.category === 'setting')));
     const live = liveFor(ch), bond = bondData(ch);
     let dyn = '', under = '', meters = {};
-    if (bond.on) { try { const bd = computeBond(bond, Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch)); dyn = bd.dynamic?.group ?? ''; under = bd.under?.group ?? ''; meters = bd.more ?? {}; } catch { /* bonds off or new chat */ } }
+    if (bond.on) { try { const bd = computeBond(bond, Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch), isV5(ch)); dyn = bd.dynamic?.group ?? ''; under = bd.under?.group ?? ''; meters = bd.more ?? {}; } catch { /* bonds off or new chat */ } }
     const chat = ctx().chat ?? [], replies = chat.filter(x => x && !x.is_user && !x.is_system).length;
     const present = String(live?.present ?? ''), before = mus.present; mus.present = present;
     const appear = [...new Set(characterNames().filter(n => present.toLowerCase().includes(n.toLowerCase()) && !before.toLowerCase().includes(n.toLowerCase())))];
@@ -441,7 +443,7 @@ export function storyYear(m = music()) {
 export function eraEnd() {
     const sy = storyYear(); if (sy) return sy.year;
     const ch = target(), years = [];
-    for (const moods of [getState(ch)?.moods ?? {}, getUserState()?.moods ?? {}]) for (const [id, v] of Object.entries(moods)) { const y = id.match(/^era_(\d{3})0s/); if (y && v > 0) years.push(Number(y[1]) * 10 + 9); }
+    for (const moods of [liveState('char', ch)?.moods ?? {}, liveState('user', ch)?.moods ?? {}]) for (const [id, v] of Object.entries(moods)) { const y = id.match(/^era_(\d{3})0s/); if (y && v > 0) years.push(Number(y[1]) * 10 + 9); }
     return years.length ? Math.max(...years) : 0;
 }
 // A scene already at full tilt: frantic energy, a sex scene, or danger and darkness running high.

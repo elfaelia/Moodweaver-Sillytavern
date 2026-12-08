@@ -80,7 +80,7 @@ export function settings() {
         contagion: saved.contagion === 'off' ? 'off' : 'scene', noteOrder: ['before', 'rules'].includes(saved.noteOrder) ? saved.noteOrder : 'after', aftermath: saved.aftermath !== false, snaps: saved.snaps !== false, stress: saved.stress !== false, offstage: saved.offstage !== false, stressEase: ['self', 'slow', 'cope'].includes(saved.stressEase) ? saved.stressEase : 'slow', youStress: saved.youStress !== false, copeSlip: saved.copeSlip !== false, copeRecover: saved.copeRecover !== false, crimeStress: saved.crimeStress !== false, copeEscalate: saved.copeEscalate !== false, opinions: saved.opinions !== false, secrets: saved.secrets !== false, arcOffers: saved.arcOffers !== false, autoWants: saved.autoWants === true,
         // Combos and cravings.
         crimes: saved.crimes !== false, crimePressure: ['never', 'fit', 'more'].includes(saved.crimePressure) ? saved.crimePressure : 'story',
-        combosOn: saved.combosOn !== false, traitCombos: saved.traitCombos === 'starred' ? 'starred' : 'all', natureCap: ['1', '2', '3'].includes(String(saved.natureCap)) ? String(saved.natureCap) : '1', mindCap: ['0', '1', '2', '3'].includes(String(saved.mindCap)) ? String(saved.mindCap) : '1', skillCap: ['1', '2', '3'].includes(String(saved.skillCap)) ? String(saved.skillCap) : '1', rewindOn: saved.rewindOn !== false, layerCap: ['1', '2', '3'].includes(String(saved.layerCap)) ? String(saved.layerCap) : '2', turnComboCap: ['1', '2', '3'].includes(String(saved.turnComboCap)) ? String(saved.turnComboCap) : '2', bendCap: ['1', '2', '3'].includes(String(saved.bendCap)) ? String(saved.bendCap) : '1', turnsNudge: ['1', '2', '3', '4', '5', 'all'].includes(String(saved.turnsNudge)) ? String(saved.turnsNudge) : '2', layerCombos: saved.layerCombos !== false, secondCard: saved.secondCard !== false, dynamicNames: ['one', 'none', 'all'].includes(saved.dynamicNames) ? saved.dynamicNames : 'one', clocks: saved.clocks !== false, clockMode: ['ask', 'auto', 'off'].includes(saved.clockMode) ? saved.clockMode : 'ask', shapeClocks: saved.shapeClocks !== false, strings: saved.strings !== false, traumaBonds: saved.traumaBonds !== false, consequences: ['off', 'body', 'impulses'].includes(saved.consequences) ? saved.consequences : 'body', turningPoints: saved.turningPoints !== false, echoes: saved.echoes !== false, shelf: saved.shelf !== false, forecast: saved.forecast !== false, odds: saved.odds !== false, web: saved.web !== false, bondLook: saved.bondLook === 'list' ? 'list' : 'chart', offscreen: ['off', 'subtle', 'lively'].includes(saved.offscreen) ? saved.offscreen : 'subtle', webQuiet: [10, 20, 30, 50, 80].includes(Number(saved.webQuiet)) ? Number(saved.webQuiet) : 30, webShapesOff: saved.webShapesOff && typeof saved.webShapesOff === 'object' ? saved.webShapesOff : {}, loreChips: saved.loreChips !== false, budgetMode: saved.budgetMode === 'warn' ? 'warn' : 'trim', swipeMemory: saved.swipeMemory !== false, samenessAlarm: saved.samenessAlarm !== false, wovenMoods: saved.wovenMoods !== false, alwaysPeriod: saved.alwaysPeriod !== false, alwaysCombos: saved.alwaysCombos === true, alwaysEchoes: saved.alwaysEchoes === true, alwaysNoticed: saved.alwaysNoticed === true, alwaysCraving: saved.alwaysCraving === true, alwaysPlan: saved.alwaysPlan === true, pricePerM: clamp(Number(saved.pricePerM) || 0, 0, 200), skillCombos: saved.skillCombos !== false, cravingsOn: saved.cravingsOn !== false, skillLookback: [1, 2, 3].includes(Number(saved.skillLookback)) ? Number(saved.skillLookback) : 1,
+        combosOn: saved.combosOn !== false, combosAtOnce: ['1', '2', '3'].includes(String(saved.combosAtOnce)) ? String(saved.combosAtOnce) : '1', traitCombos: saved.traitCombos === 'starred' ? 'starred' : 'all', natureCap: ['1', '2', '3'].includes(String(saved.natureCap)) ? String(saved.natureCap) : '1', mindCap: ['0', '1', '2', '3'].includes(String(saved.mindCap)) ? String(saved.mindCap) : '1', skillCap: ['1', '2', '3'].includes(String(saved.skillCap)) ? String(saved.skillCap) : '1', rewindOn: saved.rewindOn !== false, layerCap: ['1', '2', '3'].includes(String(saved.layerCap)) ? String(saved.layerCap) : '2', turnComboCap: ['1', '2', '3'].includes(String(saved.turnComboCap)) ? String(saved.turnComboCap) : '2', bendCap: ['1', '2', '3'].includes(String(saved.bendCap)) ? String(saved.bendCap) : '1', turnsNudge: ['1', '2', '3', '4', '5', 'all'].includes(String(saved.turnsNudge)) ? String(saved.turnsNudge) : '2', layerCombos: saved.layerCombos !== false, secondCard: saved.secondCard !== false, dynamicNames: ['one', 'none', 'all'].includes(saved.dynamicNames) ? saved.dynamicNames : 'one', clocks: saved.clocks !== false, clockMode: ['ask', 'auto', 'off'].includes(saved.clockMode) ? saved.clockMode : 'ask', shapeClocks: saved.shapeClocks !== false, strings: saved.strings !== false, traumaBonds: saved.traumaBonds !== false, consequences: ['off', 'body', 'impulses'].includes(saved.consequences) ? saved.consequences : 'body', turningPoints: saved.turningPoints !== false, echoes: saved.echoes !== false, shelf: saved.shelf !== false, forecast: saved.forecast !== false, odds: saved.odds !== false, web: saved.web !== false, bondLook: saved.bondLook === 'list' ? 'list' : 'chart', offscreen: ['off', 'subtle', 'lively'].includes(saved.offscreen) ? saved.offscreen : 'subtle', webQuiet: [10, 20, 30, 50, 80].includes(Number(saved.webQuiet)) ? Number(saved.webQuiet) : 30, webShapesOff: saved.webShapesOff && typeof saved.webShapesOff === 'object' ? saved.webShapesOff : {}, loreChips: saved.loreChips !== false, budgetMode: saved.budgetMode === 'warn' ? 'warn' : 'trim', swipeMemory: saved.swipeMemory !== false, samenessAlarm: saved.samenessAlarm !== false, wovenMoods: saved.wovenMoods !== false, alwaysPeriod: saved.alwaysPeriod !== false, alwaysCombos: saved.alwaysCombos === true, alwaysEchoes: saved.alwaysEchoes === true, alwaysNoticed: saved.alwaysNoticed === true, alwaysCraving: saved.alwaysCraving === true, alwaysPlan: saved.alwaysPlan === true, pricePerM: clamp(Number(saved.pricePerM) || 0, 0, 200), skillCombos: saved.skillCombos !== false, cravingsOn: saved.cravingsOn !== false, skillLookback: [1, 2, 3].includes(Number(saved.skillLookback)) ? Number(saved.skillLookback) : 1,
         // How many period lines (Power, Medicine, Vices\u2026) at most; when more apply, they take turns.
         eraLines: ERA_LINE_CHOICES.includes(Number(saved.eraLines)) ? String(saved.eraLines) : '3',
         // The Wants tab can be hidden (wants you already set still go to the story), and the faint "why" lines too.
@@ -93,29 +93,40 @@ export function settings() {
 // [key, label, hint, offValue, onValue] - offValue/onValue are for settings that are a choice rather than a switch.
 export const CHAR_SYSTEMS = [
     ['stress', 'Stress and breaking points', 'Strain that builds and can tip into a breaking point.'],
-    ['snaps', 'A shock can break a feeling at once', 'A strong moment can drop or flip a feeling in one reply.'],
+    ['snaps', 'Sudden mood breaks', 'A strong moment can drop or flip a feeling in one reply.'],
     ['aftermath', 'Aftermath', 'A strong feeling leaves a trace for a few replies.'],
     ['actBreaks', 'The act can crack or drop', 'What they show the world wears through under very strong feeling.'],
-    ['contagion', 'Your feelings rubbing off', 'An empathetic character catching your feeling.', 'off', 'scene'],
-    ['moodClash', 'When their moods meet', 'A line when your two moods clash.', 'off', 'sometimes'],
-    ['offstage', 'Dark side off-stage', 'Something they do when you are not there.'],
+    ['contagion', 'Catching your feelings', 'An empathetic character picks up how you feel.', 'off', 'scene'],
+    ['moodClash', 'Mood combos', 'A line when your two moods clash.', 'off', 'sometimes'],
+    ['offstage', 'Dark side in private', 'How they act when you\u2019re not there.'],
     ['seeds', 'Things from outside', 'Pressures from their life and wildcards that come in from outside the scene.'],
     ['crimes', 'Crimes and heat', 'Crimes, evidence and the pressure that follows.'],
-    ['consequences', 'Consequences for me', 'What happens to your character\u2019s body and impulses.', 'off', 'body'],
-    ['clocks', 'Clocks', 'Things coming, building through small signs.'],
-    ['strings', 'Strings', 'Holds one has over the other.'],
-    ['history', 'Their own history with you', 'How each part of what they feel got where it is (was, when it turned, now), and what was formative.'],
-    ['echoes', 'Echoes', 'Call-backs when a scene rhymes with an old turning point.'],
-    ['web', 'The web', 'Side characters living their own lives offscreen.'],
+    ['consequences', 'Effects on your character', 'What the story can do to your character\u2019s body and urges.', 'off', 'body'],
+    ['clocks', 'Clocks', 'Events counting down, building through small signs.'],
+    ['strings', 'Leverage', 'What one holds over the other.'],
+    ['history', 'Relationship history', 'How each feeling changed over time, and what shaped it.'],
+    ['echoes', 'Echoes', 'Callbacks when a scene is like an old turning point.'],
+    ['web', 'Relationship web', 'Side characters and their own lives offscreen.'],
     ['diceOn', 'Dice checks for skills', 'Rolls when a skill is put to the test.'],
+    ['rollHer', 'Roll for your character', 'Dice say how well your character\u2019s attempts go. Never their feelings or choices.'],
     ['skillCombos', 'Skill combos', 'Lines when two people\u2019s skills meet.'],
-    ['needsMood', 'Low needs shorten the fuse', 'Hunger, tiredness and the rest colouring their mood.'],
-    ['repertoire', 'Their own ways of handling feelings', 'When jealousy, rejection, guilt, fear or being cared for comes up, the ways this person tends to handle it, and what they did last time.'],
-    ['freedom', 'What keeps them, and who holds what', 'Now and then, what keeps each of them with the other (chosen or not, could they leave, do they want to), and which way power runs.'],
-    ['recurring', 'What keeps happening between them', 'Now and then, patterns the story has repeated: one reaching while the other pulls back, hurt then mending, coming back to the same thing, small rituals, warming or cooling.'],
+    ['cravingsOn', 'Cravings', 'A strong turn-on that goes unmet for a while (story time, not replies) starts to pull at them. Suits some characters more than others.'],
+    ['needsMood', 'Low needs, short temper', 'Hunger, tiredness and the rest colouring their mood.'],
+    ['repertoire', 'Coping habits', 'How they usually handle jealousy, rejection, guilt, fear or care, and what they did last time.'],
+    ['freedom', 'Ties and power', 'Now and then: what keeps each one there, whether they could leave, and who has the power.'],
+    ['recurring', 'Repeating patterns', 'Now and then: things that keep happening between them (push and pull, fights and making up, small rituals).'],
     ['dynamicNames', 'Name the dynamic to Claude', 'On: one named dynamic in the note. Off: no names, only who they are, what each wants and how each feels.', 'none', 'one'],
-    ['samenessAlarm', 'Sameness alarm', 'Names repeated phrases and shapes in recent replies.'],
+    ['samenessAlarm', 'Repetition check', 'Flags phrases and sentence shapes Claude keeps repeating.'],
+    // 4.11.0: a trial of the rethought note (round one doc sections 7 and 8, round two section 7). Off unless switched on
+    // for a character; off, the note and guide are exactly as in 4.10.2.
+    ['newNote', 'New note (test)', 'Test version of the new note. Off is exactly as before.'],
+    // 5 (all-in-one): Moodweaver 5 is the engine for every character. This runs the 4.11 engine instead, for one
+    // character; the two never run together, and version 5 never writes the classic engine's state, so switching back
+    // (or reinstalling 4.11.1) carries on where the classic engine left off.
+    ['classic', 'Go back to classic (4.11)', 'Runs this character on the old engine instead of Moodweaver 5. Nothing is lost either way: each engine keeps its own state, so you can switch back and forth.'],
 ];
+// 4.11.0: switches that are off unless set (Default reads as off for these).
+export const CHAR_DEFAULT_OFF = new Set(['newNote', 'classic']);
 const CHAR_KEYS = new Map(CHAR_SYSTEMS.map(s => [s[0], s]));
 export const charSysKey = ch => ch?.avatar ? `char:${ch.avatar}` : '';
 // The character Moodweaver is writing for: the one generating, else the one picked in the panel.

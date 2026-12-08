@@ -39,9 +39,9 @@ export function swipesPage(ch) {
     const diff = other.diff ?? [];
     const table = !on.point || !other.point ? `<p class="v2-sw-none">${!other.read || !on.read ? 'One of these has no hidden line, so nothing in it counts.' : 'Written before 4.0, so only what each says is shown.'}</p>`
         : diff.length ? diff.slice(0, 10).map(d => `<div class="v2-swr"><span>${esc(val(d.a))}</span><small>${esc(what(d, n, u))}</small><span>${esc(val(d.b))}</span></div>`).join('')
-        : '<p class="v2-sw-none">Nothing in the story turns out differently.</p>';
-    const evs = r => { const l = (r.events ?? []).filter(e => e.sig !== 'small').slice(0, 4); return l.length ? `<ul>${l.map(e => `<li class="is-${e.sig}">${esc(e.text)}</li>`).join('')}</ul>` : '<p class="v2-sw-none">nothing notable</p>'; };
+        : '<p class="v2-sw-none">No differences in the story.</p>';
+    const evs = r => { const l = (r.events ?? []).filter(e => e.sig !== 'small').slice(0, 4); return l.length ? `<ul>${l.map(e => `<li class="is-${e.sig}">${esc(e.text)}</li>`).join('')}</ul>` : '<p class="v2-sw-none">no difference</p>'; };
     return `<div class="v2-story v2-swipes">${pick}${slip}<div class="v2-arches${slip ? ' has-slip' : ''}">${arch(on)}${arch(other)}</div>
-        <section class="v2-panel v2-swt"><span class="v2-tab">What turns out differently</span><div class="v2-swh"><b>Swipe ${on.i + 1}</b><b>Swipe ${other.i + 1}</b></div>${table}</section>
+        <section class="v2-panel v2-swt"><span class="v2-tab">Differences</span><div class="v2-swh"><b>Swipe ${on.i + 1}</b><b>Swipe ${other.i + 1}</b></div>${table}</section>
         <section class="v2-swev"><div><span class="v2-eyb">In swipe ${on.i + 1}</span>${evs(on)}</div><div><span class="v2-eyb">In swipe ${other.i + 1}</span>${evs(other)}</div></section></div>`;
 }

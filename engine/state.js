@@ -1,5 +1,6 @@
 // One person's saved moods, traits, wants and notes: a fresh state, cleaning saved values, and
 // moving values saved by older versions to where they live now.
+import { cleanProfile5 } from './v5/profile.js';
 import { cleanOrient, isCloseted } from './orientation.js';
 import { cleanDials, cleanTurns } from './dials.js';
 import { BY_ID, MERGED_MOODS, MOODS, OPPOSITE_OF, REMOVED_MOODS, analysed, isAuthor, sectionOf } from '../data/catalogue.js';
@@ -174,7 +175,7 @@ export function extendCatalogue(state) {
     delete state.custom; delete state.ownSkills; delete state.skillAlways; delete state.moodPace;
     state.skills = cleanSkills(widenSkills(state.skills, state.skillScale)); state.skillScale = SKILL_SCALE; state.skillPins = cleanPins(state.skillPins); state.skillXp = cleanXp(state.skillXp); state.skillPace = cleanSkillPace(state.skillPace);
     state.inventory = cleanInventory(state.inventory); state.places = cleanPlaces(state.places); state.itemCycle = ['off', 'rare', 'some'].includes(state.itemCycle) ? state.itemCycle : 'rare'; state.age = cleanAge(state.age); state.height = cleanHeight(state.height); state.eyes = String(state.eyes ?? '').replace(/[<>]/g, '').trim().slice(0, 30); state.orient = cleanOrient(state); state.closeted = isCloseted(state); state.gender = ['he', 'she'].includes(state.gender) ? state.gender : ''; state.religion = cleanReligion(state.religion); state.interests = cleanInterests(state.interests); state.hobbies = cleanInterests(state.hobbies); state.favs = cleanFavs(state.favs); state.petNames = cleanWords(state.petNames); state.sayings = cleanWords(state.sayings); state.speech = cleanWords(state.speech, 1200); state.speechLines = cleanWords(state.speechLines, 800); state.voice = cleanVoice(state.voice, state.speechLines); state.family = cleanWords(state.family, 1600); state.stressFrom = Number.isFinite(state.stressFrom) ? state.stressFrom : -1; state.secrets = cleanSecrets(state.secrets); state.secretSet = cleanSecretSet(state.secretSet); state.secretWho = cleanSecretWho(state.secretWho);
-    state.psyLean = cleanLean(state.psyLean); state.authorRole = cleanAuthorRole(state.authorRole);
+    state.psyLean = cleanLean(state.psyLean); state.authorRole = cleanAuthorRole(state.authorRole); state.prose = cleanProse(state.prose); state.profile5 = cleanProfile5(state.profile5);
     if (!Array.isArray(state.beliefs)) state.beliefs = (Array.isArray(state.core) ? state.core : []).filter(id => isBelief(BY_ID[id]));
     state.beliefs = cleanBeliefs(state.beliefs, state.moods); state.core = cleanCore(state.core, state.moods); state.mask = cleanMask(state.mask); state.factClock = cleanClock(state.factClock);
     // fromStory was storyFacts in 1.58 (facts only).
@@ -279,6 +280,11 @@ export function tidyList(state, keep = []) {
     state.listTidy = 1964;
     return state.loadout.length !== before;
 }
+// 5: the player's writing samples (Story \u203a Writing): up to three pasted passages, narration or dialogue, and how
+// often they go: always (in the cached guide), for the first N replies, or every N replies (in the note).
+export const PROSE_SENDS = ['always', 'first', 'every'];
+export const cleanProse = p => ({ list: (Array.isArray(p?.list) ? p.list : []).map(t => String(t ?? '').replace(/\r/g, '').replace(/[<>]/g, '').trim().slice(0, 2400)).filter(Boolean).slice(0, 3),
+    send: PROSE_SENDS.includes(p?.send) ? p.send : 'always', n: Math.max(2, Math.min(50, Math.round(Number(p?.n) || 10))) });
 export function freshState(base = {}) {
     // The story dials (engine/dials.js) replaced some Story rows: a chat that had them on starts on the matching step.
     const dial = cleanTurns(base.dial, base.moods), dials = cleanDials(base.dials, base.moods);
@@ -302,7 +308,7 @@ export function freshState(base = {}) {
         moodAuto: base.moodAuto !== false, moodFade: base.moodFade !== false, moodScope: base.moodScope === 'list' ? 'list' : 'any',
         // The story's dial (2.0): how restless the story is, Calm 0 to Chaos 4. Only the story's own state uses it.
         dial, dials,
-        profile: String(base.profile ?? ''), lastFingerprint: '', lastUserCount: -1,
+        profile: String(base.profile ?? ''), lastFingerprint: '', lastUserCount: -1, prose: cleanProse(base.prose), profile5: cleanProfile5(base.profile5),
         reason: '', updatedAt: 0, history: [], revision: 0,
     };
 }

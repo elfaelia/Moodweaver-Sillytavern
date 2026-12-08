@@ -72,7 +72,7 @@ export function freedomOf({ stays = [], facts = {}, origins = {}, holds = [], di
     const thinks = said?.thinks || can;
     const choice = said?.choice || (held && heart ? 'both' : held ? 'trapped' : '');
     const wants = said?.wants || '';
-    return { ties: ties.slice(0, 5), choice, can, thinks, wants, free: lastFree >= 0 && !story.length };
+    return { ties: ties.slice(0, 5), choice, can, thinks, wants, free: lastFree >= 0 && !story.length, said: { choice: said?.choice || '' } };
 }
 
 // Kinds of power. control (p): + the character holds the circumstances. pull (l): + the player is hooked on the
@@ -88,17 +88,24 @@ export function powerKinds({ p = 0, l = 0, needC = 0, needU = 0 } = {}) {
 const CHOICE_WORD = { chose: 'chose it', trapped: 'didn\u2019t choose it', both: 'chose some of it and not the rest' };
 // One person's part of the note line: "Lamb: kept by the lab job and her need for his approval, held by what he knows;
 // chose some of it and not the rest; could leave but believes she can't; wants to stay and to go".
-export function freedomPart(name, f) {
+// 4.11.0 (New note test) opts.onlySaid: whether they chose it goes only where the story said so (for the player's
+// character, nothing is worked out on her behalf); opts.plain: "held by held captive" reads "held captive".
+export function freedomPart(name, f, opts = {}) {
     if (!f || (!f.ties.length && !f.wants)) return '';
     const by = sort => f.ties.filter(t => t.sort === sort).map(t => t.text);
-    const bits = [['heart', 'kept by'], ['circumstance', 'tied by'], ['held', 'held by']].map(([s, w]) => by(s).length ? `${w} ${by(s).slice(0, 2).join(' and ')}` : '').filter(Boolean);
+    const join = (w, xs) => opts.plain && xs.every(x => x.toLowerCase().startsWith(w.split(' ')[0])) ? xs.join(' and ') : `${w} ${xs.join(' and ')}`;
+    const bits = [['heart', 'kept by'], ['circumstance', 'tied by'], ['held', 'held by']].map(([s, w]) => by(s).length ? join(w, by(s).slice(0, 2)) : '').filter(Boolean);
+    if (opts.onlySaid) f = { ...f, choice: f.said?.choice ?? '' };
     const can = f.can === 'can' && f.thinks === 'cant' ? 'could leave, but doesn\u2019t believe it' : f.can === 'cant' && f.thinks === 'can' ? 'believes leaving is possible, and it isn\u2019t' : f.can === 'cant' ? 'can\u2019t simply leave' : '';
     const wants = f.wants === 'both' ? 'wants to stay and to go' : f.wants === 'go' ? 'wants out' : '';
     const rest = [CHOICE_WORD[f.choice] ?? '', can, wants].filter(Boolean);
     const all = [bits.join(', '), ...rest].filter(Boolean);
     return all.length ? `${name}: ${all.join('; ')}` : '';
 }
-export function powerPart(n, u, k) {
+// 4.11.0 (New note test) circumstancesOnly: who holds the circumstances (the door, the money, the facility), and nothing
+// when nobody does. Sway is read from both sides' attachment, so it would be a guess about the player's character.
+export function powerPart(n, u, k, circumstancesOnly = false) {
+    if (circumstancesOnly) return k.circumstance ? `${k.circumstance === 'char' ? n : u} holds the circumstances` : '';
     if (!k.circumstance && !k.sway) return '';
     const who = x => x === 'char' ? n : u, other = x => x === 'char' ? u : n;
     if (k.crossed) return `${who(k.circumstance)} holds the circumstances, but ${who(k.sway)} has a sway over ${other(k.sway)} the circumstances don\u2019t show, maybe more than ${who(k.sway)} knows`;

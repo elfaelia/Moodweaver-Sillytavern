@@ -61,11 +61,11 @@ export function beatPanel({ b, list, kinds = [], hold = false, dyn, cue, near, n
     const stars = Array.from({ length: 10 }, (_, i) => { const v = i + 1, c = v <= Math.min(now, before) ? 'on' : dir === 'rising' && v <= now ? 'new' : dir === 'falling' && v <= before ? 'was' : 'off'; return star4(14, `v2-ts is-${c}`); }).join('');
     const words = lead && now > 0 ? `${lead.label} ${now} of 10, ${dir}${dir === 'steady' ? '' : ` from ${before}`}` : 'Quiet';
     const more = kinds.slice(1).filter(k => k.level > 0).slice(0, 3).map(k => `<span><b>${esc(k.label)}</b> ${k.level}${k.rising ? '\u2191' : ''}</span>`).join('');
-    return `<section class="v2-panel v2-beat"><span class="v2-tab">The beat</span><b class="v2-beat-name">${esc(b.title)}</b>
+    return `<section class="v2-panel v2-beat"><span class="v2-tab">Right now</span><b class="v2-beat-name">${esc(b.title)}</b>
         <div class="v2-beat-t"><small>${esc(words)}</small><span class="v2-trow" role="img" aria-label="${esc(words)}">${stars}</span></div>
         ${more ? `<div class="v2-beat-more">${more}</div>` : ''}
         ${dyn ? `<button type="button" class="v2-beat-dyn" data-dock="us"><span><b>${esc(dyn)}</b>${cue ? `${esc(cue)}` : ''}</span>${nearWord ? `<span class="v2-beat-near${cold ? ' is-cold' : ''}"><small>${esc(nearWord)}</small><i aria-hidden="true"><b style="width:${Math.round((near + 100) / 2)}%"></b></i></span>` : ''}</button>` : ''}
-        <button type="button" class="v2-hold" data-v2-hold aria-pressed="${hold}"><i aria-hidden="true"></i><span><b>Hold normal life</b><small>${hold ? 'On: nothing new from outside' : 'Off'}</small></span></button></section>`;
+        <button type="button" class="v2-hold" data-v2-hold aria-pressed="${hold}"><i aria-hidden="true"></i><span><b>Pause outside events</b><small>${hold ? 'On: no outside events' : 'Off'}</small></span></button></section>`;
 }
 // What may have happened off scene (until it's confirmed) and the holds someone has over someone.
 export function maybePanels(pos, lev) {

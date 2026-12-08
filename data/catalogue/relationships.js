@@ -137,7 +137,7 @@ export const RELATIONSHIP_GROUPS = [
         { id: "fantasises", label: "Fantasises about", cue: "pictures them in private and can\u2019t stop", prompt: "fantasises about {other}" },
         { id: "longs_for", label: "Longs for", cue: "aches for them, especially when apart", prompt: "longs for {other}" },
         { id: "flirts_with", label: "Flirts with", cue: "can\u2019t help flirting when they\u2019re around", prompt: "flirts with {other}" },
-        { id: "drawn_despite", label: "Drawn to them despite themselves", cue: "attracted and hates that they are", prompt: "drawn to {other} despite themselves" },
+        { id: "drawn_despite", label: "Drawn to them against their better judgement", cue: "attracted and hates that they are", prompt: "drawn to {other} against their better judgement" },
         { id: "not_attracted", label: "Not attracted to", cue: "no spark at all", prompt: "not attracted to {other}" },
         { id: "finds_plain", label: "Finds plain", cue: "thinks they\u2019re nothing special to look at", prompt: "finds {other} plain" },
         { id: "finds_ugly", label: "Finds ugly", cue: "doesn\u2019t like how they look", prompt: "finds {other} ugly" },

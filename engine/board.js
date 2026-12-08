@@ -117,6 +117,7 @@ const NEEDS = [
     ['health', 'Health', 'hurt or sick: winces, slows, the body won\u2019t do everything asked of it'],
 ].map(([id, label, cue]) => ({ id, label, cue }));
 const NEED_IDS = new Set(NEEDS.map(n => n.id));
+export const NEED_LIST = NEEDS.map(n => [n.id, n.label]);
 // p: read from Physical State only. s: from State only. ps: either.
 const RULES = [
     ['hunger', 8, 'p', /starv|famished|ravenous|hasn'?t eaten in days/],
@@ -263,7 +264,7 @@ function skipInRaw(text) {
 const ROUTINE = ['hunger', 'energy', 'bladder', 'hygiene', 'social', 'fun'];
 const hrs = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h * 10) / 10} h`;
 // timeline: the character's replies oldest first, [{ index, board, needs: { id: level }, deltas: { id: \u00b1n } }].
-function simulateNeeds(timeline = [], options = {}) {
+export function simulateNeeds(timeline = [], options = {}) {
     const o = cleanNeedOpts(options), speed = NEED_SPEEDS[o.speed];
     const values = Object.fromEntries(NEEDS.map(n => [n.id, NEED_DEFAULT])), source = {}, known = {}, unsaid = {};
     let prev = null;

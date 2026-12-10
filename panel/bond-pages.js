@@ -19,6 +19,7 @@ import { SHAPES, SHAPE_BY_ID } from '../data/catalogue/shapes.js';
 import { planet, planetOf } from './planets.js';
 
 import { heldView } from './v2/held.js';
+import { isV5 } from '../app/v5/engine.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGES = [['us', 'Us'], ['web', 'Web'], ['story', 'Story']];
 const stars = (on, n = 5, cls = '') => `<span class="mw-tclock-stars ${cls}">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'is-on' : ''}"></i>`).join('')}</span>`;
@@ -32,7 +33,10 @@ export function bondPages(args, ch) {
     if (page === 'story') return pager + heldView(ch) + storyLogView(ch, n, u) + threadsView(ch, n, u, ['away', 'lore', 'points', 'shelf']) + bondView({ ...args, page: 'story' });
     // 3.13.15: Where they stand sits on top while the chat is young, then folds under the heart map.
     const young = (args.list ?? []).length < 3;
-    return pager + (young ? startCard(args, n, u, true) : '') + usTop(args, n, u, list) + (young ? '' : startCard(args, n, u, false)) + threadsView(ch, n, u, ['lore', 'clocks', 'strings', 'cycle']) + bondView({ ...args, page: 'us' });
+    // 5.1.7: on 5 the five dials (and the classic shape card, which 5 never sends) are on Dynamics \u203a Us, with their
+    // \u2212 / +; here they'd only be drawn a second time, so one tap takes you there instead.
+    const top = isV5(ch) ? '<button type="button" class="mw-fam-add" data-dyn-go="us">The five dials are on Dynamics \u203a Us</button>' : usTop(args, n, u, list);
+    return pager + (young ? startCard(args, n, u, true) : '') + top + (young ? '' : startCard(args, n, u, false)) + threadsView(ch, n, u, ['lore', 'clocks', 'strings', 'cycle']) + bondView({ ...args, page: 'us' });
 }
 
 // 3.3 Star atlas: each dial is one line with both of them on it (gold for the character, rose for the player), words

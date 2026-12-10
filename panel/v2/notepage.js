@@ -36,7 +36,7 @@ export function noteTiers(prompt = '') {
 }
 function tierBox() {
     const tiers = noteTiers(run.promptInfo?.prompt ?? ''); if (!tiers.length) return '';
-    return `<section class="v2-dash v2-tiers"><span class="v2-tab is-o">How the note was set out</span>${tiers.map(t => `<details class="v2-tier"><summary><b>${esc(t.name)}</b> <small>${esc(t.what)} \u00b7 ${t.lines.length} lines, about ${Math.ceil(t.lines.join(' ').length / 4)} tokens</small></summary><ul>${t.lines.slice(0, 30).map(l => `<li>${esc(l.length > 200 ? `${l.slice(0, 199)}\u2026` : l)}</li>`).join('')}</ul></details>`).join('')}</section>`;
+    return `<section class="v2-dash v2-tiers"><span class="v2-tab is-o">Note parts</span>${tiers.map(t => `<details class="v2-tier"><summary><b>${esc(t.name)}</b> <small>${esc(t.what)} \u00b7 ${t.lines.length} lines, about ${Math.ceil(t.lines.join(' ').length / 4)} tokens</small></summary><ul>${t.lines.slice(0, 30).map(l => `<li>${esc(l.length > 200 ? `${l.slice(0, 199)}\u2026` : l)}</li>`).join('')}</ul></details>`).join('')}</section>`;
 }
 export function notePage() {
     const L = safe(() => noteLedger(), { sent: [], left: [] }), info = run.promptInfo ?? {};

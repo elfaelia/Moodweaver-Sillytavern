@@ -208,6 +208,7 @@ export function profileCard(state, ch) {
             ${voiceBlock(state)}` : ''}</div>
         ${familyBlock(state)}
         ${secretBlock(state, ch, vs[1])}
+        ${isV5(ch) && ui.who !== 'cast' && maskOn() ? faces5Block(state, ch) : ''}
         ${['char', 'user'].includes(ui.who) && settings().crimes !== false ? '<button type="button" class="mw-fam-add" data-tab="crime">\u2696 Crimes, heat and evidence are on the Crime page</button>' : ''}
         ${ui.who === 'char' ? opinionRow(ch) : ''}
         <div class="mw-profile-core"><span>Core</span>${core.length ? core.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2605 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2605 Star up to three traits</button>'}</div>
@@ -240,8 +241,9 @@ export function faces5Block(state, ch) {
             <div class="mw-dial-row" role="radiogroup" aria-label="How well it holds" style="--mw-steps:3">${FACE_HOLDS.map(([v, label], k) => `<button type="button" role="radio" data-f5-hold="${i}:${v}" aria-checked="${k === holdStep(f.hold)}" class="${k === holdStep(f.hold) ? 'is-on' : ''}">${label}</button>`).join('')}</div></div>`; };
     const seen = (person5(worldFor(ch), ui.who === 'user' ? 'user' : 'char')?.faces ?? []).filter(x => x.to && x.shows && !p.faces.some(f => f.to.toLowerCase() === String(x.to).toLowerCase()))
         .filter((x, i, a) => a.findIndex(y => String(y.to).toLowerCase() === String(x.to).toLowerCase()) === i).slice(-4);
-    return `<section class="mw-faces5"><div class="mw-section-label">Faces for someone<span>${p.faces.length} of ${FACES_MAX}</span></div>
-        <p class="mw-fine">The act above is the face for everyone. Add one for a person or a kind of person when they show them something else.</p>
+    // 5.1.7: on Profile (it was under Traits > Shows); the act, the face for everyone, stays on Shows, one tap away.
+    return `<section class="mw-faces5" data-anchor="faces5"><div class="mw-section-label">Faces<span>${p.faces.length} of ${FACES_MAX}</span></div>
+        <button type="button" class="mw-fam-add" data-face-go="shows">Face is on Traits \u203a Shows</button>
         ${p.faces.map(row).join('')}
         ${p.faces.length < FACES_MAX ? `<button type="button" class="mw-chip-add" data-action="f5-add">\uff0b Add a face</button>` : ''}
         ${seen.length ? `<p class="mw-fine">Seen in the story:</p><div class="mw-card-chips">${seen.map(x => `<button type="button" class="mw-card-chip" data-f5-seen="${esc(String(x.to))}|${esc(String(x.shows))}">\uff0b ${esc(String(x.to))}: ${esc(String(x.shows))}</button>`).join('')}</div>` : ''}</section>`;
@@ -450,7 +452,7 @@ const HERO_EMPTY = { mood: 'Feelings', trait: 'Traits', psyche: 'Mind', intimacy
 export function sectionContent(state, kind, ch, active) {
     if (kind === 'state') return factsContent(state, ch, active);
     const face = kind === 'trait' && maskOn() ? faceSwitch(state) : '';
-    if (face && ui.traitFace === 'shows') return face + maskView(state, ui.who === 'char' ? lastAct.get(ch?.avatar) : null) + (isV5(ch) ? faces5Block(state, ch) : '');
+    if (face && ui.traitFace === 'shows') return face + maskView(state, ui.who === 'char' ? lastAct.get(ch?.avatar) : null) + (isV5(ch) && ui.who !== 'cast' ? '<button type="button" class="mw-fam-add" data-tab="profile">Faces for someone are on Profile</button>' : '');
     const shown = kind === 'turn' ? [] : active.filter(m => sectionOf(m) === kind && m.category !== 'relationship');
     const turnsSet = kind === 'turn' ? Object.entries(state.prefs ?? {}).filter(([id, v]) => v && TURN_BY_ID[id]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])) : [];
     const whose = ui.who === 'story' ? 'the story' : subjectName();

@@ -25,7 +25,11 @@ ok(!(liveState('char', ch())?.moods?.[FACT] > 0), 'the story can take it off aga
   for (let i = 0; i < 3; i++) { user('Mm.'); rec(); bot('Quiet.' + w('moment: quiet')); rec(); }
   bot('Again.' + w('moment: again | ' + link)); rec();
   ST.ui.dynSub = 'us';
-  const html = DYN.dynBody(ch(), () => '');
+  const usHtml = DYN.dynBody(ch(), () => '');
+  ST.ui.dynSub = 'weave';
+  const weaveHtml = DYN.dynBody(ch(), () => '');
+  ok(!/guilt over Mary/.test(usHtml) && /data-link-off=/.test(weaveHtml), '5.1.7: the weave is its own view, not on Us');
+  const html = usHtml + weaveHtml;
   ok(/she is his to keep safe/.test(html) && /she thinks he is lonely[^<]*<em[^>]*>from what you wrote/.test(html), 'Us: his story, hers marked as from what she wrote');
   ok(/tea at nine/.test(html) && /institutional, held/.test(html), 'Us: what they have, power by kind');
   const key = html.match(/data-link-off="([^"]+)"/)?.[1]; ok(Boolean(key) && /guilt over Mary/.test(html), 'Us: weave link with a remove button');
@@ -67,6 +71,6 @@ ok(!(liveState('char', ch())?.moods?.[FACT] > 0), 'the story can take it off aga
 { const NP = await import('../../panel/v2/notepage.js'), ST = await import('../../app/state.js');
   await note(); const t = NP.noteTiers(ST.run.promptInfo?.prompt ?? '');
   ok(['Underneath', 'This reply'].every(x => t.some(y => y.name === x)), 'note tiers found', t.map(x => x.name));
-  ok(/How the note was set out/.test(NP.notePage()), 'note page shows the tiers'); }
+  ok(/Note parts/.test(NP.notePage()), 'note page shows the tiers'); }
 console.log(bad ? `${bad} failing` : 'all passing');
 process.exit(bad ? 1 : 0);

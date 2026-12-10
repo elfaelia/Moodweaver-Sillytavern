@@ -29,13 +29,13 @@ export function swipesPage(ch) {
     const chat = liveChat(), m = safe(() => compareTarget(ch, chat));
     if (!m) return '<div class="v2-story"><p class="v2-empty">No reply has a second swipe yet.</p></div>';
     const rows = safe(() => swipesOf(ch, m), []), on = rows.find(r => r.on) ?? rows[0];
-    const others = rows.filter(r => r !== on), other = others.find(r => r.i === ui.swipeSel) ?? others[0];
+    const others = rows.filter(r => r !== on), other = others.find(r => r.i === ui.swipeSel) ?? [...others].reverse().find(r => String(r.said ?? '').trim()) ?? others[0];
     if (!on || !other) return '<div class="v2-story"><p class="v2-empty">No reply has a second swipe yet.</p></div>';
     const n = shortName(ch.name), u = shortName(playerName());
     const at = chat.indexOf(m), mine = [...chat.slice(0, at)].reverse().find(x => x?.is_user && !x.is_system);
     const pick = `<div class="v2-swn" role="group" aria-label="Swipes">${rows.map(r => `<button type="button" ${r === on ? 'disabled' : `data-swipe-sel="${r.i}"`} aria-pressed="${r === other}" class="${r === on ? 'is-show' : ''}"><b>${r.i + 1}</b>${r === on ? '<small>on show</small>' : ''}</button>`).join('')}</div>`;
     const slip = mine ? `<div class="v2-slip"><span class="v2-eyb">Your message</span><p>${esc(cut(plain(mine.mes), 110))}</p></div>` : '';
-    const arch = r => `<figure class="v2-arch" style="--w:url(${art('half')})">${star4(12, 'v2-arch-st')}<blockquote>${esc(cut(r.said, 170))}</blockquote><figcaption class="v2-tab${r === on ? '' : ' is-o'}">${r === on ? `Swipe ${r.i + 1} \u00b7 on show` : `Swipe ${r.i + 1}`}</figcaption></figure>`;
+    const arch = r => `<figure class="v2-arch" style="--w:url(${art('half')})">${star4(12, 'v2-arch-st')}<blockquote>${String(r.said ?? '').trim() ? esc(cut(r.said, 170)) : '<small>Empty swipe: no text came back (a stopped or failed reply).</small>'}</blockquote><figcaption class="v2-tab${r === on ? '' : ' is-o'}">${r === on ? `Swipe ${r.i + 1} \u00b7 on show` : `Swipe ${r.i + 1}`}</figcaption></figure>`;
     const diff = other.diff ?? [];
     const table = !on.point || !other.point ? `<p class="v2-sw-none">${!other.read || !on.read ? 'One of these has no hidden line, so nothing in it counts.' : 'Written before 4.0, so only what each says is shown.'}</p>`
         : diff.length ? diff.slice(0, 10).map(d => `<div class="v2-swr"><span>${esc(val(d.a))}</span><small>${esc(what(d, n, u))}</small><span>${esc(val(d.b))}</span></div>`).join('')

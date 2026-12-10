@@ -466,6 +466,9 @@ export function onPanelSwipe(start, end) {
     const next = tabStep(dx < 0 ? 1 : -1); if (next && next !== ui.tab) openTab(next);
 }
 export async function onPanelClick(e) {
+    // 5.1.9: (i) after a short help line shows the rest; it sits inside a switch's label, so it must not tick the switch.
+    const more = e.target.closest?.('[data-more]');
+    if (more) { e.preventDefault(); e.stopPropagation(); const t = more.nextElementSibling; if (t?.classList.contains('mw-more-text')) { t.hidden = !t.hidden; more.setAttribute('aria-expanded', String(!t.hidden)); } return; }
     if (await musicClick(e, () => render())) return;
     const summary = e.target.closest('summary');
     if (summary?.parentElement.matches('details')) rememberGroupChoice(ui.panel, summary.parentElement);
@@ -504,6 +507,7 @@ export async function onPanelClick(e) {
     if (button.dataset.v2AllTps !== undefined) { ui.v2AllTps = true; ui.nav = true; render(); return; }
     // 4.3.0: Hold normal life (Scene, under the beat): no new pressures from outside until it's lifted.
     if (button.dataset.v2Hold !== undefined) { setHoldNormal(target(), !holdingNormal()).then(() => render()); return; }
+    if (button.dataset.dynGo) { ui.dynSub = button.dataset.dynGo; openTab('dyn'); return; }
     if (button.dataset.dynSub) { ui.dynSub = button.dataset.dynSub; ui.nav = true; render(); return; }
     // 5: Discoveries (panel/v2/dyn.js): her say on each one, and what Claude sees.
     if (button.dataset.keepOff !== undefined) { keepMoment(Number(button.dataset.keepOff), false).then(() => { refreshStars(); syncPrompt(); render(); }); return; }
@@ -553,6 +557,7 @@ export async function onPanelClick(e) {
     }
     // 2.0.51: the layer pickers (right now, underneath, by nature, who they are) and their search.
     if (button.dataset.face) { ui.traitFace = button.dataset.face; render(); return; }
+    if (button.dataset.faceGo) { ui.traitFace = button.dataset.faceGo; openTab('trait'); return; }
     if (button.dataset.maskToggle) { const id = button.dataset.maskToggle;
         await changeState(s => { const m = cleanMask(s.mask); m.ids = m.ids.includes(id) ? m.ids.filter(x => x !== id) : m.ids.length < MASK_MAX ? [...m.ids, id] : m.ids; s.mask = m; }); return; }
     if (button.dataset.maskHold) { const v = Number(button.dataset.maskHold); await changeState(s => { s.mask = { ...cleanMask(s.mask), hold: v }; }); return; }

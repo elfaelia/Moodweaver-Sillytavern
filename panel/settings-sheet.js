@@ -36,7 +36,20 @@ function charSystemsCard() {
             <p class="mw-fine mw-keep">Saved for ${esc(who)} in every chat. Default follows the main setting below.</p>
             ${CHAR_SYSTEMS.map(row).join('')}`);
 }
-export function settingsView(state) {
+// 5.1.9 (wording question 2): a long help text shows its first sentence; the rest is one tap away behind (i).
+const MORE = '<button type="button" class="mw-more-btn" data-more aria-expanded="false" aria-label="More about this">\u24d8</button>';
+function splitHelp(inner) {
+    const m = inner.match(/^([^<]+?[.!?])\s+([\s\S]+)$/);
+    if (!m || inner.replace(/<[^>]+>/g, '').split(/\s+/).length <= 18 || m[2].replace(/<[^>]+>/g, '').split(/\s+/).length < 6) return null;
+    return [m[1], m[2]];
+}
+export function oneLine(html) {
+    return html
+        .replace(/<p class="mw-fine">([\s\S]*?)<\/p>/g, (all, inner) => { const x = splitHelp(inner); return x ? `<p class="mw-fine">${x[0]} ${MORE}<span class="mw-more-text" hidden> ${x[1]}</span></p>` : all; })
+        .replace(/<small>([\s\S]*?)<\/small>/g, (all, inner) => { const x = splitHelp(inner); return x ? `<small>${x[0]} ${MORE}<span class="mw-more-text" hidden> ${x[1]}</span></small>` : all; });
+}
+export const settingsView = state => oneLine(settingsViewFull(state));
+function settingsViewFull(state) {
     const whose = ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName();
     const n = pinCounts(), words = n ? pinWords(n) : '';
     const combosOn = ['natureFit', 'typeFit', 'layerCombos', 'skillCombos', 'combosOn'].filter(on).length + (settings().moodClash !== 'off' ? 1 : 0);
@@ -82,8 +95,8 @@ export function settingsView(state) {
             ${choice('contagion', 'Catching your feelings', [['scene', 'When it fits'], ['off', 'Off']])}
             <p class="mw-fine">When the story reads a feeling in you, a character with the empathy for it now and then feels a faint echo of it. Warm traits make it likelier; cold-blooded, psychopathic, narcissistic or cruel ones stop it.</p>
             ${sw('data-setting-bool="aftermath"', on('aftermath'), 'Aftermath', 'Shaking hands after terror, a short fuse after rage.')}
-            ${sw('data-setting-bool="offstage"', on('offstage'), 'Dark side in private', 'In their private dark places (a basement, a locked room, where evidence is kept, someone held captive), they drop the act and their real traits take over. Any charm there is on purpose.')}
-            ${sw('data-setting-bool="actBreaks"', on('actBreaks'), 'The act can crack or drop', 'Very strong sadness or anger, or extreme stress, wears through what they show the world: it cracks, then drops, then comes back over a reply or two.')}
+            ${sw('data-setting-bool="offstage"', on('offstage'), 'Dark side in private', 'In their private dark places (a basement, a locked room, where evidence is kept, someone held captive), they drop their public face and their real traits take over. Any charm there is on purpose.')}
+            ${sw('data-setting-bool="actBreaks"', on('actBreaks'), 'Face can slip', 'Very strong sadness or anger, or extreme stress breaks through what they show the world: it cracks, then drops, then comes back over a reply or two.')}
             ${sw('data-setting-bool="snaps"', on('snaps'), 'Sudden mood breaks', 'Strong feelings get a roll each reply. If the moment hits hard, the feeling breaks and another takes over. Odds shown on Moods.')}
             ${sw('data-setting-bool="stress"', on('stress'), 'Stress and breaking points', 'Builds from what gets to them. Hard hits leave conditions until the story clears them.')}
             ${isV5(target()) ? '' : choice('stressEase', 'Stress recovery', [['self', 'By itself'], ['slow', 'Slowly'], ['cope', 'Only when they cope']])}
@@ -165,7 +178,7 @@ export function settingsView(state) {
             ${sw('data-setting-bool="musicTab"', on('musicTab'), 'Music on the dock', 'Hidden, songs you switched on keep playing.')}
             ${sw('data-setting-bool="dockClose"', on('dockClose'), 'Close button on the dock')}
             ${sw('data-setting-bool="swipeTabs"', on('swipeTabs'), 'Swipe between tabs')}
-            ${sw('data-setting-bool="diceShow"', yes('diceShow'), 'Show the dice rolls on Skills', 'Spoils some surprises.')}
+            ${sw('data-setting-bool="diceShow"', yes('diceShow'), 'Show the dice rolls', 'Spoils some surprises.')}
             ${sw('data-setting-bool="chipRemove"', on('chipRemove'), '\u2715 on chips to take them off')}
             ${sw('data-setting-bool="blendsOn"', on('blendsOn'), 'Author blends on Story')}
             ${sw('data-setting-bool="authorStyle"', on('authorStyle'), 'Show how each author writes')}

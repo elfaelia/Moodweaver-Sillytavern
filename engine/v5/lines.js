@@ -18,7 +18,9 @@ const MANNER = new Set(['masks', 'cruel']);
 const isManner = f => MANNER.has(BY_ID[f?.id]?.category);
 const listJoin = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 const short = (s, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}\u2026` : t; };
-const first = s => String(s ?? '').trim().split(/\s+/)[0] || String(s ?? '');
+// 5.1.5: the first part that isn't a title ("Doctor Easterman" -> "Easterman"), as the notes call people on 5.
+const TITLE_WORD = /^(?:doctor|dr\.?|mr\.?|mrs\.?|ms\.?|miss|professor|prof\.?|detective|officer|father|sister|brother|captain|sergeant|lieutenant|major|colonel|lord|lady|sir|dame|reverend|nurse|agent|the)$/i;
+const first = s => String(s ?? '').trim().split(/\s+/).find(w => !TITLE_WORD.test(w)) || String(s ?? '').trim().split(/\s+/)[0] || String(s ?? '');
 
 // Feelings ranked for this reply: stirred by what is live or what her message touched first, then by strength, newer
 // first. touched(text): whether the scene touches these words.
@@ -56,8 +58,12 @@ export function liveLine(stirred = [], used = [], dial = 'measured', n = '', als
 // The wants ladder: planning and holding back always (they are live decisions); plain desire and considering only when
 // the scene touches them or she set them. set: the wants she set herself ({ text, value }), read live from her settings:
 // sent when touched, else only the strongest one now and then (turn % 4), so they stay present without nagging.
-export function wantsLine(p, n, dial = 'measured', touched = () => false, set = [], turn = 1) {
-    const live = (p?.wants ?? []).filter(w => !['acted', 'dropped'].includes(w.stage));
+// 5.1.10: now = the chat position of this reply. A plan or a holding-back the story hasn't mentioned for 60 messages
+// (about 30 replies) goes only when the scene touches it, so an old plan doesn't push itself into every reply forever.
+export const WANT_STALE = 60;
+export function wantsLine(p, n, dial = 'measured', touched = () => false, set = [], turn = 1, now = null) {
+    const fresh = w => now == null || !(['planning', 'restraining'].includes(w.stage) && now - (w.at ?? now) > WANT_STALE) || touched(w.text);
+    const live = (p?.wants ?? []).filter(w => !['acted', 'dropped'].includes(w.stage)).filter(fresh);
     const mine = set.filter(x => x?.text && !live.some(w => overlap(w.text, x.text) >= 0.5));
     const strongest = mine.slice().sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
     const plan = live.filter(w => w.stage === 'planning'), held = live.filter(w => w.stage === 'restraining');

@@ -155,6 +155,45 @@ export const copeName = id => { const c = COPE_BY[id]; return c ? `${c.label}${c
 // while stress shows, and then three at most: the ones not used last first, taking turns reply to reply.
 export const COPE_MAX = 6, COPE_SENT = 3;
 const COPE_DEFAULT = 'is short with everyone, sleeps badly and loses the thread of things';
+// 5.1.9: ways of coping that fit a Mind row. Shown as suggestions on the coping picker (never picked for anyone), and
+// used for the fallback way when no trait suggests one. Only rows at 41 or more count.
+const MIND_COPES = {
+    ocd: 'cleaning routine control', obsessive_personality: 'routine planning work control', autistic: 'routine music reading alone',
+    adhd: 'exercise distraction driving reckless', sensory_seeking: 'exercise music driving sex', sensory_avoidant: 'alone reading sleep',
+    stimmer: 'hands music', alexithymic: 'exercise work numbing', depressed: 'sleep avoidance comfort_food numbing', dysthymia: 'sleep comfort_food work',
+    bipolar: 'spending partying reckless sex', cyclothymic: 'partying spending art', general_anxiety: 'planning cleaning routine smoke',
+    panic_attacks: 'avoidance routine meditation', social_anxiety: 'alone drink avoidance', agoraphobic: 'alone reading cooking', insomniac: 'work smoke reading',
+    catastrophiser: 'planning control', hypochondriac: 'routine planning', pmdd: 'comfort_food sleep', postpartum_depression: 'sleep crying', picks_and_pulls: 'hands',
+    narcissistic: 'appearances flirting cruelty', grandiose_narcissist: 'appearances spending flirting', covert_narcissist: 'appearances deflecting revenge',
+    high_functioning_narcissist: 'work appearances control', malignant_narcissism: 'cruelty revenge control', communal_narcissist: 'caring appearances',
+    histrionic: 'flirting partying appearances crying', borderline: 'reckless sex lashing bingeing self_harm', paranoid_personality: 'control alone planning',
+    schizoid: 'alone reading outdoors', schizotypal: 'alone writing', avoidant_personality: 'alone avoidance reading', dependent_personality: 'caring talk comfort_food',
+    self_defeating: 'penance drink self_harm', kleptomania: 'stealing', sex_compulsion: 'sex', limerence: 'writing music', maladaptive_daydreaming: 'writing reading music',
+    body_dysmorphia: 'appearances exercise', traumatised: 'avoidance numbing routine drink', ptsd: 'drink numbing avoidance routine', complex_ptsd: 'numbing control alone',
+    survivors_guilt: 'penance work', complicated_grief: 'drink crying writing', learned_helplessness: 'sleep avoidance', survival_habits: 'planning stealing',
+    hypervigilant: 'control planning', fawns: 'caring', freezes: 'avoidance alone', shell_shocked: 'drink smoke work', battle_fatigue: 'drink smoke work',
+    anxious_attachment: 'talk caring flirting', abandonment_dread: 'caring control', fearful_avoidant: 'alone sex', secure_attachment: 'talk exercise',
+    projecting: 'lashing', displacement: 'lashing fight', intellectualising: 'reading work planning', compartmentalising: 'work routine',
+    sublimation: 'art writing music work', rationalises: 'work', represses: 'work cleaning numbing', jokes_it_away: 'humour deflecting',
+    acting_out: 'reckless fight partying', reaction_formation: 'caring', idealise_devalue: 'lashing sex', undoing_fixation: 'cleaning penance',
+    god_complexed: 'work control', martyr_complex: 'caring penance', saviour_complex: 'caring', hero_complex: 'caring reckless', florence_nightingale_effect: 'caring',
+    superiority_complex: 'appearances', inferiority_complex: 'work exercise fight', napoleon_complex: 'fight work exercise', impostor_feelings: 'work planning',
+    don_juan_complex: 'flirting sex', peter_pan_complex: 'partying reckless', icarus_complex: 'reckless driving', adonis_complex: 'exercise appearances',
+    diogenes_complex: 'alone', nice_guy_complex: 'caring', victim_complex: 'crying talk', id_driven: 'sex drink bingeing', superego_ridden: 'penance routine faith',
+    death_drive: 'reckless drugs self_harm', oral_fixation: 'smoke comfort_food drink', anal_retentive: 'cleaning control', character_armour: 'work exercise',
+    counterphobic: 'reckless fight', moves_toward: 'caring', moves_against: 'fight control', moves_away: 'alone',
+    psychologically_aware: 'talk writing', self_aware: 'talk writing', emotionally_intelligent: 'talk', healing: 'talk outdoors meditation',
+    good_boundaries: 'alone exercise', kind_to_self: 'sleep outdoors meditation', mature_humour: 'humour', grew_from_it: 'talk',
+    melancholia: 'sleep drink', neurasthenia: 'sleep outdoors', hysteria: 'crying', nervous_breakdown: 'sleep', monomania: 'work',
+    passive_aggressive_old: 'deflecting', explosive_personality: 'lashing fight', delusional: 'alone writing', schizophrenic: 'alone writing',
+    hears_voices: 'alone music', grandiose_delusion: 'spending', persecutory_delusion: 'control alone',
+};
+// cope id -> the Mind rows (ids) that suggest it, strongest first.
+export function mindCopes(st) {
+    const out = {}, rows = Object.entries(MIND_COPES).map(([id, ways]) => [id, st?.moods?.[id] ?? 0, ways]).filter(([, v]) => v >= 41).sort((a, b) => b[1] - a[1]);
+    for (const [id, , ways] of rows) for (const c of ways.split(' ')) if (COPE_BY[c]) (out[c] ??= []).push(id);
+    return out;
+}
 // The ways that count for this person: their picks, else the one their strongest matching trait suggests.
 export function copesOf(st) {
     const picked = (Array.isArray(st?.copes) ? st.copes : []).filter(id => COPE_BY[id]).slice(0, COPE_MAX);
@@ -163,6 +202,7 @@ export function copesOf(st) {
     if (Array.isArray(st?.copes) && st.copes.includes('none')) return { ids: [], auto: false };
     let best = null, bestV = 0;
     for (const c of COPES) if (!c.alt) for (const id of c.traits) { const v = st?.moods?.[id] ?? 0; if (v > bestV) { best = c.id; bestV = v; } }
+    if (!best) best = Object.keys(mindCopes(st))[0] ?? null;
     return { ids: best ? [best] : [], auto: true };
 }
 // swap: ways that have slipped into their unhealthy version (2.0.65), picked id -> the version that now shows.
@@ -414,7 +454,7 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
     const label = base => (COPE_BY[base]?.label ?? base).toLowerCase();
     const slipping = Object.entries(ways).filter(([, w]) => w.slide > 0 || w.slipped).map(([base, w]) => ({ base, label: COPE_BY[base]?.label ?? base, slide: Math.round(w.slide), slipped: w.slipped }));
     const needs = escalate ? Object.entries(ways).filter(([, w]) => w.tol >= TOL.needs).sort((x, y) => y[1].tol - x[1].tol).map(([base, w]) => ({ base, label: label(base), tol: Math.round(w.tol), without: end - w.last >= TOL.without })) : [];
-    return { value: Math.round(v), level: stressLevel(v)[1], word: stressLevel(v)[2], rate, coping: copingOf(st, lastWay ?? '', entries.length, swap), copes: copesOf(st), trail: trail.slice(-12),
+    return { value: Math.round(v), level: stressLevel(v)[1], word: stressLevel(v)[2], rate, coping: copingOf(st, lastWay ?? '', entries.length, swap), copes: copesOf(st), mindCopes: mindCopes(st), trail: trail.slice(-12),
         conditions: [...held].map(([id, h]) => ({ id, label: COND_BY[id][1], clear: COND_BY[id][2], at: h.at, ago: end - h.t })),
         lingering: lets.slice().sort((a, b) => b.amt * b.left / b.life - a.amt * a.left / a.life).slice(0, 4).map(l => ({ label: l.label, left: l.left })),
         quiet: (() => { let k = 0; for (let i = trail.length - 1; i >= 0 && trail[i] < 15; i--) k++; return k; })(), ease,

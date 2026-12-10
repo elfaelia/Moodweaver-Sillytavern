@@ -641,7 +641,7 @@ function v5Under(ch, history, n, u, said, react = null) {
     const fl = feelLine(p, n, dial, { touched, live: W.stirred });
     const st = getState(ch), me = getUserState(), set = kinds => (st?.wants ?? []).filter(w => w?.text && !w.done && kinds.includes(w.kind));
     const sore = soreHits(st, said);
-    const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text)), wantsLine(p, n, dial, touched, set(['want', 'goal']), turn), soreLine(sore, n),
+    const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text)), wantsLine(p, n, dial, touched, set(['want', 'goal']), turn, (history?.length ?? 1) - 1), soreLine(sore, n),
         herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to)))),
         ...powerLines(W.power, { recentAt: history.length - 4 }, touched), profileLine(W.profile, touched), storyLine(W.stories, n, { touched, turn, now: history.length, same: (a, b) => sameName(a, b) || sameName(b, a) || sameName(a, ch.name) }),
         standLine5(ch, history, n, u),

@@ -263,3 +263,37 @@ export function stepLevel(k, now, dir) {
     const vals = [...new Set(dialLevels(k).map(([v]) => v))].sort((a, b) => a - b);
     return dir > 0 ? vals.find(v => v > now + 4) ?? vals.at(-1) : [...vals].reverse().find(v => v < now - 4) ?? vals[0];
 }
+
+// 5.1.8: Mind shapes how a person's side of the bond moves (Moodweaver 5 report steps only). Code decides the size of
+// the step, never what anyone feels: an anxious attachment takes closeness and its loss harder, an avoidant one warms
+// slowly, a paranoid mind is slow to trust and quick to stop. [ids, { dial+: up factor, dial-: down factor }]. A row
+// counts from 41 and in full from 81; several rows multiply.
+const MIND_SIDES = [
+    [['anxious_attachment', 'abandonment_dread', 'borderline', 'limerence'], { 'a+': 1.3, 'a-': 1.3, 't-': 1.3, 'x+': 1.2 }],
+    [['avoidant_attachment', 'schizoid', 'moves_away'], { 'a+': 0.7, 'd+': 0.85 }],
+    [['fearful_avoidant'], { 'a+': 1.1, 'x+': 1.3, 'a-': 1.2 }],
+    [['paranoid_personality', 'persecution_complex', 'hypervigilant', 'complex_ptsd', 'persecutory_delusion'], { 't+': 0.6, 't-': 1.4 }],
+    [['dependent_personality', 'stockholm_syndrome', 'fawns', 'cinderella_complex', 'ophelia_complex'], { 'a+': 1.3, 't+': 1.2 }],
+    [['psychopathic'], { 'a+': 0.6, 'x+': 0.5 }],
+    [['idealise_devalue'], { 'g+': 1.4, 'g-': 1.4 }],
+    [['secure_attachment', 'good_boundaries'], { 'a-': 0.8, 't-': 0.8 }],
+    [['traumatised', 'ptsd'], { 'x+': 1.3, 't+': 0.8 }],
+];
+export function mindSideScale(moods = {}) {
+    const out = {};
+    for (const [ids, f] of MIND_SIDES) {
+        const v = Math.max(0, ...ids.map(id => Number(moods?.[id]) || 0)); if (v < 41) continue;
+        const w = Math.min(1, (v - 40) / 40);
+        for (const [k, m] of Object.entries(f)) out[k] = (out[k] ?? 1) * (1 + (m - 1) * w);
+    }
+    return out;
+}
+export const scaleStep = (steps, scale) => Object.fromEntries(Object.entries(steps ?? {}).map(([k, d]) => [k, Math.round(d * (scale[`${k}${d >= 0 ? '+' : '-'}`] ?? 1))]));
+// A Mind-scaled step keeps the lifespan its reported size earned: a strong step stays lasting even when a paranoid
+// character's trust only moves 9 for it, and an everyday step stays passing even when it grows to 10.
+export function scaleSide(sd, who, scale) {
+    if (!sd?.[who] || !Object.keys(scale ?? {}).length) return;
+    const r = sd.r?.[who] ?? {};
+    for (const [k, d] of Object.entries(sd[who])) if (r[k] && !r[k].life) r[k] = { ...r[k], life: v5Life(d) };
+    sd[who] = scaleStep(sd[who], scale);
+}

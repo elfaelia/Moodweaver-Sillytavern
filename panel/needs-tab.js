@@ -4,9 +4,9 @@ import { isV5 } from '../app/v5/engine.js';
 import { target } from '../app/chat.js';
 import { escapeHtml as esc } from '../engine/util.js';
 import { level } from '../engine/strength.js';
-import { CATEGORIES } from '../data/catalogue.js';
+import { CATEGORIES, BY_ID, lowerLabel } from '../data/catalogue.js';
 import { matchMood, needWord } from '../engine/board.js';
-import { BREAKS, BREAK_MAX, COPES, copeName } from '../engine/stress.js';
+import { BREAKS, BREAK_MAX, COPES, STRESS_LEVELS, copeName } from '../engine/stress.js';
 
 const CATEGORY_LOOK = Object.fromEntries(CATEGORIES.map(([id, , icon, color]) => [id, [icon, color]]));
 const P = {
@@ -172,6 +172,18 @@ function copeWatch(s) {
 }
 // Stress (1.79): where it stands, how they cope, and a break when one is happening. Read-only, with a "Let it go"
 // that starts the count again from the latest message (engine/stress.js).
+// 5.1.8 (her ask: tap to see the actual points): the number, where each step starts, and the last replies' points.
+// 5.1.9: coping ways that fit their Mind are marked with a star; nothing is picked for them.
+const mindNames = ids => ids.slice(0, 3).map(id => lowerLabel(BY_ID[id]?.label ?? id)).join(', ');
+function mindFits(s) {
+    const rows = [...new Set(Object.values(s.mindCopes ?? {}).flat())];
+    return rows.length ? `<p class="mw-fine">\u2726 fits their Mind (${esc(mindNames(rows))}). Only a suggestion: pick what you like.</p>` : '';
+}
+function pointsBlock(s) {
+    const steps = [...STRESS_LEVELS].reverse().filter(([min]) => min > 0).map(([min, , w]) => `${w} from ${min}`).join(', ');
+    const tr = (s.trail ?? []).slice(-10), moves = tr.map((v, i) => i ? `${v} (${v - tr[i - 1] >= 0 ? '+' : '\u2212'}${Math.abs(v - tr[i - 1])})` : String(v));
+    return `<p class="mw-fine">Stress is <b>${s.value}</b> of 100. Steady below 34; ${steps}.</p>${moves.length > 1 ? `<p class="mw-fine">Last ${moves.length} replies, oldest first: ${moves.join(', ')}.</p>` : ''}${s.rate && s.rate !== 1 ? `<p class="mw-fine">Builds at ${Math.round(s.rate * 100)}% of the usual rate for ${s.rate > 1 ? 'who they are (their traits and Mind)' : 'who they are'}.</p>` : ''}`;
+}
 export function stressCard(s, name, you = false) {
     if (!s) return '';
     const lit = Math.round(s.value / 10), word = s.breaking ? 'breaking now' : s.after ? 'coming down from a break' : s.word;
@@ -180,7 +192,7 @@ export function stressCard(s, name, you = false) {
     const note = you ? (s.breaking || s.level >= 3 ? `${esc(name)} is at breaking point, and the others can see it.${s.breaking ? ` One way ${esc(name)} might break, if you want to play it: ${esc(s.breaking)}.` : ''}` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? 'The others can see it and react. What you do about it is yours to write.' : 'Nothing is sent below \u201cunder strain\u201d.')
         : s.breaking ? `This reply ${esc(name)} ${esc(s.breaking)}.` : s.after ? `${esc(name)} is drained and raw after the break.` : s.level ? `Copes the way they do: ${esc(s.coping)}.` : s.conditions?.length ? 'Below \u201cunder strain\u201d only what they\u2019re carrying is sent.' : 'Nothing is sent below \u201cunder strain\u201d.';
     return `<section class="mw-board"><div class="mw-board-block mw-stress" data-anchor="stress"><h4>Stress <small>${esc(name)} \u00b7 ${esc(word)}</small></h4>
-        <div class="mw-stress-stars" role="img" aria-label="Stress ${s.value} of 100">${stars}</div>
+        <details class="mw-copes mw-stress-pts" data-stress-fold="points"><summary><div class="mw-stress-stars" role="img" aria-label="Stress ${s.value} of 100">${stars}</div><small>${s.value} of 100 \u00b7 tap for points</small></summary>${pointsBlock(s)}</details>
         <p class="mw-fine">${note}</p>
         ${s.weighing?.length ? `<p class="mw-fine">Weighing on ${esc(name)} right now: <b>${esc(s.weighing.join(', '))}</b>.</p>` : ''}
         ${!you && s.lingering?.length ? `<p class="mw-fine">Still on ${esc(name)}\u2019s mind: ${s.lingering.map(l => `<b>${esc(l.label)}</b> <small>${l.left} repl${l.left === 1 ? 'y' : 'ies'}</small>`).join(', ')}.</p>` : ''}
@@ -190,7 +202,8 @@ export function stressCard(s, name, you = false) {
         <p class="mw-fine"${you ? ' hidden' : ''}>Builds when they act against what they believe, want or feel about someone (the dynamic included), or when strain, fear, guilt and empty needs pile up, and a little every reply from what weighs on them as things stand (bad feelings held, low needs, debt or a manhunt, their work unless they\u2019re off, a hard dynamic for someone it would get to, and the scene pressing on their Mind); eases with rest, comfort, release and their own ways of coping (how much by itself: \u2699 Settings \u203a Feelings and people \u203a How stress lets go). What in your words gets to them (by their traits), seeing you hurt, and anything that hit hard stay on their mind for a few replies. A hard hit leaves a condition (afraid, angry, guilty, hopeless or insecure) that stays until they do what clears it; tap one to clear it yourself. All five at once is a breaking point.${s.rate !== 1 ? ` Their nature makes it build ${s.rate > 1 ? 'faster' : 'slower'}.` : ''} Past what they can hold, they break once, in character.</p>
         <details class="mw-copes" data-stress-fold="copes"><summary>How ${esc(name)} copes: <b>${esc(s.copes?.ids.length ? s.copes.ids.map(copeName).join(', ') : 'not chosen')}</b><small>${s.copes?.auto ? 'from who they are \u00b7 tap to open and choose' : 'tap to open and change \u00b7 up to six'}</small></summary>${[['h', 'Healthy', 'eases it steadily, a little less if it\u2019s the same thing reply after reply'], ['m', 'Middling', 'eases it well when fresh, less the same way again; switch it up to refresh'], ['u', 'Unhealthy', 'eases it most at first, takes more over time, and the cost shows']].map(([k, title, note]) =>
             `<h5 class="mw-cope-head mw-cope-${k}">${title} <small>${note}</small></h5><div class="mw-card-chips">${COPES.filter(c => c.kind === k).map(c =>
-            `<button type="button" class="mw-card-chip${s.copes?.ids.includes(c.id) ? ' is-on' : ''}" data-cope="${c.id}" aria-pressed="${s.copes?.ids.includes(c.id) ?? false}">${esc(c.label)}</button>`).join('')}</div>`).join('')}
+            `<button type="button" class="mw-card-chip${s.copes?.ids.includes(c.id) ? ' is-on' : ''}${s.mindCopes?.[c.id] ? ' is-fit' : ''}" data-cope="${c.id}" aria-pressed="${s.copes?.ids.includes(c.id) ?? false}"${s.mindCopes?.[c.id] ? ` title="Fits ${esc(mindNames(s.mindCopes[c.id]))}"` : ''}>${s.mindCopes?.[c.id] ? '\u2726 ' : ''}${esc(c.label)}</button>`).join('')}</div>`).join('')}
+        ${mindFits(s)}
         <p class="mw-fine">Some habits appear under more than one heading, because they help some people and hurt others. Picking one swaps out the other.</p>
         <p class="mw-fine">When a reply shows ${esc(name)} coping one of these ways, stress comes down and doing it never counts as strain. Holding back by choice, for a reason they believe in, builds stress at half the rate.</p></details>
         ${copeWatch(s)}

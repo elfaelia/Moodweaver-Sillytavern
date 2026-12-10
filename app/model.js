@@ -8,7 +8,7 @@ import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { computeBond, paceOf } from '../engine/bond.js';
 import { computeSides, DIALS, DIAL_LABELS, dialWord, LIFE_HALF, stepWeight, defaultLife, reasonWords, overlap, closingsOf, AGAIN } from '../engine/sides.js';
 import { feelingId } from '../engine/board.js';
-import { chatStamp, clamp, samePerson, shortName, sysMsg, turnOf } from '../engine/util.js';
+import { callName, chatStamp, clamp, samePerson, shortName, sysMsg, turnOf } from '../engine/util.js';
 import { pointDiff } from '../engine/storylog.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID } from '../engine/relationships.js';
 import { ctx, KEY, run } from './state.js';
@@ -808,7 +808,7 @@ function beliefLine(ch, chat, present, left = () => {}) {
         // 5.1.5: someone whose own secret this is already knows it (his falsified results), so he isn't listed as not knowing.
         const own = p => String((nameHit(p, ch.name) ? getState(ch) : nameHit(p, playerName()) ? getUserState() : null)?.secrets ?? '').split('\n').some(t => overlap(reasonWords(t), reasonWords(b.claim)) >= 0.5);
         const others = present.filter(p => !nameHit(p, h.name) && !own(p) && !b.holders.some(o => nameHit(o.name, p) && o.stance !== 'drops'));
-        out.push({ pos: h.pos, odd: odd || pin, pin, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how && !['explains it away', 'tells themself'].includes(h.how) ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(shortName).join(' or ')} learning it` : ''}` });
+        out.push({ pos: h.pos, odd: odd || pin, pin, text: `${h.name} ${what}${h.from ? ` (told by ${h.from}${h.grew ? ', who only suspected it' : ''})` : h.how && !['explains it away', 'tells themself'].includes(h.how) ? ` (${h.how})` : ''}${others.length && h.stance !== 'denies' ? `; nothing has shown ${others.map(p => callName(p)).join(' or ')} learning it` : ''}` });
     }
     if (out.length === before) left('belief', b.claim, b.holders.some(h => present.some(p => nameHit(p, h.name))) ? 'old news to everyone here' : 'nobody who holds it is in the scene', b.forget);
     }

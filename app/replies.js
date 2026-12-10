@@ -31,7 +31,7 @@ import { drawnTo, isRomance, kinGender } from '../engine/orientation.js';
 import { cleanCombos, cravingsFrom, findCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, TO_METER, cloneRelationships, meterTies } from '../engine/relationships.js';
 import { SKILL_BY_ID, growSkills, ungrowSkills, usedBy } from '../engine/skills.js';
-import { sideStep, toMeters, computeSides, closingsOf, stepWeight, defaultLife, LIFE_HALF } from '../engine/sides.js';
+import { sideStep, toMeters, computeSides, closingsOf, stepWeight, defaultLife, LIFE_HALF, mindSideScale, scaleSide } from '../engine/sides.js';
 import { START_BY_ID, applyStart, leanFromText, leanFromWords, startFromAlready, startFromRoles, startFromText } from '../engine/starts.js';
 import { loreRoles } from './lore.js';
 import { whoOf } from '../engine/strings.js';
@@ -601,7 +601,7 @@ export function bondList(ch, chat = liveChat()) {
     const stored = ctx().chatMetadata?.[KEY]?.bond?.[`char:${ch.avatar}`], nudge = stored?.nudge !== false, scale = paceOf(stored).lean;
     const hisSt = getState(ch), yourSt = getUserState();
     const key = JSON.stringify([ctx().chatId ?? '', ch.avatar, ch.name, playerName(), chatStamp(chat), nudge, scale, heatedBase(hisSt), heatedBase(yourSt), hisSt?.prefs ?? {}, yourSt?.prefs ?? {},
-        hisSt?.secrets ?? '', yourSt?.secrets ?? '', hisSt?.enabled ?? null, settings().secrets !== false, bedroomTraits(hisSt), solo()]);
+        hisSt?.secrets ?? '', yourSt?.secrets ?? '', mindSideScale(hisSt?.moods), mindSideScale(yourSt?.moods), hisSt?.enabled ?? null, settings().secrets !== false, bedroomTraits(hisSt), solo()]);
     const hit = bondMemo.get(ch.avatar);
     if (hit?.key === key) return [...hit.list];
     const list = bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt);
@@ -611,7 +611,7 @@ export function bondList(ch, chat = liveChat()) {
 function bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt) {
     const mine = writes(ch), out = [];
     // Read once, not per message (1.96.4): getState rebuilds its catalogue view every call, and this loop runs over the whole chat.
-    const hisBase = heatedBase(hisSt), yourBase = heatedBase(yourSt);
+    const hisBase = heatedBase(hisSt), yourBase = heatedBase(yourSt), hisMind = mindSideScale(hisSt?.moods), yourMind = mindSideScale(yourSt?.moods);
     const prefs = hisSt?.prefs ?? {}, sparkPull = sparkRomance(prefs), yourPrefs = yourSt?.prefs ?? {};
     let youBefore = [];
     const secret = nudge ? secretSteps(ch, chat) : [];
@@ -625,7 +625,7 @@ function bondListNow(ch, chat, stored, nudge, scale, hisSt, yourSt) {
         const sd = sideStep(w.sides ?? [], ch.name, playerName());
         // 4.5.0: a reply with a turning point is major, so its reasons without a tag last (engine/sides.js defaultLife).
         if (w.remember) step.major = true;
-        if (w.v5) step.v5 = true;
+        if (w.v5) { step.v5 = true; scaleSide(sd, 'c', hisMind); scaleSide(sd, 'u', yourMind); }
         if (sd.c || sd.u) { step.sd = sd; if (sd.c && !w.f && !w.r && !w.t) { const old = toMeters(sd.c); step.f = old.f; step.r = old.r || step.r; step.t = old.t; } }
         // 3.1: a hold gained gives its holder pull, and spending one tugs a little more (engine/strings.js).
         for (const x of w.strings ?? []) { const who = whoOf(x.who, ch.name, playerName()); if (who) step.l = clamp((step.l ?? 0) + (who === 'n' ? 1 : -1) * (x.act === 'hold' ? 3 : 2), -25, 25); }
@@ -1295,10 +1295,10 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
     }
     // Skills grow with use: the character's from this reply (and what its hidden line says was used), yours
     // from the message it answers.
-    rec.sk = growSkills(st, stripWeave(m.mes), usedBy(w?.used, shortName(writer.name)));
+    rec.sk = growSkills(st, stripWeave(m.mes), usedBy(w?.used, writer.name));
     const you = asked ? getUserState() : null;
     // Yours (2.0.31) also from what the hidden line says you used, by your name: speech it read as a skill counts.
-    if (you?.enabled) rec.su = growSkills(you, stripWeave(asked.mes), usedBy(w?.used, shortName(playerName()), true));
+    if (you?.enabled) rec.su = growSkills(you, stripWeave(asked.mes), usedBy(w?.used, playerName(), true));
     for (const [who, r] of [[shortName(writer.name), rec.sk], [playerName(), rec.su]]) for (const [id, [a, z]] of Object.entries(r?.levels ?? {})) notes.push(`${who}'s ${SKILL_BY_ID[id].label.toLowerCase()} ${z > a ? 'up' : 'down'} to ${z}`);
     if (Object.keys(rec.m).length || Object.keys(rec.r).length || rec.mem) st.revision = (st.revision || 0) + 1;
     // 2.3.3: what weighs on them as things stand this reply, kept with the reply for stress (engine/stress.js).

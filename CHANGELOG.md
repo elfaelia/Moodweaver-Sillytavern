@@ -1,5 +1,43 @@
 # Changelog
 
+## 5.1.11
+Your yes to the four wording questions, applied exactly as listed and nothing more.
+- **"The act" is now Face** in its labels: Traits › Shows, the Face section, "Face is on Traits › Shows" and the "Face can slip" switch. The longer explanations still say "the public face" where it reads better in a sentence.
+- **Artful gaze**, word for word from the list: "studies [her], and anyone else he wants, closely and admiringly, noticing exact detail (skin, hands, light, the fabric on them) and coming back to it. Never crude." The catalogue line drops "it lingers" and "a beat longer" and keeps "comes back to their body in close, admiring, sensual detail".
+- One-line settings help (5.1.9) and the creative dynamic names stay as they are. Nothing else reworded; catalogue character wording (lingers and so on in how a character behaves) is untouched.
+
+## 5.1.10
+Leftovers from the 5 review.
+- **Old plans rest.** A plan or a holding-back the story hasn't mentioned for about 30 replies stops going with every reply; it comes back as soon as the scene touches it. Before, an old plan was pushed into every reply forever.
+- **Bonds on 5 no longer draws the five dials a second time.** They're on Dynamics › Us. If you pinned a dial on an older version, it still shows here under "Held dials", so a pin is never invisible; pick "back to auto" to let the story move it again.
+- **No classic dynamic names on 5's Bonds pages** (the little tag under the bars, the shape tags, "opens up more dynamics", "and the named dynamic"). 5 never sends a classic dynamic, so they only confused things.
+
+## 5.1.9
+Mind extras that work with 5's systems.
+- **Coping ideas from Mind.** On the coping picker, ways that fit a strong Mind row (41 or more) get a ✦ and a line saying which Mind row they fit (OCD: cleaning, routine, control; schizoid: being alone, reading, outdoors; and so on for about 120 Mind rows). Nothing is picked for anyone. When nothing is picked and no trait suggests a way, the fallback way now comes from the Mind instead of the generic "short with everyone" line.
+- **Mind page shows what Claude is told** about how the mind fits together (tap "What Claude is told about this mind"), the same line the note sends.
+- **Settings help is one line.** A long help text shows its first sentence; tap ⓘ for the rest. Tapping ⓘ never flips the switch.
+- "Public face can slip" is the switch name everywhere.
+
+## 5.1.8
+Mind review for 5, plus two fixes from your screenshots.
+- **Mind shapes bonds on 5.** Strong Mind rows now change how his (and your) dials move: anxious attachment and borderline swing closeness harder both ways and make trust fall faster; avoidant and schizoid let closeness grow slower; paranoid and hypervigilant let trust grow slowly and drop fast; dependent and Stockholm let closeness and trust grow faster; psychopathic barely moves closeness or fear; idealise/devalue swings warmth both ways; secure attachment softens drops; trauma makes fear build faster. Only rows at 41 or more count, fully from 81. A strong moment still lasts even when a mind shrinks it.
+- **Mind motives for about 50 more rows.** Complexes, attachment styles, trauma, anxiety, neurodivergence, defences and the old schools now each tell Claude what that mind is after and how it shows under pressure (before, only the personality disorders did). Grammar fix in the "fits together" line.
+- **Strain: tap the stars** to see the number, where each level starts, the last 10 replies that moved it and how fast it builds.
+- **Swipes:** an empty swipe now says "Empty swipe: no text came back (a stopped or failed reply)", and the default compare swipe is the latest one with text.
+- **Dock** shows the name without a title (Easterman, not Doctor).
+- Wording: "The act" is now **Public face**; the artful gaze line is plainer; four "quietly"s trimmed from Mind text.
+
+## 5.1.7
+Pages sorted so nothing on 5 is buried. Same look; only where things sit changed (classic pages unchanged apart from plainer labels).
+- **Dynamics** has four views: **Us** (what each wants, the five dials, their views, between them, power by kind, what they have), **Weave** (its own view now, not the bottom of Us), **Discoveries** and **History** (big changes, then the slower cards that used to crowd Us: what keeps happening, what keeps them, what they expect, his ways). Choose isn't offered on 5, because 5 never sends a classic dynamic; Discoveries already shows the library's closest fit.
+- **Story > Dice**: next-reply dice and the dice log moved here from Skills.
+- **Faces** moved to Profile, next to Secrets, with a one-tap link to The act on Traits.
+- **Bonds > Us** on 5 no longer repeats the five dials (they were a second copy of Dynamics > Us); there's one link to them. The classic dynamic row is gone from Bonds on 5.
+- The Dynamics header shows the library's suggestion when nothing is sent yet, marked "suggested, not sent yet", and counts only names the story gave or you kept.
+- Plainer labels: Their views, What drives what, [name]'s ways, Note parts, Show the dice rolls.
+- Also: names without titles in a few more note lines (Easterman, not Doctor), and skills used count by full name.
+
 ## 5.1.6
 Review fixes, first batch. The big one: his side of the bond never moved.
 - **His bond side moves now.** On 5 the notes call Doctor Easterman "Easterman", so Claude's report did too, and Moodweaver only matched the first word of a name ("Doctor"). Every step for his side was dropped, so only your side moved. Names now match by any part but a title. The same fix reaches skills he used (they now count toward him), the relationship web (he was "Doctor" there), secrets and what keeps happening.

@@ -274,10 +274,68 @@ const BLEND = {
     dependent_personality: ['someone else to decide, and to stay', 'when left to choose, {n} hands the choice back', 'quiet'],
     obsessive_personality: ['everything right and in order', 'when things slip out of order, {n} tightens the rules', 'cold'],
     passive_aggressive_personality: ['{n}\u2019s own way without an open fight', 'when told what to do, {n} agrees and then doesn\u2019t, or does it badly', 'cold'],
+    // 5.1.8: the other Mind rows that work as a motive, so the lead line isn't empty when no personality disorder is set.
+    god_complexed: ['the final say, taken as a given', 'when someone questions a decision, {n} explains it once, kindly, and carries on as planned', 'cold'],
+    victim_complex: ['proof that it was done to {n}', 'when something goes wrong, {n} looks first for who caused it', 'quiet'],
+    nice_guy_complex: ['love and loyalty earned by being good', 'when a kindness gets nothing back, {n} keeps score and stays pleasant', 'quiet'],
+    martyr_complex: ['for the cost {n} carries to be seen', 'when offered help, {n} turns it down and makes sure the effort shows', 'quiet'],
+    saviour_complex: ['to be needed', 'when someone is in trouble, {n} steps in before being asked', ''],
+    hero_complex: ['to be the one who saves the day', 'when there is a crisis, {n} takes charge of it', 'hot'],
+    inferiority_complex: ['to measure up', 'when compared with someone, {n} hears a slight and works harder or bristles', 'quiet'],
+    superiority_complex: ['to stay above the people around {n}', 'when someone else knows better, {n} corrects a small detail and keeps the last word', 'cold'],
+    persecution_complex: ['never to be caught out by the people working against {n}', 'when a look, delay or silence is unclear, {n} reads it as deliberate', 'cold'],
+    madonna_whore_complex: ['someone to respect and someone to want, kept apart', 'when respect for someone grows, {n}\u2019s desire for them cools', ''],
+    don_juan_complex: ['the next conquest', 'once someone is won, {n}\u2019s interest drops and looks elsewhere', ''],
+    icarus_complex: ['more, higher, whatever the risk', 'when warned, {n} raises the stakes', 'hot'],
+    impostor_feelings: ['not to be found out', 'when praised, {n} gives the credit away and prepares harder', 'quiet'],
+    stockholm_syndrome: ['to keep the one who holds {n} calm and close', 'when that person\u2019s mood shifts, {n} notices first and smooths it over', 'quiet'],
+    lima_syndrome: ['to keep the person {n} holds, and to have them not suffer', 'when they are hurting, {n} eases the conditions a little', ''],
+    ophelia_complex: ['one man\u2019s approval', 'when he turns away, {n} reshapes {n}self to win him back', 'quiet'],
+    medea_complex: ['the one who left to pay for it', 'when betrayed, {n} looks for what will hurt them most', 'cold'],
+    anxious_attachment: ['to be sure {n} won\u2019t be left', 'when someone close goes cool or quiet, {n} reaches for them and needs it answered', 'hot'],
+    avoidant_attachment: ['closeness that never costs {n} freedom', 'when someone gets too close, {n} finds a reason to step back', 'quiet'],
+    fearful_avoidant: ['closeness, and safety from it', 'when someone gets close, {n} pulls them in and then pushes them off', 'hot'],
+    abandonment_dread: ['never to be left again', 'when someone leaves the room or goes quiet, {n} reads it as the start of losing them', 'hot'],
+    limerence: ['a sign that the feeling is returned', 'when that person is warm or cool, {n} reads it for meaning and replays it', 'quiet'],
+    erotomania: ['the love {n} is sure is already there', 'when that person is cool, {n} reads it as a hidden sign of love', ''],
+    traumatised: ['to be safe', 'when something echoes what happened, {n} reacts before thinking', 'quiet'],
+    ptsd: ['never to be caught off guard again', 'when something echoes what happened, {n} reacts before thinking', 'quiet'],
+    complex_ptsd: ['safety from people who might hurt {n}', 'when someone close turns sharp, {n} goes still, pleases or gets out', 'quiet'],
+    hypervigilant: ['to see danger first', 'when a room changes, {n} notices before anyone else and keeps track of the exits', 'cold'],
+    fawns: ['to keep the dangerous person pleased', 'when someone gets angry, {n} agrees and gives way', 'quiet'],
+    learned_helplessness: ['to get through it, since nothing changes it', 'when a way out appears, {n} doesn\u2019t try it', 'quiet'],
+    brainwashed: ['to do it right by the rules {n} was given', 'when someone questions those rules, {n} answers with the lines {n} was taught', 'quiet'],
+    ocd: ['certainty that nothing bad will follow', 'when something is out of place, {n} has to put it right', 'cold'],
+    depressed: ['to get through the day', 'when asked to want something, {n} finds it hard to care', 'quiet'],
+    general_anxiety: ['to be ready for what might go wrong', 'when plans are vague, {n} fills the gap with worst cases', 'quiet'],
+    social_anxiety: ['not to be judged', 'when watched, {n} hangs back and replays it afterwards', 'quiet'],
+    bipolar: ['to keep up with whichever mood is running', 'when the mood is high, {n} moves fast and big; when low, {n} withdraws', 'hot'],
+    explosive_rage: ['for the anger to go somewhere', 'when pushed past a point, {n} blows up and regrets it later', 'hot'],
+    gambling_compulsion: ['the next win', 'when there is a chance to bet, {n} takes it', 'hot'],
+    sex_compulsion: ['relief through sex', 'when strained, {n} looks for sex', 'hot'],
+    autistic: ['things to make sense and stay predictable', 'when plans change or a room gets loud, {n} needs a way out or a routine to hold on to', 'quiet'],
+    adhd: ['something gripping', 'when something bores {n}, attention slides to whatever is more interesting', ''],
+    demand_avoidant: ['to stay in charge of {n}\u2019s own choices', 'when told to do something, {n} resists, even something {n} wanted to do', ''],
+    alexithymic: ['to get on with things without naming feelings', 'when asked how {n} feels, {n} answers with facts', 'cold'],
+    idealise_devalue: ['someone perfect', 'when someone disappoints {n}, they drop from perfect to worthless', 'hot'],
+    identifies_with_aggressor: ['to be on the side of the one with power', 'when someone is harsh, {n} takes their side and copies them', 'cold'],
+    the_shadow: ['nothing of {n}\u2019s own dark side to be seen', 'when someone shows what {n} hides in {n}self, {n} condemns it in them', 'cold'],
+    persona_bound: ['for the role to be enough', 'when the role slips, {n} gets uneasy and puts it back on', 'cold'],
+    false_self: ['to be what is wanted', 'when asked what {n} really wants, {n} doesn\u2019t know', 'quiet'],
+    moves_toward: ['to be loved and needed', 'when there is conflict, {n} gives in to keep people close', 'quiet'],
+    moves_against: ['to win and stay on top', 'when someone pushes, {n} pushes back harder', 'hot'],
+    moves_away: ['to need no one', 'when someone gets close, {n} keeps to {n}self', 'quiet'],
+    superego_ridden: ['to do right by {n}\u2019s own strict rules', 'when {n} or someone else falls short, {n} judges hard', 'cold'],
+    id_driven: ['what {n} wants, now', 'when something tempts {n}, {n} goes after it', 'hot'],
+    repeats_old_hurt: ['to get the old hurt right this time', 'when someone resembles the one who hurt {n}, {n} is drawn to them', ''],
+    mirror_hunger: ['to be admired and reflected back', 'when attention moves to someone else, {n} works to get it back', ''],
+    character_armour: ['never to be caught soft', 'when touched by something, {n} stiffens', 'cold'],
 };
 // How much the Mind setting drives, next to the traits, by its strength (her 40-50%: one strand, not the whole person).
 const BLEND_SHARE = [[41, 'faintly, as small habits under {t}'], [61, 'as one strand among the rest: it sets the aim, and {t} decide the manner'],
     [81, 'strongly: it leads, and {t} shape how'], [101, 'above all else: {t} are its tools']];
+// 5.1.9: the same line, for the Mind page, so she can see what Claude is told about how his mind fits together.
+export const mindLineFor = (st, n, v5 = false, on = true) => (on && st ? blendLines(st, n, live(st).filter(m => m.kind !== 'story'), v5)[0] ?? '' : '');
 function blendLines(st, n, list, v5 = false) {
     const val = m => st.moods?.[m.id] ?? 0;
     const minds = list.filter(m => sectionOf(m) === 'psyche' && m.category !== 'psy_strengths' && val(m) >= 41).sort((a, b) => (BLEND[b.id] ? 1 : 0) - (BLEND[a.id] ? 1 : 0) || val(b) - val(a));
@@ -292,8 +350,8 @@ function blendLines(st, n, list, v5 = false) {
     if (!traits.length && !act.length) return [];
     const t = traits.length ? and(traits) : `${n}'s other traits`;
     // 5: Mind as a lens, never a rule (her ask): the habit is "often, not every time", and the face is said by Faces.
-    if (v5) return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}, and that drives` : `what's set under Mind drives`} ${n} ${(traits.length === 1 ? share.replace('{t} decide', '{t} decides').replace('{t} shape', '{t} shapes').replace('{t} are its tools', '{t} is its tool') : share).replace('{t}', t)}.${rule ? ` Often, not every time, ${fill(rule).replace(/\.$/, '')}.` : ''}${press === 'cold' ? ` Under pressure ${n} tends to get smoother and colder, not louder.` : press === 'quiet' ? ` Under pressure ${n} tends to go quiet and pull in.` : ''} Feelings change how this comes out in the moment, never what ${n} is after.`];
-    return [`How ${n} fits together: ${want ? `underneath, ${n} is after ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ['drop', 'off'].includes(ACT.mode)) ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest tint it, so ${n} stays sharp rather than averaged.`];
+    if (v5) return [`How ${n} fits together: ${want ? `underneath, ${n} ${/^to /.test(want) ? 'wants' : 'is after'} ${fill(want)}, and that drives` : `what's set under Mind drives`} ${n} ${(traits.length === 1 ? share.replace('{t} decide', '{t} decides').replace('{t} shape', '{t} shapes').replace('{t} are its tools', '{t} is its tool') : share).replace('{t}', t)}.${rule ? ` Often, not every time, ${fill(rule).replace(/\.$/, '')}.` : ''}${press === 'cold' ? ` Under pressure ${n} tends to get smoother and colder, not louder.` : press === 'quiet' ? ` Under pressure ${n} tends to go quiet and pull in.` : ''} Feelings change how this comes out in the moment, never what ${n} is after.`];
+    return [`How ${n} fits together: ${want ? `underneath, ${n} ${/^to /.test(want) ? 'wants' : 'is after'} ${fill(want)}. That drives` : `what's set under Mind drives`} ${n} ${share.replace('{t}', t)}.${act.length ? ` The act (${and(act)}) is how ${n} goes after ${want ? 'it' : 'what ' + n + ' wants'} in front of people, never a cover to drop.` : ''}${rule && !(broke && ['drop', 'off'].includes(ACT.mode)) ? ` ${sentence(fill(rule))}` : ''}${press === 'cold' && !broke ? ` Under pressure ${n} gets smoother and colder, not louder${act.length ? ', and the act tightens' : ''}.` : press === 'quiet' ? ` Under pressure ${n} goes quiet and pulls in rather than getting loud.` : ''} Feelings change how this comes out in the moment, never what ${n} is after. In any moment one part leads and the rest tint it, so ${n} stays sharp rather than averaged.`];
 }
 function profileLines(st, core, other, people, scene = '', all = true, beliefs = []) {
     // 5: the fuller profile (engine/v5/profile.js): background and health with the profile; looks, principles and rhythm
@@ -1083,7 +1141,7 @@ export function viewpointLines(views, n, u, moods = {}, coarse = '') {
     const inside = ['pov_close_third', 'pov_close_third_coloured', 'pov_first'].includes(narrator) || !narrator;
     const eye = inside ? `${n}'s eye` : `The narration's eye (${n}'s when the scene is with ${n})`;
     const GAZE = {
-        gaze_artful: `${eye} rests on ${u}, and on anyone else ${n} wants, the way a painter's would, on exact detail held a beat too long: admiring, never crude.`,
+        gaze_artful: `${eye} studies ${u}, and anyone else ${n} wants, closely and admiringly, noticing exact detail (skin, hands, light, the fabric on them) and coming back to it. Never crude.`,
         gaze_leering: `${eye} goes to ${u}'s body before the face, and to anyone ${n} fancies, sizing them up in ${n}'s own crude, possessive terms, in everyday scenes too, without the narration judging it.`,
     };
     const TENSE = { present_tense: `Present tense, with past only for memories.`, pov_past_tense: `Simple past tense.` };

@@ -95,7 +95,7 @@ export const CHAR_SYSTEMS = [
     ['stress', 'Stress and breaking points', 'Strain that builds and can tip into a breaking point.'],
     ['snaps', 'Sudden mood breaks', 'A strong moment can drop or flip a feeling in one reply.'],
     ['aftermath', 'Aftermath', 'A strong feeling leaves a trace for a few replies.'],
-    ['actBreaks', 'The act can crack or drop', 'What they show the world wears through under very strong feeling.'],
+    ['actBreaks', 'Face can slip', 'What they show the world wears through under very strong feeling.'],
     ['contagion', 'Catching your feelings', 'An empathetic character picks up how you feel.', 'off', 'scene'],
     ['moodClash', 'Mood combos', 'A line when your two moods clash.', 'off', 'sometimes'],
     ['offstage', 'Dark side in private', 'How they act when you\u2019re not there.'],

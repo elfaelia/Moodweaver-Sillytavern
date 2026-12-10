@@ -5,7 +5,7 @@ import { readerProfile } from '../app/reader.js';
 import { settings } from '../app/settings.js';
 import { run, ui } from '../app/state.js';
 import { activeMoods } from '../engine/state.js';
-import { escapeHtml as esc, shortName } from '../engine/util.js';
+import { callName, escapeHtml as esc, shortName } from '../engine/util.js';
 import { level } from '../engine/strength.js';
 import { sectionOf } from '../data/catalogue.js';
 import { tagLabel } from './rows.js';
@@ -102,7 +102,7 @@ export function usSides(ch) {
 }
 // The dock: the scene, the two main people as their own small planets, the two of them, the story and music.
 export function dockBar(ch) {
-    const here = dockHere(), first = n => esc(shortName(n ?? '').split(/\s+/)[0] || n || '');
+    const here = dockHere(), first = n => esc(callName(n ?? '').split(/\s+/)[0] || n || '');
     const places = [['tonight', icon('scene'), 'Scene'], ['char', `<img class="v2-dock-planet is-char" src="${art('gold')}" alt="" decoding="async">`, first(ch?.name) || 'Them'], ['user', `<img class="v2-dock-planet is-user" src="${art('rose')}" alt="" decoding="async">`, first(playerName())], ['us', icon('bond'), 'Dynamics'], ['story', icon('story'), 'Story'], ...(musicShown() ? [['music', icon('music'), 'Music']] : [])];
     const close = settings().dockClose !== false;
     return `<nav class="v2-dock" aria-label="Places" style="--n:${places.length + (close ? 1 : 0)}">${places.map(([key, ic, label]) =>

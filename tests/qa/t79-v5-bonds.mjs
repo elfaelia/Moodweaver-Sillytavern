@@ -19,4 +19,10 @@ ok(W.parseWeave('x\n\n<!-- weave: moment: he waited | sides: Easterman trust dow
 const U = await import('../../engine/util.js');
 ok(U.whichName('Easterman', 'Doctor Easterman', 'Lamb') === 'a' && U.whichName("Easterman's", 'Doctor Easterman', 'Lamb') === 'a' && U.whichName('Ruth', 'Doctor Easterman', 'Lamb') === '', 'a surname finds the titled character (his side moves on 5)');
 ok(S.sideStep(S.readSides(R.sideWords('Easterman trust down clearly (she lied)')), 'Doctor Easterman', 'Lamb').c?.t === -8, 'his step lands on his side');
+// 5.1.8: Mind shapes how his dials move: anxious attachment swings attach harder, paranoia lets trust grow slowly and fall fast.
+const anx = S.mindSideScale({ anxious_attachment: 80 }), par = S.mindSideScale({ paranoid_personality: 90 });
+ok(S.scaleStep({ a: 8 }, anx).a > 8 && S.scaleStep({ t: 8 }, par).t < 8 && S.scaleStep({ t: -8 }, par).t < -8, 'Mind rows bend steps the way that mind would', [S.scaleStep({ a: 8 }, anx), S.scaleStep({ t: 8 }, par), S.scaleStep({ t: -8 }, par)]);
+ok(!Object.keys(S.mindSideScale({ anxious_attachment: 30 })).length, 'a faint Mind row (under 41) changes nothing');
+const sdm = { c: { t: 15 }, r: { c: { t: { why: 'she kept his secret', life: '' } } } }; S.scaleSide(sdm, 'c', par);
+ok(sdm.c.t < 15 && sdm.r.c.t.life === 'l', 'a strong step stays lasting even when paranoia shrinks it', sdm);
 console.log(bad ? `${bad} failing` : 'all ok'); process.exit(bad ? 1 : 0);

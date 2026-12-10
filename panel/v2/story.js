@@ -7,7 +7,8 @@
 //                    from; things in the story and who thinks they're where. Each with its x.
 //   Writing          the story settings, as before (genre, authors, tone, rules).
 import { beliefs, tension, tensionKinds, things, threads, turningPoints } from '../../app/model.js';
-import { playerName } from '../../app/chat.js';
+import { playerName, target } from '../../app/chat.js';
+import { isV5 } from '../../app/v5/engine.js';
 import { ui } from '../../app/state.js';
 import { escapeHtml as esc, shortName } from '../../engine/util.js';
 import { art, castMoon, star4 } from './art.js';
@@ -15,8 +16,11 @@ import { forgetBtn } from './held.js';
 
 const safe = (f, d = []) => { try { return f() ?? d; } catch { return d; } };
 export const STORY_PAGES = [['log', 'Story'], ['know', 'Who knows'], ['swipes', 'Swipes'], ['note', 'Note'], ['writing', 'Writing']];
-export const storyPage = () => STORY_PAGES.some(([k]) => k === ui.storyPage) ? ui.storyPage : 'log';
-export const storyNav = () => `<nav class="v2-tabs is-story" role="tablist" aria-label="Story pages">${STORY_PAGES.map(([k, l]) => `<button type="button" role="tab" data-story-page="${k}" aria-selected="${k === storyPage()}" aria-pressed="${k === storyPage()}">${l}</button>`).join('')}</nav>`;
+// 5.1.7: on 5 the dice (log and next reply) have their own Story page, next to Who knows.
+const STORY_PAGES5 = [['log', 'Story'], ['know', 'Who knows'], ['dice', 'Dice'], ['swipes', 'Swipes'], ['note', 'Note'], ['writing', 'Writing']];
+const pagesFor = ch => ch && isV5(ch) ? STORY_PAGES5 : STORY_PAGES;
+export const storyPage = (ch = target()) => pagesFor(ch).some(([k]) => k === ui.storyPage) ? ui.storyPage : 'log';
+export const storyNav = (ch = target()) => { const at = storyPage(ch), list = pagesFor(ch); return `<nav class="v2-tabs is-story${list.length > 5 ? ' is-six' : ''}" role="tablist" aria-label="Story pages">${list.map(([k, l]) => `<button type="button" role="tab" data-story-page="${k}" aria-selected="${k === at}" aria-pressed="${k === at}">${l}</button>`).join('')}</nav>`; };
 
 // ---- Story ----
 const W = 342, H = 150, SHOW = 40;

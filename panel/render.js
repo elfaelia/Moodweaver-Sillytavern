@@ -1,6 +1,6 @@
 // Drawing the panel, keeping search filters and scroll position, and the status lines.
 import { bondPages } from './bond-pages.js';
-import { ROTATE_KINDS } from '../engine/prompt.js';
+import { ROTATE_KINDS, mindLineFor } from '../engine/prompt.js';
 import { findView } from './find.js';
 import { autoOpened, currentPeer, getKnowledge, getPair, getState, getUserState, identity, keyForTarget, members, migratePairs, openRelationGroups, peers, persist, personKeyOfSubject, playerName, selectedCast, subjectName, swapTarget, target, viewState } from '../app/chat.js';
 import { syncPrompt } from '../app/note.js';
@@ -37,6 +37,7 @@ import { factsContent, profileCard, sectionContent, tabKind } from './sections.j
 import { dynBody, dynHero } from './v2/dyn.js';
 import { knowPage, storyLogPage, storyNav, storyPage } from './v2/story.js';
 import { swipesPage } from './v2/swipes.js';
+import { dicePage } from './v2/dice.js';
 import { notePage, noteStamp } from './v2/notepage.js';
 import { storyLogView } from './storylog-card.js';
 import { settingsView } from './settings-sheet.js';
@@ -175,7 +176,7 @@ function drawPanel() {
         needs: ui.who === 'user' ? (settings().youTrack && ch ? reactions(ch).condition.length : 0) : live?.needs.filter(n => n.known && n.value <= 35).length ?? 0,
         items: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 }; return counts; };
     const peer = state && ui.who !== 'story' ? currentPeer() : null;
-    const view = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing, ui.tab === 'rel' ? peer?.key : '', ui.tab === 'rel' ? ui.pairView : '', ui.tab === 'dyn' ? ui.dynSub ?? '' : '', ui.who === 'story' ? [ui.storyPage, ui.storyKind, ui.knowSel, Boolean(ui.v2AllTps), ui.swipeSel, ui.storyPage === 'note' ? noteStamp() : ''] : '']);
+    const view = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing, ui.tab === 'rel' ? peer?.key : '', ui.tab === 'rel' ? ui.pairView : '', ui.tab === 'dyn' ? ui.dynSub ?? '' : '', ui.tab === 'trait' ? ui.traitFace ?? '' : '', ui.who === 'story' ? [ui.storyPage, ui.storyKind, ui.knowSel, Boolean(ui.v2AllTps), ui.swipeSel, ui.storyPage === 'note' ? noteStamp() : ''] : '']);
     // Clearing the last thing set for someone can drop them from the people list, which used to count as
     // a new view and jump to the top. If you didn't pick another person or side, the redraw keeps your place.
     const coarse = JSON.stringify([identity(ch), ui.who, ui.who === 'cast' ? selectedCast()?.id : '', ui.settingsOpen ? 'settings' : ui.tab, ui.browsing]);
@@ -203,6 +204,7 @@ function drawPanel() {
         : ui.who === 'story' && storyPage() === 'know' ? knowPage(ch)
         : ui.who === 'story' && storyPage() === 'swipes' ? swipesPage(ch)
         : ui.who === 'story' && storyPage() === 'note' ? notePage()
+        : ui.who === 'story' && storyPage() === 'dice' ? dicePage(ch)
         : ui.who !== 'story' && ui.tab === 'music' ? musicView()
         : ui.who !== 'story' && ui.tab === 'profile' ? profileCard(state, ch)
         : ui.who !== 'story' && ui.tab === 'wants' ? wantsView(state, ch)
@@ -214,7 +216,7 @@ function drawPanel() {
         : ui.who !== 'story' && ui.tab === 'rel' ? skyOf(ch, peer) + (ui.who === 'char' && peer?.key === '{{user}}' ? '<div class="mw-bond-pages">' + bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) + '</div>' : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })
         // Stress and coping live on Mind (2.0.24), at the top.
-        : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : kind === 'psyche' && ui.who === 'user' ? stressCard(userStressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(playerName()), true) : ''}${kind === 'mood' && ui.who !== 'story' ? nowBlock(ch) : kind === 'trait' && ui.who !== 'story' && ui.traitFace !== 'shows' ? whoBlock(ch) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
+        : `${kind === 'psyche' && ui.who === 'char' ? mindLineCard(state, ch) + stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : kind === 'psyche' && ui.who === 'user' ? stressCard(userStressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(playerName()), true) : ''}${kind === 'mood' && ui.who !== 'story' ? nowBlock(ch) : kind === 'trait' && ui.who !== 'story' && ui.traitFace !== 'shows' ? whoBlock(ch) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
     // 4.1 (new look): the panel is three slots. The top and the dock are small and redrawn by difference every time;
     // each page is its own element, kept aside when you leave it. Going back to a page that nothing has changed since
     // shows it as it was, with no building at all; a change (a tap that sets something, a reply) rebuilds only the
@@ -541,4 +543,9 @@ function light(el, skip) {
 export function reglow(root) {
     const g = ui.glow; if (!g?.key) return; const ago = Date.now() - g.at; if (ago >= GLOW_MS - 80) return;
     try { const all = root.querySelectorAll(g.key), el = all[g.nth] ?? (all.length === 1 ? all[0] : null); if (el) light(el, ago); } catch { /* odd attribute value */ }
+}
+// 5.1.9: what Claude is told about how this mind fits together (the strongest Mind row with a motive, and their traits).
+function mindLineCard(state, ch) {
+    const line = mindLineFor(state, shortName(ch.name), isV5(ch));
+    return line ? `<details class="mw-copes mw-mind-line"><summary>What Claude is told about this mind<small>tap to read</small></summary><p class="mw-fine">${esc(line.replace(/^How .*? fits together: /, ''))}</p><p class="mw-fine">Sent with the strongest Mind row that has a motive. Feelings change how it shows, never what they are after.</p></details>` : '';
 }

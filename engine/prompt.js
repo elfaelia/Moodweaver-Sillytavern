@@ -19,7 +19,7 @@ import { pronounize } from './pronouns.js';
 import { TWO_ROLE_SHARED, activeSharedTags, compareText, relationshipKey, relationshipSets, relationshipText } from './relationships.js';
 import { TURN_BY_ID, cleanAge, compareProfiles, familyText, favText, isAdult, petNames, profileText, sayings } from './turns.js';
 import { DANGER_SCENE, cyclePick, invLine, invSent } from './inventory.js';
-import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS } from './scene-words.js';
+import { EXPLICIT_WORDS, PUBLIC_FACTS, publicScene } from './scene-words.js';
 
 function directedCue(id, value, state, people) {
     if (!['comparing_people', 'hates_user', 'hates_char', 'hates_other'].includes(id)) return null;
@@ -647,7 +647,7 @@ function composePrompt(state, name, extras = {}) {
         intimate: PRIVATE_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
     // 2.3.9: in public (a place fact or the scene's own words) only a plainly sexual scene counts as intimate; arousal
     // alone stays under the surface there.
-    const inPublic = [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)) || PUBLIC_WORDS.test(scene);
+    const inPublic = publicScene(scene, [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)));
     if (inPublic && !EXPLICIT_WORDS.test(scene)) gate.intimate = false;
     TURNS = { mode: ['all', 'fit', 'heat'].includes(extras.turnsSend) ? extras.turnsSend : extras.turnsWhenRelevant === false ? 'all' : 'fit', strong: extras.turnsStrong === true,
         every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, turn: replyNo, intimate: gate.intimate, scene: touch };
@@ -768,7 +768,7 @@ function composePrompt(state, name, extras = {}) {
     // 3.3.2: also whenever turn-ons are set, not only once someone's aroused: a turn-on or a combo sent in a bar was
     // being read as a cue to start something there. A little steam is welcome; the rest waits for privacy.
     if (inPublic && !gate.intimate && [state, player?.state].some(st => st?.enabled && (aroused(st) || livePrefs(st).some(([, v]) => v > 0)))) out.push('',
-        `They're out among other people right now, so heat stays at the level ${n} would show with others around: glances, teasing, closeness, a touch that stops short. Turn-ons and desire shape how ${n} looks at and talks to ${u} here, with bodily arousal kept out of the prose and talk; anything more waits until they're somewhere private.`);
+        `The scene reads as being out among other people, so heat stays at the level ${n} would show with others around: glances, teasing, closeness, a touch that stops short. Turn-ons and desire shape how ${n} looks at and talks to ${u} here, with bodily arousal kept out of the prose and talk; anything more waits until they're somewhere private. If the story has them somewhere private now, this line doesn't apply.`);
     // 3.3.2: in private but not an intimate moment, a turn-on is interest, not a body reacting out of nowhere.
     else if (!inPublic && !gate.intimate && ![state, player?.state].some(st => st?.enabled && aroused(st)) && [state, player?.state].some(st => st?.enabled && livePrefs(st).some(([, v]) => v > 0))) out.push('',
         `Outside an intimate moment, turn-ons show as attention: what ${n} notices, keeps looking at or teases about. ${n}'s body stays out of it until the scene itself turns that way.`);
@@ -1065,7 +1065,7 @@ function composePrompt(state, name, extras = {}) {
     const masked = (state?.mask?.ids ?? []).length > 0 && !['crack', 'drop', 'off'].includes(ACT.mode), aim = AIMS.get(state) ?? {};
     const shownNow = Object.entries(state?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id] && analysed(BY_ID[id]) && BY_ID[id].kind === 'mood' && (aim[id] !== 'hidden' || !masked))
         .sort((a, b) => (masked ? (BY_ID[b[0]].category === 'masks') - (BY_ID[a[0]].category === 'masks') : 0) || b[1] - a[1]);
-    const voicePick = pickVoice(voiceAll, shownNow, replyNo), sample = voicePick.picked.map(voiceText);
+    const voicePick = pickVoice(voiceAll, shownNow, replyNo, V5 ? 1 : 2), sample = voicePick.picked.map(voiceText);
     const allText = voiceAll.map(voiceText).filter(Boolean);
     // 3.13.4: the middle length, so one long lecture among the samples doesn't make every line long.
     const lens = allText.map(l => l.split(/\s+/).length).sort((a, b) => a - b), words = lens.length ? lens[Math.floor(lens.length / 2)] : 0;

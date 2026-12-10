@@ -10,7 +10,7 @@ import { knowledgeEntry, listAuto, pruneAuto, trimFeelings } from '../engine/sta
 import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn, simulateNeeds, NEED_LIST } from '../engine/board.js';
 import { METERS, cleanBond, computeBond, computeDesire, dynamicLean, paceOf, roleText, setMeter, sliderAxes, sparkTarget, storedSteps } from '../engine/bond.js';
 import { LIGHT_DESIRE } from '../data/catalogue/music.js';
-import { EXPLICIT_WORDS, PUBLIC_FACTS, PUBLIC_WORDS, sexHappened } from '../engine/scene-words.js';
+import { EXPLICIT_WORDS, PUBLIC_FACTS, publicScene, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
 import { callName, chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
 import { leftOut, recordPoint } from './storylog.js';
@@ -1165,7 +1165,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
             }
             // 2.3.9: out in public (a bar, a club, a street) desire builds at half speed unless the reply is plainly sexual,
             // so a lit turn-on or a warm look doesn't leave him aroused through a whole evening out.
-            if ((PUBLIC_FACTS.some(id => (st.moods?.[id] ?? 0) > 0) || PUBLIC_WORDS.test(m.mes)) && !EXPLICIT_WORDS.test(m.mes))
+            if (publicScene(m.mes, PUBLIC_FACTS.some(id => (st.moods?.[id] ?? 0) > 0)) && !EXPLICIT_WORDS.test(m.mes))
                 for (const x of list) if (x.delta > 0 && BY_ID[feelingId(x.name)]?.category === 'desire') x.delta = Math.ceil(x.delta / 2);
             // A reply that's plainly physical (kissing, mouths on skin) with no desire named still warms them a little.
             if (st.moodAuto !== false && !list.some(x => BY_ID[feelingId(x.name)]?.category === 'desire')) for (const [name, delta] of sceneFeelings(m.mes)) list.push({ name, delta: paceDelta(delta, pace) });

@@ -21,7 +21,7 @@ export function memoriesView(state, ch) {
     };
     const pill = (id, k, label, on) => `<button type="button" class="mw-pk-pill" aria-pressed="${on}" data-past-kind="${esc(id)}:${k}">${esc(label)}</button>`;
     const editor = m => `<div class="mw-pk-edit">
-        <textarea class="mw-pk-in mw-mem-in" data-past-text="${esc(m.id)}" rows="3" maxlength="600" aria-label="Memory">${esc(m.t)}</textarea>
+        <textarea class="mw-pk-in mw-mem-in" data-past-text="${esc(m.id)}" rows="3" maxlength="2000" aria-label="Memory">${esc(m.t)}</textarea>
         <input type="text" class="mw-pk-in" data-past-words="${esc(m.id)}" maxlength="160" enterkeyhint="done" value="${esc(m.w)}" placeholder="Also brought up by (optional): pretty, mother, dress" aria-label="Other words that bring it up">
         <div class="mw-pk-picks"><span>Kind</span>${MEMORY_KINDS.map(([k, l]) => pill(m.id, k, l, m.k === k)).join('')}</div>
         <div class="mw-pk-foot"><button type="button" class="mw-pk-text" data-past-edit="${esc(m.id)}">Done</button><button type="button" class="mw-pk-text mw-pk-del" data-past-remove="${esc(m.id)}">Remove</button></div></div>`;
@@ -40,7 +40,7 @@ export function memoriesView(state, ch) {
         <div class="mw-pk-seg"><span>A touched memory is offered</span><div class="mw-pk-ctl" role="group" aria-label="How often a touched memory is offered">${[['rare', 'Rarely'], ['some', 'Sometimes'], ['often', 'Often']].map(([k, l]) => `<button type="button" data-past-chance="${k}" aria-pressed="${chance === k}">${l}</button>`).join('')}</div></div>
         <div class="mw-mem-new">
             <div class="mw-pk-picks">${MEMORY_KINDS.map(([k, l]) => `<button type="button" class="mw-pk-pill" aria-pressed="${newKind === k}" data-past-new-kind="${k}">${esc(l)}</button>`).join('')}</div>
-            <div class="mw-pk-add"><textarea class="mw-pk-in mw-mem-in" data-past-new rows="2" maxlength="600" placeholder="${esc(MEMORY_KINDS.find(x => x[0] === newKind)?.[2] ?? '')}\u2026" aria-label="New memory"></textarea><button type="button" data-action="past-add">\uff0b Add</button></div>
+            <div class="mw-pk-add"><textarea class="mw-pk-in mw-mem-in" data-past-new rows="2" maxlength="2000" placeholder="${esc(MEMORY_KINDS.find(x => x[0] === newKind)?.[2] ?? '')}\u2026" aria-label="New memory"></textarea><button type="button" data-action="past-add">\uff0b Add</button></div>
         </div>
         ${groups.map(([k, l, , rows]) => `<div class="mw-pk-place"><span aria-hidden="true">${MARK[k]}</span>${esc(l)} <small>${rows.length}</small></div><div class="mw-pk-group">${rows.map(row).join('')}</div>`).join('')}
         ${list.length ? '' : `<p class="mw-fine">Nothing yet. Add one above, or tap \u2606 on a sample line on Profile to copy it here.</p>`}

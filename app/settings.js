@@ -39,7 +39,7 @@ export function settings() {
         c.saveSettingsDebounced();
     }
     return Object.assign(saved, {
-        tokenBudget: clamp(saved.tokenBudget ?? 800, 160, 3000),
+        tokenBudget: clamp(saved.tokenBudget ?? 800, 160, 12000),
         depth: Math.round(clamp(saved.depth ?? 0, 0, 10)),
         sceneMessages: Math.round(clamp(c.extensionSettings[KEY].sceneMessages ?? 6, 2, 20)),
         sceneChars: clamp(c.extensionSettings[KEY].sceneChars ?? 8000, 2000, 40000),

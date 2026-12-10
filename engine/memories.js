@@ -17,12 +17,12 @@ export const memoryWords = text => [...new Set((String(text ?? '').toLowerCase()
 // { id, k: kind, t: text, w: extra words that bring it up (optional) }. The kind only changes how the note introduces it.
 export const MEMORY_KINDS = [['dialogue', 'Dialogue', 'something said to them or by them'], ['event', 'Events', 'something that happened'], ['document', 'Documents', 'a letter, record, report or anything written'], ['other', 'Other', 'anything else they know or carry']];
 const KIND = new Set(MEMORY_KINDS.map(k => k[0]));
-export const MEMORY_MAX = 120;
+export const MEMORY_MAX = 120, MEMORY_LEN = 2000;
 const clip = (x, n) => String(x ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 export function cleanMemories(list, old) {
-    const out = (Array.isArray(list) ? list : []).filter(m => m && typeof m === 'object').map(m => ({ id: clip(m.id, 24) || newMemId(), k: KIND.has(m.k) ? m.k : 'other', t: clip(m.t, 600), w: clip(m.w, 160) })).filter(m => m.t);
+    const out = (Array.isArray(list) ? list : []).filter(m => m && typeof m === 'object').map(m => ({ id: clip(m.id, 24) || newMemId(), k: KIND.has(m.k) ? m.k : 'other', t: clip(m.t, MEMORY_LEN), w: clip(m.w, 160) })).filter(m => m.t);
     // An older free-text box (test builds only) becomes rows; a line in quotes reads as dialogue.
-    if (!out.length && old) for (const [i, l] of String(old).split(/\n+/).map(x => x.trim().replace(/^[-*\u2022]\s*/, '')).filter(Boolean).entries()) out.push({ id: `o${i}`, k: /^["\u201c]/.test(l) ? 'dialogue' : 'other', t: clip(l, 600), w: '' });
+    if (!out.length && old) for (const [i, l] of String(old).split(/\n+/).map(x => x.trim().replace(/^[-*\u2022]\s*/, '')).filter(Boolean).entries()) out.push({ id: `o${i}`, k: /^["\u201c]/.test(l) ? 'dialogue' : 'other', t: clip(l, MEMORY_LEN), w: '' });
     return out.slice(0, MEMORY_MAX);
 }
 let memSeq = 0;
@@ -38,10 +38,16 @@ export function pickMemory(st, text, { turn = 0, shown = {}, chance = 'some' } =
         const own = memoryWords(m.t).filter(w => said.has(w)), extra = memoryWords(m.w).filter(w => said.has(w) && !own.includes(w));
         return own.length || extra.length ? { ...m, text: m.t, words: [...own, ...extra], score: own.length + 2 * extra.length } : null;
     }).filter(Boolean).sort((a, b) => b.score - a.score);
-    const best = hits[0];
-    // Swipe-stable chance: the same turn and memory always roll the same way.
-    if (!best || (hashOf(`${turn}|${best.t}`) % 1000) / 1000 >= p) return null;
-    return best;
+    if (!hits.length) return null;
+    // Swipe-stable chance: the same turn always rolls the same way.
+    if ((hashOf(`${turn}|offer`) % 1000) / 1000 >= p) return null;
+    // 5.1.18 (her ask): memories that share words or a theme take turns instead of the best match winning every time.
+    // Every touched memory can be picked; a closer match weighs more, one offered lately (not yet rested out of the
+    // 60-reply record) weighs a third as much.
+    const weight = h => h.score * (shown[h.id] ? 1 / 3 : 1), total = hits.reduce((s, h) => s + weight(h), 0);
+    let roll = ((hashOf(`${turn}|pick`) % 10000) / 10000) * total;
+    for (const h of hits) { roll -= weight(h); if (roll <= 0) return h; }
+    return hits[0];
 }
 // Did a reply use the memory? Two or more of its telling words in the reply (or all of them, if it has fewer).
 export function memoryUsed(memory, reply) {

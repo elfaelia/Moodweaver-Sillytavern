@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.1.19
+
+- **Token target can go above 3,000.** The target box quietly capped any number at 3,000, so setting 5,000 did nothing. It now goes up to 12,000.
+
+## 5.1.18
+
+- **Memories:** the boxes stay small until you type in them, then grow. A memory can be up to 2,000 characters (was 600). Memories that share words or a theme now take turns: any touched memory can be picked, a closer match a bit more often, and one offered lately a third as often, so the same one doesn't win every time.
+- **Sample lines on 5:** the note now sends one sample line a reply that suits his mood (was up to two). The cached guide still holds the first six as the anchor.
+
+## 5.1.17
+
+- **No more "out among other people" in a private room.** The public-place check read words anywhere in the last two messages, including backstory and hidden lines ("his office", "strangers", "train" as a verb), and a lit place fact such as a hospital ward made every scene count as public. Then the note asked for public-level restraint. Now a private room in the newest text (her room, the sleep room, in bed, the door locked, alone together) beats both, the word list is narrower, and the line itself says it doesn't apply if the story has them somewhere private.
+
 ## 5.1.16
 
 - **Memories** (Who › Memories, main character only). Things from his past that can come up: Dialogue, Events, Documents, Other. Never sent every reply: a memory is offered only when your message or his last reply uses its words (or its optional "also brought up by" words), at most one a reply, as something he can bring up only if he would; it can stay unsaid. After it comes up it rests 20 replies (6 if the reply didn't use it). Rarely / Sometimes / Often. The ☆ on each sample line (Profile) copies it into Memories.

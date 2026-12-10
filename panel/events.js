@@ -1149,7 +1149,7 @@ export async function onPanelClick(e) {
         case 'browse': ui.browsing = true; ui.search = ''; render(); ui.panel.querySelector('.mw-search')?.focus(); break;
         case 'browse-done': ui.browsing = false; ui.search = ''; render(); break;
         case 'past-add': {
-            const field = ui.panel.querySelector('[data-past-new]'), t = field?.value.replace(/\s+/g, ' ').trim().slice(0, 600); if (!t) break;
+            const field = ui.panel.querySelector('[data-past-new]'), t = field?.value.replace(/\s+/g, ' ').trim().slice(0, 2000); if (!t) break;
             const k = ui.pastKind ?? 'dialogue';
             field.value = '';
             await changeState(s => { const list = cleanMemories(s.memoryList, s.memories); list.unshift({ id: newMemId(), k, t, w: '' }); s.memoryList = cleanMemories(list); delete s.memories; });

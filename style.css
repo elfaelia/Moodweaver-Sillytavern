@@ -2683,3 +2683,9 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-pockets textarea.mw-mem-in{width:100%;padding:8px 10px;border:1px solid var(--mw-hair-2);border-radius:12px;background:#0000002e;box-shadow:none;font-size:16px;line-height:1.35;color:var(--mw-text)}
 .mw-panel .mw-pockets textarea.mw-mem-in:focus{border-color:#e2c17f88;outline:none}
 .mw-memories .mw-pk-edit{padding-left:12px}
+/* 5.1.18: memory boxes stay small until you type in them, then grow */
+.mw-panel .mw-pockets textarea.mw-mem-in{height:52px;transition:height .18s ease}
+.mw-panel .mw-pockets textarea.mw-mem-in:focus{height:180px}
+.mw-panel .mw-pk-edit textarea.mw-mem-in{height:96px}
+.mw-panel .mw-pk-edit textarea.mw-mem-in:focus{height:220px}
+@media (prefers-reduced-motion:reduce){.mw-panel .mw-pockets textarea.mw-mem-in{transition:none}}

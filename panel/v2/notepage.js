@@ -2,6 +2,7 @@
 // receipt: its tokens (cached guide and fresh part), the last sends as bars (a rose bar is a send where the cache
 // broke early), then the lines it sent by kind, what you pinned, and what it left out with the reason, each with
 // what you can do about it: send it anyway (a pin) or bring back something you removed.
+import { describeProblem, requestLog } from '../../app/request-log.js';
 import { isPinned, noteLedger, pinned } from '../../app/model.js';
 import { costLog } from '../../app/cost-check.js';
 import { run, ui } from '../../app/state.js';
@@ -38,11 +39,21 @@ function tierBox() {
     const tiers = noteTiers(run.promptInfo?.prompt ?? ''); if (!tiers.length) return '';
     return `<section class="v2-dash v2-tiers"><span class="v2-tab is-o">Note parts</span>${tiers.map(t => `<details class="v2-tier"><summary><b>${esc(t.name)}</b> <small>${esc(t.what)} \u00b7 ${t.lines.length} lines, about ${Math.ceil(t.lines.join(' ').length / 4)} tokens</small></summary><ul>${t.lines.slice(0, 30).map(l => `<li>${esc(l.length > 200 ? `${l.slice(0, 199)}\u2026` : l)}</li>`).join('')}</ul></details>`).join('')}</section>`;
 }
+// 5.1.22: the last reply requests and what came back (app/request-log.js), newest first.
+const KIND_WORD = { normal: 'Reply', swipe: 'Swipe', regenerate: 'Regenerate', continue: 'Continue', impersonate: 'Impersonate', quiet: 'Background' };
+function requestsBox() {
+    const list = safe(() => requestLog(), []).slice().reverse(); if (!list.length) return '';
+    const bad = list.filter(r => describeProblem(r)).length;
+    const row = r => { const p = describeProblem(r), when = new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const facts = [r.model, r.status && r.status !== 200 ? `status ${r.status}` : '', `${r.text} characters of reply`, r.thinking ? `${r.thinking} of thinking` : '', r.finish ? `finish: ${r.finish}` : '', `${(r.ms / 1000).toFixed(1)} s`, r.lastRole ? `ends on ${r.lastRole}` : ''].filter(Boolean).join(' \u00b7 ');
+        return `<div class="v2-held-row${p ? ' is-bad' : ''}"><p><span><b>${esc(KIND_WORD[r.kind] ?? r.kind)}</b> \u00b7 ${esc(when)}</span>${p ? `<span class="v2-req-bad">${esc(p)}</span>` : ''}<small>${esc(facts)}</small></p></div>`; };
+    return `<details class="v2-fold v2-nreq" data-anchor="v2-note-req"><summary>Last requests <small>${list.length}${bad ? ` \u00b7 ${bad} with a problem` : ''}</small></summary><p class="v2-fine">What each reply request asked for and what came back, in this browser only. Nothing here is sent anywhere.</p>${list.map(row).join('')}<button type="button" class="v2-held-back" data-action="requests-clear">Clear the list</button></details>`;
+}
 export function notePage() {
     const L = safe(() => noteLedger(), { sent: [], left: [] }), info = run.promptInfo ?? {};
     ui.noteDrawn = noteStamp();
     const tokens = L.tokens ?? info.tokens ?? 0, guide = L.fixedTokens ?? info.fixedTokens ?? 0, fresh = L.liveTokens ?? info.liveTokens ?? tokens;
-    if (!tokens && !L.sent?.length && !L.left?.length) return '<div class="v2-story"><p class="v2-empty">The note shows here after the next reply is sent.</p></div>';
+    if (!tokens && !L.sent?.length && !L.left?.length) return `<div class="v2-story"><p class="v2-empty">The note shows here after the next reply is sent.</p>${requestsBox()}</div>`;
     const last = safe(() => costLog(), []).at(-1);
     const sub = [guide ? `${grand(guide)} cached guide` : '', `${grand(fresh)} fresh`, info.target ? `target ${grand(info.target)}` : '', last?.pct != null && last.broke ? `${last.pct}% same as the send before` : ''].filter(Boolean).join(' \u00b7 ');
     const receipt = `<section class="v2-receipt"><span class="v2-eyb">This reply</span><div class="v2-rnum"><b>${grand(tokens)}</b><span>tokens</span></div><p>${esc(sub)}</p>${info.overBudget ? `<p class="is-over">${grand(info.overBudget)} over your target</p>` : ''}${bars()}</section>`;
@@ -54,5 +65,5 @@ export function notePage() {
     const act = x => x.kind === 'removed' && x.token ? `<button type="button" class="v2-held-back" data-v2-unforget="${esc(x.token)}">Bring back</button>`
         : x.token ? (isPinned(x.token) ? '<small class="v2-npin-on">pinned</small>' : `<button type="button" class="v2-held-back" data-v2-pin="${esc(x.token)}" data-label="${esc(x.text)}">Send anyway</button>`) : '';
     const leftBox = left.length ? `<details class="v2-fold v2-nleft" data-anchor="v2-note-left"${ui.noteLeftOpen ? ' open' : ''}><summary>Left out <small>${left.length}</small></summary>${left.map(x => `<div class="v2-held-row"><p>${esc(x.text)}<small>${['budget', 'cycle', 'removed'].includes(x.kind) ? '' : `${esc(KIND[x.kind] ?? x.kind)} \u00b7 `}${esc(x.why)}</small></p>${act(x)}</div>`).join('')}</details>` : '';
-    return `<div class="v2-story v2-note">${receipt}${tierBox()}${sent}${pinBox}${leftBox}<button type="button" class="v2-more" data-action="note-full">The whole note and cost check \u203a</button></div>`;
+    return `<div class="v2-story v2-note">${receipt}${tierBox()}${sent}${pinBox}${leftBox}${requestsBox()}<button type="button" class="v2-more" data-action="note-full">The whole note and cost check \u203a</button></div>`;
 }

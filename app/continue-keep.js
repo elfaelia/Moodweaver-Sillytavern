@@ -27,10 +27,18 @@ export async function restoreContinued() {
 // Some routes lift system messages out of the conversation, which leaves the request ending on his reply: a prefill,
 // which newer Claude models refuse, so Continue fails at once on every Claude model. Sending the nudge as a user
 // message makes the request end on a user turn on any route. Only on a Continue, never on dry runs.
+export const CONTINUE_ASK = '[The player pressed Continue because they want more of this reply. Carry it on with new story from its last word: what happens next, and what people say and do. Then the hidden line, as usual.]';
 export function fixContinueNudge(data) {
     if (!run.continuing || !data || data.dryRun || !Array.isArray(data.chat) || data.chat.length < 2) return false;
     const last = data.chat.at(-1), before = data.chat.at(-2);
-    if (last?.role !== 'system' || before?.role !== 'assistant') return false;
+    // No nudge at all (Continue prefill on, or none was added): the request would end on his reply, which newer
+    // Claude models refuse. Add the ask as a user turn.
+    if (last?.role === 'assistant') { data.chat.push({ role: 'user', content: CONTINUE_ASK }); return true; }
+    if (!['system', 'user'].includes(last?.role) || before?.role !== 'assistant') return false;
     last.role = 'user';
+    // 5.1.21 (her report: still nothing on Opus 5.5, no error; Opus 4.8 continues): 5.5 reads a finished-looking reply
+    // plus "continue from where it stops" as nothing left to add and answers with nothing visible. The ask now sits in
+    // the last message itself, right after his reply, and says plainly that new story is wanted.
+    if (typeof last.content === 'string' && !last.content.includes(CONTINUE_ASK)) last.content = `${last.content.replace(/\s+$/, '')}\n${CONTINUE_ASK}`;
     return true;
 }

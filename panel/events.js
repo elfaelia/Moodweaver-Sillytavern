@@ -65,6 +65,7 @@ import { cleanCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, cleanCompare, cloneRelationships, relationshipKey } from '../engine/relationships.js';
 import { cleanPins, cleanSkillPace, cleanSkills } from '../engine/skills.js';
 import { cleanMemories, newMemId, voiceIsMemory } from '../engine/memories.js';
+import { clearRequestLog } from '../app/request-log.js';
 import { TURN_BY_ID, cleanAge, cleanFavs, cleanHeight, cleanInterests, cleanReligion, cleanWords, familyMembers, familyString } from '../engine/turns.js';
 
 // A feeling ended by hand (lit before, 0 now) is remembered with the chat length, so the info board can't bring it
@@ -1148,6 +1149,7 @@ export async function onPanelClick(e) {
         case 'scene-clear': { const meta = ctx().chatMetadata[KEY]; if (meta) delete meta.sceneStart; render(); await persist(); break; }
         case 'browse': ui.browsing = true; ui.search = ''; render(); ui.panel.querySelector('.mw-search')?.focus(); break;
         case 'browse-done': ui.browsing = false; ui.search = ''; render(); break;
+        case 'requests-clear': clearRequestLog(); render(); break;
         case 'past-add': {
             const field = ui.panel.querySelector('[data-past-new]'), t = field?.value.replace(/\s+/g, ' ').trim().slice(0, 2000); if (!t) break;
             const k = ui.pastKind ?? 'dialogue';

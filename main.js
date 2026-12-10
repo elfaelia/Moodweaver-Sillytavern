@@ -9,6 +9,7 @@ import { analyse, cancelAnalysis } from './app/reader.js';
 import { queueBoard, reconcile } from './app/replies.js';
 import { queueFillIn } from './app/fill-in.js';
 import { fixContinueNudge, noteContinued, restoreContinued } from './app/continue-keep.js';
+import { noteRequest, wireRequestLog } from './app/request-log.js';
 import { settings } from './app/settings.js';
 import { PROMPT_KEY, SELF, VERSION, clearNotes, ctx, generationSnapshots, run, ui } from './app/state.js';
 import { impersonationNote } from './app/impersonate.js';
@@ -25,7 +26,7 @@ import { refreshStars, wireStars } from './app/v5/keep.js';
 const SAFE_OFF = /[?&]mwoff\b/i.test(location.search);
 
 globalThis.moodweaverBeforeGeneration = async (chat, _contextSize, _abort, type) => {
-    run.continuing = type === 'continue';
+    run.continuing = type === 'continue'; run.lastGenType = type || 'normal';
     // Weave lines never reach the model, and neither do old boards (the newest is summarised in the note).
     // Every message is cleaned the same way every time, so history stays identical between turns and the cache keeps matching.
     const stripBoards = !run.suspended && settings().boardStrip && Boolean(getState(target(true)));
@@ -144,6 +145,8 @@ function setup() {
     // The "Add the hidden line" button under a reply that came without one.
     for (const topic of ['chat', 'change', 'more', 'start', 'end', 'stop']) bus.on(topic, queueFillIn);
     // 3.14: the Cost check reads each finished prompt as it goes out (no extra calls).
+    // 5.1.22: the request log (app/request-log.js): what each reply request asked for and what came back.
+    try { wireRequestLog(); if (c.eventTypes.CHAT_COMPLETION_SETTINGS_READY) c.eventSource.on(c.eventTypes.CHAT_COMPLETION_SETTINGS_READY, data => { try { noteRequest(data); } catch { /* never block a send */ } }); } catch (err) { console.warn('[Moodweaver] request log', err); }
     if (c.eventTypes.CHAT_COMPLETION_PROMPT_READY) c.eventSource.on(c.eventTypes.CHAT_COMPLETION_PROMPT_READY, data => { try { fixContinueNudge(data); } catch (err) { console.warn('[Moodweaver] continue nudge', err); } onPromptReady(data); if (ui.panel?.open) renderPreview(); });
     c.eventSource.on(c.eventTypes.GENERATION_AFTER_COMMANDS, (type, _args, dryRun) => {
         if (['quiet', 'impersonate'].includes(type) && !(type === 'quiet' && run.fillIn)) { ++run.promptVersion; clearNotes(c); if (type === 'impersonate' && !run.suspended) impersonateNote(c); }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.22
+
+- **Request log.** Story › Note › Last requests lists the last 15 reply requests: what kind (reply, swipe, Continue), the model, how many characters of reply and of thinking came back, the finish reason, how long it took, what the request ended on, and any error from the provider. When a reply comes back empty, with thinking only, cut off at the output limit or with an error, a notice says so. Moodweaver only reads a copy of SillyTavern's own request; nothing is changed or sent anywhere.
+
+## 5.1.21
+
+- **Continue, third fix.** Opus 5.5 answered a Continue with nothing visible (no error; Opus 4.8 was fine). The ask now sits in the very last message, right after his reply: you pressed Continue because you want more, so carry it on with new story from its last word, then the hidden line. If a Continue request would end on his reply, that ask is added as your turn.
+
 ## 5.1.20
 
 - **Continue, second fix.** SillyTavern sends a Continue as his reply followed by a "continue" nudge marked as a system message. Some routes lift system messages out of the conversation, which leaves the request ending on his reply (a prefill), and newer Claude models refuse that. Moodweaver now sends that nudge as a user message, so the request ends on a user turn on any route.

@@ -16,6 +16,8 @@ const LINES = /<!--\s*(?:weave|bond)\b\s*:?((?:(?!<!--)[\s\S])*?)-->/gi;
 const LINE_ALL = /[ \t]*<!--\s*(?:weave|bond)\b\s*:?(?:(?!<!--)[\s\S])*?-->[ \t]*\n?/gi;
 const LINE_CUT = /[ \t]*<!--\s*(?:weave|bond)\b(?:(?!-->|<!--)[\s\S])*(?=<!--|$)/gi;
 export const hasWeave = text => typeof text === 'string' && LINE.test(text);
+// 5.1.20: the hidden lines themselves, whole, in order (to put back what a Continue drops).
+export const weaveComments = text => (String(text ?? '').match(LINE_ALL) ?? []).map(x => x.trim()).filter(Boolean);
 export const stripWeave = text => String(text ?? '').replace(LINE_ALL, '').replace(LINE_CUT, '').replace(/\s+$/, '');
 // Every weave line in a reply, in order. A continued reply can end up with two: the first
 // reply's line and the continuation's. Both count, so nothing the first part changed is lost.

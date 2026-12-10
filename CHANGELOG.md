@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1.20
+
+- **Continue, second fix.** SillyTavern sends a Continue as his reply followed by a "continue" nudge marked as a system message. Some routes lift system messages out of the conversation, which leaves the request ending on his reply (a prefill), and newer Claude models refuse that. Moodweaver now sends that nudge as a user message, so the request ends on a user turn on any route.
+- **Continue keeps the reply's hidden line.** SillyTavern rebuilds a continued reply from the copy Moodweaver sent, which has hidden lines taken out, so the reply lost its own report (feelings, events, wants). The old line is now put back where it was, and both lines are read.
+
 ## 5.1.19
 
 - **Token target can go above 3,000.** The target box quietly capped any number at 3,000, so setting 5,000 did nothing. It now goes up to 12,000.

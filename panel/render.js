@@ -18,6 +18,7 @@ import { activeMoods } from '../engine/state.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { effectiveChat } from '../engine/ledger.js';
+import { memoriesView } from './memories-tab.js';
 import { capturePanel, restorePanelFields, restorePanelPosition, savedPanel } from './scroll-memory.js';
 import { PLUMBOB, dockBar, dockOf, pageHead, personCard, tabBar, tabsFor, usSides } from './header.js';
 import { icon } from './icons.js';
@@ -162,6 +163,7 @@ function drawPanel() {
     if (ui.tab === 'inv') ui.tab = 'items';
     if (ui.tab === 'state' && ui.who === 'user') ui.tab = 'needs';
     if (ui.tab === 'items' && !['char', 'user'].includes(ui.who)) ui.tab = 'mood';
+    if (ui.tab === 'memories' && ui.who !== 'char') ui.tab = 'profile';
     if (ui.tab === 'wants' && settings().wantsTab === false) ui.tab = 'mood';
     if (ui.tab === 'music' && settings().musicTab === false) ui.tab = 'mood';
     if (ui.tab === 'crime' && (!['char', 'user'].includes(ui.who) || settings().crimes === false)) ui.tab = 'mood';
@@ -212,6 +214,7 @@ function drawPanel() {
         : ['char', 'user'].includes(ui.who) && ui.tab === 'items' ? inventoryView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
+        : ui.who === 'char' && ui.tab === 'memories' ? memoriesView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'dyn' ? dynBody(ch, () => dynamicsView({ bond: bondData(ch), traits: { n: getState(ch)?.moods ?? {}, u: getUserState()?.enabled ? getUserState().moods ?? {} : {} }, n: shortName(ch.name), u: shortName(playerName()), genders: pronounsFor(ch, bondData(ch)), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, drivers: bondDrivers(ch), opposites: bondData(ch).opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0 }))
         : ui.who !== 'story' && ui.tab === 'rel' ? skyOf(ch, peer) + (ui.who === 'char' && peer?.key === '{{user}}' ? '<div class="mw-bond-pages">' + bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) + '</div>' : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on })

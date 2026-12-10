@@ -5,7 +5,7 @@
 
 // Rows and groups are matched by these, so a row that moved (a new chip at the front, a re-sorted list) is
 // moved, not rebuilt.
-const KEYS = ['id', 'data-mood', 'data-relation-row', 'data-skill-row', 'data-memory-row', 'data-knowledge-row', 'data-jump', 'data-category',
+const KEYS = ['id', 'data-mood', 'data-relation-row', 'data-skill-row', 'data-past-row', 'data-memory-row', 'data-knowledge-row', 'data-jump', 'data-category',
     'data-relation-group', 'data-skill-group', 'data-peer', 'data-tab', 'data-dock', 'data-anchor', 'data-bond-kind', 'data-moon', 'data-range-moon', 'data-pill'];
 // Classes the panel adds by itself after drawing, kept through a redraw.
 const LIVE_CLASSES = ['mw-tapglow'];

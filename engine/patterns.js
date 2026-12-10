@@ -273,6 +273,9 @@ export function findPatterns(texts, { names = [], max = 8, exempt = new Set(), s
     if (many(ingOpen.filter(k => k >= 2).length)) out.push({ label: 'sentences opening on an -ing clause (Leaning in, he\u2026); open sentences on the subject or the action this reply', examples: [], n: 4 });
     const pro = replies.flatMap(t => sentences(t).filter(x => !x.startsWith('"'))), proStart = pro.filter(x => /^(he|she|they|his|her|their)\b/i.test(x) || ignore.has(words(x)[0] ?? '')).length;
     if (pro.length >= 20 && proStart / pro.length >= 0.45) out.push({ label: `most sentences starting with he, she or a name (${Math.round(100 * proStart / pro.length)}%); vary how sentences open`, examples: [], n: 5 });
+    // 5.1.13 (her screenshots): replies opening on two or more paragraphs of narration before anyone says a word.
+    const QUOTE = /["\u201c]/, before = paras.map(ps => { const i = ps.findIndex(pg => QUOTE.test(pg)); return i < 0 ? ps.length : i; });
+    if (many(before.filter(k => k >= 2).length)) out.push({ label: 'replies opening on two or more long paragraphs of narration before anyone speaks; let talk come in sooner this reply', examples: [], n: 5 });
     const counts = paras.map(ps => ps.length), lastFour = counts.slice(-4);
     if (lastFour.length >= 4 && lastFour.every(k => k === lastFour[0])) out.push({ label: `every reply ${lastFour[0]} ${lastFour[0] === 1 ? 'paragraph' : 'paragraphs'} long; change the shape and length this reply`, examples: [], n: 3 });
     // 4.4.0: abstract things acting in place of people, and hedging, each across most of the last replies.

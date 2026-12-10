@@ -64,6 +64,7 @@ import { cleanEnneagram, cleanPersonality } from '../engine/personality.js';
 import { cleanCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, cleanCompare, cloneRelationships, relationshipKey } from '../engine/relationships.js';
 import { cleanPins, cleanSkillPace, cleanSkills } from '../engine/skills.js';
+import { cleanMemories, newMemId, voiceIsMemory } from '../engine/memories.js';
 import { TURN_BY_ID, cleanAge, cleanFavs, cleanHeight, cleanInterests, cleanReligion, cleanWords, familyMembers, familyString } from '../engine/turns.js';
 
 // A feeling ended by hand (lit before, 0 now) is remembered with the chat length, so the info board can't bring it
@@ -173,6 +174,7 @@ export function onPanelInput(e) {
 }
 export function onPanelKeydown(e) {
     for (const [box, act] of [['data-clock-new', 'clock-add'], ['data-string-new', 'string-add'], ['data-shelf-new', 'shelf-add']]) if (e.key === 'Enter' && e.target.hasAttribute(box)) { e.preventDefault(); ui.panel.querySelector(`[data-action="${act}"]`)?.click(); }
+    if (e.key === 'Enter' && !e.shiftKey && e.target.hasAttribute('data-past-new')) { e.preventDefault(); ui.panel.querySelector('[data-action="past-add"]')?.click(); }
     if (e.key === 'Enter' && e.target.hasAttribute('data-inv-new')) { e.preventDefault(); ui.panel.querySelector('[data-action="inv-add"]')?.click(); }
     if (e.key === 'Enter' && e.target.dataset.wantNew) { e.preventDefault(); ui.panel.querySelector(`[data-action="want-add"][data-kind="${e.target.dataset.wantNew}"]`)?.click(); }
     if (e.key === 'Enter' && (e.target.dataset.boardAdd || e.target.dataset.boardField)) { e.preventDefault(); e.target.blur(); }
@@ -233,6 +235,9 @@ export async function onPanelChange(e) {
             if (v === 'm') x.g = ''; else { x.m = []; x.g = v.startsWith('g:') ? v.slice(2) : ''; } s.voice = cleanVoice(list); }); return; }
     if (input.dataset.voiceMoodAdd) { const i = Number(input.dataset.voiceMoodAdd), id = input.value; if (!id) return;
         await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[i]; if (!x || x.m.includes(id)) return; x.m.push(id); x.g = ''; s.voice = cleanVoice(list); }); return; }
+    // 5.1.16 Memories page (panel/memories-tab.js).
+    if (input.dataset.pastText || input.dataset.pastWords) { const id = input.dataset.pastText || input.dataset.pastWords, field = input.dataset.pastText ? 't' : 'w', v = input.value;
+        await changeState(s => { const list = cleanMemories(s.memoryList, s.memories), m = list.find(x => x.id === id); if (!m) return; m[field] = v; if (field === 't' && !v.trim()) return; s.memoryList = cleanMemories(list); delete s.memories; }); return; }
     if (input.dataset.words) { const k = input.dataset.words, v = input.value; await changeState(s => { s[k] = cleanWords(v, k === 'speech' ? 1200 : k === 'speechLines' ? 800 : 400); }); return; }
     // 5: Faces for someone (panel/sections.js faces5Block).
     if (input.dataset.discRename !== undefined) { const name = String(input.value ?? '').trim().slice(0, 60); setDiscovery(target(), input.dataset.discRename, { name, state: 'kept' }).then(() => { syncPrompt(); render(); }); return; }
@@ -1005,6 +1010,16 @@ export async function onPanelClick(e) {
     if (button.dataset.voiceMoodPick) { const [i, id] = button.dataset.voiceMoodPick.split(':'); ui.voiceSpecific = Number(i);
         await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[Number(i)]; if (!x || x.m.includes(id) || x.m.length >= 6) return; x.m.push(id); x.g = ''; s.voice = cleanVoice(list); });
         ui.panel.querySelector(`[data-voice-mood-search="${i}"]`)?.focus({ preventScroll: true }); return; }
+    if (button.dataset.voiceMem) { const i = Number(button.dataset.voiceMem); await changeState(s => { const x = cleanVoice(s.voice, s.speechLines)[i]; if (!x?.t) return;
+        const list = cleanMemories(s.memoryList, s.memories), at = list.findIndex(m => voiceIsMemory(x.t, m.t));
+        if (at >= 0) list.splice(at, 1); else list.unshift({ id: newMemId(), k: 'dialogue', t: x.t.trim(), w: '' });
+        s.memoryList = cleanMemories(list); delete s.memories; }); return; }
+    if (button.dataset.pastChance) { const v = button.dataset.pastChance; await changeState(s => { s.memoryChance = v; }); return; }
+    if (button.dataset.pastNewKind) { ui.pastKind = button.dataset.pastNewKind; render(); ui.panel.querySelector('[data-past-new]')?.focus({ preventScroll: true }); return; }
+    if (button.dataset.pastEdit) { ui.pastEdit = ui.pastEdit === button.dataset.pastEdit ? '' : button.dataset.pastEdit; render(); return; }
+    if (button.dataset.pastKind) { const [id, k] = button.dataset.pastKind.split(':'); await changeState(s => { const list = cleanMemories(s.memoryList, s.memories), m = list.find(x => x.id === id); if (m) m.k = k; s.memoryList = cleanMemories(list); delete s.memories; }); return; }
+    if (button.dataset.pastRemove) { const id = button.dataset.pastRemove; ui.pastEdit = ''; await changeState(s => { s.memoryList = cleanMemories(s.memoryList, s.memories).filter(m => m.id !== id); delete s.memories; }); return; }
+    if (button.dataset.pastGo !== undefined) { ui.tab = 'memories'; render(); return; }
     if (button.dataset.voiceMoodDel) { const [i, id] = button.dataset.voiceMoodDel.split(':'); ui.voiceSpecific = Number(i); await changeState(s => { const list = cleanVoice(s.voice, s.speechLines); const x = list[Number(i)]; if (!x) return; x.m = x.m.filter(m => m !== id); s.voice = cleanVoice(list); });
         return; }
     if (button.dataset.action === 'secret-add') { ui.secretDraft = true; render(); ui.panel.querySelector('[data-secret-line="new"]')?.focus(); return; }
@@ -1133,6 +1148,13 @@ export async function onPanelClick(e) {
         case 'scene-clear': { const meta = ctx().chatMetadata[KEY]; if (meta) delete meta.sceneStart; render(); await persist(); break; }
         case 'browse': ui.browsing = true; ui.search = ''; render(); ui.panel.querySelector('.mw-search')?.focus(); break;
         case 'browse-done': ui.browsing = false; ui.search = ''; render(); break;
+        case 'past-add': {
+            const field = ui.panel.querySelector('[data-past-new]'), t = field?.value.replace(/\s+/g, ' ').trim().slice(0, 600); if (!t) break;
+            const k = ui.pastKind ?? 'dialogue';
+            field.value = '';
+            await changeState(s => { const list = cleanMemories(s.memoryList, s.memories); list.unshift({ id: newMemId(), k, t, w: '' }); s.memoryList = cleanMemories(list); delete s.memories; });
+            const again = ui.panel.querySelector('[data-past-new]'); if (again) { again.value = ''; again.focus(); } break;
+        }
         case 'inv-add': {
             const t = ui.panel.querySelector('[data-inv-new]')?.value.replace(/\s+/g, ' ').trim().slice(0, 60); if (!t) break;
             await changeState(s => { (s.inventory ??= []).push({ id: newId(), text: t, note: '', carried: true }); });

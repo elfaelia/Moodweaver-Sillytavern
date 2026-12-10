@@ -107,6 +107,7 @@ import { ARCS, arcLines } from '../engine/arcs.js';
 import { aftermathLines, contagionLine } from '../engine/echoes.js';
 import { DANGER_SCENE } from '../engine/inventory.js';
 import { isV5, v5Meta } from './v5/engine.js';
+import { memoriesOf, pickMemory, memoryUsed, memoryLine } from '../engine/memories.js';
 import { comboCap, comboPara5, herSafe, pickCombos } from '../engine/v5/combos.js';
 import { person5, view5 } from './v5/view.js';
 import { AFTER5, soreHits, trackFor, worldFor } from './v5/world.js';
@@ -140,6 +141,7 @@ const STRING_RX = /\b(?:secret\w*|owe[sd]?|debt|blackmail\w*|leverage|favou?r|re
 // The note is built in full right before every reply (forGeneration). Taps in the panel only ask for a preview
 // rebuild, and a burst of taps is folded into one, a moment after the last, so the panel stays quick.
 let previewTimer = null;
+export const CONTINUE_LINE = 'This is a Continue: carry the last reply on from its last word with new story (what happens and what people say and do next), without repeating any of it. The hidden line goes after the new part, as usual.';
 export function syncPrompt(forGeneration = false, chat = null, type = '') {
     clearTimeout(previewTimer); previewTimer = null;
     if (forGeneration) return buildNote(true, chat, type);
@@ -419,11 +421,15 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
         const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { dynNames: settings().dynamicNames ?? 'one', trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, face5, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: V5 ? null : firstRead && !bond.fixed && bond.start?.by !== 'you' && !/^the intro/.test(bond.start?.why ?? '') ? null : bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false }, plain: NEW && (settings().freedom === false || settings().deepPeople === false ? true : 'nopower') }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead, turn, NEW ? settledNew : null), ...(settings().history !== false && !firstRead && !V5 ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead && !V5 ? [reasonLine(ch, 'c', history, '', NEW ? fromOoc(history) : null), !NEW && mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: NEW ? threads.lines.filter(l => !/ lands this reply:/.test(l)) : threads.lines, newNote: NEW, settled: settledNew, v5: V5, v5under: V5 ? [...v5Under(ch, history, n, u, saidStory, react), ...combosFor5({ ch, state, mine, react, skillFolk, name, player, n, u, turn, forGeneration })] : [], done: NEW ? doneLately(ch, history, n) : '', fore: NEW ? [...fore, ...threads.lines.filter(l => / lands this reply:/.test(l))] : [], threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidStory), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidStory), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, combosOn: settings().combosOn !== false, ...proseFor(V5, story, turn), lead: V5 ? sceneLead(ch, history) : null, turn, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on || V5, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead, turn, NEW ? settledNew : null), ...(settings().history !== false && !firstRead && !V5 ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead && !V5 ? [reasonLine(ch, 'c', history, '', NEW ? fromOoc(history) : null), !NEW && mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: NEW ? threads.lines.filter(l => !/ lands this reply:/.test(l)) : threads.lines, newNote: NEW, settled: settledNew, v5: V5, v5under: V5 ? [...v5Under(ch, history, n, u, saidStory, react, forGeneration), ...combosFor5({ ch, state, mine, react, skillFolk, name, player, n, u, turn, forGeneration })] : [], done: NEW ? doneLately(ch, history, n) : '', fore: NEW ? [...fore, ...threads.lines.filter(l => / lands this reply:/.test(l))] : [], threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidStory), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidStory), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, combosOn: settings().combosOn !== false, ...proseFor(V5, story, turn), lead: V5 ? sceneLead(ch, history) : null, turn, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on || V5, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
         if (musicLine) { result.prompt = result.prompt ? `${result.prompt}\n${musicLine}` : musicLine; result.tokens = (result.tokens ?? 0) + Math.ceil(musicLine.length / 4); }
+        // 5.1.16 (her report: Continue "instantly not continuing"): on Continue the note still said every reply ends with
+        // the hidden line, and the reply being continued reaches Claude with its own hidden line taken off. Opus read the
+        // story part as finished and wrote only a new hidden line, which ST hides, so nothing seemed to happen.
+        if (type === 'continue') { const go = CONTINUE_LINE; result.prompt = result.prompt ? `${result.prompt}\n${go}` : go; if (result.tail) result.tail = `${result.tail}\n${go}`; }
         // In-chat, user role. After your message: the note at depth 0, after the latest chat message. Around or before
         // it: depth 1, just before it, so the player's message is read last, and a short reminder follows it at depth
         // 0 (Settings \u203a Tokens and the note \u203a Where the notes sit). Preset instructions outside chat history can still
@@ -633,7 +639,7 @@ function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u
     if (!forGeneration) run.combosNow = { avatar: ch.avatar, items: picks.map(p => ({ kind: p.kind, text: p.text })) };
     return comboPara5(picks);
 }
-function v5Under(ch, history, n, u, said, react = null) {
+function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     const W = worldFor(ch, history), p = person5(W, 'char'); if (!p) return [];
     const dial = vividOf(getStoryState(ch)), turn = turnOf(history);
     const low = String(said ?? '').toLowerCase(), touched = text => { const w = String(text ?? '').toLowerCase().match(/[a-z']{4,}/g) ?? []; return w.filter(x => low.includes(x)).length >= (w.length > 3 ? 2 : 1); };
@@ -650,6 +656,15 @@ function v5Under(ch, history, n, u, said, react = null) {
         weaveLine(liveLinks(W.links), [ch.name, ...present.slice(1)], { touched, stirred: W.stirred, same: (a, b) => sameName(a, b) || sameName(b, a), call: x => sameName(x, ch.name) || sameName(ch.name, x) ? n : shortName(x) })];
     // Side characters in the scene: their feelings, briefly.
     for (const x of getCast(ch).filter(c => c.inScene && c.name)) { const q = person5(W, x.name); const l = q ? feelLine(q, shortName(x.name), 'subtle', { touched, live: W.stirred }).line : ''; if (l) lines.push(l); }
+    // 5.1.16 Memories: one at most, only when her message or the last reply touches it (engine/memories.js).
+    const mems = memoriesOf(st);
+    if (mems.length) {
+        const meta = v5Meta(), shown = { ...(meta?.memShown ?? {}) }, lastReply = [...(history ?? [])].reverse().find(m => m && !sysMsg(m) && writes(ch)(m))?.mes ?? '';
+        for (const m of mems) if (shown[m.id] && !shown[m.id].used && memoryUsed(m, lastReply)) shown[m.id] = { at: shown[m.id].at, used: true };
+        const pick = pickMemory(st, `${said ?? ''}\n${lastReply}`, { turn, shown, chance: st?.memoryChance });
+        if (pick) lines.push(memoryLine(n, pick));
+        if (forGeneration && meta) meta.memShown = Object.fromEntries(Object.entries({ ...shown, ...(pick ? { [pick.id]: { at: turn, used: false } } : {}) }).filter(([k, v]) => mems.some(m => m.id === k) && turn - v.at < 60));
+    }
     return lines.filter(Boolean);
 }
 // 5.1.5: where his side of the bond stands after the whole story, in words, only the clear ones. Before this the five

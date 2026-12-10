@@ -34,5 +34,5 @@ export function voiceSet(name, lines = []) {
 }
 // The note: one or two samples that suit the moment, close to the reply, in two sentences.
 export const voiceNote5 = (n, samples = []) => samples.length
-    ? `How ${n} sounds (the player's own lines; ${n}'s sound and length, never lines to reuse): ${samples.map(s => `\u201c${String(s).replace(/^["\u201c]|["\u201d]$/g, '')}\u201d`).join(' ')} Where a moment needs something these don't show, ${n} sounds like the same person in it.`
+    ? `How ${n} sounds (the player's own lines; ${n}'s sound and length, never lines to reuse): ${samples.map(s => `\u201c${String(s).replace(/^["\u201c]|["\u201d]$/g, '')}\u201d`).join(' ')} These decide how ${n} talks, over any author's style and over how ${n} talked in earlier replies. Where a moment needs something these don't show, ${n} sounds like the same person in it.`
     : '';

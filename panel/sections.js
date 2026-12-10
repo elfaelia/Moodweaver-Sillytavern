@@ -1,5 +1,6 @@
 // The Moods, Traits, Body, Turn-ons and Story tabs: the catalogue list, the scene reader card
 // and the per-section tools.
+import { memoriesOf, voiceIsMemory } from '../engine/memories.js';
 import { ORIENTS, cleanOrient, isCloseted } from '../engine/orientation.js';
 import { getCast, getKnowledge, getState, getUserState, playerName, profiles, selectedCast, subjectName, turnKnowledgeRows } from '../app/chat.js';
 import { FEELINGS_COUNT, lastAct, lastRestraint, lastSnap, listedFeelings, movePace, scenePace } from '../app/note.js';
@@ -205,7 +206,8 @@ export function profileCard(state, ch) {
             <label class="mw-pf mw-pf-wide"><span>Pet names for ${esc(vs[1])}</span><textarea data-words="petNames" rows="2" maxlength="400" placeholder="doll, little lamb, sweetheart">${esc(state.petNames ?? '')}</textarea></label>
             <label class="mw-pf mw-pf-wide"><span>Catchphrases <small>one per line</small></span><textarea data-words="sayings" rows="3" maxlength="400" placeholder="Now, now.&#10;You'll do as you're told, won't you?">${esc(state.sayings ?? '')}</textarea></label>
             ${ui.who === 'char' ? `<label class="mw-pf mw-pf-wide"><span>How ${esc(shortName(subjectName()))} talks <small>sent near the end, so it holds in long chats</small></span><textarea data-words="speech" rows="4" maxlength="1200" placeholder="Short sentences, never raises their voice, art-school words, dry jokes, goes quiet when angry...">${esc(state.speech ?? '')}</textarea></label>
-            ${voiceBlock(state)}` : ''}</div>
+            ${voiceBlock(state)}
+            <button type="button" class="mw-pf mw-pf-wide mw-past-go" data-past-go><span>Memories <small>${memoriesOf(state).length ? `${memoriesOf(state).length} on their own page` : 'things from their past that can come up, never forced: on their own page'} \u203a</small></span></button>` : ''}</div>
         ${familyBlock(state)}
         ${secretBlock(state, ch, vs[1])}
         ${isV5(ch) && ui.who !== 'cast' && maskOn() ? faces5Block(state, ch) : ''}
@@ -332,7 +334,7 @@ function voiceBlock(state) {
         const when = specific ? 'm' : x.g ? `g:${x.g}` : '';
         const chips = x.m.map(id => `<button type="button" class="mw-chip-btn" data-voice-mood-del="${i}:${id}" aria-pressed="true" aria-label="Remove ${esc(BY_ID[id]?.label ?? id)}">${esc(BY_ID[id]?.label ?? id)} \u2715</button>`).join('');
         return `<div class="mw-secret mw-voice">
-            <div class="mw-secret-top"><textarea data-voice-line="${i}" rows="2" maxlength="1200" aria-label="Line ${i + 1}">${esc(x.t)}</textarea><button type="button" class="mw-fam-del" data-voice-del="${i}" aria-label="Remove this line">\u2715</button></div>
+            <div class="mw-secret-top"><textarea data-voice-line="${i}" rows="2" maxlength="1200" aria-label="Line ${i + 1}">${esc(x.t)}</textarea><button type="button" class="mw-fam-del" data-voice-mem="${i}" aria-pressed="${memoriesOf(state).some(m => voiceIsMemory(x.t, m.t))}" aria-label="${memoriesOf(state).some(m => voiceIsMemory(x.t, m.t)) ? 'In Memories' : 'Copy to Memories, so it can come up when the scene touches it'}" title="${memoriesOf(state).some(m => voiceIsMemory(x.t, m.t)) ? 'In Memories' : 'Copy to Memories, so it can come up when the scene touches it'}">${memoriesOf(state).some(m => voiceIsMemory(x.t, m.t)) ? '\u2605' : '\u2606'}</button><button type="button" class="mw-fam-del" data-voice-del="${i}" aria-label="Remove this line">\u2715</button></div>
             <label class="mw-secret-pick"><span>Used when</span><select data-voice-when="${i}" aria-label="When this line is used">
                 <option value=""${when === '' ? ' selected' : ''}>Any mood</option><optgroup label="A mood group">${groupOpts.replace(`value="${when}"`, `value="${when}" selected`)}</optgroup><option value="m"${when === 'm' ? ' selected' : ''}>Specific moods\u2026</option></select></label>
             ${specific ? `<div class="mw-secret-chips" role="group" aria-label="Moods for this line">${chips}</div>${x.m.length < 6 ? `<input type="search" class="mw-voice-search" data-voice-mood-search="${i}" value="${esc(ui.voiceQuery?.i === i ? ui.voiceQuery.q : '')}" placeholder="Search moods: sad, flirty, jealous\u2026" aria-label="Search moods for this line" enterkeyhint="search" autocomplete="off"><div class="mw-voice-results" data-voice-results="${i}">${ui.voiceQuery?.i === i ? voiceResults(i, ui.voiceQuery.q, x.m) : ''}</div><label class="mw-secret-pick"><span>Or browse</span><select data-voice-mood-add="${i}" aria-label="Add a mood"><option value="">Pick a mood</option>${moodOpts(x.m)}</select></label>` : ''}` : ''}

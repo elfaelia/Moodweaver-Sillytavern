@@ -58,21 +58,21 @@ export function personCard(ch, state) {
 }
 // 2.0: the dock holds places and people, not categories. Tonight is the scene at a glance; each person is one
 // page with chapters (the chips at the top); Us is the relationship from either side; then Story and Music.
-const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['profile', '\u2606', 'Profile', '#d8c6e8'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u2302', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'], ['period', '\u2766', 'Era', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
+const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['profile', '\u2606', 'Profile', '#d8c6e8'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['memories', '\u2767', 'Memories', '#c9b48f'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u2302', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'], ['period', '\u2766', 'Era', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
     ['dyn', '\u25c8', 'Dynamics', '#d6a8f0'], ['rel', '\u2665', 'Bonds', '#ef9fbe'], ['turn', '\u21cb', 'Turn-ons', '#e7a6c4'], ['intimacy', '\u2698', 'Intimacy', '#d49bc9'], ['music', '\u266b', 'Music', '#9fd3c9']];
 // 4.0.4 (her ask): Profile is the first chapter of Who, and Has became Life. A person's chapters sit in four groups,
 // named by plain words on a ruled line (Now, Who, Life, Wants); a group
 // with more than one chapter shows them as a small squared switch under the words. The order above is the order a
 // swipe walks through.
-const GROUPS = [['now', 'Now', ['mood', 'needs']], ['who', 'Who', ['profile', 'trait', 'psyche', 'skills']], ['life', 'Life', ['state', 'items', 'crime', 'period']], ['wants', 'Wants', ['wants']]];
-const SUB = { mood: 'Feelings', needs: 'Body', profile: 'Profile', trait: 'Traits', psyche: 'Mind', skills: 'Skills', state: 'Facts', items: 'Things', crime: 'Crime', period: 'Era' };
+const GROUPS = [['now', 'Now', ['mood', 'needs']], ['who', 'Who', ['profile', 'trait', 'psyche', 'skills', 'memories']], ['life', 'Life', ['state', 'items', 'crime', 'period']], ['wants', 'Wants', ['wants']]];
+const SUB = { mood: 'Feelings', needs: 'Body', profile: 'Profile', trait: 'Traits', psyche: 'Mind', skills: 'Skills', memories: 'Memories', state: 'Facts', items: 'Things', crime: 'Crime', period: 'Era' };
 export const groupOf = tab => GROUPS.find(g => g[2].includes(tab))?.[0] ?? '';
 const US = ['dyn', 'rel', 'turn', 'intimacy'];
 // Which group of the dock a tab lives in: the scene, a person's page, the two of them, or music.
 export const dockOf = tab => tab === 'tonight' ? 'tonight' : tab === 'music' ? 'music' : US.includes(tab) ? 'us' : 'person';
 const musicShown = () => settings().musicTab !== false;
 const SLIM_TABS = new Set(['mood', 'profile', 'state', 'trait', 'rel']);
-export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)) && !(k === 'items' && !['char', 'user'].includes(who)) && !(k === 'crime' && (!['char', 'user'].includes(who) || settings().crimes === false)))
+export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'memories' && who !== 'char') && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)) && !(k === 'items' && !['char', 'user'].includes(who)) && !(k === 'crime' && (!['char', 'user'].includes(who) || settings().crimes === false)))
     .map(row => who === 'user' && row[0] === 'needs' ? ['needs', '\u25d0', 'You', '#9fd3b4'] : row);
 // Where the dock's light sits right now.
 export const dockHere = () => ui.settingsOpen ? '' : ui.tab === 'tonight' ? 'tonight' : ui.who === 'story' ? 'story' : ui.tab === 'music' ? 'music' : US.includes(ui.tab) ? 'us' : ui.who === 'cast' ? '' : ui.who;

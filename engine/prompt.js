@@ -106,6 +106,9 @@ const moodName = (m, other, value = 0, state = null, people = {}) => {
         return (m.cue.toLowerCase().startsWith(m.label.toLowerCase()) ? m.cue : `${m.label.toLowerCase()}: ${m.cue}`).replaceAll('{other}', other);
     return (PROMPT_NAME[m.id] ?? (m.category === 'attraction' ? m.cue : m.label.toLowerCase())).replaceAll('{other}', other);
 };
+// 5.1.15: a narration-only author's style stays outside the quotes (her: Nabokov narrating Easterman, whose talk is plain).
+const narratorOnly = (styles, story) => { const names = styles.filter(m => isAuthor(m) && story?.authorRole?.[m.id] === 'narration').map(m => m.label.replace(/ \(.*\)$/, ''));
+    return names.length ? ` ${names.join(' and ')} ${names.length > 1 ? 'write' : 'writes'} only the narration: what people say aloud never takes on its style.` : ''; };
 // An author's style is "Narration: \u2026 Dialogue: \u2026" (2.0, from research of each author's books): a role keeps only its part.
 function briefFor(style, role) {
     const narr = style.match(/Narration: (.*?)(?= Dialogue: |$)/)?.[1] ?? style, talk = style.match(/Dialogue: (.*)$/)?.[1] ?? '';
@@ -708,7 +711,7 @@ function composePrompt(state, name, extras = {}) {
     // which in a story read as leave to stop checking them). It never asks for the message to be restated or listed:
     // that turns replies into point-by-point answers.
     const order = ['before', 'rules'].includes(extras.order) ? extras.order : 'after';
-    const out = [`The player's newest message, ${order === 'after' ? 'just before these notes' : 'just after them'}, is where this reply picks up: it happens as written and the story carries on from it without retelling it. What's established still holds: where everyone is, what they know, wear and hold, what's happened, and what a body or object can physically do next. These notes are the player's settings for now and outrank the card where they differ.`];
+    const out = [`The player's newest message, ${order === 'after' ? 'just before these notes' : 'just after them'}, is where this reply picks up: it happens as written and the story carries on from it without retelling it. What's established still holds: where everyone is, what they know, wear and hold, what's happened, and what a body or object can physically do next. These notes are the player's settings for now and outrank the card, and the way earlier replies were written, where they differ.`];
     // Split (Settings \u203a What is sent): the explanations, the board format, the hidden-line format and the author notes
     // don't change from reply to reply, so they go in a guide near the top (fx) where the API can cache them. What's
     // true right now, and anything meant to change the scene, stays here, last, where it carries the most weight.
@@ -966,7 +969,7 @@ function composePrompt(state, name, extras = {}) {
     // With the guide split off, a short line here keeps the voice in force right before the reply.
     const voiceNames = styles.filter(m => storyState.moods[m.id] >= 41 && !darkRow(m)).sort((a, b) => storyState.moods[b.id] - storyState.moods[a.id]).slice(0, 4)
         .map(m => `${m.label.replace(/ \(.*\)$/, '')}${storyState.authorRole?.[m.id] ? ` for ${storyState.authorRole[m.id]}` : ''}`);
-    if (!turn && split && styles.length && (voiceNames.length || !styles.some(m => darkRow(m) && storyState.moods[m.id] >= 41))) out.push('', `Write in the voice set in the guide${voiceNames.length ? ` (${voiceNames.join(', ')})` : ''}, first line to last.`);
+    if (!turn && split && styles.length && (voiceNames.length || !styles.some(m => darkRow(m) && storyState.moods[m.id] >= 41))) out.push('', `Write in the voice set in the guide${voiceNames.length ? ` (${voiceNames.join(', ')})` : ''}, first line to last.${V5 ? narratorOnly(styles, storyState) : ''}`);
     // The highest settings get named again at the end, where they carry the most weight.
     // 3.14: not a feeling the hidden-line ask is telling to come down because it has run high for many replies.
     const longHigh = new Set(extras.lingering ?? []);
@@ -1031,7 +1034,7 @@ function composePrompt(state, name, extras = {}) {
             const lead = role_(turn.lead) === 'dialogue' ? pool.find(m => role_(m) !== 'dialogue') ?? null : turn.lead;
             const talker = role_(turn.lead) === 'dialogue' ? turn.lead : role_(turn.lead) === 'narration' ? turn.touches.find(m => role_(m) === 'dialogue') : null;
             const touches = turn.touches.filter(m => m !== lead && m !== talker && role_(m) !== 'dialogue');
-            if (lead) out.push('', `Voice: ${turn.changed ? 'from here, ' : ''}${nm(lead)} leads: the rhythm, word choice and what the narration notices${talker || role_(lead) === 'narration' ? '' : ', and how people talk'}${touches.length ? `, with touches of ${touches.map(m => nm(m)).join(' and ')}` : ''}.${talker ? ` People's talk sounds the way ${nm(talker)} writes it, each person in their own voice.` : ''}`);
+            if (lead) out.push('', `Voice: ${turn.changed ? 'from here, ' : ''}${nm(lead)} leads: the rhythm, word choice and what the narration notices${talker || role_(lead) === 'narration' ? '' : ', and how people talk'}${touches.length ? `, with touches of ${touches.map(m => nm(m)).join(' and ')}` : ''}.${role_(lead) === 'narration' ? ` ${nm(lead)} writes only the narration: what people say aloud never takes on its style.` : ''}${talker ? ` People's talk sounds the way ${nm(talker)} writes it, each person in their own voice.` : ''}`);
             else if (talker) out.push('', `Voice: ${turn.changed ? 'from here, ' : ''}people's talk sounds the way ${nm(talker)} writes it, each person in their own voice.`);
         }
         else out.push('', `Voice for this reply: write it the way ${nm(turn.lead)}${role(turn.lead)} would, so most sentences take that author's rhythm, word choice, ${talksSet ? `dialogue (except ${n}'s, which follows how ${n} talks below)` : 'dialogue'} and what the narration notices, with touches of ${turn.touches.map(m => nm(m) + role(m)).join(' and ')}.${turn.changed ? ` The lead changes with this reply: earlier replies were written in another voice, so leave their rhythm, sentence shapes and habits behind and switch fully now.` : ' Earlier replies are no model for the voice; this author is.'}`); }
@@ -1081,6 +1084,9 @@ function composePrompt(state, name, extras = {}) {
     // 3.4.2: rows like Dialogue like people, Trust the reader and Leave it unresolved, and the Restraint meter, led
     // Opus 5.5 to narrate the character choosing not to speak (mouth opens, shuts again; doesn't think about it now)
     // in reply after reply. Holding something back should simply leave it out.
+    // 5.1.13: on 5 this line had been dropped with the other repeated talk lines (prompt health, Dec 7), and replies
+    // started opening with paragraphs of narration and backstory before anyone spoke. Back, once, with the backstory rule.
+    if (V5) out.push('', `When ${n} has something to say, ${n} says it, in ${n}'s own way, and the narration goes straight to what people say and do. What is underneath and what came before turn up in passing inside that; the reply never opens with a long stretch of backstory or reflection.`);
     if ((firm.length || light.length) && !V5) out.push('', `When ${n} has something to say, ${n} says it, in ${n}'s own way. Anything ${n} keeps back simply stays out of the reply: the narration goes straight to what ${n} does say and do, without showing ${n} deciding not to speak, starting to speak and stopping, or putting a thought off for later.`);
     // 3.5.5: Opus planned to hand her a small win ("so she gets one thing he misses") after Mark outdid her.
     // 3.5.6: on Whose side the odds are on \u203a Yours, that dial's own line says how it leans instead.

@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.1.16
+
+- **Memories** (Who › Memories, main character only). Things from his past that can come up: Dialogue, Events, Documents, Other. Never sent every reply: a memory is offered only when your message or his last reply uses its words (or its optional "also brought up by" words), at most one a reply, as something he can bring up only if he would; it can stay unsaid. After it comes up it rests 20 replies (6 if the reply didn't use it). Rarely / Sometimes / Often. The ☆ on each sample line (Profile) copies it into Memories.
+- **Continue fix.** On Continue the note now asks Claude to carry the reply on with new story. Before, it only repeated that every reply ends with the hidden line, so Claude sometimes wrote just a new hidden line, which is invisible, and Continue looked like it did nothing.
+
+## 5.1.15
+His own lines decide how he talks; a narration-only author stays in the narration.
+- An author set to **Narration** now comes with a plain line in the note: "[Author] writes only the narration: what people say aloud never takes on its style." Before, only the brief was cut to its narration part, and in close third on Easterman the narration's ornate voice spilled into his speech.
+- His sample lines in the note now say: "These decide how Easterman talks, over any author's style and over how Easterman talked in earlier replies." (Classic had this; 5 had it only in the cached guide, far from the reply.)
+- If he should only sound poetic in certain states (mad, drugged), put that in his "How he talks" box and it's sent with his samples.
+
+## 5.1.14
+Your settings now count over how earlier replies were written (the story itself still holds).
+- The top of the note now says the notes outrank "the card, and the way earlier replies were written, where they differ". What happened in the story, who knows what and where things are still hold as before; only the writing (author, shape, style) follows your current settings.
+- **Pattern breaker** catches a new habit: most of the last replies opening on two or more long paragraphs of narration before anyone speaks. When it's caught, that reply is told to let talk come in sooner. It's only sent while the habit is there, so nothing is forced in general.
+
+## 5.1.13
+The real cause of long narration before anyone speaks.
+- Classic sent, every reply, "When [he] has something to say, he says it, in his own way... the narration goes straight to what he does say and do." On 5 it was dropped along with the other repeated talk lines in the Dec 7 prompt clean-up, so nothing in 5's note pulled the reply toward talk and action, and with a big Underneath block and a narration author leading, replies opened with paragraphs of backstory. It's back on 5, once, joined with the 5.1.12 backstory line (which moved here instead of being said twice): "When Easterman has something to say, Easterman says it, in Easterman's own way, and the narration goes straight to what people say and do. What is underneath and what came before turn up in passing inside that; the reply never opens with a long stretch of backstory or reflection." No paragraph count or "speak first" rule.
+
+## 5.1.12
+Fix for replies opening with long stretches of narration before anyone speaks or acts.
+- On 5 the note gives Claude a lot of what's underneath (Mind, why he feels what he feels, how the bond built up, who knows what). Since 5.1.6 his side of the bond moves properly, so more of that history is sent, and with a narration author like Nabokov, Claude was writing it out as backstory before the scene moved. The writing rules now say, once: "What is underneath and what came before turn up in passing, inside the scene as it moves; the reply never opens with a long stretch of backstory or reflection before anything happens." It doesn't tell anyone when to speak: a gesture or an action counts as something happening.
+
 ## 5.1.11
 Your yes to the four wording questions, applied exactly as listed and nothing more.
 - **"The act" is now Face** in its labels: Traits › Shows, the Face section, "Face is on Traits › Shows" and the "Face can slip" switch. The longer explanations still say "the public face" where it reads better in a sentence.

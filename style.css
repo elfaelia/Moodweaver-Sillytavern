@@ -2673,3 +2673,13 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-panel .mw-copes .mw-card-chip.is-fit:not(.is-on){border-color:#efd59c66}
 .mw-panel .mw-more-btn{all:unset;cursor:pointer;opacity:.7;padding:6px 10px;margin:-6px 0;font-size:1em}
 .mw-panel .mw-more-btn[aria-expanded=true]{opacity:1}
+/* 5.1.16 Memories page (panel/memories-tab.js) */
+.mw-pk-add .mw-mem-in{flex:1;min-width:0;resize:vertical;line-height:1.35;font-family:inherit}
+.mw-panel .mw-pockets textarea.mw-pk-in{min-height:52px}
+.mw-mem-new{margin:10px 0 4px}.mw-mem-new .mw-pk-picks{margin-top:0}
+.mw-memories .mw-pk-nm{font-size:14.5px}
+.mw-panel .mw-past-go{display:block;width:100%;min-height:44px;margin:6px 0 0;padding:8px 2px;border:0;border-top:1px solid var(--mw-hair);border-radius:0;background:none;box-shadow:none;text-align:left;color:var(--mw-text);font-size:14px;font-weight:500}
+.mw-panel .mw-past-go small{color:var(--mw-gold-2);font-weight:400}
+.mw-panel .mw-pockets textarea.mw-mem-in{width:100%;padding:8px 10px;border:1px solid var(--mw-hair-2);border-radius:12px;background:#0000002e;box-shadow:none;font-size:16px;line-height:1.35;color:var(--mw-text)}
+.mw-panel .mw-pockets textarea.mw-mem-in:focus{border-color:#e2c17f88;outline:none}
+.mw-memories .mw-pk-edit{padding-left:12px}

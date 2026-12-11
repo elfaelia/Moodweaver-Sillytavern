@@ -3,6 +3,7 @@
 // later chats too. Each entry carries one marked line Moodweaver reads back when the entry fires:
 //   [mw: string | Ellie holds saw him cry]   or   [mw: point | she saw him cry over the photograph]
 import { bondData, editBond, liveChat, secretsNow } from './replies.js';
+import { firstName } from '../engine/util.js';
 import { playerName, target } from './chat.js';
 import { settings } from './settings.js';
 import { ctx } from './state.js';
@@ -11,7 +12,7 @@ import { contentWords } from '../engine/milestones.js';
 import { stringKey } from '../engine/strings.js';
 import { lowerStart, sharedSecret } from '../engine/secrets.js';
 
-const first = s => String(s ?? '').trim().split(/\s+/)[0];
+const first = s => firstName(s);
 // A chip title, cut at a word with \u2026 rather than mid-word.
 const clip = t => t.length <= 64 ? t : `${t.slice(0, 62).replace(/\s+\S*$/, '')}\u2026`;
 // What's new enough to offer: from the last two messages, not saved or waved off yet. [{ key, kind, title, text, line }]

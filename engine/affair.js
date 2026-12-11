@@ -5,7 +5,7 @@
 // married one is betraying, and gives one short line now and then: who, where, how he holds it, what he'd lose,
 // and who could walk in. It sits underneath; nothing here asks for it to be shown.
 // Data and pure functions; app/note.js calls affairLines().
-import { keyName, pt } from './util.js';
+import { keyName, pt, firstName } from './util.js';
 
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const NAME = "([A-Z][a-z\\u00e0-\\u00ff'\\-]+(?: [A-Z][a-z\\u00e0-\\u00ff'\\-]+)?)";
@@ -261,7 +261,7 @@ const MARRIAGE_WORDS = /\b(wife|husband|married|marriage|wedding ring|ring finge
 export function affairLines({ n, u, spouse, hold = 'auto', autoPick = 'auto', g = 'he', stakes = '', watchers = [], turn = 0, recent = '', newest = '', traces = 'some', climax = false, seed = 1, spouseHere = false, spouseKnows = false, card = '', cut = false, herKnows = '', secretState = '', stage = 'edge', talk = 'subtle', size = 'quiet', crossed = [], desire = 0, guilt = 0, crave = '', suspects = [] } = {}) {
     if (!spouse) return [];
     const s = pt(spouse.name || `{his} ${spouse.role}`);
-    const near = MARRIAGE_WORDS.test(newest) || (spouse.name && new RegExp(`\\b${spouse.name.split(' ')[0]}\\b`).test(newest));
+    const near = MARRIAGE_WORDS.test(newest) || (spouse.name && new RegExp(`\\b${firstName(spouse.name)}\\b`).test(newest));
     const risky = watchers.length > 0;
     const out = [];
     if (near || spouseHere || turn % 10 === 0) {

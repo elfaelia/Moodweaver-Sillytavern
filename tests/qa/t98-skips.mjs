@@ -63,4 +63,18 @@ ok(/still with them: (Doctor )?Easterman: [^;.]*injured/.test((await note()).not
 bot('He limps in.' + board('July 4', '9:00 AM') + w('moment: he limps in')); rec();
 user('Two weeks later.'); rec();
 ok(!hasInj(), 'two weeks on, the injury has mended', V.liveState('char', ch())?.moods);
+// 5.1.47: what was live going into the next reply closes over a long skip, and an old plan goes quiet until touched.
+bot('He thinks.' + board('August 1', '9:00 AM') + w('moment: he thinks | stirred: Doctor Easterman: whether she told anyone | want: Doctor Easterman: move the files tonight / planning')); rec();
+user('Lamb waits.'); rec();
+let n3 = (await note()).note;
+ok(/Still open from the last reply: whether she told anyone/.test(n3) && /means to move the files tonight/.test(n3), 'before a skip: open item and plan are sent');
+bot('Quiet.' + board('August 1', '10:00 AM') + w('moment: quiet | stirred: Doctor Easterman: whether she told anyone')); rec();
+user('Two weeks later. Lamb sits in a new room.'); rec();
+n3 = (await note()).note;
+ok(!/whether she told anyone/.test(n3), 'after a long skip, "still open from the last reply" is gone');
+ok(!/move the files tonight/.test(n3), 'and the old plan is quiet', n3.match(/means to[^\n]*/)?.[0]);
+bot('He visits.' + board('August 15', '9:00 AM') + w('moment: he visits')); rec();
+user('Lamb asks what happened to the files.'); rec();
+n3 = (await note()).note;
+ok(/move the files tonight/.test(n3), 'the plan comes back when her message touches it', n3.match(/means to[^\n]*/)?.[0]);
 if (bad) { console.log(`${bad} failed`); process.exit(1); } else console.log('all ok');

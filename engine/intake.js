@@ -1,5 +1,6 @@
 // 2.0.29: what the character takes in the story's own narration, for when the hidden line and the board don't
 // name it as a fact: a drug snorted, smoked, swallowed or shot, and drinks counted over his recent replies.
+import { firstName } from './util.js';
 // Only sentences where he is the one doing it (his name or his pronoun first). Data and pure functions.
 const DRINK_VERB = /\b(sips?|sipped|sipping|swigs?|swigged|swigging|drinks?|drank|drinking|downs?|downed|downing|knocks? back|knocked back|chugs?|chugged|nurs(?:es|ed|ing)|tips? (?:back|up)|takes? a (?:pull|swallow|drink|sip|swig|mouthful|long pull|slug)|took a (?:pull|swallow|drink|sip|swig|mouthful|slug)|cracks? (?:open )?(?:a|another|his|her)|pours? (?:himself|herself|themself)|finishes (?:his|her|their|the) (?:beer|drink|glass|bottle|can))\b/i;
 const BOOZE = /\b(beers?|brews?|whiske?y|bourbon|vodka|gin|rum|tequila|wine|scotch|brandy|liquor|booze|shots?|ale|lager|stout|cider|moonshine|martini|cocktail|highball|hooch|cognac|sake|mezcal|everclear|pbr|bud light|budweiser|coors|natty|four ?loko)\b/i;
@@ -20,8 +21,8 @@ const WHAT = [
 const sentences = t => String(t ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ').split(/(?<=[.!?])\s+|\n+/);
 // who: { name, pronoun: 'he' | 'she' | 'they' }. Sentences he leads: his name, or his pronoun, first.
 export function his(text, who) {
-    const first = String(who?.name ?? '').split(/\s+/)[0], p = { he: 'he|his', she: 'she|her', they: 'they|their' }[who?.pronoun] ?? 'he|she|they';
-    const lead = new RegExp(`^\\s*(?:then |and |so |still |after(?: that)?,? )?(?:${first ? `${first.replace(/[^a-z]/gi, '')}|` : ''}${p})\\b`, 'i');
+    const first = firstName(who?.name ?? ''), p = { he: 'he|his', she: 'she|her', they: 'they|their' }[who?.pronoun] ?? 'he|she|they';
+    const lead = new RegExp(`^\\s*(?:then |and |so |still |after(?: that)?,? )?(?:${first ? `(?:(?:doctor|dr\\.?|mr\\.?|mrs\\.?|ms\\.?|miss|professor|detective|officer|nurse|father|sister|captain|agent)\\s+)?${first.replace(/[^a-z]/gi, '')}|` : ''}${p})\\b`, 'i');
     return sentences(text).filter(s => lead.test(s));
 }
 // What a drug he takes in this reply is, as a fact id, or '' (a drug he took but nobody names reads as High).

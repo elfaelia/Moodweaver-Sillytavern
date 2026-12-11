@@ -4,7 +4,7 @@
 //   mode 'auto': it lands by itself on the next reply. mode 'off': it doesn't tick.
 // Clocks tick only while the people in them are in the scene (a cast member's clock waits while they're away), and
 // follow Pace. Everything is read back from the chat, so a swipe takes its ticks with it.
-import { pt } from './util.js';
+import { pt, samePerson } from './util.js';
 
 // The clock a shape brings, [label, size, words that tick it]. Shapes without one bring none.
 export const SHAPE_CLOCKS = {
@@ -63,7 +63,7 @@ export function computeClocks(clocks = [], list = [], { pace = 'steady', now = 0
         for (const x of list.filter(x => x.pos >= c.made)) {
             if (c.mode === 'off' || landed !== null) continue;
             // Only while its people are in the scene: a cast member's clock waits while they're away.
-            if (c.who.length && !c.who.some(w => (x.present ?? []).some(p => p.toLowerCase().startsWith(w.toLowerCase().split(' ')[0])))) continue;
+            if (c.who.length && !c.who.some(w => (x.present ?? []).some(p => samePerson(p, w)))) continue;
             let step = 0;
             for (const t of x.ticks ?? []) if (sameClock(t.name, c)) step += t.step;
             if (!step && words.size && (x.words ?? []).filter(w => words.has(w)).length >= 2) step = 0.5;

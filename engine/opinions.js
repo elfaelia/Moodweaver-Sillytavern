@@ -3,7 +3,7 @@
 // someone ("angry +10 at his wife"), so it costs nothing extra to collect. Names are matched to the Family box,
 // so "his wife" and "Margaret" are the same person. A line goes to Claude only when the scene names them.
 // Read back from the chat each time, so swiping a reply takes its share with it. Data and pure functions.
-import { pt } from './util.js';
+import { pt, firstName } from './util.js';
 import { BY_ID } from '../data/catalogue.js';
 import { KIN, familyMembers } from './turns.js';
 
@@ -34,7 +34,7 @@ const ABSTRACT = /(tion|sion|ness|ment|ism)$/;
 const PEOPLE = new Set(['boss', 'friend', 'friends', 'partner', 'girlfriend', 'boyfriend', 'ex', 'neighbour', 'neighbor', 'cop', 'cops', 'officer', 'doctor', 'nurse', 'teacher',
     'kid', 'man', 'woman', 'guy', 'girl', 'boy', 'stranger', 'landlord', 'dealer', 'buddy', 'pal', 'roommate', 'coworker', 'colleague', 'lover', 'mistress', 'secretary', 'gang', 'crew', 'priest', 'family']);
 export function familyPeople(st) {
-    return familyMembers(st).filter(m => m.role || m.name).map(m => ({ rel: m.role.toLowerCase(), name: m.name.split(/\s+/)[0] ?? '',
+    return familyMembers(st).filter(m => m.role || m.name).map(m => ({ rel: m.role.toLowerCase(), name: firstName(m.name),
         kin: KIN.filter(g => g.some(w => new RegExp(`\\b${w}s?\\b`, 'i').test(m.role))).flat() }));
 }
 // entries: one per reply, oldest first: [{ about, id, delta }] feelings that rose toward someone else.

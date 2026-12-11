@@ -1,4 +1,5 @@
 import { pronounize } from './pronouns.js';
+import { keyName } from './util.js';
 import { TURN_BY_ID, TURN_MERGED } from './turns.js';
 import { BY_ID } from '../data/catalogue.js';
 import { themeOf } from './v5/meet.js';
@@ -137,7 +138,7 @@ export function findCombos(ctx, custom = [], n = 'they', u = 'them', all = false
     // Noticed: a lit turn-on no row took, meeting his strongest warm or wanting feeling (aimed at her first).
     const free = [...c.lit].filter(id => !done.has(id));
     if (free.length) {
-        const aimed = id => c.about?.[id] && c.player && String(c.about[id]).toLowerCase().includes(String(c.player).toLowerCase().split(' ')[0]);
+        const aimed = id => c.about?.[id] && c.player && String(c.about[id]).toLowerCase().includes(keyName(c.player));
         const feel = [...DESIRE_FEEL, ...WARM_FEEL].filter(id => (c.moods?.[id] ?? 0) >= 41).sort((a, b) => Number(aimed(b)) - Number(aimed(a)) || c.moods[b] - c.moods[a])[0];
         if (feel) for (const id of free.slice(0, 2)) { const mm = { thing: id, feel, thingLabel: nounOf(id), feelLabel: feelLabel(feel) };
             built.push({ name: `Noticed: ${mm.thingLabel}`, text: pronounize(NOTICED[2](n, u, mm), n, u), themes: [themeOf(feel)].filter(Boolean), halves: [{ id: `turn:${id}`, label: mm.thingLabel }, { id: `feel:${feel}`, label: mm.feelLabel }], thing: id }); }

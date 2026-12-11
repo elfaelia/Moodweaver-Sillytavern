@@ -865,7 +865,7 @@ function sigFor(ch, b, roleIds = []) {
             events.push({ i, who: w, d: x.s?.sd?.[w] ?? {}, why: why(x, w), w: Math.round(wt * 100) / 100 });
         } });
         const stays = { c: [], u: [] };
-        for (const x of list) for (const y of x.s?.stays ?? []) stays[!y.who || y.who.toLowerCase().split(/\s+/)[0] === String(ch.name).toLowerCase().split(/\s+/)[0] ? 'c' : 'u'].push(y);
+        for (const x of list) for (const y of x.s?.stays ?? []) stays[!y.who || keyName(y.who) === keyName(ch.name) ? 'c' : 'u'].push(y);
         const st = getState(ch), me = getUserState(), rel = st ? userRelation(st) : null;
         const secrets = [...secretList(st), ...secretList(me)].map(x => String(x?.text ?? ''));
         const now = computeSides(b, list, paceOf(b).cap);

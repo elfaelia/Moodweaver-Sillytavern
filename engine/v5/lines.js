@@ -81,7 +81,7 @@ export function liveLine(stirred = [], used = [], dial = 'measured', n = '', als
 // (about 30 replies) goes only when the scene touches it, so an old plan doesn't push itself into every reply forever.
 export const WANT_STALE = 60;
 export function wantsLine(p, n, dial = 'measured', touched = () => false, set = [], turn = 1, now = null) {
-    const fresh = w => now == null || !(['planning', 'restraining'].includes(w.stage) && now - (w.since ?? w.at ?? now) > WANT_STALE) || touched(w.text);
+    const fresh = w => touched(w.text) || (!w.cold && (now == null || !(['planning', 'restraining'].includes(w.stage) && now - (w.since ?? w.at ?? now) > WANT_STALE)));
     const live = (p?.wants ?? []).filter(w => !['acted', 'dropped'].includes(w.stage)).filter(fresh);
     const mine = set.filter(x => x?.text && !live.some(w => overlap(w.text, x.text) >= 0.5));
     const strongest = mine.slice().sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];

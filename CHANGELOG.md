@@ -1,5 +1,25 @@
 # Changelog
 
+## 5.1.48
+
+- Settings › "Let the story suggest new wants" works on 5 again. It shows or hides the "From the story" card on Wants. On 5 it had done nothing, because the old suggestion field isn't asked for there.
+
+## 5.1.47
+
+What carries over a long time skip.
+
+- After a skip of three days or more, "Still open from the last reply" (for example "whether she told anyone") is cleared. That was about the moment before the skip, not the new one.
+- Plans and holdbacks from before the skip ("means to move the files tonight") go quiet. They come back as soon as the story touches them again, for example when Lamb asks about the files, and the Wants pages still list them.
+
+## 5.1.46
+
+Titled names are no longer mixed up.
+
+- Several checks compared only the first word of a name, so with two doctors in a scene, "Doctor Kane" could be taken for "Doctor Easterman". That meant his feelings, his drinks, a skill he used, or a clock's people. All of them now compare the real name. Titles (Doctor, Mrs, Mr, Nurse and so on) are skipped, and "Easterman" still means Doctor Easterman. A bare "Doctor" counts only when just one of the two carries that title.
+- His drinks are now counted when the narration says "Doctor Easterman drinks", not only "Easterman drinks".
+- Bonds web: "Around them" now centres on a titled character properly.
+- Names in labels skip the title: an affair clock reads "Irene finds out", not "Mrs finds out". The same goes for secret labels and family names.
+
 ## 5.1.45
 
 A sweep for anything else silently lost the way the wants were.

@@ -1,3 +1,4 @@
+import { nodeKey } from '../engine/web.js';
 // 3.1: Bond \u203a the story between them: clocks (with "Let it land now?"), strings, a trauma bond, turning points and
 // Chekhov's shelf. Taps only, 44px targets, no drags.
 import { settings } from '../app/settings.js';
@@ -67,7 +68,7 @@ export function threadsView(ch, n, u, parts = null) {
 // and a quiet list. Taps only.
 const FOCUS = [['me', 'Around me'], ['them', 'Around them'], ['all', 'Everyone']];
 export function webView(wn, n, u) {
-    const { web, shapes } = wn, focus = ui.webFocus ?? 'them', center = focus === 'me' ? u.toLowerCase().split(/\s+/)[0] : focus === 'them' ? n.toLowerCase().split(/\s+/)[0] : '';
+    const { web, shapes } = wn, focus = ui.webFocus ?? 'them', center = focus === 'me' ? nodeKey(u) : focus === 'them' ? nodeKey(n) : '';
     const keys = focusOn(web, center).filter(k => web.nodes.has(k)), people = keys.map(k => web.nodes.get(k)).filter(p => p.kind !== 'n' && p.kind !== 'u');
     const awake = people.filter(p => !p.dormant), quiet = people.filter(p => p.dormant);
     const ties = p => [...web.edges.values()].filter(e => (e.a === p.key || e.b === p.key)).flatMap(e => edgeWords(e).map(w => e.a === p.key ? `${w === 'together' ? 'with' : w === 'involved' ? 'involved with' : w === 'family' ? 'family of' : w} ${web.nodes.get(e.b)?.name ?? e.b}` : '')).filter(Boolean).slice(0, 4);

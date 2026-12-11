@@ -2,6 +2,7 @@
 // capitalised name as the entry's title or first key, written about with he/she/they) are offered on Scene as side
 // characters. Their entry text is kept for this session so Read the card can read it for that person.
 import { getCast, getStoryState, members, persist, playerName, target } from './chat.js';
+import { keyName, firstName } from '../engine/util.js';
 import { relationsFromBoard } from '../engine/board.js';
 import { BY_ID } from '../data/catalogue.js';
 import { ctx, run } from './state.js';
@@ -134,7 +135,7 @@ export function withPlaces(texts = []) {
 // People from active lore who aren't the character, the player or already in the cast.
 export function lorePeople(ch) {
     const taken = [playerName(), ...members().map(m => m.name), ...getCast(ch).map(p => p.name)].map(x => String(x ?? '').toLowerCase());
-    return (run.lorePeople ?? []).map(([name]) => name).filter(n => !taken.some(t => t === n.toLowerCase() || t.split(' ')[0] === n.toLowerCase().split(' ')[0]));
+    return (run.lorePeople ?? []).map(([name]) => name).filter(n => !taken.some(t => t === n.toLowerCase() || keyName(t) === keyName(n)));
 }
 export const loreFor = name => (run.lorePeople ?? []).find(([n]) => n.toLowerCase() === String(name ?? '').toLowerCase())?.[1] ?? (run.loreBook?.list ?? []).find(e => loreKey(e.name) === loreKey(name))?.text ?? '';
 // A new chat starts with nothing from the last one's lorebook: entries, people and groups fire again if they belong.
@@ -157,7 +158,7 @@ export const loreYear = () => tags().loreYear ?? null;
 
 // 2.5.2: what a person's entry says they feel about the main two, clause by clause, so "resents Mark and is in love
 // with Ellie" goes to the right person. Returns [{ to: '{{char}}' | '{{user}}', id, value }].
-const first = name => String(name ?? '').trim().split(/\s+/)[0].toLowerCase();
+const first = name => keyName(name);
 export function loreFeelings(text, charName, userName) {
     const who = [['{{char}}', first(charName)], ['{{user}}', first(userName)]].filter(([, f]) => f.length >= 2), out = new Map();
     for (const clause of String(text ?? '').split(/[.;!?\n]+|,\s+|\s+(?:and|but|while|though)\s+/i)) {
@@ -233,7 +234,7 @@ export const groupText = (group, name) => (loreGroups().find(([g]) => g === grou
 // and the cast; a sentence goes to the entry's own person, else to the first owner it names.
 const SECRET_RX = /\b(secretly|in secret|nobody knows|no one knows|no-one knows|hasn't told|has not told|never told|hides?|hiding|keeps? (?:it )?from|behind (?:[A-Z][a-z]+|his|her|their)(?:'s|\u2019s)? back|doesn't know (?:that|about)|does not know (?:that|about)|pretends?|is secretly|a secret)\b/i;
 export function loreSecrets(owners) {
-    const out = [], first = n => String(n ?? '').trim().split(/\s+/)[0];
+    const out = [], first = n => firstName(n);
     for (const [name, text] of run.loreActive ?? []) {
         if (loreKind(name, text) === 'quiet') continue;
         const own = owners.find(o => o.name.toLowerCase() === name.toLowerCase() || first(o.name).toLowerCase() === first(name).toLowerCase());

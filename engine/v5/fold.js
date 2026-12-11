@@ -112,6 +112,9 @@ function passTime(W, hours, fade = 1, heal = 1, pos = W.pos, ease = false) {
     if (!(hours > 0)) return;
     const eases = p => ease === true || Boolean(ease && typeof ease === 'object' && ease[p.role]);
     W.hours += hours;
+    // 5.1.47: a long skip (three days or more) closes what was live going into the next reply ("whether she told
+    // anyone"), and plans and holdbacks from before it go quiet: they come back only when the story touches them again.
+    if (hours >= LONG_SKIP_H) { W.stirred = []; for (const p of Object.values(W.people ?? {})) for (const w of p.wants ?? []) if (!['acted', 'dropped'].includes(w.stage)) w.cold = true; }
     // 5.1.29: facts that run a course (in pain 12 h, a headache 6, sweaty 2, injured 240) wear off by story hours, as on
     // classic; on 5 they stayed on until a report said "off", so a backache lasted all night in bed. Wounds and illness
     // heal at the Danger and Body dials' pace. A fact that ends can leave its after-state (injured -> sore).
@@ -178,7 +181,7 @@ export function stepWant(p, x, pos, src = 'story') {
     // want it touches, so the first one doesn't stay held back and keep being sent.
     if (!w && ['acted', 'dropped'].includes(x.stage)) { let best = 0; for (const y of p.wants) { if (['acted', 'dropped'].includes(y.stage)) continue; const o = Math.max(overlap(y.text, x.want), stemOverlap(y.text, x.want)); if (o >= 0.34 && o > best) { best = o; w = y; } } }
     if (!w) { w = { text: x.want, stage: x.stage, about: x.about ?? '', at: pos, since: pos, src }; p.wants.push(w); }
-    else { if (w.stage !== x.stage) w.since = pos; w.stage = x.stage; w.at = pos; }
+    else { if (w.stage !== x.stage) w.since = pos; w.stage = x.stage; w.at = pos; w.cold = false; }
     // Done or dropped wants leave the ladder after a while; the album keeps the moment.
     p.wants = p.wants.filter(y => !(['acted', 'dropped'].includes(y.stage) && pos - y.at > 40));
     // 5.1.30: over the cap, finished ones go first, then the oldest plain desires; live plans and holdbacks stay.

@@ -8,6 +8,7 @@
 //    more on the protective, not at all on someone who enjoys it.
 // Pure functions.
 import { BY_ID } from '../data/catalogue.js';
+import { firstName } from './util.js';
 
 const P = s => new RegExp(s, 'i');
 // [label for the Stress card, traits or moods that make it a pressure point, what in her message presses it].
@@ -35,7 +36,7 @@ const HER_FEEL = new Set(['scared', 'sad']);
 // next door is crying", "sick with excitement" or "laughing until I'm crying".
 const NOT_HER = /\b(?:not|never|no|isn'?t|wasn'?t|don'?t|doesn'?t|didn'?t|won'?t|nothing)\s+(?:\w+\s+){0,2}$/i;
 function herHurt(text, her = '') {
-    const mine = String(her ?? '').trim().split(/\s+/)[0];
+    const mine = firstName(her);
     const t = String(text ?? '').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').replace(/\b(?:sick with (?:excitement|nerves|anticipation)|laugh\w*\s+(?:[\w'\u2019]+\s+){0,3}(?:crying|tears)|crying with laughter|tears of (?:joy|laughter))\b/gi, ' ');
     for (const sentence of t.split(/(?<=[.!?\n])\s+/)) {
         const m = HER_HURT.exec(sentence); if (!m) continue;

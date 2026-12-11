@@ -92,7 +92,7 @@ function replies(ch, chat) {
 }
 // The reason a reply gives for itself: its biggest event that isn't a bare feeling change, else its opening words.
 const reasonOf = r => { const e = (r?.row?.events ?? []).find(x => !['feeling', 'you', 'bond', 'dial', 'power', 'expects', 'unresolved', 'resolved', 'face', 'motive', 'self', 'offscreen', 'belief'].includes(x.k)); return short(e?.text || r?.w?.remember || r?.row?.said || '', 70); };
-const nameHit = (a, b) => { const x = String(a ?? '').toLowerCase().split(/\s+/)[0], y = String(b ?? '').toLowerCase().split(/\s+/)[0]; return (x.length >= 2 && x === y) || samePerson(a, b); };
+const nameHit = (a, b) => { const x = keyName(a), y = keyName(b); return (x.length >= 2 && x === y) || samePerson(a, b); };
 
 // ---- Person \u203a Now ----
 // feelings(ch, who): [{ id, label, value, settles, why, at, layer }] strongest first.

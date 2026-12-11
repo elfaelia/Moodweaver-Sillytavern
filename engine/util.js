@@ -64,9 +64,12 @@ export function chatStamp(chat) {
 // 3.14: which of two people a first name in the hidden line means. An exact first name wins; a shortened or longer
 // form (Chris for Christopher, Danny for Dan) counts only when it fits one of them and not both.
 export function whichName(word, a, b) {
-    const first = s => String(s ?? '').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z\u00c0-\u024f'-]/g, '');
+    // 5.1.46: a title is never the first name ("Doctor Kane" was taken for Doctor Easterman).
+    const first = s => { const t = String(s ?? '').trim().split(/\s+/).map(x => x.toLowerCase().replace(/[^a-z\u00c0-\u024f'-]/g, '')); return t.find(x => x && !NAME_TITLES.has(x.replace(/\.$/, ''))) ?? t[0] ?? ''; };
     const w = first(word), x = first(a), y = first(b);
     if (!w) return '';
+    // A bare title ("Doctor") means whichever of the two carries it, if only one does.
+    if (NAME_TITLES.has(w.replace(/\.$/, ''))) { const has = s => String(s ?? '').toLowerCase().split(/\s+/).some(t => t.replace(/\.$/, '') === w.replace(/\.$/, '')); const ha = has(a), hb = has(b); if (ha !== hb) return ha ? 'a' : 'b'; }
     if (w === x) return 'a'; if (w === y) return 'b';
     const near = z => z && w.length >= 2 && z.length >= 2 && (z.startsWith(w) || w.startsWith(z));
     const nx = near(x), ny = near(y);
@@ -82,6 +85,8 @@ export function whichName(word, a, b) {
 const nameParts = s => String(s ?? '').toLowerCase().replace(/[^a-z\u00c0-\u024f' -]/g, ' ').split(/\s+/).map(t => t.replace(/'s$/, '')).filter(t => t.length >= 2 && !NAME_TITLES.has(t));
 export const samePerson = (a, b) => { const x = nameParts(a), y = new Set(nameParts(b)); return x.length > 0 && x.some(t => y.has(t)); };
 // The word a name is keyed and searched by: its first part that isn't a title ("Doctor Easterman" -> "easterman").
+// 5.1.46: the first part of a name that isn't a title, as written ("Doctor Kane" -> "Kane", "Mrs Irene Easterman" -> "Irene").
+export const firstName = s => String(s ?? '').trim().split(/\s+/).find(t => !NAME_TITLES.has(t.toLowerCase().replace(/[^a-z]/g, ''))) ?? String(s ?? '').trim().split(/\s+/)[0] ?? '';
 export const keyName = s => nameParts(s)[0] ?? String(s ?? '').trim().split(/\s+/)[0].toLowerCase();
 const NAME_TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'doctor', 'sir', 'lady', 'lord', 'father', 'mother', 'sister', 'brother', 'professor', 'prof', 'the', 'officer', 'detective', 'nurse', 'captain', 'agent', 'reverend', 'dame']);
 

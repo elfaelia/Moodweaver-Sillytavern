@@ -132,7 +132,7 @@ function settingsViewFull(state) {
             ${on('diceOn') ? sw('data-setting-bool="abilityChecks"', on('abilityChecks'), 'Physical and mental checks', 'When nobody has a skill for it, traits and state roll instead (clumsy, drunk or hurt lower it; athletic or sharp raise it).') : ''}
             ${on('diceOn') ? sw('data-setting-bool="rollHer"', on('rollHer'), 'Roll for your character', 'Dice say how well your character\u2019s attempts go. Never their feelings or choices.') : ''}
             ${sw('data-setting-bool="autoWants"', yes('autoWants'), 'Wants from Bonds meters', 'When a Bonds meter runs strong, they want what follows from it. \u2715 on the Wants tab takes one away for good.')}
-            ${sw('data-setting-bool="wantSuggest"', on('wantSuggest'), 'Let the story suggest new wants', 'Offered as chips on the Wants tab; nothing is added until you tap one.')}
+            ${sw('data-setting-bool="wantSuggest"', on('wantSuggest'), 'Let the story suggest new wants', 'Shown on the Wants tab (on 5: the "From the story" card); nothing is added to your own list until you tap one.')}
             ${sw('data-setting-bool="arcOffers"', on('arcOffers'), 'Suggest story arcs', 'A chip on Scene when the story begins a slow burn, a corruption and so on.')}`)}
         ${card('threads', '\u29d6', '#9fc7e8', 'Story threads', `${threadsOn} of 7 on`, `
             ${choice('bondLook', 'Dynamics page style', [['chart', 'Chart'], ['list', 'List']], 'Chart: a map of their feelings with a trail. List: each side as rows of stars.')}

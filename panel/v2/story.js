@@ -10,7 +10,7 @@ import { beliefs, tension, tensionKinds, things, threads, turningPoints } from '
 import { playerName, target } from '../../app/chat.js';
 import { isV5 } from '../../app/v5/engine.js';
 import { ui } from '../../app/state.js';
-import { escapeHtml as esc, shortName } from '../../engine/util.js';
+import { escapeHtml as esc, shortName, keyName } from '../../engine/util.js';
 import { art, castMoon, star4 } from './art.js';
 import { forgetBtn } from './held.js';
 
@@ -70,7 +70,7 @@ export function storyLogPage(ch, logHtml) {
 
 // ---- Who knows what ----
 const STANCE = { knows: ['knows', 'k'], suspects: ['suspects', 's'], believes: ['believes', 'b'], denies: ['denies', 'n'], drops: ['no longer believes', 'n'] };
-const nameKey = s => String(s ?? '').toLowerCase().split(/\s+/)[0];
+const nameKey = s => keyName(s);
 function sprite(name, ch) {
     const k = nameKey(name);
     if (k === nameKey(shortName(ch.name))) return ['gold', 'is-char'];

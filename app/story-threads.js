@@ -1,6 +1,6 @@
 import { msgKey } from '../engine/rewind.js';
 import { liveState } from './v5/view.js';
-import { sysMsg } from '../engine/util.js';
+import { sysMsg, firstName } from '../engine/util.js';
 // 3.1: strings, clocks, trauma bonds, turning points and Chekhov's shelf for the character and the player, read back
 // from the hidden lines still in the chat (so a swipe takes its share with it) plus what was set by hand on Bond.
 import { bondData, bondList, crimesNow, liveChat, secretsNow, weaveOf, writes } from './replies.js';
@@ -53,7 +53,7 @@ export function stringsNow(ch, chat = liveChat()) {
     const spent = bond.stringsSpent ?? {}, len = chat?.length ?? 0;
     return stringLedger({ steps, derived, own: bond.strings ?? [], gone: new Set(bond.stringsGone ?? []) }).map(x => x.spent === null && Number.isFinite(spent[x.key]) && spent[x.key] < len ? { ...x, spent: spent[x.key] } : x).filter(x => !gone(`hold|${x.key}`, x.at));
 }
-const shortFirst = s => String(s ?? '').trim().split(/\s+/)[0];
+const shortFirst = s => firstName(s);
 
 // Clocks: the ones on Bond (yours, the story's and the shape's), where each stands now.
 // 3.14: each reply's words are worked out once per version of its text, not on every redraw.

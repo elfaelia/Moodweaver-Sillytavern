@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.1.42
+
+An Overview page for Lamb and Easterman, Lamb's needs that matter, pages in a sensible order, and far less "never write Lamb".
+
+- New Overview page, first under Now for both of them: where the scene is and who's there, needs (low ones first, with bars), top feelings, stress, body, social (how the other one feels about them, the dynamic), skills the scene calls for (red when they're bad at it), what they're wearing, wants and what he's carrying. Every tile opens its page. Tapping a planet in the dock again takes you back to Overview.
+- Lamb's needs now run down with the story's clock like his, wear on her stress, and show on her so others can notice. A switch on her Body page ("Looked after off-screen") puts the old way back.
+- Far fewer "the player writes Lamb" reminders in what Claude is sent: it's said once, plainly (her words, choices and thoughts are yours; what happens to her body and how a rolled attempt turns out is the story's). A skill roll that fails for Lamb can now be shown in his reply.
+- Possessive at Lamb and possessive "in general" are one row now (the general one folds into the one at her). One at someone else keeps its own row.
+- Story pages: Writing is second, after Story (it was last).
+- Her Body page leads with her needs; his Body page leads with state, needs and body, with the scene card after. Mind starts with stress. Profile starts with core traits and beliefs. Wants shows your want lists before the "from the meters" card.
+- On Moodweaver 5: the Feelings page no longer shows old pre-5 numbers under the live list; catalogue dots, the x on a chip and "Clear feelings" now work; Facts, Things, Intimacy, the Scene page's stars and dynamic name, and lit skills all read the live state. A fact the story put on can be taken off by hand and stays off.
+- Search groups and labels say Feelings, Bonds and Era (they said Moods, Moodlets, Relationships and Period). Search no longer offers dynamics that lead nowhere on 5. Things has its own icon.
+- An info board naming only Lamb's outfit no longer gives it to him. Side characters' stars on the Scene page show their live feelings.
+- Combo lines that were cut down to just two names and labels are left out instead of sent bare. The "when are they getting engaged" 1960s line no longer goes when either of them is married or it's an affair.
+
 ## 5.1.41
 
 A grudge at someone else stops landing on Lamb.

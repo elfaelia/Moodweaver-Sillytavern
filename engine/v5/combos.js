@@ -48,5 +48,8 @@ export function herSafe(text, u) {
     if (!u) return text;
     if (!herMoves(u).test(text)) return text;
     const head = String(text).split(/:\s/)[0];
-    return head && head !== text && !herMoves(u).test(head) ? head : '';
+    // 5.1.42: a head that is only the two names and their labels ("Easterman (gentlemanly) and Lamb (innocent)") says
+    // nothing on its own, so the line is left out rather than sent bare.
+    const bare = head.replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).filter(Boolean).length <= 4;
+    return head && head !== text && !bare && !herMoves(u).test(head) ? head : '';
 }

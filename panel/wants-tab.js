@@ -51,7 +51,6 @@ export function wantsView(state, ch) {
     return `<section class="mw-wants"><div class="mw-summary mw-hero" data-chapter="wants"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Wants</div><p class="mw-hero-empty">${intro}</p></div>
         ${storyDone.length ? `<div class="mw-want-card mw-want-story" style="--mw-accent:#8fd18a"><div class="mw-want-head"><span class="mw-want-icon">\u2713</span><div><b>The story says these came true</b><small>No longer sent. Swiping that reply brings them back.</small></div></div>
             ${storyDone.map(w => `<div class="mw-done-row"><span>${WANT_META[w.kind][0]} ${esc(w.text)}</span><button type="button" class="mw-list" data-want-done="${esc(w.id)}" title="Keep it done">\u2713</button><button type="button" class="mw-list" data-want-notyet="${esc(w.id)}" data-at="${react.doneAt.get(w.id) ?? -1}" title="Not yet: keep sending it">\u21ba</button></div>`).join('')}</div>` : ''}
-        ${ui.who === 'char' ? autoCard(ch) : ''}
         ${react?.suggest.length ? `<div class="mw-want-card mw-want-suggest" style="--mw-accent:#e5ca7f"><div class="mw-want-head"><span class="mw-want-icon">\u2727</span><div><b>The story suggests</b><small>Things ${esc(name)} started wanting lately. Add one with a tap.</small></div></div>
             ${react.suggest.map(x => `<div class="mw-done-row"><span>\u2606 ${esc(x.text)}</span><button type="button" class="mw-list" data-want-suggest="${esc(x.text)}" title="Add as a want">\uff0b</button><button type="button" class="mw-list" data-want-dismiss="${esc(x.text)}" title="Not this one">\u00d7</button></div>`).join('')}</div>` : ''}
         ${WANT_KINDS.map(kind => {
@@ -63,11 +62,10 @@ export function wantsView(state, ch) {
         }).join('')}
         ${done.length ? `<details class="mw-want-done" data-want-done-list><summary>Came true or let go <small>${done.length}</small></summary>${done.map(w => `<div class="mw-done-row"><span>${WANT_META[w.kind][0]} ${esc(w.text)}</span><button type="button" class="mw-list" data-want-restore="${esc(w.id)}" title="Bring back">\u21ba</button><button type="button" class="mw-list" data-want-remove="${esc(w.id)}" title="Delete">\u00d7</button></div>`).join('')}</details>` : ''}
         ${ui.who === 'char' ? `<label class="mw-toggle mw-wants-tip"><input type="checkbox" data-setting-bool="wantSuggest" ${settings().wantSuggest ? 'checked' : ''}> Let the story suggest new wants (when there are fewer than three)</label>` : ''}
-        <p class="mw-fine mw-wants-tip">Needs the hidden line, which comes with Bonds.</p>
+        ${ui.who === 'char' ? autoCard(ch) : ''}
+        ${isV5(ch) ? '' : '<p class="mw-fine mw-wants-tip">Needs the hidden line, which comes with Bonds.</p>'}
     </section>`;
 }
-// Your own character's tab. No needs (you play them): what you're wearing, what the story has done
-// to your body, and the moodlets you've set, at a glance.
 // Combos firing now, cravings building, and your own combos, on the character's Turn-ons tab.
 export function reactiveBlock(state, ch) {
     if (!bondData(ch).on) return '';
@@ -92,9 +90,21 @@ export function reactiveBlock(state, ch) {
                 <button type="button" data-action="combo-add" class="mw-primary">\uff0b Add combo</button></div>
         </details>`;
 }
-export function youView(state, ch, live, people = []) {
+// 5.1.42: body: the Body chapter of her page, now that Overview sums her up. Keeps condition and what she's wearing,
+// and leaves out the sky card, the mood hero, the counts and the bond bars (those read saved, pre-5 numbers and
+// showed "Steady" and frozen bars on Moodweaver 5).
+export function youView(state, ch, live, people = [], { body = false } = {}) {
     const me = playerName(), them = shortName(ch.name), track = settings().youTrack;
     const react = track ? reactions(ch) : null, tone = moodTone(state.moods);
+    if (body) return `<section class="mw-you mw-board">
+        <div class="mw-board-block"><h4>${icon('body')} Condition <small>${track ? 'what the story has done to you' : 'not tracked'}</small></h4>
+            ${!track ? '<p class="mw-fine">Off. Switch it on below to keep injuries and the like between replies.</p>'
+            : react.condition.length ? `<div class="mw-you-tags">${react.condition.map(t => `<span>${esc(t)}</span>`).join('')}</div>`
+            : '<p class="mw-fine">Unhurt. Injuries, drugs, soaked clothes or rope burns land here from the hidden line and stay until you heal.</p>'}
+            <label class="mw-toggle"><input type="checkbox" data-setting-bool="youTrack" ${track ? 'checked' : ''}> Track ${esc(me)}\u2019s condition (all chats)</label></div>
+        <div class="mw-board-block mw-outfits"><h4>${icon('hanger')} Wearing</h4>
+            <div class="mw-outfit"><b>${esc(me)}</b><p>${esc(live?.userOutfit) || '<i>Not on the board yet. The next info board fills this in.</i>'}</p></div></div>
+    </section>`;
     const moods = activeMoods(state).filter(m => sectionOf(m) === 'mood'), lead = moods[0];
     const bond = bondData(ch), d = bond.on ? computeBond(withLift(ch, bond), liveChat().length, them, shortName(me), bondAxes(ch), bondList(ch)) : null;
     // What the character has to go on: tags they know or suspect, out of everything set on you.

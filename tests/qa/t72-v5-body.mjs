@@ -1,5 +1,5 @@
 // 5: needs. Each can be switched off per person (bladder included); a small body moment comes up now and then by
-// story hours (the Body dial), allowed not required; her needs come only from her own words.
+// story hours (the Body dial), allowed not required; her needs run on her words and the story's clock.
 import { C, reset, user, bot, rec, ch, w, note, CH } from './sim.mjs';
 const { bodyMoment, bodyMomentLine, herNeedsLine } = await import('../../engine/v5/body.js');
 const R = await import('../../app/replies.js');
@@ -11,7 +11,7 @@ ok(bodyMoment(needs, [2, 2, 1], 6) === null, 'not before the hours pass');
 ok(bodyMoment([{ id: 'hunger', value: 70 }], [6], 6) === null, 'nothing when every need is fine');
 ok(/allowed, not required/.test(bodyMomentLine({ cue: 'needing the toilet' }, 'Easterman')), 'the line allows, never orders');
 ok(dialEffects({ enabled: true, dials: { body: 3 } }, { v5: true }).bodyEvery === 3 && dialEffects({ enabled: true, dials: { body: 0 } }, { v5: true }).bodyEvery === 10, 'the Body dial sets how often');
-ok(/Lamb's body right now: hunger low\. What Lamb does about it is the player's to write\./.test(herNeedsLine([{ id: 'hunger', label: 'Hunger', value: 30 }], 'Lamb')), 'her needs line is state, and hers to write');
+ok(/^Lamb's body right now: hunger low\. It shows on Lamb \(a growling stomach\), and the others can notice\.$/.test(herNeedsLine([{ id: 'hunger', label: 'Hunger', value: 30 }], 'Lamb')), 'her needs line is state, with the signs of what is low');
 reset({ v5: true });
 C.name1 = 'Lamb'; C.name2 = 'Doctor Easterman';
 C.characters[0] = { name: 'Doctor Easterman', avatar: 'easterman.png', description: 'Doctor Easterman is a man, 41.', personality: '', scenario: '', first_mes: '', mes_example: '' };
@@ -26,7 +26,7 @@ me.profile5 = { ...(me.profile5 ?? {}), needsOff: ['hunger'] };
 ok(!R.userNeedsFor(ch(), C.chat).some(n => n.id === 'hunger'), 'and hers can be switched off too');
 me.profile5 = { ...(me.profile5 ?? {}), needsOff: [] };
 const { note: n1 } = await note();
-ok(/From the player's own words, Lamb's body right now: hunger (?:low|critical)/.test(n1), 'her low need reaches the note as state', n1.match(/From the player[^\n]*/));
+ok(/Lamb's body right now: hunger (?:low|critical)/.test(n1), 'her low need reaches the note as state', n1.match(/Lamb's body right now[^\n]*/));
 const { dialBlock5 } = await import('../../panel/sections.js');
 const story = CH.getStoryState(ch()); story.enabled = true;
 const page = dialBlock5(story, ch());

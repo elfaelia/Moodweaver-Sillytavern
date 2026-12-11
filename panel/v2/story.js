@@ -15,9 +15,10 @@ import { art, castMoon, star4 } from './art.js';
 import { forgetBtn } from './held.js';
 
 const safe = (f, d = []) => { try { return f() ?? d; } catch { return d; } };
-export const STORY_PAGES = [['log', 'Story'], ['know', 'Who knows'], ['swipes', 'Swipes'], ['note', 'Note'], ['writing', 'Writing']];
+// 5.1.42 (her ask): ordered by how often they're used, not by when they were made. Writing was last.
+export const STORY_PAGES = [['log', 'Story'], ['writing', 'Writing'], ['know', 'Who knows'], ['swipes', 'Swipes'], ['note', 'Note']];
 // 5.1.7: on 5 the dice (log and next reply) have their own Story page, next to Who knows.
-const STORY_PAGES5 = [['log', 'Story'], ['know', 'Who knows'], ['dice', 'Dice'], ['swipes', 'Swipes'], ['note', 'Note'], ['writing', 'Writing']];
+const STORY_PAGES5 = [['log', 'Story'], ['writing', 'Writing'], ['know', 'Who knows'], ['dice', 'Dice'], ['swipes', 'Swipes'], ['note', 'Note']];
 const pagesFor = ch => ch && isV5(ch) ? STORY_PAGES5 : STORY_PAGES;
 export const storyPage = (ch = target()) => pagesFor(ch).some(([k]) => k === ui.storyPage) ? ui.storyPage : 'log';
 export const storyNav = (ch = target()) => { const at = storyPage(ch), list = pagesFor(ch); return `<nav class="v2-tabs is-story${list.length > 5 ? ' is-six' : ''}" role="tablist" aria-label="Story pages">${list.map(([k, l]) => `<button type="button" role="tab" data-story-page="${k}" aria-selected="${k === at}" aria-pressed="${k === at}">${l}</button>`).join('')}</nav>`; };

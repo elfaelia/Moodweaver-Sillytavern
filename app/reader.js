@@ -53,7 +53,7 @@ export async function analyse(force = false, whom = ui.who, ch = target()) {
     const state = subject?.state;
     if (run.suspended || !state || !state.enabled || run.pending || whom === 'story') return;
     // Nothing ticked means nothing to read; don't pay for an empty request.
-    if (!SCOPES.some(([k]) => cleanScope(state.readScope)[k])) { if (force) { run.status = `Nothing to read: tick Moodlets, Body, Traits or Wants under \u2727 Scene reader first.`; renderStatus(); } return; }
+    if (!SCOPES.some(([k]) => cleanScope(state.readScope)[k])) { if (force) { run.status = `Nothing to read: tick Feelings, Body, Traits or Wants under \u2727 Scene reader first.`; renderStatus(); } return; }
     const profile = readerProfile();
     if (!profile) { run.status = 'Pick a reader connection under \u2727 Scene reader first.'; renderStatus(); return; }
     const snapshot = identity(ch) + subject.key, revision = state.revision, metadata = c.chatMetadata;
@@ -111,7 +111,7 @@ export async function analyse(force = false, whom = ui.who, ch = target()) {
 export async function readBond(ch = target()) {
     const c = ctx(), bond = bondData(ch), profile = readerProfile();
     if (run.suspended || !ch || !bond.on || run.pending) return;
-    if (!profile) { run.status = 'Pick a reader connection under \u2727 Scene reader (Moods tab) first.'; renderStatus(); return; }
+    if (!profile) { run.status = 'Pick a reader connection under \u2727 Scene reader (Feelings page) first.'; renderStatus(); return; }
     const n = shortName(ch.name), u = shortName(playerName()), list = bondList(ch), axes = bondAxes(ch), now = computeBond(bond, Infinity, n, u, axes, list);
     const on = cleanMore(bond.more).on, meters = on.map(k => { const m = MORE_METERS.find(x => x[0] === k); return { key: k, word: m[4], two: m[2] }; });
     const names = (bond.pool.length ? dynamicRows().filter(r => bond.pool.includes(r[0])) : dynamicRows()).filter(r => axes.slept || !NEEDS_SEX.has(r[0])).map(r => fillDynamic(r[0], n, u));

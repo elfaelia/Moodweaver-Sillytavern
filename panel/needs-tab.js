@@ -98,10 +98,11 @@ export function skyCard(live, people, { send = true, editing = false, extra = ''
 }
 // 5: her character's needs, from her own messages (what she wrote her character doing, eating, sleeping) and the
 // board's clock. Shown only; what she does about them is hers to write. Switch any off in Difficulty > Fine-tune.
-export function herNeedsBlock(list = [], name = '') {
+export function herNeedsBlock(list = [], name = '', self = false) {
     if (!list.length) return '';
     return `<div class="mw-board-block"><h4>Needs <small>${esc(name)}</small></h4><div class="mw-needs">${list.map(nd => needCell(nd, false)).join('')}</div>
-        <p class="mw-fine">From your own messages and the story\u2019s clock. Claude is told these as circumstance; what ${esc(name)} does about them is yours to write.</p></div>`;
+        <p class="mw-fine">They run down with the story\u2019s clock and fill when the story or your messages see to them. Low ones wear on ${esc(name)}\u2019s stress and show on ${esc(name)} for the others to notice.</p>
+        <button type="button" class="mw-card-chip ${self ? 'is-on' : ''}" data-her-needs-self aria-pressed="${self}">Looked after off-screen</button></div>`;
 }
 export function boardView({ live, send, sync, charName, userName, people, editing, focus, pinsOn = false, memoriesOn = false, withWeave = true, weaveOn = true, savedMemories = 0, needOpts = null }) {
     const pins = live.meta.pins, owner = live.name || charName;
@@ -111,9 +112,8 @@ export function boardView({ live, send, sync, charName, userName, people, editin
         ${editField('charOutfit', `${esc(charName)}\u2019s outfit`, live.charOutfit)}${editField('userOutfit', `${esc(userName)}\u2019s outfit`, live.userOutfit)}${live.meta.includeHorny ? editField('horny', 'Horny', live.horny) : ''}
         <div class="mw-actions"><button class="mw-primary" data-action="board-edit-done">\u2713 Done</button></div></section>` : '';
     const hornyV = live.hornyValue;
+    // 5.1.42: his state, needs and body first; the scene card (the same as Scene's) and its edit box come after.
     return `<section class="mw-board">
-        ${skyCard(live, people, { send, editing })}
-        ${edit}
         <div class="mw-board-block"><h4>${icon('mind')} State <small>${esc(owner)}</small></h4>
             ${live.state.length || live.found ? tileGroup('state', live.state, focus, charName, pinsOn) : ''}</div>
         <div class="mw-board-block"><h4>Needs <small>${esc(owner)}${pinsOn ? ' \u00b7 tap one to set it' : ''}</small></h4>
@@ -122,7 +122,7 @@ export function boardView({ live, send, sync, charName, userName, people, editin
             ${needOpts ? `<details class="mw-need-settings"><summary>Needs over time <small>all chats</small></summary>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsSelf" ${needOpts.self !== false ? 'checked' : ''}> Everyday needs are seen to off-screen: only the story saying so keeps one low, and it comes back up once the story stops mentioning it</label>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsDrift" ${needOpts.drift ? 'checked' : ''}> Needs drain as in-world time passes</label>
-                ${isV5(target()) ? '<p class="mw-fine">Needs drain speed is set by the Body dial (Story dials, under Difficulty).</p>' : `<label class="mw-field">How fast<select data-setting-choice="needsSpeed" aria-label="How fast needs drain">${[['gentle', 'Gentle'], ['normal', 'Normal'], ['harsh', 'Harsh']].map(([v, l]) => `<option value="${v}" ${needOpts.speed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
+                ${isV5(target()) ? '<p class="mw-fine">Needs drain speed is set under Story \u203a Writing \u203a Story dials \u203a Difficulty \u203a Fine-tune \u203a Needs.</p>' : `<label class="mw-field">How fast<select data-setting-choice="needsSpeed" aria-label="How fast needs drain">${[['gentle', 'Gentle'], ['normal', 'Normal'], ['harsh', 'Harsh']].map(([v, l]) => `<option value="${v}" ${needOpts.speed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsSkips" ${needOpts.skips ? 'checked' : ''}> Time jumps of more than 4 hours top needs back up, from the board\u2019s clock or words like \u201ca day later\u201d (they ate, slept and washed off-screen)</label>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsFloor" ${needOpts.floor ? 'checked' : ''}> Time alone never makes a need critical; only the story can</label>
                 <label class="mw-toggle"><input type="checkbox" data-setting-bool="needsMood" ${settings().needsMood !== false ? 'checked' : ''}> Hungry, tired or uncomfortable makes feelings quicker to flare</label>
@@ -131,6 +131,8 @@ export function boardView({ live, send, sync, charName, userName, people, editin
             <input type="range" min="0" max="100" step="5" value="${hornyV ?? 0}" data-need="horny" class="mw-horny-bar" style="--mw-fill:${hornyV ?? 0}%" aria-label="Horny"${pinsOn ? '' : ' disabled'}>
             ${live.horny ? `<p class="mw-quote">${esc(live.horny)}${pinMark(pins, 'horny')}</p>` : ''}</div>` : ''}
         <div class="mw-board-block"><h4>${icon('body')} Physical State</h4>${tileGroup('physical', live.physical, focus, charName, pinsOn)}</div>
+        ${skyCard(live, people, { send, editing })}
+        ${edit}
         ${editing || !pinsOn ? '' : `<button type="button" class="mw-board-editbtn" data-action="board-edit">${icon('edit')} Edit the scene</button>`}
         <div class="mw-board-block mw-outfits"><h4>${icon('hanger')} Outfits</h4>
             ${[['charOutfit', charName], ['userOutfit', userName]].map(([key, who]) => `<div class="mw-outfit"><b>${esc(who)}</b><p>${esc(live[key]) || '<i>Not on the board yet</i>'}${pinMark(pins, key)}</p></div>`).join('')}</div>

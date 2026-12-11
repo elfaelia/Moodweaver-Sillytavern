@@ -567,7 +567,9 @@ export const awayNames = (ch, said = '') => getCast(ch).filter(p => String(p.nam
 function whoLine(ch, n, u, said = '') {
     const cast = getCast(ch).filter(p => String(p.name ?? '').trim()), here = cast.filter(p => p.inScene).map(p => shortName(p.name)), out = cast.filter(p => !p.inScene), away = out.filter(p => nameIn(p.name, said)).map(p => shortName(p.name)).slice(0, 5);
     const list = a => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
-    return `${u} is the player's character, and ${u}'s thoughts, feelings, words and choices are the player's to write; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}${out.length > away.length ? ` Everyone else is out of this scene, and the reply stays with the people in it.` : ''}${here.length || away.length ? ` What these notes say about ${n}'s feelings toward someone, the bond, the dynamic, desire, turn-ons and pet names is about ${u} alone: ${list([...here, ...away])} ${here.length + away.length > 1 ? 'each stand' : 'stands'} with ${n} as ${here.length + away.length > 1 ? 'their own people' : 'their own person'}, and none of what ${n} has with ${u} carries over to them.` : ''}`;
+    // 5.1.42 (her ask): said once, in the guide. This line repeated it every reply on top of the guide's rule, the needs
+    // line, the stress line and the dice line, and the reply grew shy of anything touching her.
+    return `${u} is the player's character; ${n} is yours.${here.length ? ` Also in the scene: ${list(here)}.` : ''}${away.length ? ` Elsewhere right now, out of this scene: ${list(away)}.` : ''}${out.length > away.length ? ` Everyone else is out of this scene, and the reply stays with the people in it.` : ''}${here.length || away.length ? ` What these notes say about ${n}'s feelings toward someone, the bond, the dynamic, desire, turn-ons and pet names is about ${u} alone: ${list([...here, ...away])} ${here.length + away.length > 1 ? 'each stand' : 'stands'} with ${n} as ${here.length + away.length > 1 ? 'their own people' : 'their own person'}, and none of what ${n} has with ${u} carries over to them.` : ''}`;
 }
 // "Doctor Easterman is he/him; Lamb is she/her." Only the ones that are known.
 function pronounLine(ch, bond, n, u) {
@@ -979,6 +981,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '
     const you = mine?.enabled ? mine : null;
     const eraAll = periodLines({ era, choice: settings().periodSets?.[`char:${ch.avatar}`], n, u, g, top, bedTop, heat, romance,
         wed: strongIn(pairMoods, ['married', 'engaged', 'arranged_marriage', 'marriage_of_convenience']),
+        taken: (bondData(ch)?.roles ?? []).some(x => ['married_away', 'affair'].includes(x.id)) || strongIn(pairMoods, ['affair']) || [state, you].some(st => strongIn(st?.moods, ['married_status', 'having_an_affair', 'separated_spouse'])),
         medicine: scene.medicine || strongIn(relMoods, MEDICINE_ROLES) || strongIn(yourSide, MEDICINE_ROLES) || strongIn(pairMoods, MEDICINE_PAIRS),
         sub: { n: kinky(state, SUB_TRAITS, SUB_TURNS), u: Boolean(you) && kinky(you, SUB_TRAITS, SUB_TURNS) },
         dom: { n: kinky(state, DOM_TRAITS, DOM_TURNS), u: Boolean(you) && kinky(you, DOM_TRAITS, DOM_TURNS) },
@@ -1058,14 +1061,15 @@ export function panelLit(ch, state, who = '') {
     const { scene, usedList } = skillScene(ch, liveChat()), cx = panelSkillContext(ch), lit = (st, name = '') => litSkills(st, scene, usedBy(usedList, name), 5, cx);
     const hisName = shortName(ch?.name ?? ''), myName = shortName(playerName());
     if (!['char', 'user'].includes(who)) return lit(state);
-    const his = who === 'char' ? state : getState(ch), mine = who === 'user' ? state : getUserState();
+    // 5.1.42: the live view on 5 (what the note reads), so the tab and the note light the same skills.
+    const his = who === 'char' ? state : liveState('char', ch) ?? getState(ch), mine = who === 'user' ? state : liveState('user', ch) ?? getUserState();
     if (!his?.enabled || !mine?.enabled) return lit(state, who === 'char' ? hisName : myName);
     const folk = [{ lit: lit(his, hisName), moods: his.moods ?? {} }, { lit: lit(mine, myName), moods: mine.moods ?? {} }];
     sideLit(folk);
     return folk[who === 'char' ? 0 : 1].lit;
 }
 // The same, for the Skills tab: from the saved states and the dynamic the last note worked out.
-export const panelSkillContext = (ch, history = liveChat()) => skillContext(ch, history, [getState(ch), getUserState(), getStoryState(ch), ...getCast(ch).filter(p => p.inScene).map(p => p.state)], { dynamic: { group: lastDynamic.get(ch?.avatar) ?? '' } });
+export const panelSkillContext = (ch, history = liveChat()) => skillContext(ch, history, [liveState('char', ch, history) ?? getState(ch), liveState('user', ch, history) ?? getUserState(), getStoryState(ch), ...getCast(ch).filter(p => p.inScene).map(p => p.state)], { dynamic: { group: lastDynamic.get(ch?.avatar) ?? '' } });
 const HEAT_NOW = ['horny', 'heated', 'desperate_for_it'];
 const PUBLIC_PLACES = ['public', 'party', 'bar_club', 'jazz_club', 'fancy_restaurant', 'late_night_diner', 'dance_hall', 'movie_theatre', 'country_club', 'shopping_mall', 'lecture_hall', 'high_school', 'at_work', 'corporate_office', 'hospital_ward', 'police_station', 'funeral', 'graveside', 'internet_cafe', 'laundromat', 'art_gallery', 'bookshop', 'drive_in', 'train', 'parking_lot'];
 function skillContext(ch, history, states, bd) {

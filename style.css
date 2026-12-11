@@ -2707,3 +2707,37 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 /* 5.1.40: the count on a picked side tab (Bonds > Both 2) was pale on the cream button */
 #moodweaver-panel .mw-mode button[aria-pressed=true] small{background:#2a2346;color:#e9e1cf;opacity:1}
 #moodweaver-panel .v2-ml small{opacity:.62;font-size:.78em;margin-left:.3em}
+/* 5.1.42: Overview, a person at a glance. Two columns of tap tiles on a phone; each opens the page it sums up. */
+#moodweaver-panel .v2-glance{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 18px}
+#moodweaver-panel .v2-gl-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-height:92px;min-width:0;padding:12px 12px 11px;border-radius:16px;border:1px solid var(--v2-hair);background:var(--v2-surface,rgba(33,27,50,.6));box-shadow:none;text-align:left;color:var(--v2-ink);font:13px/1.35 -apple-system,system-ui,sans-serif;cursor:pointer}
+#moodweaver-panel .v2-gl-tile.is-wide{grid-column:1/-1;min-height:0}
+#moodweaver-panel .v2-gl-tile.is-alert{border-color:rgba(228,106,106,.6);box-shadow:inset 0 0 0 1px rgba(228,106,106,.25)}
+#moodweaver-panel .v2-gl-tile:active{transform:scale(.985)}
+#moodweaver-panel .v2-gl-h{display:flex;justify-content:space-between;align-items:center;font:700 10px/1 -apple-system,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--v2-eyb)}
+#moodweaver-panel .v2-gl-h i{font-style:normal;font-size:15px;letter-spacing:0;color:var(--v2-quiet)}
+#moodweaver-panel .v2-gl-big{font:600 22px/1.1 "MW Serif",Georgia,serif;color:var(--v2-ink)}
+#moodweaver-panel .v2-gl-big small{font:500 12px/1 -apple-system,system-ui,sans-serif;color:var(--v2-ink-2)}
+#moodweaver-panel .v2-gl-big.is-ok{color:#8fd18a}
+#moodweaver-panel .v2-gl-word{font-weight:600;color:var(--v2-ink)}
+#moodweaver-panel .v2-gl-sub{display:block;color:var(--v2-ink-2);font-size:12px;overflow-wrap:anywhere}
+#moodweaver-panel .v2-gl-line{display:block;color:var(--v2-ink);overflow-wrap:anywhere}
+#moodweaver-panel .v2-gl-none{color:var(--v2-quiet);font-style:italic}
+#moodweaver-panel .v2-gl-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+#moodweaver-panel .v2-gl-row b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#moodweaver-panel .v2-gl-row small{color:var(--v2-ink-2);font-size:12px;text-align:right;flex:none;max-width:60%}
+#moodweaver-panel .v2-gl-stars{display:flex;gap:3px}
+#moodweaver-panel .v2-gl-stars i{width:9px;height:9px;border-radius:50%;background:rgba(214,208,255,.16)}
+#moodweaver-panel .v2-gl-stars i.is-lit{background:#e79a5c}
+#moodweaver-panel .v2-gl-needs{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+#moodweaver-panel .v2-gl-need{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font-size:12px}
+#moodweaver-panel .v2-gl-need b{font-weight:600}
+#moodweaver-panel .v2-gl-need i{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--c) var(--v),rgba(214,208,255,.12) var(--v))}
+#moodweaver-panel .v2-gl-need small{color:var(--v2-ink-2)}
+#moodweaver-panel .v2-gl-need.is-low small{color:var(--c);font-weight:600}
+#moodweaver-panel .v2-gl-chips{display:flex;flex-wrap:wrap;gap:5px}
+#moodweaver-panel .v2-gl-chips span{padding:3px 8px;border-radius:999px;border:1px solid var(--v2-hair-2);font-size:12px;color:var(--v2-ink)}
+#moodweaver-panel .v2-gl-chips span.is-bad{border-color:rgba(228,106,106,.6);color:#f0a5a5}
+#moodweaver-panel .v2-gl-chips span.is-good{border-color:rgba(159,192,232,.5)}
+#moodweaver-panel .v2-gl-foot{grid-column:1/-1;margin:2px 0 0;text-align:center;font-size:12px;color:var(--v2-quiet)}
+@media (max-width:360px){#moodweaver-panel .v2-gl-needs{grid-template-columns:1fr}}
+#moodweaver-panel .v2-gl-q{color:var(--v2-ink-2);font-size:12px}

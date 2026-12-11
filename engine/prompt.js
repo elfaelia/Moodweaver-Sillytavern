@@ -794,13 +794,13 @@ function composePrompt(state, name, extras = {}) {
     const theirProfile = player?.state?.enabled ? [...(V5 ? profileLines5(player.state, u, touchedU, REPLY_NOW, true) : []), ...(herText && !herBare ? [`Profile: ${pt(herText)}.`] : []), ...eyeLine(player.state, touch, !gate.on || gate.refresh), ...favLine(player.state, touch, !gate.on || gate.refresh), ...famLine(player.state, touch, !gate.on || gate.refresh), ...voiceLines(player.state, u, n, true)] : [];
     const between = player?.state?.enabled && state?.enabled ? compareProfiles(state, player.state) : '';
     // 3.14: the player's rule goes in the guide whenever the player's side is on, not only on replies their block is sent.
-    if (split && player?.state?.enabled) fx.push('', `In ${u}'s block (written_by="player"): The player writes ${u}'s words, choices and thoughts; what happens to ${u}'s body follows from the story. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`);
+    if (split && player?.state?.enabled) fx.push('', `In ${u}'s block (written_by="player"): The player writes ${u}'s words, choices and thoughts. The rest around ${u} is yours to narrate: what happens to ${u}, ${u}'s body and how it shows, and how ${u}'s attempts turn out when a roll decides them. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`);
     const seenFact = m => isFactRow(m) && ['known', 'scene'].includes(knowledgeEntry(player?.knowledge?.[m.id]).mode);
     const theirFacts = NEWN ? theirs.filter(seenFact) : [], theirBlock = NEWN ? theirs.filter(m => !seenFact(m)) : theirs;
     if (NEWN && theirFacts.length) { const l = factsLine(player.state, theirFacts, u, N, { ...people, subject: U }); if (l) secS.push(l); }
     if (theirBlock.length || theirsExtra.length || hasType(player?.state) || condition.length || theirProfile.length || skillBy[u]) {
         const prefs = sentPrefs(player.state, signs?.user, null, 'player').length, wants = liveWants(player.state).length;
-        const playerRule = `The player writes ${u}'s words, choices and thoughts; what happens to ${u}'s body follows from the story. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`;
+        const playerRule = `The player writes ${u}'s words, choices and thoughts. The rest around ${u} is yours to narrate: what happens to ${u}, ${u}'s body and how it shows, and how ${u}'s attempts turn out when a roll decides them. ${n} acts only on what they know or suspect about ${u}, even when wrong, and doesn't catch ${u}'s feelings.`;
         under.push('', `<player_character name="${pa(U)}" written_by="player">`, `All of this is about ${u}, not ${n}.`,
             ...theirProfile, ...(between ? [`Between them: ${n} is ${between} than ${u}.`] : []),
             ...personalityLines(player.state, player.knowledge ?? {}, n), ...(V5 ? faceLines5(player.state, u, { present: [N, ...(FACE5?.present ?? [])], player: true, observer: n }) : maskLines(player.state, u, n)),

@@ -901,7 +901,7 @@ const SIXTIES = [
     { dyn: ['power'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_romance', 'Romance', {
         any: 'Love is supposed to lead to marriage, quickly. People will ask when {who} and {other} are getting engaged, and somebody\u2019s mother will start planning.' },
-    { dyn: ['romance'], group: 'dyn', w: 50 }),
+    { dyn: ['romance'], when: ['free'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_heat', 'Heat', {
         any: 'Sex is everywhere in advertising and nowhere in conversation. Whatever passes between {who} and {other} stays unspoken outside the room.' },
     { dyn: ['heat'], group: 'dyn', w: 45 }),

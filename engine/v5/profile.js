@@ -24,6 +24,8 @@ export function cleanProfile5(p = {}) {
         hobbyCopes: p.hobbyCopes === true, birthday: MD.test(String(p.birthday ?? '')) ? p.birthday : '',
         ageDay: Number.isInteger(p.ageDay) ? p.ageDay : null, faces: cleanFaces(p.faces),
         needsOff: (Array.isArray(p.needsOff) ? p.needsOff : []).filter((id, i, a) => NEED_KEYS.includes(id) && a.indexOf(id) === i),
+        // 5.1.42: her needs seen to off-screen (on) or running down with story time (off, the default for her).
+        ...(p.needsSelf === true ? { needsSelf: true } : {}),
     };
 }
 // The narration's name for them, if set: what the note and Claude call them.

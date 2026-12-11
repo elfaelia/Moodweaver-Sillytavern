@@ -299,7 +299,7 @@ export function simulateNeeds(timeline = [], options = {}) {
     let prev = null, lastPhr = new Set();
     // 5.1.32: needs the story's own prose has seen to (step.met, engine/resolve.js): until a new word says otherwise, a
     // low phrase carried over word for word from the last board doesn't pull them back down.
-    const metSince = {};
+    const metSince = {}, at = {};
     for (const step of timeline ?? []) {
         const clock = boardClock(step.board);
         // A skip said in words counts even without a clock, and after one the old clock no longer measures anything.
@@ -359,8 +359,10 @@ export function simulateNeeds(timeline = [], options = {}) {
         // The hidden line's level still counts, except a low one in the same reply the prose sees the need met.
         for (const [id, v] of Object.entries(step.needs ?? {})) if (id in values && !(filled[id] && v < values[id])) { values[id] = v; source[id] = 'the story'; known[id] = true; if (v >= 66) metSince[id] = true; }
         for (const [id, d] of Object.entries(step.deltas ?? {})) if (id in values && !(filled[id] && d < 0)) { values[id] = Math.max(0, Math.min(100, values[id] + d)); source[id] = `the story (${d > 0 ? '+' : ''}${d})`; known[id] = true; }
+        // 5.1.42: where each need stood after this step, so stress can read the needs at each reply.
+        if (step.index != null) at[step.index] = { ...values };
     }
-    return { values, source, known };
+    return { values, source, known, at };
 }
 
 // ---- Tiles: board phrases matched to the catalogue for an icon and colour ----
@@ -443,7 +445,14 @@ export function liveBoard(found, meta, names = {}, needSteps = {}, opts = {}) {
     const board = found?.board ?? null, b = { ...cleanBoardMeta(meta) };
     if (opts.pins === false) Object.assign(b, { fix: {}, needs: {}, keep: { state: [], physical: [] }, mute: { state: [], physical: [] } });
     b.pins = activeFixes(b, found);
-    const outfit = who => board?.outfits.find(o => names[who] && same(o.name, names[who]))?.text ?? board?.outfits[who === 'char' ? 0 : 1]?.text ?? '';
+    // 5.1.42: by name first; by place only among outfits that aren't named for the other one (a board with only
+    // "Lamb's Outfit" gave him her nightgown).
+    const outfit = who => {
+        const all = board?.outfits ?? [], other = who === 'char' ? 'user' : 'char', own = all.find(o => names[who] && same(o.name, names[who]));
+        if (own) return own.text ?? '';
+        const rest = all.filter(o => !(names[other] && same(o.name, names[other])));
+        return (rest.length === all.length ? all[who === 'char' ? 0 : 1] : rest[0])?.text ?? '';
+    };
     const field = key => b.pins[key] || (key === 'charOutfit' ? outfit('char') : key === 'userOutfit' ? outfit('user') : board?.[key] ?? '');
     const tiles = kind => {
         const from = phrases(board?.[kind]).filter(p => !b.mute[kind].some(x => same(x, p)));

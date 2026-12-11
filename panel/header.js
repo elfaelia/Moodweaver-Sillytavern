@@ -22,7 +22,7 @@ export const PLUMBOB = tone => `<svg class="mw-plumbob" style="--mw-plumbob:${to
 // italic, and a short line under a hairline. A person's Now page sets their name large across their own big planet,
 // cropped past the edge. The Scene page draws its own header beside the dynamic's arch (panel/v2/scene.js).
 const v2Head = (page, eyb, title, col = '', extra = '', cls = '') => `<header class="mw-head v2-head${cls}" data-page="${page}">${extra}${eyb ? `<span class="v2-eyb">${eyb}</span>` : ''}<h1 class="v2-title">${title}</h1>${col ? `<p class="v2-col">${col}</p>` : ''}</header>`;
-const nowGroup = tab => ['mood', 'needs'].includes(tab);
+const nowGroup = tab => ['glance', 'mood', 'needs'].includes(tab);
 export function pageHead(ch, state, live) {
     if (ui.settingsOpen) return v2Head('settings', 'Moodweaver', 'Settings', `Most hold for every chat. Clearing and defaults are for ${esc(ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName())}.`);
     if (ui.tab === 'tonight') return '';
@@ -58,22 +58,22 @@ export function personCard(ch, state) {
 }
 // 2.0: the dock holds places and people, not categories. Tonight is the scene at a glance; each person is one
 // page with chapters (the chips at the top); Us is the relationship from either side; then Story and Music.
-const TABS = [['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['profile', '\u2606', 'Profile', '#d8c6e8'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['memories', '\u2767', 'Memories', '#c9b48f'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u2302', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'], ['period', '\u2766', 'Era', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
+const TABS = [['glance', '\u25ce', 'Overview', '#e8d9b0'], ['mood', '\u263e', 'Feels', '#c9b8f0'], ['needs', '\u25d4', 'Body', '#9fd3b4'], ['profile', '\u2606', 'Profile', '#d8c6e8'], ['trait', '\u2742', 'Traits', '#e3c38f'], ['psyche', '\u262f\ufe0e', 'Mind', '#b8a6e0'], ['skills', '\u272a', 'Skills', '#9fc0e8'], ['memories', '\u2767', 'Memories', '#c9b48f'], ['state', '\u2302', 'Facts', '#9fc6c0'], ['items', '\u25a3', 'Things', '#c8b48f'], ['crime', '\u2696', 'Crime', '#e0909a'], ['period', '\u2766', 'Era', '#d9b98c'], ['wants', '\u2606', 'Wants', '#e5ca7f'],
     ['dyn', '\u25c8', 'Dynamics', '#d6a8f0'], ['rel', '\u2665', 'Bonds', '#ef9fbe'], ['turn', '\u21cb', 'Turn-ons', '#e7a6c4'], ['intimacy', '\u2698', 'Intimacy', '#d49bc9'], ['music', '\u266b', 'Music', '#9fd3c9']];
 // 4.0.4 (her ask): Profile is the first chapter of Who, and Has became Life. A person's chapters sit in four groups,
 // named by plain words on a ruled line (Now, Who, Life, Wants); a group
 // with more than one chapter shows them as a small squared switch under the words. The order above is the order a
 // swipe walks through.
-const GROUPS = [['now', 'Now', ['mood', 'needs']], ['who', 'Who', ['profile', 'trait', 'psyche', 'skills', 'memories']], ['life', 'Life', ['state', 'items', 'crime', 'period']], ['wants', 'Wants', ['wants']]];
-const SUB = { mood: 'Feelings', needs: 'Body', profile: 'Profile', trait: 'Traits', psyche: 'Mind', skills: 'Skills', memories: 'Memories', state: 'Facts', items: 'Things', crime: 'Crime', period: 'Era' };
+const GROUPS = [['now', 'Now', ['glance', 'mood', 'needs']], ['who', 'Who', ['profile', 'trait', 'psyche', 'skills', 'memories']], ['life', 'Life', ['state', 'items', 'crime', 'period']], ['wants', 'Wants', ['wants']]];
+const SUB = { glance: 'Overview', mood: 'Feelings', needs: 'Body', profile: 'Profile', trait: 'Traits', psyche: 'Mind', skills: 'Skills', memories: 'Memories', state: 'Facts', items: 'Things', crime: 'Crime', period: 'Era' };
 export const groupOf = tab => GROUPS.find(g => g[2].includes(tab))?.[0] ?? '';
 const US = ['dyn', 'rel', 'turn', 'intimacy'];
 // Which group of the dock a tab lives in: the scene, a person's page, the two of them, or music.
 export const dockOf = tab => tab === 'tonight' ? 'tonight' : tab === 'music' ? 'music' : US.includes(tab) ? 'us' : 'person';
 const musicShown = () => settings().musicTab !== false;
 const SLIM_TABS = new Set(['mood', 'profile', 'state', 'trait', 'rel']);
-export const tabsFor = who => TABS.filter(([k]) => !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'memories' && who !== 'char') && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)) && !(k === 'items' && !['char', 'user'].includes(who)) && !(k === 'crime' && (!['char', 'user'].includes(who) || settings().crimes === false)))
-    .map(row => who === 'user' && row[0] === 'needs' ? ['needs', '\u25d0', 'You', '#9fd3b4'] : row);
+export const tabsFor = who => TABS.filter(([k]) => !(k === 'glance' && !['char', 'user'].includes(who)) && !(who === 'cast' && !isFull(selectedCast()) && !SLIM_TABS.has(k)) && !(k === 'memories' && who !== 'char') && !(k === 'wants' && settings().wantsTab === false) && !(k === 'music' && !musicShown()) && !(k === 'state' && who === 'user') && !(k === 'period' && !['char', 'user'].includes(who)) && !(k === 'dyn' && !['char', 'user'].includes(who)) && !(k === 'items' && !['char', 'user'].includes(who)) && !(k === 'crime' && (!['char', 'user'].includes(who) || settings().crimes === false)))
+    .map(row => who === 'user' && row[0] === 'needs' ? ['needs', '\u25d0', 'Body', '#9fd3b4'] : row);
 // Where the dock's light sits right now.
 export const dockHere = () => ui.settingsOpen ? '' : ui.tab === 'tonight' ? 'tonight' : ui.who === 'story' ? 'story' : ui.tab === 'music' ? 'music' : US.includes(ui.tab) ? 'us' : ui.who === 'cast' ? '' : ui.who;
 // The words along the top of a page: a person's four groups (and the chapters of the open group), or the pages of
@@ -86,7 +86,7 @@ export function tabBar() {
         const here = groupOf(ui.tab); (ui.lastSub ??= {})[here] = ui.tab;
         const words = groups.length > 1 ? `<nav class="v2-tabs" role="tablist" aria-label="Pages">${groups.map(([g, label, ks]) => word(ks.includes(ui.lastSub[g]) ? ui.lastSub[g] : ks[0], label, g === here)).join('')}</nav>` : '';
         const subs = groups.find(g => g[0] === here)?.[2] ?? [];
-        const seg = subs.length > 1 ? `<div class="v2-seg" role="group" aria-label="Chapters" style="--n:${subs.length}">${subs.map(k => `<button type="button" data-tab="${k}" aria-pressed="${k === ui.tab}">${k === 'needs' && ui.who === 'user' ? 'You' : SUB[k]}</button>`).join('')}</div>` : '';
+        const seg = subs.length > 1 ? `<div class="v2-seg" role="group" aria-label="Chapters" style="--n:${subs.length}">${subs.map(k => `<button type="button" data-tab="${k}" aria-pressed="${k === ui.tab}">${SUB[k]}</button>`).join('')}</div>` : '';
         return `<div class="v2-tabbar" data-tabbar>${words + seg}</div>`;
     }
     if (tabs.length < 2) return '';

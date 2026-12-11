@@ -22,7 +22,7 @@ const rowKey = f => `${f.id}>${f.about ?? ''}`;
 function row(f, open, twice = false) {
     const c = BY_ID[f.id]?.color ?? '#cfc6ff', settle = f.layer === 'reaction' && f.settles !== f.value, fades = settle && !f.settles;
     const detail = [level(f.value), f.about ? `at ${shortName(f.about)}` : '', LAYER[f.layer] ?? ''].filter(Boolean).join(' \u00b7 ');
-    return `<div class="v2-fl" data-feel="${esc(f.id)}" data-about="${esc(f.about ?? '')}" data-v="${f.value}" data-open="${open}" style="--c:${c}">
+    return `<div class="v2-fl" data-feel="${esc(f.id)}" data-about="${esc(f.about ?? '')}"${f.folded ? ' data-folded="1"' : ''} data-v="${f.value}" data-open="${open}" style="--c:${c}">
         <button type="button" class="v2-fh" data-v2-open aria-expanded="${open}"><span class="v2-ml">${esc(f.label)}${f.about ? ` <small>at ${esc(shortName(f.about))}</small>` : twice ? ' <small>in general</small>' : ''}</span><span class="v2-tr" aria-hidden="true"><i style="width:${f.value}%"></i>${settle && !fades ? `<b style="left:${f.settles}%"></b>` : ''}</span><span class="v2-mv">${f.value}</span>${chev}</button>
         <div class="v2-fx"><p><span class="v2-lv">${esc(detail)}</span>${f.why ? `<br>${esc(cap(f.why))}` : ''}${fades ? '<br>Fades as the scene changes' : settle ? `<br>Settles at ${f.settles}` : ''}</p>
             <div class="v2-stp" role="group" aria-label="${esc(f.label)}"><button type="button" data-v2-step="-1" aria-label="Less ${esc(f.label.toLowerCase())}">\u2212</button><span>${f.value}</span><button type="button" data-v2-step="1" aria-label="More ${esc(f.label.toLowerCase())}">+</button></div></div></div>`;
@@ -67,7 +67,7 @@ export function stepFeeling(button) {
     r.querySelector('.v2-tr i').style.width = `${next}%`;
     for (const el of r.querySelectorAll('.v2-mv, .v2-stp span')) el.textContent = String(next);
     const lv = r.querySelector('.v2-lv'); if (lv) lv.textContent = [level(next), ...lv.textContent.split(' \u00b7 ').slice(1)].join(' \u00b7 ');
-    const ch = target(), who = whoKey(), id = r.dataset.feel, about = r.dataset.about ?? '', key = `${who}:${id}>${about}`;
+    const ch = target(), who = whoKey(), id = r.dataset.feel, about = r.dataset.about ?? '', folded = r.dataset.folded === '1' && Boolean(about), key = `${who}:${id}>${about}`;
     clearTimeout(waits.get(key));
-    waits.set(key, setTimeout(() => { waits.delete(key); setFeeling(ch, who, id, next, about).then(() => { run.uiRev = (run.uiRev ?? 0) + 1; }).catch(err => console.error('[Moodweaver] could not save the feeling', err)); }, 350));
+    waits.set(key, setTimeout(() => { waits.delete(key); setFeeling(ch, who, id, next, about).then(() => folded ? setFeeling(ch, who, id, 0, '') : null).then(() => { run.uiRev = (run.uiRev ?? 0) + 1; }).catch(err => console.error('[Moodweaver] could not save the feeling', err)); }, 350));
 }

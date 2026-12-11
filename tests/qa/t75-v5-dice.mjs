@@ -29,7 +29,7 @@ ST.run.diceSalt = 12345; await N.syncPrompt(true);
 const n1 = C.prompts['moodweaver-state'] ?? '', g1 = C.prompts['moodweaver-guide'] ?? '';
 const tray = n1.match(/Spare dice[^\n]*/)?.[0] ?? '';
 ok(/Spare dice, only if someone tries something uncertain/.test(tray), 'tray line in the note', tray);
-ok(/For Lamb, a die says only how well Lamb's attempt goes, never what Lamb feels or chooses/.test(tray), 'her part of the tray (switch on)');
+ok(/For Lamb, a die decides how an attempt the player's message leaves open turns out, and the reply shows that outcome .*what Lamb feels or chooses about it stays the player's/.test(tray), 'her part of the tray (switch on): the reply may show her fumble');
 ok(/drew: when a spare die was used/.test(g1 + n1), 'the hidden line asks for drew');
 const draws = ST.run.trayGen?.draws ?? [];
 { user('Lovely weather today.'); rec(); bot('It is.' + w('moment: weather')); rec(); user('The sun is out.'); rec(); await N.syncPrompt(true);

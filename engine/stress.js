@@ -489,8 +489,8 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
 export function youStressLines(s, u) {
     if (!s || !(s.level >= 1 || s.breaking || s.after)) return [];
     if (s.breaking || s.level >= 3) return [`${pt(u)} is at breaking point, and anyone who knows ${pt(u)} can see it: it shapes how each of them treats ${pt(u)} this reply, in their own way. What ${pt(u)} does with it is the player\u2019s to write.`];
-    if (s.after) return [`${pt(u)} is drained and raw after reaching breaking point, and it shows. The player writes how ${pt(u)} carries it.`];
-    return [`${pt(u)} is ${s.word}, and it shows on ${pt(u)} enough for the others to notice, each in their own way. The player writes what ${pt(u)} says and does about it.`];
+    if (s.after) return [`${pt(u)} is drained and raw after reaching breaking point, and it shows.`];
+    return [`${pt(u)} is ${s.word}, and it shows on ${pt(u)} enough for the others to notice, each in their own way.`];
 }
 // The lines Claude reads: a break this reply, coming down from one, or the stress level and how they cope.
 export function stressLines(s, n) {

@@ -13,8 +13,12 @@ export function bodyMoment(needs = [], hours = [], every = 6) {
     return low ? { id: low.id, cue: CUE[low.id] } : null;
 }
 export const bodyMomentLine = (m, n) => m ? `Body: if the scene allows, ${n}'s ${m.cue} can come up briefly this reply, then the scene goes on. It's allowed, not required.` : '';
-// Her character's needs, from what the player wrote (never guessed): the low ones, as plain state.
+const NEED_SIGNS = { hunger: 'a growling stomach', energy: 'heavy eyes', bladder: 'restless legs', hygiene: 'grubby and unwashed', comfort: 'stiff and sore', social: 'hungry for company', fun: 'restless and bored', health: 'pale and hurting' };
+// Her character's needs (her writing and the story's clock): the low ones, as plain state.
 export function herNeedsLine(needs = [], u) {
     const low = needs.filter(nd => nd.value <= 35);
-    return low.length ? `From the player's own words, ${u}'s body right now: ${low.map(nd => `${nd.label.toLowerCase()} ${nd.value <= 15 ? 'critical' : 'low'}`).join(', ')}. What ${u} does about it is the player's to write.` : '';
+    // 5.1.42: her needs run on the story's clock now, so the line no longer says they come from her words; the signs
+    // named are the ones for the needs that are low.
+    const signs = low.map(nd => NEED_SIGNS[nd.id]).filter(Boolean).slice(0, 3);
+    return low.length ? `${u}'s body right now: ${low.map(nd => `${nd.label.toLowerCase()} ${nd.value <= 15 ? 'critical' : 'low'}`).join(', ')}. It shows on ${u}${signs.length ? ` (${signs.join(', ')})` : ''}, and the others can notice.` : '';
 }

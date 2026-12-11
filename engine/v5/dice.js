@@ -29,7 +29,7 @@ const band = dc => `${dc + 8} or more brilliant, ${dc + 3} to ${dc + 7} good, ${
 export function trayLine(draws = [], { dc = 12, her = '', herRolls = true, herShift = 0 } = {}) {
     if (!draws.length) return '';
     const herPart = !her ? '' : herRolls
-        ? ` For ${her}, a die says only how well ${her}'s attempt goes, never what ${her} feels or chooses, and only for what the player's message leaves open${herShift ? `; count ${her}'s totals ${herShift} ${herShift > 0 ? 'lower' : 'higher'}` : ''}.`
+        ? ` For ${her}, a die decides how an attempt the player's message leaves open turns out, and the reply shows that outcome (a fumble, a slip, a clean success); what ${her} feels or chooses about it stays the player's${herShift ? `; count ${her}'s totals ${herShift} ${herShift > 0 ? 'lower' : 'higher'}` : ''}.`
         : ` Not for ${her}: how ${her}'s attempts go is the player's to write.`;
     return `Spare dice, only if someone tries something uncertain that no check in this note covers: ${draws.join(', ')}, used in that order. Die plus the skill's level (0 if none): ${band(dc)}; a 20 is brilliant whatever the total. With a skill above 0, a miss is at worst mixed, and a 1 is poor; with none or a minus, a 1 is disaster. A miss comes from what they lack and is sized to what they were trying. Unused dice are thrown away.${herPart}`;
 }

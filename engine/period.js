@@ -42,6 +42,9 @@ const WHEN = {
     heat: c => Boolean(c.heat),
     wed: (c, k) => Boolean(c.wed) || (c.moods[k]?.married_status ?? 0) >= 41,
     unwed: (c, k) => !WHEN.wed(c, k),
+    // 5.1.42: neither is married to each other or to anyone else (an affair, a spouse far away): "when are they getting
+    // engaged" lines don't fit a married man and his mistress.
+    free: c => !c.wed && !c.taken,
     bedLead: (c, k) => Boolean(c.heat) && c.bedTop === k,
     bedYield: (c, k, o) => Boolean(c.heat) && c.bedTop === o,
     // Wanting to give way (or to rule) in bed: only while they aren't the one leading (or being led) right now,

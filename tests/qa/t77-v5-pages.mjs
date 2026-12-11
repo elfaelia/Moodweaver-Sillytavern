@@ -41,7 +41,7 @@ ok(!(liveState('char', ch())?.moods?.[FACT] > 0), 'the story can take it off aga
 { const NT = await import('../../panel/needs-tab.js'), R = await import('../../app/replies.js');
   user('I haven\u2019t eaten all day and I am starving.'); rec();
   const list = R.userNeedsFor(ch()); const html = NT.herNeedsBlock(list, 'Lamb');
-  ok(/yours to write/.test(html) && list.length > 0, 'her needs block renders', list.slice(0, 2)); }
+  ok(/run down with the story/.test(html) && /data-her-needs-self/.test(html) && list.length > 0, 'her needs block renders', list.slice(0, 2)); }
 // Why did he do that?: the note kept on the reply, dice, and the reply's own account (her reading marked).
 { const N = await import('../../app/note.js'), DL = await import('../../app/v5/dicelog.js'), WY = await import('../../app/v5/why.js'), SL = await import('../../panel/storylog-card.js');
   user('Will you let me go home?'); rec(); await N.syncPrompt(true);

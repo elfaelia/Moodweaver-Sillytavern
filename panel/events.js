@@ -1,5 +1,7 @@
 // What happens when you type, tap or change something in the panel.
-import { stepFeeling, toggleFeeling } from './v2/now.js';
+import { stepFeeling, toggleFeeling, whoKey } from './v2/now.js';
+import { feelings, setFeeling } from '../app/model.js';
+import { liveState } from '../app/v5/view.js';
 import { setDiscovery, setSendMode5 } from '../app/v5/discover.js';
 import { setLinkOff } from '../app/v5/weave.js';
 import { keepMoment, refreshStars } from '../app/v5/keep.js';
@@ -78,6 +80,31 @@ function jumpTo(id) {
     const row = ui.panel.querySelector(`[data-mood="${CSS.escape(id)}"]`); if (!row) return;
     const category = row.closest('details'); if (category) category.open = true;
     row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.querySelector('input')?.focus({ preventScroll: true });
+}
+// 5.1.42: on Moodweaver 5 a feeling's dot in the catalogue sets it in the story's record (the saved value was thrown
+// away by the live view, so the tap showed nothing). A fact the story put on can be taken off by hand: the time she
+// did it is kept (cut), and the live view leaves that fact off until the story puts it on again later.
+const isFeelingId = id => BY_ID[id]?.kind === 'mood' && sectionOf(BY_ID[id]) === 'mood';
+async function moon5(button) {
+    const ch = target(), id = button.dataset.moon; if (!ch || !isV5(ch) || ui.who === 'story' || !BY_ID[id]) return false;
+    const v = Number(button.dataset.v) || 0, who5 = whoKey();
+    if (isFeelingId(id)) {
+        const now = feelings(ch, who5).find(f => f.id === id && (!f.about || f.folded))?.value ?? 0, next = v && level(now) === level(v) ? 0 : v;
+        await setFeeling(ch, who5, id, next); render(); await syncPrompt(); return true;
+    }
+    if (BY_ID[id].kind !== 'state' || !['char', 'user'].includes(ui.who)) return false;
+    const now = liveState(ui.who, ch)?.moods?.[id] ?? 0, next = v && level(now) === level(v) ? 0 : v;
+    await changeState(s => { const was = s.moods[id] ?? 0; s.moods[id] = next; if (!s.loadout.includes(id)) s.loadout.push(id); s.cut ??= {}; if (next > 0) delete s.cut[id]; else if (now > 0) s.cut[id] = ctx().chat?.length ?? 0;
+        if (next > 0 && !was && settings().factOpposites !== false) clearOpposites(s, id); });
+    return true;
+}
+async function off5(id) {
+    const ch = target(); if (!ch || !isV5(ch) || ui.who === 'story' || !BY_ID[id]) return false;
+    if (isFeelingId(id)) { const who5 = whoKey(); for (const f of feelings(ch, who5).filter(x => x.id === id)) { await setFeeling(ch, who5, id, 0, f.about ?? ''); if (f.folded) await setFeeling(ch, who5, id, 0, ''); } render(); await syncPrompt(); return true; }
+    if (BY_ID[id].kind !== 'state' || !['char', 'user'].includes(ui.who)) return false;
+    const now = liveState(ui.who, ch)?.moods?.[id] ?? 0; if (!now) return false;
+    await changeState(s => { s.moods[id] = 0; s.pins[id] = false; (s.cut ??= {})[id] = ctx().chat?.length ?? 0; });
+    return true;
 }
 function markCut(s, id, was, next) {
     if (BY_ID[id]?.kind !== 'mood') return;
@@ -544,7 +571,7 @@ export async function onPanelClick(e) {
     if (button.dataset.v2Confirm) { confirmPossible(target(), button.dataset.v2Confirm).then(() => render()); return; }
     if (button.dataset.who) {
         if (button.closest('.mw-board')) ui.tab = 'mood';
-        if (ui.tab === 'tonight' || ui.who === 'story') { const tabs = tabsFor(button.dataset.who).map(([k]) => k).filter(k => dockOf(k) === 'person'); ui.tab = tabs.includes(ui.lastTab?.person) ? ui.lastTab.person : 'mood'; }
+        if (ui.tab === 'tonight' || ui.who === 'story') { const tabs = tabsFor(button.dataset.who).map(([k]) => k).filter(k => dockOf(k) === 'person'); ui.tab = tabs.includes(ui.lastTab?.person) ? ui.lastTab.person : tabs[0] ?? 'mood'; }
         ui.who = button.dataset.who; ui.browsing = false; ui.skillSheet = ''; ui.settingsOpen = false; ui.boardFocus = ''; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId;
         ui.selectedPeer = ''; ui.removingRelation = ''; ui.castAction = ''; run.status = ''; ui.nav = true; render(); return;
     }
@@ -852,7 +879,7 @@ export async function onPanelClick(e) {
     if (button.dataset.tab) { if (button.dataset.tab === ui.tab && ui.who !== 'story') { toTop(); return; } pressNow(button, '[data-tab]'); openTab(button.dataset.tab); return; }
     // The dock (2.0): Tonight, each person's page, Us, Story and Music. A person's page opens on the chapter last used.
     if (button.dataset.dock) {
-        const key = button.dataset.dock; if (dockHere() === key) { toTop(); return; }
+        const key = button.dataset.dock; if (dockHere() === key) { if (['char', 'user'].includes(key) && ui.tab !== 'glance' && !ui.settingsOpen) { openTab('glance'); return; } toTop(); return; }
         ui.settingsOpen = false; ui.browsing = false; ui.skillSheet = ''; pressNow(button, '[data-dock]');
         if (key === 'story') { if (ui.who !== 'story') ui.lastWho = ui.who; ui.who = 'story'; ui.nav = true; renderSoon(); return; }
         if (ui.who === 'story') ui.who = ui.lastWho && ui.lastWho !== 'story' ? ui.lastWho : 'char';
@@ -865,6 +892,8 @@ export async function onPanelClick(e) {
     // 5: Difficulty sets every dial under it at once; Bond speed is the character's Pace.
     if (button.dataset.storyDifficulty !== undefined) { const i = Number(button.dataset.storyDifficulty), p = DIFF_PRESETS[i]; if (!p) return;
         await changeState(s => { s.dials = { ...s.dials, difficulty: i, ...Object.fromEntries(DIFF_KEYS.map((k, j) => [k, p[j]])) }; }); return; }
+    if (button.dataset.herNeedsSelf !== undefined) { const st = getUserState(); if (!st) return; const p = cleanProfile5(st.profile5);
+        st.profile5 = cleanProfile5({ ...p, needsSelf: !(p.needsSelf === true) }); st.revision = (st.revision ?? 0) + 1; await persist(st); await syncPrompt(); render(); return; }
     if (button.dataset.needOff) { const [who, id] = button.dataset.needOff.split(':'), st = who === 'user' ? getUserState() : getState(target()); if (!st) return;
         const p = cleanProfile5(st.profile5), off = new Set(p.needsOff); if (off.has(id)) off.delete(id); else off.add(id);
         st.profile5 = cleanProfile5({ ...p, needsOff: [...off] }); st.revision = (st.revision ?? 0) + 1; await persist(st); await syncPrompt(); render(); return; }
@@ -874,6 +903,7 @@ export async function onPanelClick(e) {
     if (button.dataset.usSide) { ui.who = button.dataset.usSide; if (ui.who === 'cast' && ui.tab === 'dyn') ui.tab = 'rel'; if (button.dataset.castId) ui.selectedCastId = button.dataset.castId; ui.selectedPeer = ''; ui.removingRelation = ''; ui.nav = true; render(); return; }
     // A moon on a row: its strength, or the dark new moon (and the brightest lit one tapped again) for 0.
     // In dynamic mode a hand-set feeling is pinned so the story leaves it alone; set to 0 it's let go.
+    if (button.dataset.moon && await moon5(button)) return;
     if (button.dataset.moon) {
         const id = button.dataset.moon, now = viewState()?.moods?.[id] ?? 0, v = Number(button.dataset.v) || 0, next = v && level(now) === level(v) ? 0 : v;
         await changeState(s => { const was = s.moods[id] ?? 0; s.moods[id] = next; if (!s.loadout.includes(id)) s.loadout.push(id); if (ui.who === 'char' && s.mode === 'dynamic') s.pins[id] = next > 0; markCut(s, id, was, next); if (next > 0 && !was && (settings().factOpposites !== false || BY_ID[id]?.category === 'viewpoint')) clearOpposites(s, id); }); return;
@@ -891,6 +921,7 @@ export async function onPanelClick(e) {
             await changeState(s => { if (u.turn) s.prefs = { ...(s.prefs ?? {}), [u.id]: u.v }; else { s.moods[u.id] = u.v; if (u.pin) s.pins[u.id] = true; markCut(s, u.id, 0, u.v); } }); return;
         }
         const raw = button.dataset.chipOff, turn = raw.startsWith('turn:'), id = turn ? raw.slice(5) : raw, st = viewState(); if (!st) return;
+        if (!turn && await off5(id)) return;
         const v = turn ? st.prefs?.[id] ?? 0 : st.moods?.[id] ?? 0; if (!v) return;
         ui.chipUndo = { who: ui.who, kind, id, v, turn, pin: !turn && Boolean(st.pins?.[id]), label: turn ? TURN_BY_ID[id]?.label ?? id : BY_ID[id]?.label ?? id };
         await changeState(s => { if (turn) { s.prefs = { ...(s.prefs ?? {}) }; delete s.prefs[id]; } else { const was = s.moods[id] ?? 0; s.moods[id] = 0; s.pins[id] = false; markCut(s, id, was, 0); } }); return;
@@ -1246,13 +1277,16 @@ export async function onPanelClick(e) {
         case 'clear': {
             const whose = ui.who === 'user' ? `${playerName()}\u2019s` : ui.who === 'story' ? 'the story\u2019s' : `${ui.who === 'cast' ? selectedCast()?.name : target()?.name}\u2019s`;
             const kind = tabKind();
-            const what = { mood: 'moodlets', trait: 'traits', intimacy: 'intimacy settings', turn: 'turn-ons and turn-offs', state: 'facts', story: 'story settings' }[kind];
+            const what = { mood: 'feelings', trait: 'traits', intimacy: 'intimacy settings', turn: 'turn-ons and turn-offs', state: 'facts', story: 'story settings' }[kind];
             if (!confirm(`Clear ${whose} ${what}? Their sliders go to 0 and pins come off. Everything in the other tabs stays, and the list stays so you can set a new scene quickly.`)) break;
+            // 5.1.42: on Moodweaver 5 feelings live in the story's record, so clearing them is done there.
+            const ch5 = target();
+            if (kind === 'mood' && ch5 && isV5(ch5) && ui.who !== 'story') { const who5 = whoKey(); for (const f of feelings(ch5, who5).filter(x => x.layer !== 'disposition')) { await setFeeling(ch5, who5, f.id, 0, f.about ?? ''); if (f.folded) await setFeeling(ch5, who5, f.id, 0, ''); } render(); await syncPrompt(); break; }
             await changeState(s => clearSection(s, kind)); break;
         }
         case 'clear-everything': {
             const keep = ui.panel.querySelector('[data-keep-types]')?.checked !== false, whose = ui.who === 'story' ? 'the story' : subjectName();
-            if (!confirm(`Clear everything set for ${whose} in this chat? Moodlets, traits, turn-ons, facts, wants, items, skills and relationships all go, pins too. ${keep ? 'Personality types stay.' : 'Personality types go too.'} \u201cBring it back\u201d undoes it until you clear again.`)) break;
+            if (!confirm(`Clear everything set for ${whose} in this chat? Feelings, traits, turn-ons, facts, wants, items, skills and relationships all go, pins too. ${keep ? 'Personality types stay.' : 'Personality types go too.'} \u201cBring it back\u201d undoes it until you clear again.`)) break;
             await clearEverything(keep); run.status = `Cleared everything for ${whose}.`; renderStatus(); break;
         }
         case 'clear-undo': await undoClear(); run.status = 'Brought back what was cleared.'; renderStatus(); break;

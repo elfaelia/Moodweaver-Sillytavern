@@ -125,8 +125,14 @@ export function userNeedsFor(ch = target(), chat = liveChat()) {
         steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes), met: needsMet(actsIn(stripWeave(m.mes), cr).user) });
     });
     // 5.1.35: her needs lean on her own traits, Mind and facts (they used his: a glutton or insomniac him drained her).
-    const sim = simulateNeeds(steps, { ...needOpts(ch), bias: needBias(getUserState()?.moods), self: true }), off = getUserState()?.profile5?.needsOff ?? [];
-    return NEED_LIST.filter(([id]) => !off.includes(id)).map(([id, label]) => ({ id, label, value: sim.values[id], known: Boolean(sim.known[id]) }));
+    // 5.1.42 (her ask): her needs run down with story time like anyone's. They were always "seen to off-screen" (never
+    // under 66 unless she wrote it), so being hungry or worn out never happened to her. Her own switch (her page, Body)
+    // can still have them seen to off-screen; long time skips still top them up.
+    const self = getUserState()?.profile5?.needsSelf === true;
+    const sim = simulateNeeds(steps, { ...needOpts(ch), bias: needBias(getUserState()?.moods), self }), off = getUserState()?.profile5?.needsOff ?? [];
+    const out = NEED_LIST.filter(([id]) => !off.includes(id)).map(([id, label]) => ({ id, label, value: sim.values[id], known: Boolean(sim.known[id]) || sim.values[id] < 66 }));
+    Object.defineProperty(out, 'at', { value: sim.at ?? {}, enumerable: false });
+    return out;
 }
 // Each of the character's replies with a board or reported needs, oldest first, so needs can
 // drain with in-world time and come back up after a time jump. Read from the chat every time.
@@ -260,10 +266,14 @@ export function userStressNow(ch, chat = liveChat()) {
     const ways = breaksOf(st), breakIds = ways.length ? ways : Object.keys(YOU_BREAK);
     const brokeIn = text => { const t = inStory(String(text ?? '')); const id = breakIds.find(b => YOU_BREAK[b]?.test(t)); return id ? (BREAKS.find(b => b[0] === id)?.[1] ?? id) : ''; };
     let said = '';
+    // 5.1.42: her needs at each reply (low hunger or sleep wear her down, as they do him).
+    let herAt = null, herIdx = -1, herNow = null; if (V5) { try { herAt = userNeedsFor(ch, chat).at ?? null; } catch { herAt = null; } }
+    const herKeys = herAt ? Object.keys(herAt).map(Number).sort((a, b) => a - b) : null;
     (chat ?? []).forEach((m, i) => { if (sysMsg(m)) return; if (m?.is_user) { said = stripWeave(m.mes ?? ''); return; }
         if (!mine(m)) return; const w = weaveOf(m); if (!w) return;
         const tr = V5 ? track.get(i)?.u : null;
-        entries.push({ pos: i, coped: copedIn(said), ...(V5 ? { broke: brokeIn(said) } : {}), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i), guilt: crimeView(st) === 'guilty',
+        if (herKeys) while (herIdx + 1 < herKeys.length && herKeys[herIdx + 1] <= i) { herIdx++; herNow = herAt[herKeys[herIdx]]; }
+        entries.push({ pos: i, coped: copedIn(said), ...(V5 && herNow ? { needs: herNow } : {}), ...(V5 ? { broke: brokeIn(said) } : {}), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i), guilt: crimeView(st) === 'guilty',
             ...(V5 ? { standing: tr?.ss ?? 0, relief: tr?.relief ?? 0, hours: track.get(i)?.h ?? 0, rose: (tr?.rose ?? []).filter(([id]) => !easy.feelings.has(id)) }
                 : { rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) }) });
         said = ''; });

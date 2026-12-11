@@ -3,6 +3,9 @@
 // main stars is their dynamic. Low needs and stress circle the character as small moons, side characters sit
 // below, and the song turns at the top. Every part is one big tap that opens the page it stands for.
 import { withLift } from '../app/v5/meters5.js';
+import { isV5 } from '../app/v5/engine.js';
+import { liveState } from '../app/v5/view.js';
+import { dynNowName } from './v2/dyn.js';
 import { getCast, getState, getUserState, playerName } from '../app/chat.js';
 import { mus } from '../app/music.js';
 import { boardPeople, bondAxes, bondData, bondList, liveChat, liveFor, pronounsFor, reactions, stressNow } from '../app/replies.js';
@@ -13,7 +16,7 @@ import { computeBond, roleText } from '../engine/bond.js';
 import { TONES } from '../engine/tone.js';
 import { hasBoard, matchMood, parseBoard } from '../engine/board.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
-import { sectionOf } from '../data/catalogue.js';
+import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { tagLabel } from './rows.js';
 import { directBlock } from '../app/direct.js';
 import { arcsCard } from './arcs-card.js';
@@ -22,7 +25,7 @@ import { writerState } from '../app/writer.js';
 import { icon } from './icons.js';
 import { planetOf } from './planets.js';
 import { beatPanel, maybePanels, sceneHead, sceneRoom } from './v2/scene.js';
-import { beat, holdingNormal, leverage, possible, tension, tensionKinds } from '../app/model.js';
+import { beat, feelings, holdingNormal, leverage, possible, tension, tensionKinds } from '../app/model.js';
 
 const NEED_TINT = { hunger: '#e8b36f', energy: '#b8a6e0', bladder: '#9fc6e8', hygiene: '#9fd3c9', comfort: '#e8936f', social: '#ef9fbe', fun: '#efd59c', health: '#e26d7a' };
 const tint = m => TONES[m?.category] ?? m?.color ?? '#c9b8f0';
@@ -76,8 +79,11 @@ function loreRow(ch, live) {
 }
 // The cast on Tonight: everyone in the scene; the ones off scene fold into one chip once there are more than a few,
 // so a big cast never crowds the page.
-function castStars(cast) {
-    const s = p => star('cast', p.name, p.state, { castId: p.id, small: true, away: !p.inScene });
+const castFeel = (ch, id) => { try { return feelings(ch, id).filter(f => f.layer !== 'disposition').map(f => [f.id, f.value]); } catch { return []; } };
+function castStars(cast, ch = null) {
+    // 5.1.42: on Moodweaver 5 a side character's feelings come from the story's record, not their saved list.
+    const v5 = p => ch && isV5(ch) && p.state ? { ...p.state, moods: { ...Object.fromEntries(Object.entries(p.state.moods ?? {}).filter(([id]) => sectionOf(BY_ID[id] ?? {}) !== 'mood')), ...Object.fromEntries(castFeel(ch, p.id)) } } : p.state;
+    const s = p => star('cast', p.name, v5(p), { castId: p.id, small: true, away: !p.inScene });
     const here = cast.filter(p => p.inScene), away = cast.filter(p => !p.inScene);
     // 2.5.3: people added from a lorebook group move in and out of the scene together with one tap.
     const groups = [...new Set(cast.map(p => p.group).filter(Boolean))].map(g => { const all = cast.filter(p => p.group === g), inn = all.every(p => p.inScene);
@@ -92,8 +98,10 @@ function writerRow() {
     return `<div class="mw-tn-writer${w.onAlt ? ' is-alt' : ''}"><p><span aria-hidden="true">\u270e</span> ${w.nowName ? `<b>${esc(w.nowName)}</b> is writing` : 'Another connection is writing'}</p>
         <button type="button" class="mw-primary" data-writer-to="${esc(to)}" ${run.writerBusy ? 'disabled' : ''}>${run.writerBusy ? 'Switching\u2026' : `${w.onAlt ? 'Back to' : 'Switch to'} ${esc(toName)}`}</button></div>`;
 }
-export function tonightView(ch, charState, live = liveFor(ch)) {
-    const userState = getUserState(), cast = getCast(ch);
+export function tonightView(ch, savedChar, live = liveFor(ch)) {
+    // 5.1.42: on Moodweaver 5 the stars read the live feelings (the saved ones are from before 5), and the dynamic's
+    // name is the one Dynamics and Overview show.
+    const V5 = isV5(ch), charState = V5 ? liveState('char', ch) ?? savedChar : savedChar, userState = V5 ? liveState('user', ch) ?? getUserState() : getUserState(), cast = getCast(ch);
     // Low needs and stress circle the character.
     const moons = (live?.needs ?? []).filter(n => n.known && n.value <= 35).slice(0, 4).map(n => ({ c: NEED_TINT[n.id] ?? '#c9b8f0', t: `${n.label} low` }));
     const stress = stressNow(ch); if (stress?.level >= 1) moons.push({ c: '#e26d7a', t: `Stress: ${stress.word}` });
@@ -101,7 +109,7 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     const you = settings().youTrack !== false ? (reactions(ch).condition ?? []).slice(0, 3) : [];
     // The dynamic between them.
     const bond = bondData(ch), d = bond.on ? computeBond(withLift(ch, bond), Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch)) : null;
-    const dyn = d?.dynamic?.name ?? '', under = d?.under?.name ?? '';
+    const dyn = V5 ? dynNowName(ch) : d?.dynamic?.name ?? '', under = V5 ? '' : d?.under?.name ?? '';
     const a = feelingsOf(charState), b = feelingsOf(userState), ca = a.top ? tint(a.top) : '#d9d2ea', cb = b.top ? tint(b.top) : '#d9d2ea';
     const heat = Math.max(...['heated', 'aroused', 'horny', 'lustful'].map(id => Math.max(charState?.moods?.[id] ?? 0, userState?.moods?.[id] ?? 0)));
     const song = mus.now?.name ? `<button type="button" class="mw-tn-song${mus.now.playing ? ' is-playing' : ''}" data-dock="music" aria-label="Music: ${esc(mus.now.name)}"><span class="mw-tn-eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="mw-tn-song-text"><b>${esc(mus.now.name)}</b><small>${esc(mus.now.artist || 'Music')}${mus.now.playing ? '' : ' \u00b7 paused'}</small></span>${icon('music')}</button>` : '';
@@ -109,7 +117,7 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     // How near they are: the warmer of friendship and romance. It sets the thread's weight, and a cold one frays it.
     const near = d ? Math.max(d.f ?? 0, d.r ?? 0) : 0, nearWord = d ? ((d.r ?? 0) > (d.f ?? 0) ? d.romance : d.friend) : '';
     const w = (1.4 + Math.max(0, near) / 100 * 2.6).toFixed(1), cold = near < 0;
-    const here = cast.filter(p => p.inScene).length, away = cast.length - here, stars = castStars(cast);
+    const here = cast.filter(p => p.inScene).length, away = cast.length - here, stars = castStars(cast, ch);
     // 4.0.1: the header, the arch and the room are drawn by panel/v2/scene.js.
     const where = live?.found ? live.location ?? '' : '', place = where.split(',')[0].trim() || 'This scene', rest = where.includes(',') ? where.split(',').slice(1).join(',').trim() : '';
     const when = [live?.found ? live.time : '', live?.sky?.time ? { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' }[live.sky.time] ?? '' : '', live?.sky?.weather && live.sky.weather !== 'clear' ? live.sky.weather : ''].filter(Boolean).join(' \u00b7 ');

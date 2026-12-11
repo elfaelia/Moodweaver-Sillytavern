@@ -54,7 +54,7 @@ function knowledgePanel(state, ch) {
         <p class="mw-fine" data-filter-empty="knowledge" hidden>No matching active traits or moods.</p>
         </details>`;
 }
-const SECTION_LABEL = { mood: 'moodlets', trait: 'traits', psyche: 'mind settings', intimacy: 'intimacy', turn: 'turn-ons', state: 'facts', story: 'story settings' };
+const SECTION_LABEL = { mood: 'feelings', trait: 'traits', psyche: 'mind settings', intimacy: 'intimacy', turn: 'turn-ons', state: 'facts', story: 'story settings' };
 // Which catalogue list the open tab shows. Tabs that aren't a list (Needs, Bonds, Items...) fall back to moodlets.
 // The catalogue section the open tab shows. Your You tab holds your facts.
 export const tabKind = () => ui.who === 'story' ? 'story' : ui.who === 'user' && ui.tab === 'needs' ? 'state' : ['trait', 'psyche', 'intimacy', 'turn', 'state'].includes(ui.tab) ? ui.tab : 'mood';
@@ -102,7 +102,7 @@ function catalogueBlock(state, kind, ch, whose) { // kind is the tab's section: 
     <div class="mw-categories ${kind === 'turn' ? 'mw-turn-categories' : ''}">${cats}${turns}</div>${hiddenGroups.size ? `<p class="mw-fine mw-hidden-groups">${hiddenGroups.size} group${hiddenGroups.size > 1 ? 's' : ''} hidden. <button type="button" class="mw-link" data-action="settings-panel">\u2699 Settings \u203a Panel</button></p>` : ''}<p class="mw-no-results" hidden>Nothing matches.</p>`;
 }
 // ---- Scene reader card (Moodlets tab) ----
-export const SCOPES = [['mood', '\u2726', 'Moodlets'], ['body', '\u271a', 'Body'], ['trait', '\u2742', 'Traits'], ['wants', '\u2606', 'Wants']];
+export const SCOPES = [['mood', '\u2726', 'Feelings'], ['body', '\u271a', 'Body'], ['trait', '\u2742', 'Traits'], ['wants', '\u2606', 'Wants']];
 function readerBlock(state) {
     if (ui.who === 'story') return '';
     const allProfiles = profiles(), profile = readerProfile(), scope = cleanScope(state.readScope), subject = readerSubject();
@@ -187,7 +187,11 @@ export function profileCard(state, ch) {
     const gap = vs[0]?.enabled ? compareProfiles(state, vs[0]) : '';
     const core = (state.core ?? []).map(id => BY_ID[id]).filter(m => m && state.moods[m.id] > 0);
     const beliefs = (state.beliefs ?? []).map(id => BY_ID[id]).filter(m => m && state.moods[m.id] > 0);
+    // 5.1.42: who they are at a glance (core traits, beliefs, the age gap) first; reading the card and the long forms after.
     return `<section class="mw-profile" data-anchor="profile"><div class="mw-profile-head"><h4>Profile</h4><small>age and height always go; the rest when it fits</small></div>
+        <div class="mw-profile-core"><span>Core</span>${core.length ? core.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2605 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2605 Star up to three traits</button>'}</div>
+        <div class="mw-profile-core"><span>Beliefs</span>${beliefs.length ? beliefs.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2726 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2726 Star up to three in Morals &amp; views or Alignment</button>'}</div>
+        ${gap ? `<p class="mw-profile-vs">${esc(shortName(subjectName()))} is ${esc(gap)} than ${esc(vs[1])}.</p>` : ''}
         ${ui.who === 'cast' ? '' : cardReadBlock(ui.who === 'user' ? 'user' : 'char')}
         <div class="mw-profile-grid">
             <label class="mw-pf"><span>Age</span><input type="number" data-profile="age" min="1" max="999" inputmode="numeric" enterkeyhint="done" placeholder="\u2014" value="${cleanAge(state.age)}"></label>
@@ -216,9 +220,6 @@ export function profileCard(state, ch) {
         ${isV5(ch) && ui.who !== 'cast' && maskOn() ? faces5Block(state, ch) : ''}
         ${['char', 'user'].includes(ui.who) && settings().crimes !== false ? '<button type="button" class="mw-fam-add" data-tab="crime">\u2696 Crimes, heat and evidence are on the Crime page</button>' : ''}
         ${ui.who === 'char' ? opinionRow(ch) : ''}
-        <div class="mw-profile-core"><span>Core</span>${core.length ? core.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2605 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2605 Star up to three traits</button>'}</div>
-        <div class="mw-profile-core"><span>Beliefs</span>${beliefs.length ? beliefs.map(m => `<button type="button" class="mw-core-chip" data-tab="trait" style="--mw-accent:${m.color}">\u2726 ${esc(m.label)}</button>`).join('') : '<button type="button" class="mw-core-chip is-empty" data-tab="trait">\u2726 Star up to three in Morals &amp; views or Alignment</button>'}</div>
-        ${gap ? `<p class="mw-profile-vs">${esc(shortName(subjectName()))} is ${esc(gap)} than ${esc(vs[1])}.</p>` : ''}
     </section>`;
 }
 // Moodweaver 5 profile (her picks, Dec 7): background, what people call them, looks, health, principles, rhythm,
@@ -531,15 +532,18 @@ export function sectionContent(state, kind, ch, active) {
         + shown.map(m => chipOf(m)).join('');
     const explainer = ui.who === 'user' && kind === 'turn' ? `${esc(ch.name)} only learns these from how you react.`
         : kind === 'turn' ? 'Lit \u2727 means the last reply brought it up.'
-        : ui.who === 'user' && ['mood', 'trait', 'psyche', 'intimacy'].includes(kind) ? `${esc(ch.name)} reacts to these but never writes for you. Choose what ${esc(ch.name)} knows below.`
+        : ui.who === 'user' && ['mood', 'trait', 'psyche', 'intimacy'].includes(kind) ? `${esc(ch.name)} reacts to what ${esc(ch.name)} knows of these. Choose what that is below.`
         : kind === 'psyche' ? 'Clear and stronger ones go with every reply; fainter ones only when the scene touches them. Star \u2605 one to send it every reply. Some can lean healthier or darker.' : '';
-    return `${face}<div class="mw-summary mw-hero" data-chapter="${kind}"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">${shown.length || turnsSet.length ? heading : HERO_EMPTY[kind] ?? heading}<span>${shown.length + turnsSet.length} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off this tab\u2019s ${what}, pins too. Other tabs stay as they are">Clear ${what}</button>` : ''}</span></div>
+    // 5.1.42: on Moodweaver 5 the Feelings page's list is the live one above (v2/now.js). The chips here and the
+    // classic "story moves moods" block read the saved values (pre-5 numbers) and their controls did nothing.
+    const v5mood = kind === 'mood' && isV5(ch) && ui.who !== 'story';
+    return `${face}${v5mood ? '' : `<div class="mw-summary mw-hero" data-chapter="${kind}"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">${shown.length || turnsSet.length ? heading : HERO_EMPTY[kind] ?? heading}<span>${shown.length + turnsSet.length} on${onHere ? ` \u00b7 <button class="mw-clear" data-action="clear" title="Turn off this tab\u2019s ${what}, pins too. Other tabs stay as they are">Clear ${what}</button>` : ''}</span></div>
         ${groupedChips(shown, turnsSet, chipOf) ?? `<div class="mw-chips">${chips || `<p class="mw-hero-empty">${empty}</p>`}${undo}</div>`}${undo && shown.length + turnsSet.length > CHIP_FOLD ? `<div class="mw-chips">${undo}</div>` : ''}
         ${kind === 'turn' && ui.who === 'char' ? reactiveBlock(state, ch) : ''}
         ${kind === 'turn' ? signsBlock(ch) : ''}
         ${sparks.length ? `<div class="mw-sparks"><small>Lit lately</small>${sparks.map(x => `<span class="mw-spark ${x.off ? 'is-off' : ''} ${x.fresh ? 'is-fresh' : ''}">${x.off ? '\u2715' : '\u2727'} ${esc(x.text)}</span>`).join('')}</div>` : ''}
-        ${kind === 'mood' && state.reason ? `<div class="mw-observation">\u2727 ${esc(state.reason)}<small>Last scene read \u00b7 ${esc(new Date(state.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</small></div>` : ''}</div>
-    ${kind === 'mood' && ui.who === 'char' ? storyMoodBlock(state, ch) : ''}
+        ${kind === 'mood' && state.reason ? `<div class="mw-observation">\u2727 ${esc(state.reason)}<small>Last scene read \u00b7 ${esc(new Date(state.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</small></div>` : ''}</div>`}
+    ${kind === 'mood' && ui.who === 'char' && !v5mood ? storyMoodBlock(state, ch) : ''}
     ${kind === 'mood' ? readerBlock(state) : ''}
     ${explainer ? `<p class="mw-explainer">${explainer}</p>` : ''}
     ${kind === 'trait' ? typesBlock(state, ch) : ''}

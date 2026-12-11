@@ -68,6 +68,12 @@ export function dynHero(ch) {
         <figcaption><span class="v2-eyb">${esc(n)} and ${esc(u)}</span><h1>${esc(now ?? 'Not yet named')}</h1>${held > 1 ? `<small class="v2-rl">${held} replies</small>` : ''}</figcaption></figure>
         <div class="v2-wnu">${cell('was', 'was', names.was)}${cell('now', 'now', now)}${cell('under', 'underneath', names.underneath)}</div>`;
 }
+// 5.1.42: the dynamic's name as the header shows it, for the at-a-glance page.
+export function dynNowName(ch) {
+    if (!isV5(ch)) return safe(() => dynamicNames(ch), {}).now ?? '';
+    const list = safe(() => discoveries5(ch)).filter(d => d.state !== 'dismissed'), going = safe(() => sendable(list));
+    return going[0]?.shown ?? '';
+}
 export function dynSeg(ch = target()) {
     const at = dynSub(ch), subs = subsFor(ch);
     return `<div class="v2-seg v2-dyn-seg" role="group" aria-label="Views" style="--n:${subs.length}">${subs.map(([k, l]) => `<button type="button" data-dyn-sub="${k}" aria-pressed="${k === at}">${l}</button>`).join('')}</div>`;

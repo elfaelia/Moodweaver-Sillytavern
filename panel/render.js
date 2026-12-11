@@ -26,6 +26,7 @@ import { icon } from './icons.js';
 import { tonightView } from './tonight.js';
 import { nowBlock } from './v2/now.js';
 import { whoBlock } from './v2/who.js';
+import { glancePage } from './v2/glance.js';
 import { lorePage } from './lore-page.js';
 import { loadLoreBook } from '../app/lore.js';
 // 3.13.16: Scene has two pages, the scene and the lorebook (her ask: a page of its own, easy to see and link).
@@ -162,6 +163,8 @@ function drawPanel() {
     // under his name with no row anywhere to take it off).
     const shown = state && ch && isV5(ch) && ['char', 'user'].includes(ui.who) ? liveState(ui.who, ch) ?? state : state;
     if (ui.who === 'story') ui.tab = 'mood';
+    if (ui.tab === 'glance' && !['char', 'user'].includes(ui.who)) ui.tab = 'mood';
+    if (ui.tab === 'dyn' && ui.who === 'cast') ui.tab = 'rel';
     if (ui.tab === 'personality') ui.tab = 'trait';
     if (ui.tab === 'bond') ui.tab = 'rel';
     // Items live on Facts now, and your facts on the You tab; a hidden Wants tab falls back to Moods.
@@ -205,7 +208,8 @@ function drawPanel() {
     const buildBody = () => !state ? '' : ui.settingsOpen ? settingsView(state)
         : ui.tab === 'tonight' ? `${findView()}${ui.scenePage === 'lore' ? `<button type="button" class="v2-backlink" data-scene-page="scene">${icon('back')}<span>Scene</span></button><header class="mw-head v2-head"><span class="v2-eyb">Scene</span><h1 class="v2-title">Lorebook</h1></header>` : ''}<div class="mw-view" data-anim="${anim}">${ui.scenePage === 'lore' ? lorePageNow(ch) : tonightView(ch, charState, live)}</div>`
         : `${findView()}${dockOf(ui.tab) === 'us' && ui.who !== 'story' ? (ui.tab === 'dyn' && ['char', 'user'].includes(ui.who) ? dynHero(ch) : usSides(ch)) : dockOf(ui.tab) === 'music' && ui.who !== 'story' ? '' : personCard(ch, state)}${ui.who === 'story' ? storyNav() : tabBar()}
-        <div class="mw-view" data-anim="${anim}">${ui.who === 'user' && ui.tab === 'needs' ? youView(state, ch, live, boardPeople(ch)) + (isV5(ch) ? herNeedsBlock(userNeedsFor(ch), shortName(playerName())) : '') + factsContent(state, ch, active)
+        <div class="mw-view" data-anim="${anim}">${ui.tab === 'glance' ? glancePage(ch, ui.who)
+        : ui.who === 'user' && ui.tab === 'needs' ? (isV5(ch) ? herNeedsBlock(userNeedsFor(ch), shortName(playerName()), getUserState()?.profile5?.needsSelf === true) : '') + youView(state, ch, live, boardPeople(ch), { body: true }) + factsContent(shown, ch, activeShown)
         : ui.who !== 'story' && ui.tab === 'needs' ? boardView({ needOpts: needOpts(), live, send: boardSend(), sync: settings().boardPresent, charName: ch.name, userName: playerName(), people: boardPeople(ch), editing: ui.boardEditing && settings().boardPins, focus: ui.boardFocus, pinsOn: settings().boardPins, memoriesOn: settings().boardMemories, withWeave: settings().boardWithWeave, weaveOn: bondData(ch).on, savedMemories: boardMemoryCount(ch) })
         : ui.who === 'story' && storyPage() === 'log' ? storyLogPage(ch, () => storyLogView(ch, shortName(ch.name), shortName(playerName())))
         : ui.who === 'story' && storyPage() === 'know' ? knowPage(ch)
@@ -216,7 +220,7 @@ function drawPanel() {
         : ui.who !== 'story' && ui.tab === 'profile' ? profileCard(state, ch)
         : ui.who !== 'story' && ui.tab === 'wants' ? wantsView(state, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'crime' ? crimePage(state, ch)
-        : ['char', 'user'].includes(ui.who) && ui.tab === 'items' ? inventoryView(state, ch)
+        : ['char', 'user'].includes(ui.who) && ui.tab === 'items' ? inventoryView(shown, ch)
         : ['char', 'user'].includes(ui.who) && ui.tab === 'period' ? periodView(state, ch)
         : ui.who !== 'story' && ui.tab === 'skills' ? skillsView(state, ch)
         : ui.who === 'char' && ui.tab === 'memories' ? memoriesView(state, ch)
@@ -224,7 +228,7 @@ function drawPanel() {
         : ui.who !== 'story' && ui.tab === 'rel' ? skyOf(ch, peer) + (ui.who === 'char' && peer?.key === '{{user}}' ? '<div class="mw-bond-pages">' + bondPages({ bond: bondData(ch), charName: shortName(ch.name), userName: shortName(playerName()), chatLength: Infinity, axes: bondAxes(ch), list: bondList(ch), tally: reactionTally(ch), canRead: Boolean(readerProfile()), pending: Boolean(run.pending), savedPool: settings().dynamicPools?.[`char:${ch.avatar}`] ?? null, overlaps: overlapNames(bondOverlaps(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name), shortName(playerName())), drivers: bondDrivers(ch) }, ch) + '</div>' : '') + relationshipView({
             lazyBodies: ui.lazyBodies, peerExtra: ui.who === 'char' && bondData(ch).on ? { '{{user}}': bondMini(bondData(ch), Infinity, bondAxes(ch), bondList(ch)) } : {}, subject: subjectName(), peers: peers(), selectedKey: peer?.key, relation: peer?.relation, pair: peer?.pair, view: ui.pairView, selfKey: personKeyOfSubject(), otherKey: peer ? keyForTarget(peer.key) : '', knowledge: getKnowledge(ch), isPlayer: ui.who === 'user', focus: ch.name, openGroups: openRelationGroups, swapLabel: peer && swapTarget(peer) ? `${peer.name}\u2019s side` : '', removing: ui.removingRelation, meterRows: ui.who === 'char' && peer?.key === '{{user}}' && bondData(ch).on && !isV5(ch) })
         // Stress and coping live on Mind (2.0.24), at the top.
-        : `${kind === 'psyche' && ui.who === 'char' ? mindLineCard(state, ch) + stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) : kind === 'psyche' && ui.who === 'user' ? stressCard(userStressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(playerName()), true) : ''}${kind === 'mood' && ui.who !== 'story' ? nowBlock(ch) : kind === 'trait' && ui.who !== 'story' && ui.traitFace !== 'shows' ? whoBlock(ch) : ''}${sectionContent(state, kind, ch, active)}`}</div>`;
+        : `${kind === 'psyche' && ui.who === 'char' ? stressCard(stressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(ch.name)) + mindLineCard(state, ch) : kind === 'psyche' && ui.who === 'user' ? stressCard(userStressNow(ch, effectiveChat(ctx().chat ?? [])), shortName(playerName()), true) : ''}${kind === 'mood' && ui.who !== 'story' ? nowBlock(ch) : kind === 'trait' && ui.who !== 'story' && ui.traitFace !== 'shows' ? whoBlock(ch) : ''}${['mood', 'state', 'intimacy'].includes(kind) && shown !== state ? sectionContent(shown, kind, ch, activeShown) : sectionContent(state, kind, ch, active)}`}</div>`;
     // 4.1 (new look): the panel is three slots. The top and the dock are small and redrawn by difference every time;
     // each page is its own element, kept aside when you leave it. Going back to a page that nothing has changed since
     // shows it as it was, with no building at all; a change (a tap that sets something, a reply) rebuilds only the

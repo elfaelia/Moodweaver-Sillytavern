@@ -133,6 +133,17 @@ function feelings5(ch, who, chat) {
     const out = Object.values(p?.feel ?? {}).filter(f => f.v > 0).map(f => ({ id: f.id || null, label: f.label, value: Math.round(f.v), settles: isLasting5(f) ? Math.round(f.v) : 0,
         why: f.causes?.[0]?.text ? short(f.causes[0].text, 80) : null, causes: (f.causes ?? []).map(c => ({ text: c.text, at: c.at })), at: f.at >= 0 ? f.at : null,
         layer: f.src === 'you' ? 'yours' : f.src === 'old' ? 'carried' : isLasting5(f) ? 'sentiment' : 'reaction', about: f.about || null, src: f.src }));
+    // 5.1.42 (her report: "he's feeling possessive twice"): the same feeling held in general and at the other one of
+    // the pair is one feeling on the page. The general one folds into the row aimed at them (the stronger value shows;
+    // folded marks it so a step or a clear on that row sets both). One aimed at someone else stays its own row.
+    const pair = who === 'char' ? [playerName()] : who === 'user' ? [ch?.name ?? ''] : [ch?.name ?? '', playerName()];
+    for (const g of out.filter(f => !f.about && f.id)) {
+        const aim = out.filter(f => f !== g && f.id === g.id && f.about && pair.some(n => nameHit(f.about, n))).sort((a, b) => b.value - a.value)[0];
+        if (!aim) continue;
+        aim.value = Math.max(aim.value, g.value); aim.settles = Math.max(aim.settles, g.settles); aim.folded = true;
+        aim.causes = [...(aim.causes ?? []), ...(g.causes ?? [])]; aim.why ??= g.why;
+        out.splice(out.indexOf(g), 1);
+    }
     for (const id of st?.core ?? []) if (isTrait(id) && (st.moods?.[id] ?? 0) > 0) out.push({ id, label: lab(id), value: Math.round(st.moods[id]), settles: Math.round(st.moods[id]), why: 'core trait', at: null, layer: 'disposition', about: null });
     return out.sort((a, b) => (a.layer === 'disposition') - (b.layer === 'disposition') || b.value - a.value);
 }

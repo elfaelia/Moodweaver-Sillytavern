@@ -64,7 +64,7 @@ ok(/plans private/.test(dialParagraph(story({ odds: 2 }), 'Mark', 'Ellie')) && !
     ok(lines('red').length < lines('fit').length || lines('red') !== lines('fit'), 'red waits for red hot');
 }
 { const { youStressLines } = await import('../engine/stress.js');
-    ok(!youStressLines({ level: 0 }, 'Ellie').length && /player/.test(youStressLines({ level: 2, word: 'badly strained' }, 'Ellie')[0]), 'your stress lines');
+    ok(!youStressLines({ level: 0 }, 'Ellie').length && /shows on Ellie/.test(youStressLines({ level: 2, word: 'badly strained' }, 'Ellie')[0]), 'your stress lines');
 }
 console.log(bad ? `${bad} failed` : 'dials ok');
 process.exit(bad ? 1 : 0);

@@ -58,11 +58,12 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
         Object.assign(about, fm.about);
     }
     // The story's facts: put on and taken off by reports, on top of what she saved; ones with a course run by story hours.
-    for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(moods[id] > 0)) moods[id] = x.v;
+    // 5.1.42: one she took off by hand (cut, the chat's length then) stays off until the story puts it on again after.
+    for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(moods[id] > 0) && !((st.cut?.[id] ?? -1) > (x.at ?? -1))) moods[id] = x.v;
     // A fact the story took off stays off, unless she set it again by hand after that (stamped below) or pinned it.
     const setAt = handSet(st, who, p, chat);
     for (const [id, at] of Object.entries(p?.facts?.off ?? {})) if (!st.pins?.[id] && !((setAt[id] ?? -Infinity) >= at && (st.moods?.[id] ?? 0) > 0)) moods[id] = 0;
-    if (who === 'user' && p?.facts?.story) for (const id of p.facts.story.ids ?? []) if (!(moods[id] > 0)) moods[id] = 60;
+    if (who === 'user' && p?.facts?.story) for (const id of p.facts.story.ids ?? []) if (!(moods[id] > 0) && st.cut?.[id] === undefined) moods[id] = 60;
     // 5.1.40: places (Facility, Corporate office, Bar...) the story put on follow where the scene is now. The info
     // board's location names the place; a place the story put on in an earlier scene (his office) was kept for good
     // and sent as if they were still there. One she set or pinned herself stays.

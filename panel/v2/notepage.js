@@ -2,7 +2,7 @@
 // receipt: its tokens (cached guide and fresh part), the last sends as bars (a rose bar is a send where the cache
 // broke early), then the lines it sent by kind, what you pinned, and what it left out with the reason, each with
 // what you can do about it: send it anyway (a pin) or bring back something you removed.
-import { describeProblem, requestLog } from '../../app/request-log.js';
+import { describeProblem, requestLog, stoppedRequest } from '../../app/request-log.js';
 import { isPinned, noteLedger, pinned } from '../../app/model.js';
 import { costLog } from '../../app/cost-check.js';
 import { run, ui } from '../../app/state.js';
@@ -43,11 +43,11 @@ function tierBox() {
 const KIND_WORD = { normal: 'Reply', swipe: 'Swipe', regenerate: 'Regenerate', continue: 'Continue', impersonate: 'Impersonate', quiet: 'Background' };
 function requestsBox() {
     const list = safe(() => requestLog(), []).slice().reverse(); if (!list.length) return '';
-    const bad = list.filter(r => describeProblem(r)).length;
+    const bad = list.filter(r => describeProblem(r)).length, stop = safe(() => stoppedRequest(), null);
     const row = r => { const p = describeProblem(r), when = new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const facts = [r.model, r.status && r.status !== 200 ? `status ${r.status}` : '', `${r.text} characters of reply`, r.thinking ? `${r.thinking} of thinking` : '', r.finish ? `finish: ${r.finish}` : '', `${(r.ms / 1000).toFixed(1)} s`, r.lastRole ? `ends on ${r.lastRole}` : ''].filter(Boolean).join(' \u00b7 ');
         return `<div class="v2-held-row${p ? ' is-bad' : ''}"><p><span><b>${esc(KIND_WORD[r.kind] ?? r.kind)}</b> \u00b7 ${esc(when)}</span>${p ? `<span class="v2-req-bad">${esc(p)}</span>` : ''}<small>${esc(facts)}</small></p></div>`; };
-    return `<details class="v2-fold v2-nreq" data-anchor="v2-note-req"><summary>Last requests <small>${list.length}${bad ? ` \u00b7 ${bad} with a problem` : ''}</small></summary><p class="v2-fine">What each reply request asked for and what came back, in this browser only. Nothing here is sent anywhere.</p>${list.map(row).join('')}<button type="button" class="v2-held-back" data-action="requests-clear">Clear the list</button></details>`;
+    return `<details class="v2-fold v2-nreq" data-anchor="v2-note-req"><summary>Last requests <small>${list.length}${bad ? ` \u00b7 ${bad} with a problem` : ''}</small></summary><p class="v2-fine">What each reply request asked for and what came back, in this browser only. Nothing here is sent anywhere.</p>${list.map(row).join('')}${stop ? `<p class="v2-fine">The last request the safety filter stopped (${esc(new Date(stop.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}) is kept here. Copy it to send it on: it holds the whole request, your chat and card included.</p><button type="button" class="v2-held-back" data-action="requests-copy">Copy the stopped request</button>` : ''}<button type="button" class="v2-held-back" data-action="requests-clear">Clear the list</button></details>`;
 }
 export function notePage() {
     const L = safe(() => noteLedger(), { sent: [], left: [] }), info = run.promptInfo ?? {};

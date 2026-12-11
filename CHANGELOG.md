@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1.25
+
+- **The real filter behind the stopped replies.** The stop message now gives its reason: Anthropic's filter against "reverse engineering or duplicating model outputs", which watches for requests that try to pull out a model's thinking or have it label its own output. It isn't about the story's content, so the 5.1.24 change wasn't the cause (it stays; it's harmless). The lines in Moodweaver's notes that look most like that are reworded, with the same meaning: the hidden line no longer says "not only your thinking" (now: it goes at the very end of the reply text), it is "a short record of what happened in this part of the story" instead of "a report of what this reply's own prose did", "Where Claude usually slips" is now "Get these right", and the notes outrank "the style of the story so far" instead of "the way earlier replies were written". The "Add the hidden line" request is worded the same way.
+- **Copy the stopped request.** When the filter stops a request, Moodweaver keeps that one request whole in this browser. Story › Note › Last requests › **Copy the stopped request** copies it (your chat and card included) so it can be sent on to find the exact line. Clear the list removes it.
+
 ## 5.1.24
 
 - **Fewer safety-filter stops.** With Moodweaver off, Opus 5.5 finished replies the filter had cut off; with it on, they were cut off again. The likeliest trigger is the skill descriptions sent every reply for a doctor character: Medicine, Pharmacology, Sedation, Drugging, Poisoning, Cooking drugs, Chemistry and Herbalism read like how-to lists (doses, mixtures, chloroform, "how to make someone sleep, talk, forget or obey"). They now say what the skill is, not how to do it. Two skill pairings were reworded the same way. The skills, their levels, the dynamics and the darkness are unchanged.

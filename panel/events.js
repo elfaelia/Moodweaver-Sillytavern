@@ -65,7 +65,7 @@ import { cleanCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, cleanCompare, cloneRelationships, relationshipKey } from '../engine/relationships.js';
 import { cleanPins, cleanSkillPace, cleanSkills } from '../engine/skills.js';
 import { cleanMemories, newMemId, voiceIsMemory } from '../engine/memories.js';
-import { clearRequestLog } from '../app/request-log.js';
+import { clearRequestLog, clearStoppedRequest, stoppedRequestText } from '../app/request-log.js';
 import { TURN_BY_ID, cleanAge, cleanFavs, cleanHeight, cleanInterests, cleanReligion, cleanWords, familyMembers, familyString } from '../engine/turns.js';
 
 // A feeling ended by hand (lit before, 0 now) is remembered with the chat length, so the info board can't bring it
@@ -1149,7 +1149,8 @@ export async function onPanelClick(e) {
         case 'scene-clear': { const meta = ctx().chatMetadata[KEY]; if (meta) delete meta.sceneStart; render(); await persist(); break; }
         case 'browse': ui.browsing = true; ui.search = ''; render(); ui.panel.querySelector('.mw-search')?.focus(); break;
         case 'browse-done': ui.browsing = false; ui.search = ''; render(); break;
-        case 'requests-clear': clearRequestLog(); render(); break;
+        case 'requests-clear': clearRequestLog(); clearStoppedRequest(); render(); break;
+        case 'requests-copy': void copyText(stoppedRequestText()); break;
         case 'past-add': {
             const field = ui.panel.querySelector('[data-past-new]'), t = field?.value.replace(/\s+/g, ' ').trim().slice(0, 2000); if (!t) break;
             const k = ui.pastKind ?? 'dialogue';
@@ -1258,4 +1259,15 @@ async function editClock(key, change) {
         if (!c && live) { c = { label: live.label, size: live.size, mode: live.mode, made: live.made, who: live.who, shape: live.shape, words: live.words }; list.push(c); }
         if (!c) return; change(c); b.clocks = list.slice(-8);
     });
+}
+
+// 5.1.25: copy text from a tap (Copy the stopped request). The clipboard API first, then the old select-and-copy way
+// for browsers that block it.
+async function copyText(text) {
+    if (!text) { globalThis.toastr?.info('Nothing to copy.', 'Moodweaver'); return; }
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { /* fall back below */ }
+    if (!ok) { try { const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length); ok = document.execCommand('copy'); t.remove(); } catch { ok = false; } }
+    if (ok) globalThis.toastr?.success(`Copied (${Math.round(text.length / 1000)}k characters). Paste it in your chat with Claude.`, 'Moodweaver', { timeOut: 4000 });
+    else globalThis.toastr?.warning('Couldn\u2019t copy here. Try again in Safari, or on a computer.', 'Moodweaver');
 }

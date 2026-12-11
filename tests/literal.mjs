@@ -27,7 +27,7 @@ const beats = [
 ];
 let last;
 for (const b of beats) { bot('He moves about the room.' + w(b)); rec(); user('Lamb turns a page.'); rec(); last = await note(); }
-const OWN = /^(?:moment|meant|landed|stirred|want|sides): |^Behind what |^Still live from |^None of this asks|^End every reply with a hidden line for Moodweaver, a short report/;
+const OWN = /^(?:moment|meant|landed|stirred|want|sides): |^Behind what |^Still live from |^None of this asks|^End every reply with a hidden line for Moodweaver, a short record/;
 const lines = `${last.guide}\n${last.note}`.split('\n').map(l => l.trim()).filter(Boolean);
 const found = [];
 const FORMAT = /hidden line|<!-- weave|Info board|the board/i; // formatting may say every reply

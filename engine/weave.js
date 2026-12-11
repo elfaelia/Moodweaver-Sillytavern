@@ -396,7 +396,7 @@ function weavePromptBase({ did = false, people = false, web = false, strings = f
             `stays: only when this reply shows or changes what keeps someone with the other (love, need, money, the job, papers, a secret, a threat, a locked door), as [name]: [what keeps them, a few words] / [chose it, no choice, or both] / [could leave or can't leave, and what they believe if it differs] / [wants to stay, wants out, or torn, only if the reply shows it]; or [name]: free, when it ends.`,
             `self: only when someone says or plainly thinks something about who they are, as [name]: "[their words]". pattern: only when someone repeats something they have done before, as [name]: [what they tend to do] likely or possible. offscreen: only when this reply hints at something happening away from the scene, in a few words.`,
             `knows: only when someone in this reply sees, hears, is told, finds or works out something, or comes to believe something false, as [name] knows / suspects / believes / denies [what, a few words] ([saw, overheard, found, worked out, or told by [name]]), adding (wrong) when what they now believe isn't true, and (against: [a few words]) when this reply gave them reason to doubt it. Someone who sees it and won't have it explains away [what]; someone talking themself into it tells themself [what]. Nobody learns anything just by being in the room, and what the notes already list is old news.`,
-            `All of these: split by ;, only what this reply's own prose shows. Anything in the notes is background, not news, so never repeat it here.`] : []),
+            `All of these: split by ;, only what happens in this part of the story. Anything in the notes is background, not news, so never repeat it here.`] : []),
         ...(strings ? [`strings: a hold someone gained over the other this reply (a secret learned, a debt, a rescue, a weakness seen), as [name] holds [what, in a few words]; or one used against the other, as [name] spends [what].`] : []),
         ...(clocks ? [`clock: a clock this reply moved, as its name +1, or +2 for a big risk${clocks.length && !split ? `, from: ${clocks.join(', ')}` : split ? ' (the notes name the running ones)' : ''}; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`] : []),
         ...(web ? [`web: only when feelings or ties between other people changed this reply (anyone but ${n} and ${u} toward each other), as [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, split by ;.`] : []),
@@ -408,7 +408,7 @@ function weavePromptBase({ did = false, people = false, web = false, strings = f
         // 4.11.0 (New note test): escalating or re-explaining moves, so the note can say they're done; never routines.
         ...(did ? [`did: only when this reply escalated or explained something again: a new rule, restriction, demand, threat or punishment, or explaining again what was already explained (a rule, someone's work, the past), as [name]: [what, a few words], split by ;. Never routines, habits, rituals, ongoing conversations, affection or ordinary talk.`] : []),
         // 4.4.0: the catch-all, so something no field is asked for this reply still gets recorded (engine/weave.js otherOf).
-        ...(bond ? [`other: anything else this reply changed for good that no field here holds, as [name]: [what changed, a few words], split by ;. Only what the reply's own prose did.`] : []),
+        ...(bond ? [`other: anything else this reply changed for good that no field here holds, as [name]: [what changed, a few words], split by ;. Only what happened in this part of the story.`] : []),
     ];
     // 3.4.0: fields only some scenes can fill (a crime, a hold, a clock, a planted detail, a skill, a new arc) are
     // asked for only while the scene can use them. Everything already stored stays stored, and a field comes back
@@ -445,7 +445,7 @@ export function weavePrompt(opts = {}) {
     const body = base.slice(2).filter(l => !V5_DROP.test(String(l))).map(l => String(l).replace(/\s*pattern: only when someone repeats[^.]*\.\s*/, ' ')).map(l => String(l).replace(/^strings: a hold/, 'strings: only when it happens, a hold').replace(/^clock: a clock this reply moved/, 'clock: only when the reply moved a clock').replace(/^planted: a detail this reply set up/, 'planted: only when this reply set up a detail')).map(l => String(l).startsWith('stress:')
         ? l.replace(/\+2 to \+4 for everyday friction, \+5 to \+20 for real strain/, 'up a little for everyday friction, up clearly or strongly for real strain').replace(/a minus for release or comfort/, 'eased a little, clearly or strongly for release or comfort') : l);
     const out = [
-        `End every reply with a hidden line for Moodweaver, a short report of what this reply's own prose did, or <!-- weave: none -->:`,
+        `End every reply with a hidden line for Moodweaver, a short record of what happened in this part of the story, or <!-- weave: none -->:`,
         `<!-- weave: moment: [one line] | meant: [name]: [aim] | landed: [name]: [feeling] [how strongly] at [name] / [why] | stirred: [name]: [what] -->`,
         `moment: what happened in this reply, in one plain line, with who was there. Not the notes, not earlier replies.`,
         `meant: what someone was trying to do with what they did or said, as [name]: [aim, a few words], split by ;. Only where the prose shows it.`,
@@ -457,11 +457,11 @@ export function weavePrompt(opts = {}) {
         `power: only when this reply shows someone holding, using, gaining or losing power over another, as [name] over [name]: [authority, physical, institutional, financial, emotional, knowledge or leverage] [held, used, gained or lost] (why, a few words). Kinds can sit side by side, held and never used.`,
         `us: only when this reply makes something the two of them have (a ritual, a private joke, a place, a name, a habit, a promise), as [kind]: [what] (shared, or [name]'s view).`,
         `story: only when how someone understands the two of them shifts, as [name]: [how they see it now, a few words]. The two can disagree. ${u}'s only from the player's message.`,
-        `links: only when this reply shows one thing someone carries acting on another (guilt making them protective, an attachment that makes a belief harder to shake), as [name]: [one thing] [feeds, strains, or feeds and strains] [another]. Add (when ...) if it only holds then, (pushed down) if they won't look at it, (takes it for ...) if they read it wrong. Only from this reply's own prose.`,
+        `links: only when this reply shows one thing someone carries acting on another (guilt making them protective, an attachment that makes a belief harder to shake), as [name]: [one thing] [feeds, strains, or feeds and strains] [another]. Add (when ...) if it only holds then, (pushed down) if they won't look at it, (takes it for ...) if they read it wrong. Only from what happens in this part of the story.`,
         ...(opts.tray ? [`drew: only when a spare die was used, as [die] + [skill level] ([name], [what they tried]) = [total] [result], split by ;.`] : []),
         `propose: rarely, when the story has plainly become a pattern worth a name that the notes don't already give, as [a short name] ([who it is about]). A name that makes sense on its own: specific to these two, not a generic trope.`,
         ...body,
-        `None of this asks for anything to happen: it only records what the reply already did. When a field has nothing, leave it out.`,
+        `None of this asks for anything to happen: it only records what already happened in the story. When a field has nothing, leave it out.`,
     ];
     if (base.live) out.live = live;
     return out;

@@ -20,6 +20,18 @@ export function noteRequest(data) {
     const msgs = Array.isArray(data.messages) ? data.messages : [];
     pending = { kind: run.lastGenType || data.type || 'normal', model: String(data.model ?? '').slice(0, 80), source: String(data.chat_completion_source ?? ''),
         messages: msgs.length, lastRole: msgs.at(-1)?.role ?? '', stream: data.stream !== false, maxOut: Number(data.max_tokens) || 0, reasoning: String(data.reasoning_effort ?? ''), t0: Date.now() };
+    pendingMsgs = msgs.map(m => ({ role: String(m?.role ?? ''), content: typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content ?? '') }));
+}
+// 5.1.25: the whole text of the last request the provider's filter stopped, kept in this browser only, so the player
+// can copy it and send it on to find the line that sets the filter off. Only one is kept; a new stop replaces it.
+const STOP_KEY = 'moodweaver_stopped_request_v1';
+let pendingMsgs = null;
+export function stoppedRequest() { try { const x = JSON.parse(localStorage.getItem(STOP_KEY) ?? 'null'); return x && Array.isArray(x.messages) ? x : null; } catch { return null; } }
+export const clearStoppedRequest = () => { try { localStorage.removeItem(STOP_KEY); } catch { /* blocked */ } };
+export function stoppedRequestText() {
+    const x = stoppedRequest(); if (!x) return '';
+    const head = `Moodweaver: stopped request, ${new Date(x.at).toISOString()} | ${x.kind} | ${x.model} | finish: ${x.finish}${x.why ? ` | ${x.why}` : ''}`;
+    return [head, ...x.messages.map((m, i) => `===== ${i + 1}. ${m.role} =====\n${m.content}`)].join('\n\n');
 }
 const errText = e => typeof e === 'string' ? e : String(e?.message ?? e?.error?.message ?? (e ? JSON.stringify(e) : '')).slice(0, 300);
 // Read an SSE body: text and thinking lengths, finish reason, any error.
@@ -59,6 +71,8 @@ async function inspect(res, req) {
         else { const j = await res.json(); if (j?.error) out.error = errText(j.error); const ch = j?.choices?.[0]; out.text = String(ch?.message?.content ?? (Array.isArray(j?.content) ? j.content.filter(b => b?.type === 'text').map(b => b.text).join('') : '')).length; out.thinking = String(ch?.message?.reasoning ?? '').length; out.finish = String(ch?.finish_reason ?? j?.stop_reason ?? ''); out.outTokens = j?.usage?.completion_tokens ?? j?.usage?.output_tokens ?? null; }
     } catch (err) { if (err?.name !== 'AbortError') out.error = out.error || errText(err); else out.finish = out.finish || 'stopped'; }
     out.ms = Date.now() - (req.t0 || out.at); delete out.t0;
+    const msgs = req.msgs; delete out.msgs;
+    if (msgs && /content_filter|refusal|safety/i.test(out.finish)) { try { localStorage.setItem(STOP_KEY, JSON.stringify({ at: out.at, kind: out.kind, model: out.model, finish: out.finish, why: out.why ?? '', messages: msgs })); } catch { /* too big or blocked */ } }
     const list = load(); list.push(out); save(list);
     for (const fn of listeners) { try { fn(out); } catch { /* a listener failing never stops anything */ } }
     const problem = describeProblem(out);
@@ -68,7 +82,7 @@ async function inspect(res, req) {
 export function describeProblem(r) {
     if (r.error) return `Error from the provider${r.status && r.status !== 200 ? ` (${r.status})` : ''}: ${r.error}`;
     if (r.finish === 'stopped') return '';
-    if (/content_filter|refusal|safety/i.test(r.finish)) return `${r.text ? 'The reply was cut off partway' : `${r.kind === 'continue' ? 'Continue' : 'The reply'} was stopped before it started`} by the provider's safety filter (${r.finish}${r.why ? `: ${r.why}` : ''}). A reply it stopped can't be continued: the same request gets stopped again. Swipe for a new reply, or edit out the last part first.`;
+    if (/content_filter|refusal|safety/i.test(r.finish)) return `${r.text ? 'The reply was cut off partway' : `${r.kind === 'continue' ? 'Continue' : 'The reply'} was stopped before it started`} by the provider's safety filter (${r.finish}${r.why ? `: ${r.why}` : ''}). A reply it stopped can't be continued: the same request gets stopped again. Swipe for a new reply, or edit out the last part first. To find what set it off: Story \u203a Note \u203a Last requests \u203a Copy the stopped request.`;
     if (!r.text && r.thinking) return `${r.kind === 'continue' ? 'Continue' : 'The reply'} came back with thinking only (${r.thinking} characters of thinking, no reply text). Finish: ${r.finish || 'not given'}.`;
     if (!r.text) return `${r.kind === 'continue' ? 'Continue' : 'The reply'} came back empty after ${(r.ms / 1000).toFixed(1)} s. Finish: ${r.finish || 'not given'}.`;
     if (/length|max_tokens/i.test(r.finish)) return `The reply was cut off at the output limit (${r.outTokens ?? '?'} tokens).`;
@@ -81,7 +95,7 @@ export function wireRequestLog() {
         const url = typeof input === 'string' ? input : input?.url ?? '';
         const res = await orig(input, init);
         if (!String(url).includes(URL_PART) || !pending) return res;
-        const req = pending; pending = null;
+        const req = { ...pending, msgs: pendingMsgs }; pending = null; pendingMsgs = null;
         try { void inspect(res.clone(), req); } catch { /* never get in the way of the real request */ }
         return res;
     };

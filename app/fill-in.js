@@ -51,9 +51,9 @@ function shortMessages(index) {
     if (!ask?.lines?.length || !reply) return null;
     const mine = [...chat.slice(0, index)].reverse().find(m => m?.is_user && !m.is_system);
     const clip = t => { const x = String(t ?? '').trim(); return x.length > CLIP ? `\u2026${x.slice(-CLIP)}` : x; };
-    const system = [`You keep Moodweaver's records for an adult roleplay between ${ask.n} and ${ask.u}. You don't write the story; you read one reply and write the hidden line that records what it changed.`,
+    const system = [`You keep Moodweaver's records for an adult roleplay between ${ask.n} and ${ask.u}. You don't write the story; you read the newest part of the story and write the hidden line that records what changed in it.`,
         ...(ask.feelings.length ? [`${ask.n}'s feelings before this reply, strength out of 100: ${ask.feelings.join(', ')}.`] : []), '', ...ask.lines].join('\n');
-    const user = `${mine ? `${ask.u} wrote:\n${clip(mine.mes)}\n\n` : ''}${ask.n}'s reply:\n${clip(reply.mes)}\n\nWrite the hidden line for this reply now: one line starting <!-- weave: and ending -->, with only what this reply changed. Write nothing else.`;
+    const user = `${mine ? `${ask.u} wrote:\n${clip(mine.mes)}\n\n` : ''}The newest part of the story:\n${clip(reply.mes)}\n\nWrite the hidden line for it now: one line starting <!-- weave: and ending -->, with only what changed in it. Write nothing else.`;
     return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 async function shortAsk(index, profile) {

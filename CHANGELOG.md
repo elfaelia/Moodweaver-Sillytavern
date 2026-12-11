@@ -1,7 +1,24 @@
 # Changelog
 
+## 5.1.49
+
+A second, harder sweep through every combo, so that combos only come up when the moment calls for them, plus two new choices.
+
+- **Fewer combos, cut where they weren't earning their place.** Trait pairs went from 204 to 140. 25 were cut outright and 39 were folded into a close twin, so their traits and wake words still count. 17 feeling clash lines are gone, either because they were one person's mood or because they said nothing two feelings wouldn't. Turn-on combos went from 21 to 17. 1960s lines went from 240 to 219, and 17 more of them (the ones that read as a licence, such as committing a woman or getting rough) now go only if you keep them by hand on the Period page. The full list is in the thread.
+- **Combos wake only when they make sense right now.**
+  - Trait pairs used to wake on everyday words like "tell", "look", "smile", "time" and "window". An ordinary breakfast scene woke about 19 of them. Now only a telling word does ("jealous", "secret", "praise", "flinch"), and an ordinary scene wakes one or two at most. Every pair was checked to make sure it still has telling words.
+  - 1960s lines used to wake on words like "doctor", "whether", "tired" and "behind". Now they wake when your message names their subject (smoking, church, divorce, gossip, money) or shares two telling words with them.
+  - A turn-on combo now needs his feeling to be about Lamb, or about no one in particular. Possessiveness about his research no longer meets her defiance. If he is possessive of Lamb and, more strongly, of someone else, the one about Lamb still counts.
+  - A feeling that landed at someone else (anger at a guard) no longer wakes a feeling combo between the two of you.
+  - "Mine" no longer goes out every reply just because the rival meter is high. Something has to happen.
+  - Reading someone: signs written as phrases ("look at me", "far away") were being split into single words, so "at" and "away" woke them in almost every scene. They now match only as whole phrases, and a few signs that are too common ("breath", "mouth", "wait") were made more specific.
+- **Several combos at once, and none is still normal.** Settings › Combos (per character) now offers Off, Some (1), More (2, the new default) and Most (3). The number is a ceiling, not a quota: most replies still send none, because nothing woke one. The most directly woken combo goes first (a turn-on that lit, a feeling that landed, a skill the scene called on, a 1960s line your message brought up). A combo woken only by the scene's words takes one place at most.
+- **1960s lines: Only as combos, or Every reply.** This is a per-character switch on Settings › Combos and on the Period page. "Only as combos" is how 5.1.44 works. "Every reply" also sends one specific 1960s line each reply: whatever this reply woke, or otherwise the strongest ones, taking turns. Affair lines still go only when the reply wakes them.
+- A few 1960s lines were rewritten to keep the gentleman side of the era: possessiveness reads as ungentlemanly, and My Fair Lady is romantic only while he is kind.
+
 ## 5.1.48
 
+- Wants: the rows on the "From the story", "The story suggests" and "From the meters" cards were struck through as if done. They're plain now, and the stage shows next to each one.
 - Settings › "Let the story suggest new wants" works on 5 again. It shows or hides the "From the story" card on Wants. On 5 it had done nothing, because the old suggestion field isn't asked for there.
 
 ## 5.1.47

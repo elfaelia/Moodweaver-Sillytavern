@@ -261,17 +261,19 @@ const midLabel = l => NAMED.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1)
 // 2.3.1: what a Mind setting looks like from outside, so a reader picks it up from behaviour in the scene and not only
 // from the setting's own few words. Keyed by part of the id, so related settings share them.
 const MIND_SIGNS = [
-    [/oral/, 'chew* bit* bites nibbl* suck* lip lips pen thumb nail* gum straw lollipop sip* smok* cigarette mouth'],
-    [/autis|asperg/, 'stim* rock* fidget* hum* literal* eye contact overwhelm* texture* routine* flapp* script* blunt* loud* too bright'],
+    [/oral/, 'chews chewing nibbl* suck* bites_her_lip bites_his_lip chewing_her_lip nail* gum straw lollipop smok* cigarette'],
+    [/autis|asperg/, 'stim* rocking fidget* humming literal* eye_contact overwhelm* texture* routine* flapp* script* too_loud too_bright'],
     [/adhd|attention/, 'fidget* restless* interrupt* forgot* tangent* distract* bounc* tapp* jitter*'],
-    [/anx|panic|phobi|worr|nerv/, 'fidget* trembl* shak* pacing pace* breath* sweat* nail* worr* panic* jitter* flinch* nervous* restless* swallow*'],
-    [/ocd|obsess|anal_ret/, 'straighten* tidy* tidi* count* check* wash* align* again and again exact*'],
-    [/sensory/, 'texture* loud* bright* touch* fabric* scratch* noise* overwhelm*'],
-    [/attach|abandon|limerence|borderline/, 'cling* reassur* don\u2019t leave dont leave text* call* wait* jealous* need you'],
-    [/dissoc|deperson|ptsd|trauma|shell|hypervig/, 'flinch* startl* zone* stare* blank* far away jump* freeze* froze*'],
-    [/narciss|histrion|grandios/, 'mirror* attention* compliment* praise* admir* sulk* show* look at me'],
+    [/anx|panic|phobi|worr|nerv/, 'fidget* trembl* shaking pacing paces sweat* nail* worr* panic* jitter* flinch* nervous* restless* swallows_hard'],
+    [/ocd|obsess|anal_ret/, 'straighten* tidy* tidi* counting checks_again wash* align* again_and_again exactly'],
+    [/sensory/, 'texture* too_loud too_bright fabric* scratchy noise* overwhelm*'],
+    [/attach|abandon|limerence|borderline/, 'cling* reassur* don\u2019t_leave dont_leave texted waited_up jealous* need_you'],
+    [/dissoc|deperson|ptsd|trauma|shell|hypervig/, 'flinch* startl* zone* blank_stare far_away jumps freeze* froze*'],
+    [/narciss|histrion|grandios/, 'mirror* attention* compliment* praise* admir* sulk* show_off look_at_me'],
 ];
-const signWords = id => MIND_SIGNS.filter(([re]) => re.test(id)).flatMap(([, w]) => w.split(' '));
+// 5.1.49: a phrase is written with _ for its spaces (look_at_me); before this every phrase was split into its words, so
+// "look at me" woke on "at" and "far away" on "away" in almost any scene.
+const signWords = id => MIND_SIGNS.filter(([re]) => re.test(id)).flatMap(([, w]) => w.split(' ')).map(w => w.replace(/_/g, '\\s+'));
 const signHas = (id, scene) => Boolean(scene) && signWords(id).some(w => new RegExp(`(^|[^a-z])${w.endsWith('*') ? `${w.slice(0, -1)}[a-z]*` : w}($|[^a-z])`, 'i').test(scene));
 // Strong worried or frightened feelings count as readable too (anxiety shows), when the scene shows the signs.
 const feltAsMind = o => Object.entries(o.moods ?? {}).filter(([id, v]) => v >= 41 && BY_ID[id]?.category === 'scared' && sectionOf(BY_ID[id]) === 'mood')

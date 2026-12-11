@@ -4,6 +4,7 @@
 // that says they are the world around the two of them, not who they are. Pure functions; app/note.js works out
 // who leads, whether the scene is sexual and what is in play, and engine/prompt.js places the lines.
 
+import { isEveryday } from './v5/wake.js';
 import { MOODS } from '../data/catalogue.js';
 import { PERIOD } from '../data/catalogue/period.js';
 const MOOD_CAT = new Map(MOODS.map(m => [m.id, m.category]));
@@ -128,8 +129,19 @@ const LINE_STOP = new Set(['about', 'after', 'again', 'other', 'their', 'there',
 const wordsCache = new Map();
 const lineWords = line => { let w = wordsCache.get(line.id); if (w) return w;
     const t = [line.label, line.sub, line.he, line.she, line.any].filter(Boolean).join(' ').replace(/\{\w+\}/g, ' ').toLowerCase().replace(/[\u2019']s\b/g, '');
-    w = [...new Set(t.split(/[^a-z]+/).filter(x => x.length >= 5 && !LINE_STOP.has(x)).map(x => x.slice(0, 6)))]; wordsCache.set(line.id, w); return w; };
-const touchedBy = (line, said) => { if (!said) return false; const have = new Set(said.toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5).map(x => x.slice(0, 6))); return lineWords(line).filter(x => have.has(x)).length >= 2; };
+    w = [...new Set(t.split(/[^a-z]+/).filter(x => x.length >= 5 && !LINE_STOP.has(x) && !isEveryday(x)).map(rootOf))]; wordsCache.set(line.id, w); return w; };
+// 5.1.49: a line is touched when her message names its subject (a telling word of its label: "Divorced", "Gossip",
+// "Smoking") or shares two telling words with its text. Everyday words never count (engine/v5/wake.js): "doctor",
+// "whether", "behind" and "tired" woke lines about bruises and blamed mothers in a breakfast scene before this.
+const LABEL_SUBJECT = new Set(['smoking', 'drinking', 'church', 'guns', 'bars', 'cars', 'beach', 'gambling', 'stealing']);
+const rootOf = w => w.replace(/(?:ies|ing|ed|es|s|e)$/, '').slice(0, 7);
+const labelCache = new Map();
+const labelRoots = line => { let r = labelCache.get(line.id); if (r) return r;
+    r = [...new Set(String(line.label ?? '').toLowerCase().replace(/[\u2019']s\b/g, '').split(/[^a-z]+/).filter(x => x.length >= 4 && !LINE_STOP.has(x) && (LABEL_SUBJECT.has(x) || !isEveryday(x))).map(rootOf))]; labelCache.set(line.id, r); return r; };
+const touchedBy = (line, said) => { if (!said) return false; const words = said.toLowerCase().split(/[^a-z]+/);
+    const roots = new Set(words.filter(x => x.length >= 4).map(rootOf));
+    if (labelRoots(line).some(r => roots.has(r))) return true;
+    const have = new Set(words.filter(x => x.length >= 5 && !isEveryday(x)).map(rootOf)); return lineWords(line).filter(x => have.has(x)).length >= 2; };
 export function periodLines(c) {
     const { sets, place } = settingFor(c.era, c.choice);
     if (!sets.length) return [];
@@ -163,12 +175,22 @@ export function periodLines(c) {
     // by hand goes when the reply wakes it or one reply in four, one at a time.
     if (c.v5) {
         let worldSent = 0, keptSent = 0;
-        return [...all].sort((a, b) => b.score - a.score).map(x => {
+        const out = [...all].sort((a, b) => b.score - a.score).map(x => {
             const now = (Number(c.seed) || 0) % 4 === 0;
             if (x.kept) { const ok = keptSent < 1 && (x.touched || x.live || now); if (ok) keptSent++; return { ...x, sent: ok }; }
             if (x.world) { const ok = worldSent < 1 && (x.touched || (Boolean(c.outsiders) && now)); if (ok) worldSent++; return { ...x, sent: ok }; }
             return { ...x, sent: false, combo: x.touched || x.live };
         });
+        // 5.1.49 (her choice, per character): "Every reply" also sends one specific line each reply. What this reply woke
+        // goes first; otherwise the strongest few take turns by reply number, so it doesn't repeat. It's then no combo.
+        if (c.everyReply) {
+            const spec = out.filter(x => !x.kept && !x.world);
+            // Affair lines only when this reply woke them (her rule: the affair comes up rarely, about 1 reply in 10).
+            const woke = spec.filter(x => x.combo), pool = woke.length ? woke : spec.filter(x => x.cat !== 'affairs').slice(0, 12);
+            const pick = pool.length ? pool[(Number(c.seed) || 0) % pool.length] : null;
+            if (pick) return out.map(x => x === pick ? { ...x, sent: true, combo: false } : x);
+        }
+        return out;
     }
     const cap = ERA_LINE_CHOICES.includes(Number(c.cap)) ? Number(c.cap) : 3;
     // The strongest line always goes first (power, when someone holds it, is weighted to lead); the rest take
@@ -240,3 +262,4 @@ export const SCENE = {
     night: { moods: ['late_night', 'rooftop_night', 'night_owl'] },
     beach: { moods: ['beach'] },
 };
+export const touchedFor = (line, said) => touchedBy(line, said);

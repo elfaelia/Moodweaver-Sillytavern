@@ -49,13 +49,13 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     const hit = byKey.get(k); if (hit?.st === st) return hit.view;
     const p = person5(W, who === 'cast' ? '' : who), moods = {};
     for (const [id, v] of Object.entries(st.moods ?? {})) if (!analysed(BY_ID[id])) moods[id] = v;
-    let about = { ...(st.about ?? {}) };
+    let about = { ...(st.about ?? {}) }, aims = null;
     // Feelings come from the version 5 world for everyone (hers: what she set, what the report read in her own messages,
     // and what she had when the chat moved to 5).
     if (p) {
         const fm = feelMap(p); Object.assign(moods, fm.moods);
         about = Object.fromEntries(Object.entries(about).filter(([id]) => !analysed(BY_ID[id])));
-        Object.assign(about, fm.about);
+        Object.assign(about, fm.about); aims = fm.aims;
     }
     // The story's facts: put on and taken off by reports, on top of what she saved; ones with a course run by story hours.
     // 5.1.42: one she took off by hand (cut, the chat's length then) stays off until the story puts it on again after.
@@ -92,7 +92,7 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     // Things that happen to them update the profile on their own (both main characters): a birthday the story's date
     // passes adds a year. The narration's name from "What people call them" is what Claude calls them.
     const today = dayOfDate(latestBoard(chat)?.board?.date), aged = ageNow(st, today), called = narrationName(st.profile5);
-    const view = { ...st, moods, about, v5: true, ...(inventory ? { inventory } : {}), ...(bedAdded.length ? { loadout: [...new Set([...(st.loadout ?? []), ...bedAdded.map(x => x.id)])], bedAdded } : {}), ...(aged.up ? { age: aged.age, ageUp: aged.up } : {}), ...(called ? { callName: called } : {}) };
+    const view = { ...st, moods, about, ...(aims ? { aims } : {}), v5: true, ...(inventory ? { inventory } : {}), ...(bedAdded.length ? { loadout: [...new Set([...(st.loadout ?? []), ...bedAdded.map(x => x.id)])], bedAdded } : {}), ...(aged.up ? { age: aged.age, ageUp: aged.up } : {}), ...(called ? { callName: called } : {}) };
     byKey.set(k, { st, view });
     return view;
 }

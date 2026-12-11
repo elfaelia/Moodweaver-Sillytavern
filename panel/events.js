@@ -965,6 +965,12 @@ export async function onPanelClick(e) {
         else if (settings().combosRetired) delete settings().combosRetired[key];
         render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
     }
+    // 5.1.49: specific 1960s lines for this character: every reply too, or only as combos.
+    if (button.dataset.periodEvery) {
+        const ch = target(); if (!ch) return;
+        (settings().periodEvery ??= {})[`char:${ch.avatar}`] = button.dataset.periodEvery === 'every' ? 'every' : 'combo';
+        render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
+    }
     // 5.1.44: a period line that only goes when kept by hand, kept or let go for this person.
     if (button.dataset.periodKeep) {
         const ch = target(); if (!ch) return;

@@ -56,7 +56,7 @@ const SIXTIES = [
     { when: ['lead'], other: 'she', group: 'power', w: 60 }),
     L('power', 'Who decides', 'woman_under', 'Not being believed', {
         she: 'If {who} complains about how {other} treats her, she is likely to be told she is overwrought. Few people outside would step in between a woman and the man in charge of her.' },
-    { when: ['under'], other: 'he', group: 'power', w: 92 }),
+    { hand: true, when: ['under'], other: 'he', group: 'power', w: 92 }),
     L('power', 'Who decides', 'woman_leads', 'A woman in charge', {
         she: 'A woman giving orders to a man is unusual enough that people look for a reason. They tend to decide that {who} is hard and unwomanly, or that {other} is weak.' },
     { when: ['lead'], other: 'he', group: 'power', w: 95 }),
@@ -92,14 +92,11 @@ const SIXTIES = [
     { ties: ['patient_of'] }),
     L('power', 'Roles between them', 'keeper', 'Keeping someone', {
         any: 'Hiding someone is easier than it would be later. There are no computer records or cameras, and police often assume a missing adult left by choice.' },
-    { ties: ['captor_of', 'keeps_them'] }),
+    { hand: true, ties: ['captor_of', 'keeps_them'] }),
     L('power', 'Roles between them', 'parent', 'Parenting', {
         he: 'A father is expected to earn the money, hand out discipline and stay a little distant. A man changing nappies is still a joke.',
         she: 'A mother gets the credit when her children turn out well and the blame when they don\u2019t. Psychiatrists of the time often blame mothers for a child\u2019s mental illness.' },
     { ties: ['parent_of', 'guardian_of'] }),
-    L('power', 'Roles between them', 'teacher', 'Teaching', {
-        any: 'A teacher or mentor is owed respect. Nobody expects {other} to argue with {who}, and few would believe a complaint about a respected teacher.' },
-    { ties: ['teacher_of', 'mentor'] }),
 
     // ---- How men and women are seen ----
     L('seen', 'What men are expected to be', 'no_tears', 'Men don\u2019t cry', {
@@ -156,10 +153,6 @@ const SIXTIES = [
         he: 'Most husbands control the family money. {who} would give his wife an allowance for the house and make the big decisions himself.',
         she: 'Most wives are given a weekly allowance for the house. {who} may have to account for what she spends, and plenty of wives keep a little money hidden for emergencies.' },
     { ids: ['married_status', 'housewife', 'sixties_housewife', 'perfect_wife'], world: true }),
-    L('money', 'Her money', 'spending', 'Spending', {
-        he: 'It is {who}\u2019s money to spend. A man who buys his wife a fur coat and his family a new car is showing everyone how well he is doing.',
-        she: 'Store charge accounts are usually in the husband\u2019s or father\u2019s name. If {who} spends freely, the bill goes to the man, and he can close the account.' },
-    { ids: ['spendthrift', 'hedonistic', 'materialistic'], world: true }),
     L('money', 'Her money', 'frugal', 'Careful with money', {
         he: '{who} counting every dollar is seen as careful and responsible. His wife may have to ask him for money and explain where every cent went.',
         she: 'Stretching the money is part of being a good housewife. {who} is expected to clip coupons, mend clothes and make leftovers last.' },
@@ -168,10 +161,6 @@ const SIXTIES = [
         he: 'A man\u2019s job is a large part of who he is. {who}\u2019s profession gives him a title and standing, and people defer to him because of it.',
         she: 'Most jobs open to women are nursing, teaching, typing or shop work. Women earn about sixty cents for every dollar a man earns, and job ads are split into \u201cHelp wanted: male\u201d and \u201cHelp wanted: female\u201d.' },
     { ids: ['lawyer', 'scientist', 'teacher', 'assistant', 'journalist', 'pharmacist', 'lab_technician', 'corporate_suit', 'company_man'], world: true }),
-    L('money', 'Work', 'doctor_job', 'Being a doctor', {
-        he: 'Doctors are among the most trusted men in the country. People call {who} Doctor, accept what he tells them and rarely ask for a second opinion.',
-        she: 'A woman doctor is rare, about one in twenty. People may take {who} for a nurse, and male colleagues watch closely for her mistakes.' },
-    { ids: ['doctor', 'surgeon', 'psychiatrist', 'cold_surgeon'] }),
     L('money', 'Work', 'nurse_job', 'Nursing', {
         he: 'A male nurse is rare. People may assume {who} couldn\u2019t make it as a doctor, or wonder what else is different about him.',
         she: 'Nursing is one of the respectable jobs for a woman. {who} is expected to obey the doctors without question and to give it up once she has children.' },
@@ -297,9 +286,6 @@ const SIXTIES = [
     L('bed', 'What nobody says', 'unnatural', 'Against the law', {
         any: 'Oral and anal sex count as sodomy, a crime in almost every state, even between married people. {who} may find that thrilling or shameful.' },
     { turns: ['giving_oral', 'receiving_oral', 'anal_giving', 'anal_receiving'] }),
-    L('bed', 'What nobody says', 'open_minded', 'Easy about sex', {
-        any: 'Kinsey\u2019s reports shocked the country by showing what Americans actually do in bed, and Masters and Johnson publish their study in 1966. Someone as relaxed about sex as {who} is still unusual.' },
-    { ids: ['sex_positive', 'experimenter_role', 'novelty_led_desire'] }),
 
     // ---- Secret tastes ----
     L('tastes', 'A man who wants to give way', 'man_sub_wish', 'Wanting to be ruled', {
@@ -350,10 +336,6 @@ const SIXTIES = [
     L('affairs', 'Getting caught', 'caught', 'Getting caught', {
         any: 'Getting caught is easy. Neighbours listen in on shared party lines, motels ask for a married name, and a private detective costs a few dollars a day.' },
     { scene: ['secrets', 'affair'], w: 65 }),
-    L('affairs', 'Getting caught', 'found_out', 'Found out', {
-        he: 'When an affair comes out, the man is mostly forgiven in time. People talk about {who} for a season and then move on.',
-        she: 'When an affair comes out, the woman pays more. People will talk about {who} for years.' },
-    { scene: ['found_out'], w: 75 }),
     L('affairs', 'Getting caught', 'hotel', 'Signing in', {
         he: 'Checking into a hotel with a woman means signing as Mr and Mrs and hoping the clerk doesn\u2019t ask. Some hotels have a house detective who knocks on doors.',
         she: 'A woman checking into a hotel with a man who isn\u2019t her husband risks a knock from the house detective, and her name is the one that gets ruined.' },
@@ -380,9 +362,6 @@ const SIXTIES = [
         he: 'People see a tattooed or scarred man and guess he was in the service, at sea or in prison.',
         she: 'Tattoos on a woman are almost unheard of in polite company. People would assume {who} had been with a carnival, in prison or with a sailor.' },
     { ids: ['scarred', 'tattooed', 'needle_marks', 'stitched_up'] }),
-    L('body', 'Looks', 'dressed', 'Being dressed', {
-        any: 'People dress formally. Men wear hats and pressed suits, and women wear girdles, stockings and set hair, so seeing {who} undressed or undone is a real intimacy.' },
-    { ids: ['new_look', 'jackie_polish', 'sixties_suit', 'ivy_league', 'in_stockings', 'mod'], scene: ['dress'], w: 55 }),
     L('body', 'Looks', 'height', 'Height', {
         he: 'Short men get teased by other men, and {who} may feel he has to make up for it in other ways.',
         she: 'Tall women are told to wear flats, stand less straight and find a taller man. {who}\u2019s height makes her stand out in any room.' },
@@ -438,7 +417,7 @@ const SIXTIES = [
     L('mind', 'What doctors call it', 'madness', 'Seeing things', {
         he: 'A man who sees or hears things that aren\u2019t there can be committed on a relative\u2019s or a doctor\u2019s signature. Shock treatment is routine in state hospitals.',
         she: 'A woman who sees or hears things that aren\u2019t there can be committed on her husband\u2019s or father\u2019s signature. Shock treatment is routine in state hospitals.' },
-    { ids: ['hallucinating', 'delusional', 'manic', 'schizophrenic', 'hears_voices', 'persecutory_delusion', 'grandiose_delusion', 'dementia_praecox', 'bipolar', 'capgras', 'cotard', 'split_identity'] }),
+    { hand: true, ids: ['hallucinating', 'delusional', 'manic', 'schizophrenic', 'hears_voices', 'persecutory_delusion', 'grandiose_delusion', 'dementia_praecox', 'bipolar', 'capgras', 'cotard', 'split_identity'] }),
     L('mind', 'What doctors call it', 'low', 'Feeling low', {
         he: 'Men aren\u2019t supposed to get depressed. If {who} can\u2019t get out of bed, people will call him lazy or assume he has been drinking.',
         she: 'When {who} is low, people call it the blues or her nerves. A doctor is likely to offer pills or rest and tell her to count her blessings.' },
@@ -447,10 +426,6 @@ const SIXTIES = [
         he: 'Nerves in a man are a weakness to hide. A doctor might quietly prescribe Miltown, which is popular with businessmen.',
         she: 'Doctors expect women to have nerves. {who} might be given a tranquilliser like Miltown or Valium and told to rest and not upset her husband.' },
     { cats: ['scared'], ids: ['ocd', 'hypochondriac', 'catastrophiser', 'social_anxiety', 'claustrophobic', 'phobic', 'insomniac', 'general_anxiety', 'panic_attacks', 'agoraphobic', 'neurasthenia', 'nervous_breakdown', 'anxiety_neurosis', 'nervous_wreck'] }),
-    L('mind', 'What doctors call it', 'hysterical', 'Hysterical', {
-        he: 'A man with stormy moods is called temperamental. People blame drink, the war or an artist\u2019s nature before they think of {who} as ill.',
-        she: 'A woman with strong feelings is quickly called hysterical. If {who} makes a scene, a husband or father can have her admitted for a rest cure.' },
-    { ids: ['borderline', 'histrionic', 'hysteria', 'hysterical', 'hysterical_personality', 'idealise_devalue', 'explosive_rage'] }),
     L('mind', 'What doctors call it', 'complex', 'A complex', {
         he: 'Freud is everywhere, and people love to talk about complexes. Someone is bound to say {who} has one and blame his mother for it.',
         she: 'Freud is everywhere. A psychiatrist would likely tell {who} that her troubles come from envying men or from her father, and that marriage and a baby would settle her.' },
@@ -629,7 +604,7 @@ const SIXTIES = [
     { scene: ['diner'], world: true }),
     L('world', 'Work and the law', 'office', 'The office', {
         he: 'Office life runs on suits, cigarette smoke and long lunches with a drink. {who} is expected to fit in.',
-        she: 'In the office, the men have the desks and the doors and the women type outside them. Passes from the boss are treated as part of a woman\u2019s job.' },
+        she: 'In the office, the men have the desks and the doors and the women type outside them.' },
     { scene: ['office'], world: true }),
     L('world', 'Work and the law', 'police', 'The police', {
         he: 'Police can be rough. Until 1966 nobody has to tell a suspect his rights, and confessions are sometimes beaten out of people.',
@@ -655,7 +630,7 @@ const SIXTIES = [
     { hand: true, ties: ['captive_of', 'captor_captive'], ids: ['captive', 'long_captivity'] }),
     L('power', 'Held and kept', 'ward', 'A ward', {
         any: 'As a ward, {who} has little say over money, schooling or where to live. Guardians are trusted, and almost nobody checks how a ward is treated at home.' },
-    { ties: ['ward_of'] }),
+    { hand: true, ties: ['ward_of'] }),
     L('power', 'Held and kept', 'caretaker', 'Caring for them', {
         he: 'A man nursing someone at home is unusual. People expect {who} to hire a nurse or hand the job to a woman, and they half admire and half pity him for doing it himself.',
         she: 'Caring for the sick is seen as a woman\u2019s natural work. Nobody will thank {who} for it or ask what it costs her; they will only notice if she falls short.' },
@@ -663,7 +638,7 @@ const SIXTIES = [
     L('power', 'Held and kept', 'pupil', 'A pupil', {
         he: 'A young man learning under an older one is expected to show respect and wait his turn. Speaking out of line could cost {who} the reference he needs.',
         she: 'A young woman taught by an older man is expected to look up to him. If anything happens between them, most people will say {who} led him on.' },
-    { ties: ['student_of'] }),
+    { hand: true, ties: ['student_of'] }),
     L('power', 'Held and kept', 'admirer', 'A fan', {
         any: 'Fan clubs, signed photographs and screaming crowds look silly or hysterical to older people. Following someone too closely gets {who} called a crank, not a fan.' },
     { ties: ['fan_of', 'idolises'] }),
@@ -676,11 +651,11 @@ const SIXTIES = [
         she: 'A wife\u2019s body is treated as her husband\u2019s. No state counts it as rape when a husband forces his wife, so {who} has no right to say no to him.' },
     { hand: true, ids: ['body_as_property', 'owned'] }),
     L('dating', 'Holding on', 'mine', 'Theirs to keep', {
-        he: 'A man guarding what is his is seen as natural, even flattering. Few people would question {who} keeping a close eye on {other}.',
+        he: 'A man is expected to look after what is his, but one who watches a woman\u2019s every move is called jealous and ungentlemanly, and other men tease him for it.',
         she: 'A woman who clings is called possessive and smothering. {who} is supposed to keep a man by being sweet, not by watching him.' },
     { ties: ['theyre_mine', 'wants_to_own'], ids: ['staking_a_claim', 'possessive_nature', 'territorial'] }),
     L('dating', 'Holding on', 'fixing', 'Wanting to fix them', {
-        he: 'Taking someone in hand and improving them is seen as a man\u2019s right, especially with a wife or a girlfriend. Few would find it strange that {who} wants to shape {other}.',
+        he: 'My Fair Lady is the hit of the day: an older man polishing a young woman into a lady. People find it romantic as long as he is kind about it.',
         she: 'Reforming a bad man is a woman\u2019s oldest romantic job. Magazines and films tell {who} that the right woman\u2019s love can change him.' },
     { ties: ['wants_to_fix', 'wants_to_mould'], ids: ['rescue_fixation', 'saviour_complex'] }),
     L('dating', 'Holding on', 'no_letting_go', 'Can\u2019t let go', {
@@ -699,13 +674,9 @@ const SIXTIES = [
         he: 'Men aren\u2019t supposed to pine. If {who} is waiting on someone, he hides it behind work or drink.',
         she: 'Women are expected to wait: for letters, for the phone to ring, for a man to come home. {who} is admired for waiting and pitied if she waits too long.' },
     { ids: ['missing_them', 'waiting_on_them', 'devoted_to_a_ghost'] }),
-    L('dating', 'Holding on', 'believes_loved', 'Sure they are loved', {
-        he: 'If {who} believes a woman loves him despite everything she says, people will call it persistence until the day it turns frightening.',
-        she: 'If {who} believes a man loves her when he says he doesn\u2019t, doctors will call it hysteria and may suggest a rest in hospital.' },
-    { ids: ['erotomania', 'romantic_delusion'] }),
     L('seen', 'What they think of each other', 'thinks_loose', 'Thinking them loose', {
         any: 'Calling a woman cheap or fast is the quickest way to ruin her. If {who} thinks {other} is loose and says so in the right ear, it could cost {other} a job, a marriage or a home.' },
-    { ties: ['thinks_slutty', 'thinks_trashy'], other: 'she' }),
+    { hand: true, ties: ['thinks_slutty', 'thinks_trashy'], other: 'she' }),
     L('seen', 'What they think of each other', 'thinks_mad', 'Thinking them mad', {
         any: 'Having someone declared mad is easy. A husband, parent or doctor can have a person committed with a signature or two, so {who} thinking {other} is unstable could be dangerous for {other}.' },
     { hand: true, ties: ['thinks_crazy'] }),
@@ -724,7 +695,7 @@ const SIXTIES = [
     L('seen', 'How men and women are seen', 'leering', 'The older lech', {
         he: '{who}\u2019s leering is joked about, not stopped. Older men get away with a lot, and a woman who complains is told she must have led him on.',
         she: 'An older woman chasing young men is a joke and a scandal. People would call {who} desperate behind her back.' },
-    { ids: ['dirty_old_man', 'sleazy'] }),
+    { hand: true, ids: ['dirty_old_man', 'sleazy'] }),
     L('home', 'Cruelty at home', 'gaslight', 'Making them doubt themselves', {
         any: 'Most people have seen the film Gaslight (1944), but nobody uses the word for real life yet. If {other} starts doubting their own mind, a doctor is far more likely to believe {who}.' },
     { hand: true, ids: ['gaslighting', 'gaslighter'], ties: ['manipulates'] }),
@@ -732,9 +703,6 @@ const SIXTIES = [
         he: 'A husband who controls the money, the car and who his wife may see is just being the head of the house. Nobody would call what {who} does abuse.',
         she: 'A woman who controls is called a nag or a battle-axe. If {who} keeps a man on a short leash, other men will laugh at him for it.' },
     { hand: true, ids: ['isolating', 'coercive', 'paternalistic_control', 'possessive_cruelty', 'controlling'], ties: ['wants_to_isolate', 'controls'] }),
-    L('home', 'Cruelty at home', 'closed_door', 'Behind a closed door', {
-        any: 'Cruelty behind a closed door is a private matter. Neighbours may hear it, but almost nobody calls the police, and the police rarely come between two people who live together. Nobody will step in for {other}.' },
-    { cats: ['cruel'], w: 45 }),
     L('home', 'Cruelty at home', 'blackmail', 'Blackmail', {
         any: 'Blackmail runs on secrets that could end a life: an affair, a past, a hidden taste, a Party card. With so much that can ruin a person, {who} has a great deal of leverage or a great deal to lose.' },
     { ids: ['blackmailing', 'blackmailed'], ties: ['mutual_blackmail'] }),
@@ -757,34 +725,23 @@ const SIXTIES = [
     L('bed', 'In private', 'marks', 'Marks', {
         he: 'Marks on a man are joked about as a wild night or a fight. Nobody would ask {who} who gave them to him.',
         she: 'High collars and scarves hide what happened last night. If anyone saw marks on {who}, they would assume a husband did it, and most would look away.' },
-    { ids: ['marked_up', 'bitten', 'choke_marks', 'split_lip'], turns: ['marking', 'marking_receiving'] }),
-    L('bed', 'In private', 'trading_lead', 'Taking turns to lead', {
-        any: 'Marriage manuals say the man should lead in bed and the woman should respond. Trading who leads, the way {who} does, is something nobody has words for yet.' },
-    { ids: ['switch', 'egalitarian_dynamic', 'role_reversal_dom', 'role_reversal_sub', 'dominant_bottom', 'submissive_top'] }),
+    { hand: true, ids: ['marked_up', 'bitten', 'choke_marks', 'split_lip'], turns: ['marking', 'marking_receiving'] }),
     L('bed', 'In private', 'swept_away', 'Swept away', {
         he: 'Films show the hero kissing a woman who struggles until she melts. {who} has grown up on that picture of romance.',
         she: 'Romance novels are full of women taken against their will who end up in love. Wanting that is common, and {who} could never say it aloud.' },
     { hand: true, ids: ['ravished', 'ravishing', 'predator', 'prey', 'captive_roleplay'], turns: ['cnc_giving', 'cnc_receiving', 'being_hunted'] }),
     L('bed', 'In private', 'fight_kiss', 'Fighting and wanting', {
         any: 'Films love a couple who fight until they kiss, and a slap followed by an embrace is a stock scene. What {who} feels sits very close to what the screen calls passion.' },
-    { ids: ['hate_as_desire', 'cruelty_as_intimacy', 'violent_desire', 'sex_as_punishment', 'revenge_sex'], ties: ['love_hate', 'fights_as_foreplay', 'hate_need'] }),
-    L('bed', 'In private', 'hiding_want', 'Hiding the want', {
-        he: 'A gentleman hides his wanting behind good manners. {who} has learned to keep his hands still and his face blank.',
-        she: 'Nice women aren\u2019t supposed to want it at all, so {who} has had a lifetime of practice hiding it.' },
-    { ids: ['hiding_arousal', 'repressed_voyeur'] }),
+    { hand: true, ids: ['hate_as_desire', 'cruelty_as_intimacy', 'violent_desire', 'sex_as_punishment', 'revenge_sex'], ties: ['love_hate', 'fights_as_foreplay', 'hate_need'] }),
     L('bed', 'In private', 'transference', 'Falling for the doctor', {
         any: 'Freud\u2019s idea of transference is well known: patients fall for their doctors, and good doctors don\u2019t take advantage. Everyone knows some do, and that the patient is rarely believed.' },
-    { ids: ['transference', 'florence_nightingale_effect'] }),
+    { hand: true, ids: ['transference', 'florence_nightingale_effect'] }),
     L('tastes', 'What they want', 'uniforms', 'Uniforms', {
         any: 'Uniforms are everywhere: soldiers, nurses, policemen, stewardesses, priests. Wanting the uniform is common, and admitting it, as {who} might, is not.' },
     { turns: ['uniforms', 'uniformed_people', 'white_coats', 'clergy', 'doctors'] }),
     L('tastes', 'What they want', 'older_ones', 'Wanting someone older', {
         any: 'Wanting someone much older is usually read as looking for security or a father figure, and people will say so about {who}.' },
     { turns: ['older_men', 'older_women'] }),
-    L('tastes', 'What they want', 'younger_ones', 'Wanting someone younger', {
-        he: 'An older man chasing younger women is accepted and even admired. Nobody thinks twice about {who}\u2019s taste.',
-        she: 'An older woman wanting a younger man is a scandal, the stuff of The Graduate (1967). People would talk about {who}.' },
-    { turns: ['younger_men', 'younger_women'] }),
     L('tastes', 'What they want', 'babies_want', 'Wanting a baby', {
         he: 'Having children is a man\u2019s duty and pride. Wanting a woman for her pregnant body is something {who} keeps to himself.',
         she: 'Babies are what marriage is for, and the baby boom is in full swing. Everyone expects {who} to want children; wanting to be got pregnant is another matter, and never said.' },
@@ -811,12 +768,6 @@ const SIXTIES = [
         he: 'A man is supposed to be sure of himself. If {who} fears he is a fraud, there is nobody he can tell.',
         she: 'A woman who gets ahead is often told it was luck or charm. {who} may half believe it.' },
     { ids: ['impostor_feelings'] }),
-    L('mind', 'What doctors call it', 'old_labels', 'A label in the file', {
-        any: 'Psychiatrists have labels like \u2018inadequate personality\u2019 and \u2018passive-aggressive\u2019, and once one is written in {who}\u2019s file it follows them to every job, court and doctor.' },
-    { ids: ['inadequate_personality', 'monomania', 'passive_dependent', 'passive_aggressive_old', 'explosive_personality', 'asthenic_personality', 'passive_aggressive_old', 'self_defeating'] }),
-    L('mind', 'What doctors call it', 'freud_talk', 'Freud at parties', {
-        any: 'Everyone talks in Freud\u2019s terms now. Words like \u2018repressed\u2019 and \u2018projecting\u2019 get used over cocktails, and a sharp friend might say them about {who} to their face.' },
-    { ids: ['represses', 'reaction_formation', 'projecting', 'intellectualising', 'displacement', 'sublimation', 'compartmentalising', 'rationalises', 'undoing_fixation', 'superego_ridden', 'oral_fixation', 'castration_anxiety'], w: 50 }),
     L('mind', 'What doctors call it', 'brainwashed', 'Brainwashed', {
         any: 'Since the Korean War, everyone knows the word \u2018brainwashing\u2019. If {who} seems changed, emptied out or strangely obedient, people will whisper it.' },
     { ids: ['brainwashed', 'hypnotised', 'conditioned', 'trained_responses'] }),
@@ -825,24 +776,18 @@ const SIXTIES = [
         she: 'Shoplifting by respectable women is called kleptomania and treated as a nervous illness. If {who} is caught in a department store, a doctor\u2019s note may matter more than the police.' },
     { ids: ['kleptomania', 'light_fingered'] }),
     L('mind', 'What doctors call it', 'gambling', 'Gambling', {
-        any: 'Gambling is illegal almost everywhere outside Nevada, so the games {who} plays are run by bookies, card rooms and the Mob. Owing money there is far worse than owing a bank. Gamblers Anonymous only starts in 1957.' },
+        any: 'Gambling is illegal almost everywhere outside Nevada, so the games {who} plays are run by bookies, card rooms and the Mob. Owing money there is far worse than owing a bank.' },
     { ids: ['gambling_compulsion'] }),
     L('mind', 'What doctors call it', 'loner', 'Keeping to themselves', {
         any: 'A loner is suspicious. Neighbours wonder what {who} does alone all day, and in the years of the Red Scare, keeping to yourself can suggest something to hide.' },
     { ids: ['schizoid', 'schizotypal', 'avoidant_personality', 'misanthropic'] }),
-    L('mind', 'What doctors call it', 'different', 'Different from other people', {
-        any: 'Tics, clumsiness and odd ways of taking in the world are barely understood. {who} would be called strange, slow or rude, and a child like that might be kept home or sent away to a special school.' },
-    { ids: ['tourettes', 'dyspraxic', 'sensory_avoidant', 'sensory_seeking', 'demand_avoidant', 'stimming'] }),
     L('name', 'Standing', 'heir', 'Family name', {
         he: 'As the heir, {who} is expected to go to the right school, join the family firm and marry the right woman. A scandal would stain the whole family.',
         she: 'Debutante balls, a coming-out season and the right college: {who} is expected to marry well and soon, and her family will steer her to the right man.' },
     { ids: ['heir', 'debutante', 'old_money'] }),
-    L('name', 'Standing', 'disgrace', 'Disgraced', {
-        any: 'A scandal follows a person for years. The local paper, the church and every mother on the street remember, and a fresh start for {who} usually means moving to another state.' },
-    { ids: ['disgraced', 'black_sheep', 'notorious', 'controversial'] }),
     L('name', 'Standing', 'new_name', 'Starting over', {
         any: 'It is easy to vanish and start again. Records aren\u2019t linked up, and a new town, a new name and a borrowed birth certificate are often enough for {who}.' },
-    { ids: ['secret_past', 'secret_lifestyle', 'presumed_dead', 'missing', 'witness_protection'] }),
+    { hand: true, ids: ['secret_past', 'secret_lifestyle', 'presumed_dead', 'missing', 'witness_protection'] }),
     L('name', 'Standing', 'parole', 'On parole', {
         any: 'Parole comes with rules: no bars, no bad company, a steady job and a curfew. One complaint to the parole officer can send {who} straight back inside.' },
     { ids: ['on_parole'] }),
@@ -851,19 +796,16 @@ const SIXTIES = [
     { ids: ['mob_boss', 'crime_family', 'mob_enforcer', 'owes_dangerous_people', 'hitman', 'cleaner'] }),
     L('name', 'Standing', 'killer', 'No trail', {
         any: 'There is no DNA testing, no national crime computer and little talk between police in different states. A killer who keeps moving is hard to catch, so {who} can leave very little trail.' },
-    { ids: ['serial_killer', 'kidnapper', 'killed_will_again', 'body_count', 'escaped_justice', 'hidden_trophies'] }),
+    { hand: true, ids: ['serial_killer', 'kidnapper', 'killed_will_again', 'body_count', 'escaped_justice', 'hidden_trophies'] }),
     L('name', 'Standing', 'experimenter', 'Science without rules', {
         any: 'The CIA\u2019s MKUltra programme and others test LSD, hypnosis and sleep loss on people who never agreed to it. Ethics boards barely exist, so {who} works with very few rules.' },
-    { ids: ['mad_scientist', 'programme_director', 'brainwasher', 'handler_role'] }),
+    { hand: true, ids: ['mad_scientist', 'programme_director', 'brainwasher', 'handler_role'] }),
     L('name', 'Standing', 'cult', 'A strange church', {
         any: 'New churches, flying-saucer groups and self-improvement circles spring up all through these years. Families rarely know how to get someone back, and few outsiders would step in for {who}.' },
     { ids: ['cult_leader', 'true_believer', 'devotion_cult', 'cult_survivor', 'deluded_messiah'] }),
     L('name', 'Standing', 'priest', 'The parish priest', {
         he: 'A priest is the most trusted man in town. Nobody would believe a word against {who}, and the Church deals with its own problems quietly.' },
-    { ids: ['priest', 'dark_cleric'] }),
-    L('name', 'Standing', 'veteran', 'Back from Vietnam', {
-        he: 'Men coming back from Vietnam get no parades, and some are called baby killers in the street. {who} is expected to get a job and stop talking about it.' },
-    { ids: ['vietnam_veteran'] }),
+    { hand: true, ids: ['priest', 'dark_cleric'] }),
     L('name', 'Standing', 'foster', 'Raised by strangers', {
         any: 'Orphanages and foster homes are hidden from view, and some children are sent to work on farms or in other people\u2019s homes. Nobody asks {who} what happened there.' },
     { ids: ['foster_kid', 'orphaned'] }),
@@ -877,12 +819,9 @@ const SIXTIES = [
         he: 'Slicked hair, a leather jacket and a motorbike mark {who} as a hoodlum. Since The Wild One (1953), every small-town policeman expects trouble from boys like him.',
         she: 'A woman in tight jeans who rides around with greasers is called cheap, and her parents would fear for her name.' },
     { ids: ['greaser', 'biker', 'rockabilly'] }),
-    L('body', 'Looks', 'hippie', 'A hippie', {
-        any: 'Long hair and beads mark {who} as a hippie by the late sixties. Older people see dirt, drugs and free love, and some diners refuse to serve them.' },
-    { ids: ['hippie'] }),
     L('vices', 'Drink, smoke and drugs', 'knockout', 'Knockout drops', {
         any: 'Knockout drops, the \u2018Mickey Finn\u2019, are a well-known trick in bars and crime stories. If {who} wakes up confused, people will say they drank too much before they believe they were drugged.' },
-    { ids: ['drugged', 'chloroformed'] }),
+    { hand: true, ids: ['drugged', 'chloroformed'] }),
     L('world', 'Life around them', 'drive_in', 'The drive-in', {
         any: 'The drive-in is where couples go to be alone. Every parent knows it, and a steamed-up car in the back row is half the reason {who} is there.' },
     { ids: ['drive_in'], world: true }),
@@ -894,19 +833,13 @@ const SIXTIES = [
     { ids: ['fallout_shelter'] }),
     L('pair', 'Their dynamic', 'dyn_captor', 'Captor and captive', {
         any: 'Kidnapping across state lines is a federal crime and brings in the FBI. Inside one house, behind closed doors, {who} and {other} could go a long time before anyone asks.' },
-    { dyn: ['captor'], group: 'dyn', w: 50 }),
-    L('pair', 'Their dynamic', 'dyn_obsess', 'Obsession', {
-        any: 'Devotion is the ideal in every love song. People see the intensity between {who} and {other} as romantic long after it has turned frightening.' },
-    { dyn: ['obsess'], group: 'dyn', w: 50 }),
+    { hand: true, dyn: ['captor'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_romance', 'Romance', {
         any: 'Love is supposed to lead to marriage, quickly. People will ask when {who} and {other} are getting engaged, and somebody\u2019s mother will start planning.' },
     { dyn: ['romance'], when: ['free'], group: 'dyn', w: 50 }),
-    L('pair', 'Their dynamic', 'dyn_heat', 'Heat', {
-        any: 'Sex is everywhere in advertising and nowhere in conversation. Whatever passes between {who} and {other} stays unspoken outside the room.' },
-    { dyn: ['heat'], group: 'dyn', w: 45 }),
     L('pair', 'Their dynamic', 'dyn_toxic', 'On and off', {
         any: 'Rows, slammed doors and making up are seen as the stuff of passion. People will tell {who} that every couple fights and to keep it inside the house.' },
-    { dyn: ['toxic'], group: 'dyn', w: 50 }),
+    { hand: true, dyn: ['toxic'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_allies', 'Friends and rivals', {
         any: 'Feuds and friendships are carried on with good manners in public. People expect {who} and {other} to keep any bad blood behind a polite face.' },
     { dyn: ['allies'], group: 'dyn', w: 50 }),
@@ -916,9 +849,6 @@ const SIXTIES = [
     L('pair', 'Their dynamic', 'dyn_distance', 'Apart', {
         any: 'Being apart means letters, costly long-distance calls booked through the operator and weeks of waiting. A silence between {who} and {other} can last a long time.' },
     { dyn: ['distance'], group: 'dyn', w: 50 }),
-    L('pair', 'Their dynamic', 'dyn_clinic', 'Doctor knows best', {
-        any: 'Doctors and researchers are trusted almost without question. Whatever goes on between {who} and {other} in the name of treatment or science, few people would dare to challenge it.' },
-    { dyn: ['clinic'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_mind', 'Mind games', {
         any: 'The papers are full of hypnosis, brainwashing and mind control. If anyone saw what {who} and {other} do to each other\u2019s heads, it would be taken for magazine fantasy.' },
     { dyn: ['mind'], group: 'dyn', w: 50 }),

@@ -11,13 +11,16 @@
 // 4. The freshest wins: no kind outranks another. Among what's left, the pairing whose halves have gone longest
 //    unused goes first, so the whole profile gets explored instead of the same corner.
 // 5. Once per meeting: a pairing that went out rests for MEET_REST replies.
-// 6. How many: Off, Some (at most one, never two replies running) or More (up to two), set per character.
+// 6. How many: Off, Some (at most one, never two replies running), More (up to two, the default) or Most (up to three),
+//    set per character. Several only go when the moment woke several, each with its own theme.
 import { BY_ID } from '../../data/catalogue.js';
 
 export const MEET_REST = 15;
 export const THEME_REST = 3;
-export const COMBO_LEVELS = [['off', 'Off'], ['some', 'Some'], ['more', 'More']];
-export const comboLevel = v => COMBO_LEVELS.some(([k]) => k === v) ? v : 'some';
+export const COMBO_LEVELS = [['off', 'Off'], ['some', 'Some'], ['more', 'More'], ['most', 'Most']];
+// 5.1.49 (her ask): More (up to two) is the default now, and Most allows three.
+export const comboLevel = v => COMBO_LEVELS.some(([k]) => k === v) ? v : 'more';
+const CAPS = { some: 1, more: 2, most: 3 };
 
 // Feeling families to themes. A few feelings are named on their own, where the family would say the wrong thing.
 const CAT_THEME = { desire: 'desire', headspace: 'desire', bed_roles: 'desire', closeness: 'tenderness', love: 'tenderness', happy: 'tenderness', warmth: 'tenderness',
@@ -57,19 +60,27 @@ const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul
 // Returns the picks, each with why (what woke it), for the Scene page.
 export function pickMeetings(cands = [], { level = 'some', turn = 0, meta = {}, landed = new Set(), recent = '', retired = [] } = {}) {
     if (level === 'off') return [];
-    const cap = level === 'more' ? 2 : 1, ago = at => (Number.isFinite(at) && at !== turn ? turn - at : Infinity);
+    const cap = CAPS[level] ?? 2, ago = at => (Number.isFinite(at) && at !== turn ? turn - at : Infinity);
     if (level === 'some' && ago(meta.last) < 2) return [];
     const gone = new Set(retired);
     const ok = cands.filter(c => c?.text && c.key && !gone.has(c.key)
         && ago(meta.shown?.[c.key]) >= MEET_REST
         && (c.halves ?? []).some(h => !loudIn(h.label, recent) && ago(meta.halves?.[h.id]) >= MEET_REST)
         && !(c.themes ?? []).some(t => landed.has(t) || ago(meta.themes?.[t]) < THEME_REST));
+    // 5.1.49: the most sensible first: what this reply woke most directly (a turn-on lit, a feeling that landed: 3; a skill
+    // the scene called on, a Mind that shows, a 1960s line the reply woke: 2; words the scene touched: 1), then the freshest.
     const fresh = c => Math.min(...(c.halves ?? [{}]).map(h => ago(meta.halves?.[h.id])));
-    ok.sort((a, b) => fresh(b) - fresh(a) || hash(`${b.key}|${turn}`) - hash(`${a.key}|${turn}`));
+    ok.sort((a, b) => (b.strength ?? 1) - (a.strength ?? 1) || fresh(b) - fresh(a) || hash(`${b.key}|${turn}`) - hash(`${a.key}|${turn}`));
+    // 5.1.49 (her ask: only when it makes sense, and none is fine): the limit is a ceiling, never a quota. Nothing woke,
+    // nothing goes; and only one of the weakest kind (woken by the scene's words alone) a reply, so a second or third
+    // place goes only to something the moment woke directly.
     const out = [], themes = new Set(), halves = new Set();
+    let weak = 0;
     for (const c of ok) {
         if (out.length >= cap) break;
+        if ((c.strength ?? 1) <= 1 && weak >= 1) continue;
         if ((c.themes ?? []).some(t => themes.has(t)) || (c.halves ?? []).some(h => halves.has(h.id))) continue;
+        if ((c.strength ?? 1) <= 1) weak++;
         out.push(c); for (const t of c.themes ?? []) themes.add(t); for (const h of c.halves ?? []) halves.add(h.id);
     }
     return out;

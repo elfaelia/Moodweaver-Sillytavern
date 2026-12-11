@@ -62,6 +62,6 @@ export function periodView(state, ch) {
     }).join('');
     return `<section class="mw-period" aria-label="Period lines">
         <div class="mw-summary mw-hero" data-chapter="period"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">The setting<span>${on} of ${lines.length} ${esc(setName)} lines on for ${esc(names[k])}</span></div><p class="mw-hero-empty">How the world of the ${esc(setName)} in ${esc(placeName)} treats ${esc(names[k])}${GENDER[gender] ? `, from the lines written for ${GENDER[gender]} and for anyone` : ', from the lines written for anyone (set Man or Woman under Facts \u203a Profile \u203a Gender for more)'}. A line only goes with a reply when something on the cards wakes it. Tap one to switch it off for ${esc(names[k])}.</p></div>
-        ${tabs}${setSwitch}${places}${eraNote}${pick}${presets}
+        ${tabs}${setSwitch}${places}${eraNote}${v5 ? `<p class="mw-fine">Lines about a taste, the mind, manners, the body or the bed:</p><div class="mw-pills" role="group" aria-label="Specific 1960s lines">${[['combo', 'Only as combos'], ['every', 'Every reply']].map(([v, l]) => { const on = (settings().periodEvery?.[`char:${ch.avatar}`] ?? 'combo') === v; return `<button type="button" class="${on ? 'is-on' : ''}" data-period-every="${v}" aria-pressed="${on}">${l}</button>`; }).join('')}</div>` : pick}${presets}
         ${nowBox}${cats}</section>`;
 }

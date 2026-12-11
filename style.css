@@ -2741,3 +2741,6 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 #moodweaver-panel .v2-gl-foot{grid-column:1/-1;margin:2px 0 0;text-align:center;font-size:12px;color:var(--v2-quiet)}
 @media (max-width:360px){#moodweaver-panel .v2-gl-needs{grid-template-columns:1fr}}
 #moodweaver-panel .v2-gl-q{color:var(--v2-ink-2);font-size:12px}
+/* 5.1.48: live rows on the story, suggestion and meter cards are wants still open, not done: no strike-through. */
+.mw-want-story5 .mw-done-row:not(.is-done),.mw-want-suggest .mw-done-row,.mw-want-auto .mw-done-row:not(.is-done){text-decoration:none;color:var(--mw-text)}
+.mw-want-story5 .mw-done-row small{color:var(--mw-muted);margin-left:6px;font-size:.85em}

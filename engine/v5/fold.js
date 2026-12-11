@@ -444,10 +444,13 @@ export function seedWorld(W, base, ctx) {
 export const cloneWorld = W => structuredClone(W);
 // Feelings as the old { id: value } map, strongest per id, with whom the strongest is aimed at.
 export function feelMap(p) {
-    const moods = {}, about = {};
+    const moods = {}, about = {}, aims = {};
     for (const f of Object.values(p?.feel ?? {})) {
         if (!f.id || !(f.v > 0)) continue;
         if (!(moods[f.id] >= f.v)) { moods[f.id] = f.v; if (f.about) about[f.id] = f.about; else delete about[f.id]; }
+        // 5.1.49: everyone each feeling is at ('' for at no one), so "possessive at Lamb" still counts when a stronger
+        // possessive is at someone else.
+        if (f.v >= 21) (aims[f.id] ??= []).push(f.about ?? '');
     }
-    return { moods, about };
+    return { moods, about, aims };
 }

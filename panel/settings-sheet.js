@@ -51,11 +51,13 @@ export function oneLine(html) {
 export const settingsView = state => oneLine(settingsViewFull(state));
 // 5.1.44: on Moodweaver 5 combos are one choice per character, with three kinds that can be left out underneath.
 function combosCard5() {
-    const ch = target(), level = settings().combos5?.[`char:${ch?.avatar}`] ?? 'some', label = { off: 'Off', some: 'Some', more: 'More' }[level] ?? 'Some';
+    const ch = target(), level = settings().combos5?.[`char:${ch?.avatar}`] ?? 'more', label = { off: 'Off', some: 'Some', more: 'More', most: 'Most' }[level] ?? 'More';
     return card('combos', '\u2726', '#f0c987', 'Combos', `${label} for ${esc(shortName(ch?.name ?? ''))}`, `
             <p class="mw-fine">A combo names two things about them that meet in this moment (a turn-on she just lit and how he feels, his nature and hers, a skill and her Mind, a 1960s habit and a trait) and what\u2019s at stake in it. It never says what happens next. One only goes when the scene wakes it, never about what already happened in the reply, and each pairing rests about 15 replies. See what went on the Scene page, under What met.</p>
-            <div class="mw-pills" role="group" aria-label="Combos for this character">${[['off', 'Off'], ['some', 'Some'], ['more', 'More']].map(([v, l]) => `<button type="button" class="${level === v ? 'is-on' : ''}" data-combo-level="${v}" aria-pressed="${level === v}">${l}</button>`).join('')}</div>
-            <p class="mw-fine">Off: none. Some: one at most, never two replies running. More: up to two a reply.</p>
+            <div class="mw-pills" role="group" aria-label="Combos for this character">${[['off', 'Off'], ['some', 'Some'], ['more', 'More'], ['most', 'Most']].map(([v, l]) => `<button type="button" class="${level === v ? 'is-on' : ''}" data-combo-level="${v}" aria-pressed="${level === v}">${l}</button>`).join('')}</div>
+            <p class="mw-fine">Off: none. Some: one at most, never two replies running. More (the default): up to two a reply. Most: up to three. Several only go when the moment woke several, each about something different, and the ones the moment woke most directly go first.</p>
+            <p class="mw-fine"><b>1960s lines about them</b> (a taste, the mind, manners, the body, the bed): only as combos, when the moment wakes one, or one every reply as well.</p>
+            <div class="mw-pills" role="group" aria-label="Specific 1960s lines">${[['combo', 'Only as combos'], ['every', 'Every reply']].map(([v, l]) => { const on = (settings().periodEvery?.[`char:${ch?.avatar}`] ?? 'combo') === v; return `<button type="button" class="${on ? 'is-on' : ''}" data-period-every="${v}" aria-pressed="${on}">${l}</button>`; }).join('')}</div>
             ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos', 'Their nature against yours, when the scene touches it.')}
             ${sw('data-setting-bool="skillCombos"', on('skillCombos'), 'Skill combos', 'A skill the scene calls on, against the other person\u2019s skill or Mind.')}
             ${choice('moodClash', 'Feeling combos', [['off', 'Off'], ['sometimes', 'On'], ...(settings().moodClash === 'often' ? [['often', 'On']] : [])], 'Two feelings that meet, when one of them just came up.')}

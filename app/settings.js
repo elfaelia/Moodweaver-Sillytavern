@@ -57,9 +57,11 @@ export function settings() {
         periodSets: saved.periodSets && typeof saved.periodSets === 'object' ? saved.periodSets : {},
         // 5.1.44: combos per character on Moodweaver 5 (Off / Some / More), pairings retired with the x on the Scene page, and
         // period lines kept by hand on the Period page: { 'char:<avatar>': ... }.
-        combos5: Object.fromEntries(Object.entries(saved.combos5 && typeof saved.combos5 === 'object' ? saved.combos5 : {}).filter(([, v]) => ['off', 'some', 'more'].includes(v))),
+        combos5: Object.fromEntries(Object.entries(saved.combos5 && typeof saved.combos5 === 'object' ? saved.combos5 : {}).filter(([, v]) => ['off', 'some', 'more', 'most'].includes(v))),
         combosRetired: Object.fromEntries(Object.entries(saved.combosRetired && typeof saved.combosRetired === 'object' ? saved.combosRetired : {}).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.map(String).slice(-200)])),
         periodKeep: saved.periodKeep && typeof saved.periodKeep === 'object' ? saved.periodKeep : {},
+        // 5.1.49: specific 1960s lines per character: 'combo' (only as combos, the default) or 'every' (one every reply too).
+        periodEvery: Object.fromEntries(Object.entries(saved.periodEvery && typeof saved.periodEvery === 'object' ? saved.periodEvery : {}).filter(([, v]) => ['combo', 'every'].includes(v))),
         boardSend: saved.boardSend !== false, boardPresent: saved.boardPresent !== false, castAuto: saved.castAuto !== false, blendPlan: saved.blendPlan === true, bondTrack: saved.bondTrack !== false, boardStrip: saved.boardStrip !== false,
         // Board memories and board pins are opt-in; board words count alongside the hidden line.
         boardMemories: saved.boardMemories === true, boardPins: saved.boardPins === true, boardWithWeave: saved.boardWithWeave !== false,

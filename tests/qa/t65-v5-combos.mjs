@@ -50,7 +50,8 @@ ok(sk1.some(c => c.key.startsWith('mind|')) && sk1.every(c => !/either way|press
 ok(!sk1.some(c => c.key.startsWith('fit|') && c.key.includes('domination')), 'a skill lit only by who he is (not the scene) wakes nothing');
 
 // The picker.
-const c = (key, themes, halves, extra = {}) => ({ key, text: `${key} line`, themes, halves: halves.map(id => ({ id, label: id })), ...extra });
+// Woken directly by the moment (strength 2), so the words-only limit of one (t101) doesn't apply here.
+const c = (key, themes, halves, extra = {}) => ({ key, text: `${key} line`, themes, halves: halves.map(id => ({ id, label: id })), strength: 2, ...extra });
 const cands = [c('a', ['control'], ['h1', 'h2']), c('b', ['control'], ['h3', 'h4']), c('d', ['tenderness'], ['h5', 'h6']), c('e', ['play'], ['h1', 'h7'])];
 ok(pickMeetings(cands, { level: 'off', turn: 10 }).length === 0, 'Off sends none');
 ok(pickMeetings(cands, { level: 'some', turn: 10 }).length === 1, 'Some sends at most one');
@@ -68,7 +69,9 @@ ok(!pickMeetings(cands, { level: 'more', turn: 10 + MEET_REST - 1, meta }).some(
 ok(pickMeetings([cands[0]], { level: 'some', turn: 10, meta }).length === 1, 'a swipe of the same reply keeps its combo');
 ok(pickMeetings([cands[0]], { level: 'some', turn: 10 + MEET_REST, meta }).length === 1, 'and it comes back once rested');
 ok(!pickMeetings(cands, { level: 'more', turn: 10, retired: ['a', 'b'] }).some(p => ['a', 'b'].includes(p.key)), 'a pairing she retired with the x never comes back');
-ok(comboLevel('more') === 'more' && comboLevel('x') === 'some' && comboLevel(undefined) === 'some', 'Combos is Off, Some or More, Some by default');
+ok(comboLevel('most') === 'most' && comboLevel('x') === 'more' && comboLevel(undefined) === 'more', 'Combos is Off, Some, More or Most, More by default');
+ok(pickMeetings([c('m1', ['a'], ['q1', 'q2']), c('m2', ['b'], ['q3', 'q4']), c('m3', ['c'], ['q5', 'q6']), c('m4', ['d'], ['q7', 'q8'])], { level: 'most', turn: 10 }).length === 3, 'Most sends up to three, each a different theme');
+ok(pickMeetings([c('weak', ['a'], ['w1', 'w2'], { strength: 1 }), c('strong', ['b'], ['w3', 'w4'], { strength: 3 })], { level: 'some', turn: 10 })[0]?.key === 'strong', 'what the moment woke most directly goes first');
 ok(loudIn('anxious attachment', 'her anxious attachment shows') && !loudIn('anxious attachment', 'nothing here'), 'a half counts as loud only when its words are already there');
 const para = meetPara5(two);
 ok(para.length === 1 && para[0].startsWith(MEET_FRAME5) && !/\n|^- /m.test(para[0]), 'several go as one paragraph with the framing sentence, never a list', para);

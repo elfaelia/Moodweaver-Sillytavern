@@ -9,6 +9,7 @@ import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
 import { getCast, getPair, getState, getStoryState, getUserState, identity, migratePairs, pairExtras, pairId, playerName, resolveRelationName, target } from './chat.js';
+import { sceneText, wakes } from '../engine/v5/wake.js';
 import { natureFor5, askAlready, refreshStart, autoWantsNow, settleArc, boardMeta, boardSend, bondAxes, bondData, chatSigns, knowledgeNow, bondList, bondOverlaps, liveChat, liveFor, userNeedsFor, opinionsNow, pronounsFor, reactions, crimesNow, genderOfName, secretsNow, stressNow, userStressNow, userRelation, weaveOf, writes } from './replies.js';
 import { actBreak } from '../engine/act-break.js';
 import { evidenceLines, evidenceNear, keepsTrophies } from '../engine/evidence.js';
@@ -816,37 +817,41 @@ function proseFor(V5, story, turn) {
 function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u, turn, history = [], eraAll = [], touchNow = '', forGeneration }) {
     const key = `char:${ch.avatar}`, level = comboLevel(settings().combos5?.[key]);
     if (level === 'off') { if (!forGeneration) run.combosNow = { avatar: ch.avatar, level, items: [] }; return []; }
-    const scene = readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo ?? '', t = ` ${String(scene).toLowerCase().replace(/[^a-z']+/g, ' ')} `;
-    const touched = words => String(words ?? '').split(' ').filter(w => w.length >= 4).some(w => [w, `${w}s`, `${w}ed`, `${w}d`, `${w}ing`].some(f => t.includes(` ${f} `)));
+    // 5.1.49 (her ask: only when it makes sense right now): a trait pair or an opposite wakes on a telling word of its
+    // own, never on everyday ones (tell, look, smile, time), which woke about nineteen pairs in an ordinary scene.
+    const scene = readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo ?? '', t = sceneText(scene);
+    const touched = words => wakes(words, t);
     const swap = l => String(l).split(name).join(n).split(player).join(u), say = l => pronounize(swap(l), n, u), cands = [];
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
     // What landed this reply: his feelings from the newest moment, her readings from it.
     const W = worldFor(ch, history), moment = W?.moments?.at(-1), me5 = person5(W, 'char');
-    const landed = { n: new Set((moment?.feelings ?? []).filter(f => f.delta > 0 && (!me5 || f.who === me5.name)).map(f => feelingIdOf(f.feeling)).filter(Boolean)),
+    // 5.1.49: a feeling that landed at someone else (anger at a guard) doesn't wake a combo between these two.
+    const atPair = f => !f.about || [u, player, n, name].some(x => x && String(f.about).toLowerCase().includes(keyName(x)));
+    const landed = { n: new Set((moment?.feelings ?? []).filter(f => f.delta > 0 && (!me5 || f.who === me5.name) && atPair(f)).map(f => feelingIdOf(f.feeling)).filter(Boolean)),
         u: new Set((moment?.her ?? []).map(f => feelingIdOf(f.feeling)).filter(Boolean)) };
     const landedThemes = new Set([...landed.n].map(id => themeOfMeet(id)).filter(Boolean));
     // Turn-ons: a turn-on of hers lit this reply, meeting a feeling or trait of his.
-    for (const c of react?.combos ?? []) cands.push({ key: `turn:${c.name}`, kind: 'Turn-on', text: swap(c.text), themes: c.themes ?? [], halves: c.halves ?? [], why: `${c.halves?.[0]?.label ?? 'a turn-on'} lit this reply` });
+    for (const c of react?.combos ?? []) cands.push({ strength: 3, key: `turn:${c.name}`, kind: 'Turn-on', text: swap(c.text), themes: c.themes ?? [], halves: c.halves ?? [], why: `${c.halves?.[0]?.label ?? 'a turn-on'} lit this reply` });
     // Skills: a skill the scene calls on meeting the other person's skill, or a part of her Mind that shows.
     if (settings().skillCombos !== false) {
-        for (const c of skillMeetings(skillFolk, { seed: turn, touched: m => touchedMind({ mind: [m] }, touchNow).length > 0 })) cands.push({ ...c, kind: 'Skill', text: say(c.text) });
-        for (const c of insightMeetings(skillFolk, touchNow, turn)) cands.push({ ...c, kind: 'Reading someone', text: say(c.text) });
+        for (const c of skillMeetings(skillFolk, { seed: turn, touched: m => touchedMind({ mind: [m] }, touchNow).length > 0 })) cands.push({ ...c, strength: 2, kind: 'Skill', text: say(c.text) });
+        for (const c of insightMeetings(skillFolk, touchNow, turn)) cands.push({ ...c, strength: 2, kind: 'Reading someone', text: say(c.text) });
     }
     // Natures: two traits that fit or rub, when the scene's words touch them.
     if (settings().natureFit !== false && mine?.enabled) for (const p of natureFor5(ch, state, mine, { n, u })) if (touched(p.words) && (!p.mind || Number(settings().mindCap ?? 1) > 0))
-        cands.push({ key: `nature:${p.name}`, kind: 'Natures', text: say(p.line), themes: kindThemes(p.group), halves: (p.uses ?? []).map(x => ({ id: `trait:${x}`, label: word(x.split(':')[1]) })), why: 'the scene touched it' });
+        cands.push({ strength: 1, key: `nature:${p.name}`, kind: 'Natures', text: say(p.line), themes: kindThemes(p.group), halves: (p.uses ?? []).map(x => ({ id: `trait:${x}`, label: word(x.split(':')[1]) })), why: 'the scene touched it' });
     // Feelings: two live feelings (or a trait and a feeling) that meet, when one of them just landed.
     if (mine?.enabled && settings().moodClash !== 'off') {
         for (const cl of clashAll({ n: state.moods ?? {}, u: mine.moods ?? {} }, { n, u }, word)) {
             const just = [[cl.a, cl.x], [cl.b, cl.y]].filter(([k, id]) => landed[k].has(id));
             if (!just.length) continue;
-            cands.push({ key: `feel:${cl.name}:${cl.x}:${cl.y}`, kind: cl.nature ? 'Nature and feeling' : 'Feelings', text: say(cl.line), themes: kindThemes(cl.group),
+            cands.push({ strength: 3, key: `feel:${cl.name}:${cl.x}:${cl.y}`, kind: cl.nature ? 'Nature and feeling' : 'Feelings', text: say(cl.line), themes: kindThemes(cl.group),
                 halves: [[cl.a, cl.x], [cl.b, cl.y]].map(([k, id]) => ({ id: `${k === 'n' ? 'feel' : 'her'}:${id}`, label: word(id) })), why: `${word(just[0][1])} just landed` });
         }
         if (bondData(ch)?.opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0) {
             const op = oppositesOf(state.moods ?? {}, mine.moods ?? {});
             if (op && (touched(word(op.x)) || touched(word(op.y)) || [[op.a, op.x], [op.b, op.y]].some(([k, id]) => landed[k].has(id))))
-                cands.push({ key: `opp:${op.x}:${op.y}`, kind: 'Opposites', text: say(`${op.a === 'n' ? n : u} is ${word(op.x)} and ${op.b === 'n' ? n : u} is ${word(op.y)}, and the difference is part of the pull between them`), themes: ['desire'],
+                cands.push({ strength: 1, key: `opp:${op.x}:${op.y}`, kind: 'Opposites', text: say(`${op.a === 'n' ? n : u} is ${word(op.x)} and ${op.b === 'n' ? n : u} is ${word(op.y)}, and the difference is part of the pull between them`), themes: ['desire'],
                     halves: [{ id: `trait:${op.a}:${op.x}`, label: word(op.x) }, { id: `trait:${op.b}:${op.y}`, label: word(op.y) }], why: 'the scene touched it' });
         }
     }
@@ -854,7 +859,7 @@ function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u
     // on the cards woke it. World lines go on their own (engine/period.js), not here.
     for (const x of eraAll.filter(e => e.combo)) {
         const who = x.who === 'n' ? n : u, by = x.by;
-        cands.push({ key: `period:${x.id}:${x.who}`, kind: '1960s', text: by ? `${who}'s ${by.label} meets the 1960s: ${x.text}` : `The 1960s: ${x.text}`, themes: periodThemes(x.cat),
+        cands.push({ strength: x.live || x.touched ? 2 : 1, key: `period:${x.id}:${x.who}`, kind: '1960s', text: by ? `${who}'s ${by.label} meets the 1960s: ${x.text}` : `The 1960s: ${x.text}`, themes: periodThemes(x.cat),
             halves: [{ id: `period:${x.id}`, label: x.label }, ...(by ? [{ id: `${by.kind}:${x.who}:${by.id}`, label: by.label }] : [])], why: x.touched ? 'the scene touched it' : 'woken this reply' });
     }
     const meta = v5Meta(), mm = meta?.meet ?? {};
@@ -981,7 +986,7 @@ function periodNow5(ch, history, react, said) {
     const keep = settings().periodKeep?.[`char:${ch.avatar}`] ?? {};
     return { v5: true, lit: { n: react?.lit ?? new Set(), u: new Set() },
         landed: { n: ids((moment?.feelings ?? []).filter(f => f.delta > 0 && (!me5 || f.who === me5.name))), u: ids(moment?.her ?? []) },
-        keep: { n: new Set(keep.n ?? []), u: new Set(keep.u ?? []) },
+        keep: { n: new Set(keep.n ?? []), u: new Set(keep.u ?? []) }, everyReply: settings().periodEvery?.[`char:${ch.avatar}`] === 'every',
         outsiders: getCast(ch).some(p => p.inScene && p.name) || OUTSIDERS.test(String(said ?? '')),
         heatNow: [...ids((moment?.feelings ?? []).filter(f => f.delta > 0))].some(id => BY_ID[id]?.category === 'desire') || SENSUAL_SCENE.test(String(said ?? '')),
         label: id => (BY_ID[id]?.label ?? String(id).replace(/_/g, ' ')).split('/')[0].trim().toLowerCase(),

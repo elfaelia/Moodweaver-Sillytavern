@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.1.51
+
+A sweep after 5.1.50 for anything else that kept pushing Easterman toward control in soft moments.
+
+- "How Easterman is with people right now" (his manner: controlling, cold, cruel streaks) no longer sends a manner that was only set on his card into every reply once the story has feelings of its own. It still goes when the moment touches it, and a manner the story itself gave him (he was just cold to her) always goes.
+- Skill colour lines such as "Psychiatry, being a control freak: meticulous and intolerant of mess or error" now come only with a skill the moment actually calls on or the story used, not one that is only lit in the background. In the gift scene this line had nudged him to judge her present.
+- Someone's own Mind settings no longer light their own skills. His own narcissism kept psychology and psychiatry "called on" in every reply. Lamb's Mind, or what she shows, still lights them, since he is her doctor.
+
+## 5.1.50
+
+Easterman's warm reactions now reach the story.
+
+- The "What Easterman feels" line has a few places. Strong standing feelings from his card (possessive, obsessed, devoted, manic) always took them, so feelings the story had just given him (moved by her gift, affectionate, proud of her) were left out. Claude only heard the controlling side, and turned a sweet moment into one about control.
+- Now a feeling from the last reply or two goes first, and standing card feelings take at most two places while the story has feelings of its own. A standing feeling the moment touches still always goes.
+- "proud of someone" now names who: "proud of Lamb".
+- The guide line about feelings now says they are "noticed and felt at their strength" (it used to add "used", which read as permission to act on every one).
+
 ## 5.1.49
 
 A second, harder sweep through every combo, so that combos only come up when the moment calls for them, plus two new choices.

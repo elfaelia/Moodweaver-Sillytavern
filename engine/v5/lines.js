@@ -26,13 +26,17 @@ const first = s => String(s ?? '').trim().split(/\s+/).find(w => !TITLE_WORD.tes
 // first. touched(text): whether the scene touches these words.
 // 5.1.40: skip = the main two's names. A cause that names them ("she taught Lamb...") used to count as touched every
 // time her message said "Lamb", so a feeling about someone else kept being ranked to the front.
-export function rankFeel(p, { touched = () => false, live = [], skip = [] } = {}) {
+// 5.1.50: how he just took what happened counts more than what he carries all along: a feeling the story landed in the
+// last couple of messages ranks above old standing ones (possessive, obsessed from the card), which otherwise filled
+// every slot, so her gift moving him never reached the note and only the controlling ones did.
+const FRESH_BONUS = (f, now) => f.src === 'story' && Number.isFinite(now) && Number.isFinite(f.at) && f.at >= 0 ? (now - f.at <= 2 ? 45 : now - f.at <= 6 ? 20 : 0) : 0;
+export function rankFeel(p, { touched = () => false, live = [], skip = [], now = null } = {}) {
     const drop = new Set(skip.flatMap(s => String(s ?? '').toLowerCase().split(/[^a-z']+/)).filter(w => w.length >= 3));
     const bare = t => String(t ?? '').split(/\s+/).filter(w => !drop.has(w.toLowerCase().replace(/['\u2019]s$/, '').replace(/[^a-z']/g, ''))).join(' ');
     return Object.values(p?.feel ?? {}).filter(f => f.v >= 8 && !isManner(f)).map(f => {
         const words = bare([f.label, f.about, ...(f.causes ?? []).map(c => c.text)].join(' '));
         const stir = live.some(x => overlap(x.what ?? x.text ?? '', words) >= 0.5) || touched(words);
-        return { f, score: f.v + (stir ? 60 : 0) + (f.src === 'you' ? 40 : 0) - (f.src === 'old' ? 5 : 0), stir };
+        return { f, score: f.v + (stir ? 60 : 0) + (f.src === 'you' ? 40 : 0) - (f.src === 'old' ? 5 : 0) + FRESH_BONUS(f, now), stir };
     }).sort((a, b) => b.score - a.score);
 }
 // "Underneath for Easterman: guilty, clearly (the lie); drawn to Lamb, strongly (she stayed)."
@@ -46,16 +50,25 @@ export function feelLine(p, n, dial = 'measured', opts = {}) {
     // taught Lamb was played at Lamb). The main two always count as here.
     const here = name => !opts.present || [...opts.present, ...(opts.skip ?? [])].some(x => first(x).toLowerCase() === first(name).replace(/['\u2019]s$/i, '').toLowerCase());
     const away = f => f.about && f.aimed !== false && !here(f.about);
-    const ranked = all.filter(({ f, stir }) => !away(f) || stir)
+    const ranked0 = all.filter(({ f, stir }) => !away(f) || stir)
         .filter(({ f }) => f.about || !all.some(({ f: g }) => g !== f && g.id && g.id === f.id && g.about))
-        .filter(({ f }) => { if (!f.id || !f.about) return true; const k = `${f.id}>${who(f)}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, D.feel);
+        .filter(({ f }) => { if (!f.id || !f.about) return true; const k = `${f.id}>${who(f)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+    // 5.1.50: standing feelings from the card (src old: possessive, obsessed, manic...) take at most two places while
+    // the story has feelings of its own, so how he feels now (affectionate, happy, moved) is never pushed out by them.
+    const OLD_MAX = Math.max(1, Math.floor(D.feel / 2)), storyOnes = ranked0.filter(({ f }) => f.src !== 'old');
+    let olds = 0; const ranked = [];
+    // While the story has feelings of its own, standing card feelings take at most OLD_MAX places
+    // (the card itself already tells Claude who he is); a stirred one always counts.
+    for (const r of ranked0) { if (ranked.length >= D.feel) break; if (r.f.src === 'old' && !r.stir && storyOnes.length && olds >= OLD_MAX) continue; if (r.f.src === 'old' && !r.stir) olds++; ranked.push(r); }
     if (!ranked.length) return { line: '', used: [] };
     const bits = ranked.map(({ f }) => {
-        const about = f.about ? ` ${/^(drawn|attracted|devoted|attached|close|loyal)/.test(f.label) ? 'to' : 'toward'} ${first(f.about).replace(/['\u2019]s$/i, '')}` : '';
+        // 5.1.50: a label with its own object ("proud of someone") takes the name in its place: "proud of Lamb".
+        const aim = f.about ? first(f.about).replace(/['\u2019]s$/i, '') : '', slot = /\b(?:someone|them)\b/i.test(f.label);
+        const about = f.about && !slot ? ` ${/^(drawn|attracted|devoted|attached|close|loyal)/.test(f.label) ? 'to' : 'toward'} ${aim}` : '';
         const cause = f.causes?.[0]?.text ? ` (${short(f.causes[0].text, 60)})` : f.src === 'old' ? '' : '';
         // 5.1.40: a grudge that warmth has been wearing down says so, so it reads as fading, not as today's quarrel.
         const easing = f.eased && opts.now != null && opts.now - f.eased.at <= 6 ? ', easing' : '';
-        return `${f.label}${about}${away(f) ? ` (${first(f.about).replace(/['\u2019]s$/i, '')} isn't here)` : ''}, ${BAND(f.v)}${easing}${cause}`;
+        return `${slot && aim ? f.label.replace(/\b(?:someone|them)\b/i, aim) : f.label}${about}${away(f) ? ` (${first(f.about).replace(/['\u2019]s$/i, '')} isn't here)` : ''}, ${BAND(f.v)}${easing}${cause}`;
     });
     const how = D.word ? `, ${D.word}` : '';
     return { line: `What ${n} feels${how}: ${bits.join('; ')}.`, used: ranked.map(x => x.f) };
@@ -145,8 +158,11 @@ export function faceLine(p, n, present = [], now = null) {
     return here.length ? `With ${listJoin(here.map(f => first(f.to)))} here, ${n} has been showing ${listJoin(here.map(f => f.shows))}.` : '';
 }
 // How they're carrying themselves with people right now (masks, cruel streaks), strongest two: manner, not feeling.
-export function mannerLine(p, n) {
-    const top = Object.values(p?.feel ?? {}).filter(f => f.v >= 20 && isManner(f)).sort((a, b) => b.v - a.v).slice(0, 2);
+export function mannerLine(p, n, touched = null) {
+    // 5.1.51: a manner set only on the card (src old) goes when the moment touches it, or while the story has given
+    // no feelings of its own yet; otherwise "right now" sent a card's cold or controlling streak into every warm scene.
+    const all = Object.values(p?.feel ?? {}), story = all.some(f => f.src !== 'old' && !isManner(f) && f.v >= 8);
+    const top = all.filter(f => f.v >= 20 && isManner(f) && (f.src !== 'old' || !story || !touched || touched(f.label ?? BY_ID[f.id]?.label ?? ''))).sort((a, b) => b.v - a.v).slice(0, 2);
     // 5.1.40: with how strongly, so a passing "controlling, a little" doesn't read like a settled habit.
     return top.length ? `How ${n} is with people right now: ${listJoin(top.map(f => `${f.label}${f.about ? ` toward ${first(f.about)}` : ''}, ${BAND(f.v)}`))}.` : '';
 }

@@ -317,7 +317,10 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // was used), not from the character's own replies, which kept one skill lit because he'd just used it.
         const touchNow = [saidStory, ...getCast(ch).filter(p => p.inScene && p.name).map(p => p.name)].join('\n');
         const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd5);
-        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, touchNow, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
+        // 5.1.51: someone's own Mind settings never light their own skills from context (a psychiatrist's own narcissism
+        // kept psychology and psychiatry "called on" in every reply); someone else's still do.
+        const ctxStates = [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], ctxFor = st => skillCtx.has('mind') && !skillContext(ch, history, ctxStates.filter(x => x !== st), bd5).has('mind') ? new Set([...skillCtx].filter(t => t !== 'mind')) : skillCtx;
+        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, touchNow, usedBy(skillScene0.usedList, p.name), 5, ctxFor(p.st)), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
         // 3.5.5/3.5.6: the story's dials set how hard checks are and whose side the odds are on (engine/dials.js).
@@ -881,7 +884,7 @@ function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     const st = getState(ch), me = getUserState(), set = kinds => [...(st?.wants ?? []).filter(w => w?.text && !w.done && kinds.includes(w.kind)), ...meterWants(kinds)];
     const sore = soreHits(st, said), offW = new Set((st?.wantsDismissed ?? []).map(t => String(t).toLowerCase()));
     const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text), u, W.pos), wantsLine({ ...p, wants: (p.wants ?? []).filter(w => !offW.has(String(w.text ?? '').toLowerCase())) }, n, dial, touched, set(['want', 'goal']), turn, (history?.length ?? 1) - 1), soreLine(sore, n),
-        herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to))), W.pos),
+        herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n, touched), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to))), W.pos),
         ...powerLines(W.power, { recentAt: history.length - 4 }, touched), profileLine(W.profile, touched), storyLine(W.stories, n, { touched, turn, now: history.length, same: (a, b) => sameName(a, b) || sameName(b, a) || sameName(a, ch.name) }),
         standLine5(ch, history, n, u),
         discoveryLine(discoveries5(ch, history), sendMode5(ch), W.moments),

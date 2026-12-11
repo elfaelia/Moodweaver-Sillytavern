@@ -195,8 +195,11 @@ export function skillProgress(state, id) {
 }
 // people: [{ name, all: skillsOf(...), lit: litSkills(...) }]. Only what's lit is sent:
 // each skill's description, one combo line, and the rule.
+// 5.1.51: combo and colour lines only for a skill the moment calls on or the story used, not one lit by context alone
+// (a psychiatrist's skills stay lit from his Mind settings, and "intolerant of error" then coloured a gift scene).
+const inPlay = p => (p.lit ?? []).filter(x => x.why !== 'context');
 function comboOf(p, other, seed) {
-    const ids = new Set(p.lit.map(x => x.id)), hits = SKILL_COMBOS.filter(([a, b]) => ids.has(a) && ids.has(b));
+    const ids = new Set(inPlay(p).map(x => x.id)), hits = SKILL_COMBOS.filter(([a, b]) => ids.has(a) && ids.has(b));
     if (!hits.length) return '';
     const text = hits[Math.abs(seed) % hits.length][2].replaceAll('{n}', p.name).replaceAll('{u}', other);
     return pronounize(text[0].toUpperCase() + text.slice(1), p.name, other);
@@ -217,7 +220,7 @@ function colourOf(p, seed) {
     const moods = p.moods ?? {}, core = new Set(p.core ?? []), out = [];
     const feelings = Object.entries(moods).filter(([id, v]) => v >= 61 && BY_ID[id]?.kind === 'mood' && sectionOf(BY_ID[id]) === 'mood').sort((a, b) => b[1] - a[1]);
     const traits = Object.entries(moods).filter(([id, v]) => TRAIT_KIND_OF[id] && (v >= 61 || core.has(id))).sort((a, b) => Number(core.has(b[0])) - Number(core.has(a[0])) || b[1] - a[1]);
-    for (const x of p.lit.filter(k => k.level > 0)) {
+    for (const x of inPlay(p).filter(k => k.level > 0)) {
         const g = GROUP_OF[x.id]; if (!g) continue;
         const f = feelings.find(([id]) => FEEL_COLOURS[g]?.[BY_ID[id].category]);
         if (f) out.push(`${x.prompt} while ${shortLabel(BY_ID[f[0]])}: ${FEEL_COLOURS[g][BY_ID[f[0]].category]}`);

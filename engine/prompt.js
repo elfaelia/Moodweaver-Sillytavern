@@ -876,7 +876,7 @@ function composePrompt(state, name, extras = {}) {
     // 5.1.40: on 5 combos go once, through the shared combo cap (app/note.js combosFor5), which also keeps her lines safe.
     if (!V5) for (const c of lit?.combos ?? []) under.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
     if ([...mine, ...theirs].some(m => COMPARISONS.has(m.id)) || relationships.some(r => r.tags.some(t => COMPARISONS.has(t.id) || t.id === 'richer')) || pairs.some(p => p.moods.size_difference > 0) || between) out.push('',
-        ROT.noticed + `Differences in height, size and age are noticed, felt and used at their strength.`);
+        ROT.noticed + `Differences in height, size and age are noticed and felt at their strength.`);
     const ageGapStrength = Math.max(mine.some(m => m.id === 'age_gap') ? state.moods.age_gap : 0, theirs.some(m => m.id === 'age_gap') ? player.state.moods.age_gap : 0,
         ...relationships.map(r => r.relation.moods.age_gap ?? 0), ...pairs.map(p => p.moods.age_gap ?? 0));
     if (ageGapStrength) out.push('',

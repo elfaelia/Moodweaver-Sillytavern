@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.1.35
+
+- **Squashed buttons fixed on every page.** The Affair choices (and other rows of long choices) squeezed into thin slivers on an iPhone. They now wrap onto two lines. Every page was checked at iPhone 17 size.
+- **Less narration before the first words.** "Where talk starts" (Story dials) now starts on Varies, so replies don't always open with long paragraphs before anyone speaks.
+- **Affairs: more choices on Profile › Affair.**
+  - **How far it's gone:** Auto, On the edge (nothing has happened yet), Started, or Long-running. Auto reads the story (a kiss or sleeping together means Started). On the edge tells Claude this is what *would* be an affair, so he doesn't act like he's already cheating.
+  - **How he holds it** has five more: Nothing's happened, Torn, Feels owed it, Falling for them, Reckless.
+  - **How Irene comes up:** Subtle (the default: small, passing thoughts, not big comparisons), Never, or Openly.
+  - **How big it plays:** Quiet (the default, under the surface) or Dramatic.
+- **Toeing the line.** 28 small lines in seven kinds: touch, time alone, feelings, hiding things, gifts and money, thoughts, and words. Things like a touch that lasts a little long, keeping her messages to himself, buying her something, telling her things he doesn't tell his wife. The hidden line reports a line when one is crossed, and they show on Profile › Affair under "Lines crossed" (✕ removes one). Now and then Claude is offered the next small step, never a big jump. Desire leans it toward touch, guilt sometimes pulls him back.
+- **Other secret relationships.** Without a marriage, a relationship kept secret (from family with bad blood, from work like a professor or boss, from each other's sides, or a situationship nobody names) gets its own "Kept secret" block with the same choices.
+- **Relationship wants fire again.** On Moodweaver 5 they never did, because they read meters that no longer move. Now they read his feelings toward you.
+- **The Intimacy tab fills itself.** In sensual scenes (a massage counts) or sexual ones, the hidden line can name what each person is like in bed (dominant, gentle, switch, praise...). At most one new entry a reply and six per person. Nothing from the tab is sent until a scene like that is happening. ✕ removes an entry for good.
+- **Short copy.** When a reply is blocked, "Copy a short version" copies just Moodweaver's parts and the last few messages instead of the whole 100k-token request. The blocked-reply notice now explains what happened in plain words.
+- **Weak links fixed.**
+  - Secrets and turning points that were meant to go every other reply never went. Fixed.
+  - What you know from Who knows what now raises his secrets to suspected or known.
+  - Stress from roles (married, boss, captor) and feelings aimed at someone now count. More jobs have stress (professor, bartender, paramedic and more).
+  - Breaking-point stress lines are never trimmed.
+  - Faces (masks) show at lower strengths and include scared.
+  - Your own needs follow your moods.
+  - Clocks no longer read "certain" after one tick.
+  - The spouse's name is found in the card even when written oddly, and tracker text, months and other characters' names aren't mistaken for it.
+  - If some of your Bonds tags disappeared on Moodweaver 5, re-add them: they now stay as tags.
+
 ## 5.1.34
 
 - **Each character gets their own situation.** The affair line is built from that character's own card, roles and tags. A spouse is only "away" or "in Boston" when their card says so. A spouse at home is never called away.

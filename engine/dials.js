@@ -150,7 +150,7 @@ const MIDDLE = 1;
 // 5.1.32 (her ask, Dec 11): replies kept opening with two paragraphs before anyone spoke. Where the character's first
 // spoken line comes, under Talk; Varies picks one each reply (the opening line, the first paragraph or the second), so it
 // isn't always the same. Sent in the fresh part of the note, only when it's off Normal, and never makes anyone speak.
-export const SPEECH = { key: 'speech', title: 'Where talk starts', mid: 2, steps: [
+export const SPEECH = { key: 'speech', title: 'Where talk starts', mid: 2, def: 3, steps: [
     ['\u275d', 'Opens', 'When they speak, the reply opens with their words.'],
     ['\u00b6', 'First paragraph', 'When they speak, their first words come in the opening paragraph.'],
     ['\u25d0', 'Normal', 'Nothing added.'],
@@ -170,7 +170,10 @@ const midOf = key => [...DIALS, ...ALL_EXTRA()].find(d => d.key === key)?.mid ??
 // How often a wildcard (picked by Moodweaver, so it's truly random) lands at each step of the first dial, out of 100.
 export const DIAL_WILD = [0, 0, 15, 30, 50]; // 5: the wording no longer adds its own surprises, so the code's chance carries a little more
 // The first dial lives in state.dial (it came first); the others in state.dials.
-export const stepOf = (story, key) => { const v = key === 'turns' ? story?.dial : story?.dials?.[key]; return Number.isInteger(v) ? v : midOf(key); };
+// 5.1.35: a dial can start somewhere other than its middle (def). Where talk starts starts on Varies: on Normal it sent
+// nothing, so her "two paragraphs before anyone speaks" never changed unless she found the dial.
+const defOf = key => [...DIALS, ...ALL_EXTRA()].find(d => d.key === key)?.def;
+export const stepOf = (story, key) => { const v = key === 'turns' ? story?.dial : story?.dials?.[key]; return Number.isInteger(v) ? v : defOf(key) ?? midOf(key); };
 
 // The rows the dials replaced, and the step each one moves its dial to when an old chat (or a starter blend) had it on.
 const OLD_ROWS = {

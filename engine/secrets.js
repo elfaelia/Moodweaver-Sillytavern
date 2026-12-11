@@ -78,7 +78,9 @@ export const near = (s, scene) => { const t = ` ${String(scene ?? '').toLowerCas
 // present (2.4.0): names of the other people in the scene. Someone else who knows can bring a hidden secret up just by
 // being there; people present who don't know are who it's kept from.
 const listNames = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, present = [] }) {
+// 5.1.35: the every-so-often checks go by reply number (turn); now (the chat's length) is odd at every generation, so
+// "every other reply" never came and "one in three" came every message and a half.
+export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, present = [], turn = Math.floor(now / 2) }) {
     const out = [], here = new Set(present.map(x => String(x).toLowerCase()));
     const also = s => s.knows.length ? ` ${pt(listNames(s.knows))} ${s.knows.length > 1 ? 'know' : 'knows'} it${s.state === 'hidden' ? '' : ' too'}.` : '';
     const keptFrom = s => { const from = present.filter(p => !s.knows.some(k => k.toLowerCase() === String(p).toLowerCase())); return from.length ? ` It's kept from ${pt(listNames(from))}.` : ''; };
@@ -90,7 +92,7 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
         if (s.state === 'over') continue;
         const x = pt(lowerStart(s.text, [n, u]));
         if (['out', 'used'].includes(s.state)) { if (now - s.at <= OUT_FOR) out.push(`The secret ${pt(n)} and ${pt(u)} share is out: ${x}. They both live with what that costs.`); continue; }
-        if (near(s, scene) || knowerHere(s) || (present.length && now % 2 === 0)) out.push(`A secret ${pt(n)} and ${pt(u)} share, both in on it: ${x}.${also(s)}${keptFrom(s) || ' It\u2019s kept from everyone else.'}${s.state === 'suspected' ? ' Someone outside it may be starting to suspect.' : ''}`);
+        if (near(s, scene) || knowerHere(s) || (present.length && turn % 2 === 0)) out.push(`A secret ${pt(n)} and ${pt(u)} share, both in on it: ${x}.${also(s)}${keptFrom(s) || ' It\u2019s kept from everyone else.'}${s.state === 'suspected' ? ' Someone outside it may be starting to suspect.' : ''}`);
     }
     const apart = s => together.includes(s);
     for (const s of mine) {
@@ -98,7 +100,7 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`${pt(n)}'s secret, which ${pt(u)} doesn't know: ${x}.${also(s)} The scene is close to it: ${pt(n)} guards it, deflects or lies, and it costs something to; hinting that there is a secret would give it away.`);
         // 3.6.4: a suspected or known secret the scene isn't near goes one reply in three, so it stays a hook, not a refrain.
-        else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && now % 3 !== 0) continue;
+        else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && turn % 3 !== 0) continue;
         else if (s.state === 'suspected') out.push(`${pt(u)} suspects ${pt(n)}'s secret (${x}) without being sure.${also(s)} ${pt(n)} can feel it and watches what ${pt(u)} knows.${keptFrom(s)}`);
         else if (s.state === 'known') out.push(`${pt(u)} knows ${pt(n)}'s secret (${x}): a hook ${pt(u)} holds over ${pt(n)}.${also(s)} ${pt(n)} knows it, and it shifts the balance between them.${keptFrom(s)}`);
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(n)}'s secret is out${s.state === 'used' ? `, played against ${pt(n)}` : ''}: ${x}. ${pt(n)} lives with what that costs.`);
@@ -107,7 +109,7 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
         if (apart(s) || s.state === 'over') continue;
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`True of ${pt(u)}, but ${pt(n)} doesn't know it: ${x}.${also(s)} ${pt(n)} only notices what anyone could.`);
-        else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && now % 3 !== 0) continue;
+        else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && turn % 3 !== 0) continue;
         else if (s.state === 'suspected') out.push(`${pt(n)} suspects something about ${pt(u)} (${x}) without being sure, and is watching for proof.${also(s)}${keptFrom(s)}`);
         else if (s.state === 'known') out.push(`${pt(n)} knows ${pt(u)}'s secret (${x}): a hook ${pt(n)} holds over ${pt(u)}, to keep, hint at or use.${also(s)}${keptFrom(s)}`);
         else if (['out', 'used'].includes(s.state) && now - s.at <= OUT_FOR) out.push(`${pt(u)}'s secret is out${s.state === 'used' ? `, played against ${pt(u)}` : ''}: ${x}.`);

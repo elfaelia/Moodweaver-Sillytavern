@@ -17,7 +17,7 @@ const s = L.stoppedRequest(), text = L.stoppedRequestText();
 ok(s && s.messages.length === 3 && s.kind === 'continue', 'a stopped request is kept whole', s);
 ok(!('msgs' in r), 'the log row itself stays small');
 ok(/===== 2\. assistant =====\nHe lights a cigarette\./.test(text) && /"type":"text"/.test(text), 'copy text has every message with its role', text);
-ok(/Copy the stopped request/.test(L.describeProblem(r)), 'the notice says where to copy it');
+ok(/Copy a short version/.test(L.describeProblem(r)), 'the notice says where to copy it');
 L.clearStoppedRequest(); ok(!L.stoppedRequest(), 'clear removes it');
 // The prompt side.
 reset({ v5: true }); C.name1 = 'Lamb'; C.name2 = 'Doctor Easterman';

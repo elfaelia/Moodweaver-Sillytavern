@@ -16,7 +16,9 @@ import { factStep } from '../../engine/weave.js';
 import { getCast, getState, getUserState } from '../chat.js';
 import { herFeelings } from '../../engine/v5/herfeel.js';
 import { sameName } from '../../engine/report.js';
-import { standingStrain } from '../../engine/stress.js';
+import { heaviestGroup, standingStrain } from '../../engine/stress.js';
+import { ROLE_BY_ID } from '../../data/catalogue/roles.js';
+import { bondData } from '../replies.js';
 import { pressureFrom } from '../../engine/pressure.js';
 import { inStory } from '../../engine/ooc.js';
 import { feelingId } from '../../engine/board.js';
@@ -156,12 +158,14 @@ function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), act
     if (rc) rec.relief = rc; if (ru) rec.urelief = ru;
     if (!saved || settingsFor(ch).stress === false) return rec;
     const p = Object.values(W.people).find(x => x.role === 'char'), fm = feelMap(p);
-    const st = { ...saved, moods: { ...still, ...fm.moods }, about: fm.about };
+    // 5.1.35: feelings aimed at someone (guilt at his wife, fear of her finding out) weigh too; they all were skipped.
+    const st = { ...saved, moods: { ...still, ...fm.moods }, about: {} };
+    let group = ''; try { group = heaviestGroup((bondData(ch)?.roles ?? []).map(r => ROLE_BY_ID[r.id]?.[4])); } catch { group = ''; }
     for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(st.moods[id] > 0)) st.moods[id] = x.v;
     for (const id of Object.keys(p?.facts?.off ?? {})) if (!saved.pins?.[id]) st.moods[id] = 0;
     const needs = Object.entries(report?.needs ?? {}).filter(([, v]) => Number.isFinite(v)).map(([id, value]) => ({ id, value }));
     const said = stripWeave(prevUser?.mes ?? '');
-    const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${said}`, group: '', needs });
+    const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${said}`, group, needs });
     if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }
     // What he read in her, weighing on him too (seeing her hurt).
     const seen = (report?.herReadings ?? []).map(x => feelingId(x.feeling)).filter(Boolean);
@@ -178,7 +182,7 @@ function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), act
         const ust = { ...me, moods: { ...herBase(me) } };
         for (const f of Object.values(q?.feel ?? {})) if ((f.src === 'you' || f.src === 'read') && f.id && f.v > 0) ust.moods[f.id] = Math.max(ust.moods[f.id] ?? 0, f.v);
         for (const id of q?.facts?.story?.ids ?? []) if (!(ust.moods[id] > 0)) ust.moods[id] = 60;
-        const us = standingStrain(ust, { text: `${her} ${stripWeave(m.mes)}`, group: '', needs: [] });
+        const us = standingStrain(ust, { text: `${her} ${stripWeave(m.mes)}`, group, needs: [] });
         rec.u = { ss: us.v, sw: us.why.slice(0, 4), ...(rec.urelief ? { relief: rec.urelief } : {}), rose: herFeelings(her, { other: herOther(ch), self: playerName(), names: [ch?.name ?? '', ...getCast(ch).map(x => x?.name ?? '')] }) };
     }
     return rec;

@@ -65,7 +65,7 @@ import { cleanCombos } from '../engine/reactive.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID, cleanCompare, cloneRelationships, relationshipKey } from '../engine/relationships.js';
 import { cleanPins, cleanSkillPace, cleanSkills } from '../engine/skills.js';
 import { cleanMemories, newMemId, voiceIsMemory } from '../engine/memories.js';
-import { clearRequestLog, clearStoppedRequest, stoppedRequestText } from '../app/request-log.js';
+import { clearRequestLog, clearStoppedRequest, stoppedRequestShort, stoppedRequestText } from '../app/request-log.js';
 import { TURN_BY_ID, cleanAge, cleanFavs, cleanHeight, cleanInterests, cleanReligion, cleanWords, familyMembers, familyString } from '../engine/turns.js';
 
 // A feeling ended by hand (lit before, 0 now) is remembered with the chat length, so the info board can't bring it
@@ -805,7 +805,7 @@ export async function onPanelClick(e) {
         const id = button.dataset.unlist;
         await changeState(s => { s.loadout = s.loadout.filter(x => x !== id);
             if (id.startsWith('turn:')) { const { [id.slice(5)]: _, ...rest } = s.prefs; s.prefs = rest; }
-            else { markCut(s, id, s.moods[id] ?? 0, 0); s.moods[id] = 0; s.pins[id] = false; const { [id]: __, ...causes } = s.causes; s.causes = causes; } }); return;
+            else { markCut(s, id, s.moods[id] ?? 0, 0); s.moods[id] = 0; s.pins[id] = false; if (BY_ID[id] && sectionOf(BY_ID[id]) === 'intimacy') s.bedDrop = [...new Set([...(s.bedDrop ?? []), id])].slice(-60); const { [id]: __, ...causes } = s.causes; s.causes = causes; } }); return;
     }
     if (button.dataset.invRemove) { const id = button.dataset.invRemove; await changeState(s => { s.inventory = (s.inventory ?? []).filter(i => i.id !== id); }); return; }
     if (button.dataset.memRemove) {
@@ -1029,8 +1029,12 @@ export async function onPanelClick(e) {
     // Bring back returns a past one to hidden.
     if (button.dataset.affairHold) { const v = button.dataset.affairHold; await changeState(s => { s.affairHold = v; }); return; }
     if (button.dataset.affairStakes) { const v = button.dataset.affairStakes; await changeState(s => { s.affairStakes = v; }); return; }
+    if (button.dataset.affairStage) { const v = button.dataset.affairStage; await changeState(s => { s.affairStage = v; }); return; }
+    if (button.dataset.affairTalk) { const v = button.dataset.affairTalk; await changeState(s => { s.affairTalk = v; }); return; }
+    if (button.dataset.affairSize) { const v = button.dataset.affairSize; await changeState(s => { s.affairSize = v; }); return; }
     if (button.dataset.affairTraces) { const v = button.dataset.affairTraces; await changeState(s => { s.affairTraces = v; }); return; }
     if (button.dataset.secretKeep) { const t = button.dataset.text ?? ''; await changeState(s => { const lines = secretList(s).map(x => x.text); if (t && !lines.includes(t) && lines.length < 6) lines.push(t); s.secrets = cleanSecrets(lines.join('\n')); }); return; }
+    if (button.dataset.affairLineDrop) { const k = button.dataset.affairLineDrop; await changeState(s => { s.affairLineDrop = [...new Set([...(s.affairLineDrop ?? []), k])].slice(-40); }); return; }
     if (button.dataset.secretDrop) { const k = button.dataset.secretDrop; await changeState(s => { s.secretDrop = [...new Set([...(s.secretDrop ?? []), k])].slice(-40); }); return; }
     if (button.dataset.secretBack) { const k = button.dataset.secretBack, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state: 'hidden', pos: at } }; }); return; }
     if (button.dataset.secretWho) { const k = button.dataset.secretWho, nm = button.dataset.secretName;
@@ -1159,6 +1163,7 @@ export async function onPanelClick(e) {
         case 'browse-done': ui.browsing = false; ui.search = ''; render(); break;
         case 'requests-clear': clearRequestLog(); clearStoppedRequest(); render(); break;
         case 'requests-copy': void copyText(stoppedRequestText()); break;
+        case 'requests-copy-short': { const last = (ctx().chat ?? []).at(-1); void copyText(stoppedRequestShort(last && !last.is_user && !last.is_system ? String(last.mes ?? '') : '')); break; }
         case 'past-add': {
             const field = ui.panel.querySelector('[data-past-new]'), t = field?.value.replace(/\s+/g, ' ').trim().slice(0, 2000); if (!t) break;
             const k = ui.pastKind ?? 'dialogue';

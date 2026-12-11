@@ -75,7 +75,8 @@ export function computeClocks(clocks = [], list = [], { pace = 'steady', now = 0
         const full = filled >= c.size;
         // It lands on the next reply once it's full and allowed: Auto, or Ask me after the tap.
         const lands = full && landed === null && c.mode !== 'off' && (c.mode === 'auto' || c.approved !== null);
-        const seen = list.filter(x => x.pos >= c.made).length || 1, per = ticks / seen;
+        // 5.1.35: a new clock read "This reply: certain" after one tick; the guess now waits for a few replies of history.
+        const seen = list.filter(x => x.pos >= c.made).length || 1, per = ticks / Math.max(seen, 10);
         return { ...c, filled: Math.round(filled * 10) / 10, full, fullAt, lands, landed, lastTick, rate: per, odds: full ? 1 : Math.min(0.95, per) };
     });
 }

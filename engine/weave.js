@@ -1,4 +1,4 @@
-import { landedOf, meantOf, momentOf, sideWords, stirredOf, stressWords, wantStepsOf, learnedOf, powerOf, usOf, storiesOf, proposalsOf, linksOf } from './report.js';
+import { bedOf, linesOf, landedOf, meantOf, momentOf, sideWords, stirredOf, stressWords, wantStepsOf, learnedOf, powerOf, usOf, storiesOf, proposalsOf, linksOf } from './report.js';
 import { clamp } from './util.js';
 import { metersOf } from './meters.js';
 import { secretStep } from './secrets.js';
@@ -189,13 +189,13 @@ import { readStrings } from './strings.js';
 import { readWeb } from './web.js';
 import { readClockTicks } from './clocks.js';
 import { drewOf } from './v5/dice.js';
-const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already|things?|objects?|handled|stays|other|else|did|moment|meant|landed|stirred|want|learned|us|story|propose|links?|drew|draws?)\b\s*:?\s*([\s\S]*)$/i;
+const FIELDS = /^(moods?|feelings|needs|toward|friendship|romance|trust|control|power|pull|feels|thinks|sparked|sparks|remember|wants|goals|fears|pressed|new\s+wants?|you|seems|facts|stress|secrets|crimes?|evidence|desire|meters|used|skills|dynamic|noticed|cast|arc|sides|strings?|clocks?|planted|paid|web|unresolved|resolved|faces?|motives?|self|patterns?|offscreen|expects|expectations?|knows|beliefs?|already|things?|objects?|handled|stays|other|else|did|moment|meant|landed|stirred|want|learned|us|story|propose|links?|lines?|bed|drew|draws?)\b\s*:?\s*([\s\S]*)$/i;
 // Fields are split on "|" and read by name, so a missing field or a different order still works.
 function readLine(body) {
     const f = {};
     for (const part of body.split('|')) {
         const x = part.trim().match(FIELDS); if (!x) continue;
-        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns').replace(/^expectations?$/, 'expects').replace(/^beliefs?$/, 'knows').replace(/^(?:thing|objects?)$/, 'things');
+        const key = x[1].toLowerCase().replace(/^(mood|feelings)$/, 'moods').replace(/^sparks$/, 'sparked').replace(/^goals$/, 'wants').replace(/^new\s+wants?$/, 'newwant').replace(/^skills$/, 'used').replace(/^string$/, 'strings').replace(/^clocks$/, 'clock').replace(/^face$/, 'faces').replace(/^motive$/, 'motives').replace(/^pattern$/, 'patterns').replace(/^expectations?$/, 'expects').replace(/^beliefs?$/, 'knows').replace(/^(?:thing|objects?)$/, 'things').replace(/^lines$/, 'line');
         f[key] ??= x[2].trim();
     }
     const remember = unquote(f.remember ?? '');
@@ -259,7 +259,7 @@ function readLine(body) {
         // 4.11.0 (New note test): moves that escalate or explain again ("a new rule about lights-out; explained the programme again").
         did: NONE.test(String(f.did ?? '').trim()) ? [] : String(f.did ?? '').split(';').map(unquote).filter(x => x && !NONE.test(x)).slice(0, 4).map(x => x.slice(0, 90)),
         // 5.0 the report (engine/report.js): what happened and how it was taken, in words.
-        v5: 'moment' in f || 'landed' in f, moment: momentOf(f.moment), meant: meantOf(f.meant), landed: landedOf(f.landed), stirred: stirredOf(f.stirred), wantSteps: wantStepsOf(f.want),
+        v5: 'moment' in f || 'landed' in f, moment: momentOf(f.moment), meant: meantOf(f.meant), landed: landedOf(f.landed), stirred: stirredOf(f.stirred), wantSteps: wantStepsOf(f.want), lines: linesOf(f.line), bed: bedOf(f.bed),
         // 5 (all-in-one): what experience taught, power by kind, what the two of them have, how each sees it, a proposed name.
         imprints: learnedOf(f.learned), power5: powerOf(f.control ?? f.power), us: usOf(f.us), stories: storiesOf(f.story), proposals: proposalsOf(f.propose), links: linksOf(f.links ?? f.link), draws: drewOf(f.drew ?? f.draws ?? f.draw),
     };
@@ -295,7 +295,7 @@ export function parseWeave(mes) {
         if (x.seems) out.seems = x.seems;
         if (x.arc) out.arc = x.arc;
         if (x.moment) out.moment = out.moment ? `${out.moment} ${x.moment}`.slice(0, 400) : x.moment;
-        for (const k of ['meant', 'landed', 'stirred', 'wantSteps', 'imprints', 'power5', 'us', 'stories', 'proposals', 'links', 'draws']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 10);
+        for (const k of ['meant', 'landed', 'stirred', 'wantSteps', 'lines', 'bed', 'imprints', 'power5', 'us', 'stories', 'proposals', 'links', 'draws']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 10);
         for (const k of ['expects', 'unresolved', 'resolved', 'faces', 'motives', 'self', 'readings', 'offscreen', 'knows', 'things', 'handled', 'stays', 'other', 'did']) out[k] = [...(out[k] ?? []), ...(x[k] ?? [])].slice(0, 8);
     }
     return out;
@@ -461,11 +461,17 @@ export function weavePrompt(opts = {}) {
         `us: only when this reply makes something the two of them have (a ritual, a private joke, a place, a name, a habit, a promise), as [kind]: [what] (shared, or [name]'s view).`,
         `story: only when how someone understands the two of them shifts, as [name]: [how they see it now, a few words]. The two can disagree. ${u}'s only from the player's message.`,
         `links: only when this reply shows one thing someone carries acting on another (guilt making them protective, an attachment that makes a belief harder to shake), as [name]: [one thing] [feeds, strains, or feeds and strains] [another]. Add (when ...) if it only holds then, (pushed down) if they won't look at it, (takes it for ...) if they read it wrong. Only from what happens in this part of the story.`,
+        // 5.1.35: lines crossed in a secret relationship before (or around) anything happening. Only asked while one is on.
         ...(opts.tray ? [`drew: only when a spare die was used, as [die] + [skill level] ([name], [what they tried]) = [total] [result], split by ;.`] : []),
         `propose: rarely, when the story has plainly become a pattern worth a name that the notes don't already give, as [a short name] ([who it is about]). A name that makes sense on its own: specific to these two, not a generic trope.`,
         ...body,
         `None of this asks for anything to happen: it only records what already happened in the story. When a field has nothing, leave it out.`,
     ];
-    if (base.live) out.live = live;
+    // 5.1.35: fields asked only some of the time go with the fresh notes, so the cached guide stays the same every reply.
+    const extra = [
+        ...(opts.bed ? [`bed: only when this reply plainly shows how someone is in an intimate or sensual moment (who leads or follows, what they like or want done, a role or kink they take to), as [name]: [its plain name where one fits, such as dominant, submissive, gentle dominant, switch, top, bottom, bratty, obedient, service top, vanilla, repressed, touch as trust or care as foreplay, else a few words]. ${u}'s only from the player's message.`] : []),
+        ...(opts.lines ? [`line: only when someone crosses a small line they wouldn't cross in front of the person it is kept from (a touch past its excuse, a confidence, a lie to cover time, a gift, a closed door), as [name]: [the line, a few words].`] : []),
+    ];
+    if (base.live || extra.length) out.live = [...(base.live ? live : []), ...extra];
     return out;
 }

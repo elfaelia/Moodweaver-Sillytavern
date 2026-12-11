@@ -4,7 +4,8 @@
 // to version 5's own edits (setFeel5).
 import { BY_ID, analysed } from '../../data/catalogue.js';
 import { sameName } from '../../engine/report.js';
-import { liveChat } from '../replies.js';
+import { liveChat, weaveOf } from '../replies.js';
+import { storyBed } from '../../engine/v5/bed.js';
 import { getState, getUserState, persist, playerName, target } from '../chat.js';
 import { isV5, v5Meta } from './engine.js';
 import { forgetWorlds, worldFor } from './world.js';
@@ -60,10 +61,18 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     const setAt = handSet(st, who, p, chat);
     for (const [id, at] of Object.entries(p?.facts?.off ?? {})) if (!st.pins?.[id] && !((setAt[id] ?? -Infinity) >= at && (st.moods?.[id] ?? 0) > 0)) moods[id] = 0;
     if (who === 'user' && p?.facts?.story) for (const id of p.facts.story.ids ?? []) if (!(moods[id] > 0)) moods[id] = 60;
+    // 5.1.35: Intimacy entries the story showed (bed: field), a few at most, never over what she set or took off.
+    let bedAdded = [];
+    if (who === 'char' || who === 'user') {
+        const name = who === 'char' ? ch?.name : playerName(), drop = new Set(st.bedDrop ?? []), have = new Set(Object.entries(st.moods ?? {}).filter(([, v]) => v > 0).map(([id]) => id));
+        const reports = []; (chat ?? []).forEach((m, i) => { if (m && !m.is_user && !m.is_system) { const b = weaveOf(m)?.bed; if (b?.length) reports.push([i, b]); } });
+        bedAdded = storyBed(reports, x => !!x && (sameName(x, name) || sameName(name, x)), { have, drop });
+        for (const x of bedAdded) if (!(moods[x.id] > 0)) moods[x.id] = 41;
+    }
     // Things that happen to them update the profile on their own (both main characters): a birthday the story's date
     // passes adds a year. The narration's name from "What people call them" is what Claude calls them.
     const today = dayOfDate(latestBoard(chat)?.board?.date), aged = ageNow(st, today), called = narrationName(st.profile5);
-    const view = { ...st, moods, about, v5: true, ...(aged.up ? { age: aged.age, ageUp: aged.up } : {}), ...(called ? { callName: called } : {}) };
+    const view = { ...st, moods, about, v5: true, ...(bedAdded.length ? { loadout: [...new Set([...(st.loadout ?? []), ...bedAdded.map(x => x.id)])], bedAdded } : {}), ...(aged.up ? { age: aged.age, ageUp: aged.up } : {}), ...(called ? { callName: called } : {}) };
     byKey.set(k, { st, view });
     return view;
 }

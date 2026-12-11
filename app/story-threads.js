@@ -16,6 +16,7 @@ import { lowerStart, sharedSecret } from '../engine/secrets.js';
 import { SHAPE_CLOCKS, clockKey, cleanClocks, computeClocks } from '../engine/clocks.js';
 import { computeCycle, responseOf } from '../engine/cycle.js';
 import { contentWords, shelfOf, turningPoints } from '../engine/milestones.js';
+import { stripWeave } from '../engine/weave.js';
 import { webNow } from './web.js';
 import { loreMarks } from './lore.js';
 import { ctx, KEY } from './state.js';
@@ -57,9 +58,11 @@ const shortFirst = s => String(s ?? '').trim().split(/\s+/)[0];
 // Clocks: the ones on Bond (yours, the story's and the shape's), where each stands now.
 // 3.14: each reply's words are worked out once per version of its text, not on every redraw.
 const wordCache = new WeakMap();
-const wordsOf = m => { const hit = wordCache.get(m); if (hit && hit[0] === m.mes) return hit[1]; const ws = contentWords(m.mes); wordCache.set(m, [m.mes, ws]); return ws; };
+// 5.1.35: story text only (no hidden line, no tracker boxes), each word once, so one reply can't fill a clock by
+// repeating a word or by what the notes asked about.
+const wordsOf = m => { const hit = wordCache.get(m); if (hit && hit[0] === m.mes) return hit[1]; const ws = [...new Set(contentWords(stripWeave(m.mes ?? '').replace(/<(div|details|span|table)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')))]; wordCache.set(m, [m.mes, ws]); return ws; };
 export function clocksNow(ch, chat = liveChat()) {
-    if (!ch || settings().clocks === false || !bondData(ch).on) return [];
+    if (!ch || settings().clocks === false || (!bondData(ch).on && !isV5(ch))) return [];
     const bond = bondData(ch), stored = cleanClocks(bond.clocks), rows = replies(ch, chat), present = [ch.name, playerName(), ...getCast(ch).filter(p => p.inScene).map(p => p.name)];
     // A clock the story names that isn't on the list yet starts where it was first named.
     const gone = new Set(bond.clocksGone ?? []), all = [...stored];
@@ -71,7 +74,10 @@ export function clocksNow(ch, chat = liveChat()) {
     // 3.2: offscreen lives tick a clock at a time skip (by its kind, Found out and the rest).
     const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).map(i => ({ name: i.clock, step: 1 }))]));
     // 5.1.33: a secret about the affair or the marriage that the story moves (suspected, known, out) ticks the affair's clock.
-    const affairClocks = all.filter(c => c.words === AFFAIR_CLOCK_WORDS), slip = w => (w.secrets ?? []).some(st => ['suspected', 'known', 'out'].includes(st.state) && /\b(affair|sleeping|seeing|lover|married|wife|husband|between)\b/.test((st.words ?? []).join(' ')));
+    // 5.1.35: only when it moves further out (suspected, then known, then out), not each time a reply repeats it.
+    const RANK = { suspected: 1, known: 2, out: 3 }, reached = new Map();
+    const affairClocks = all.filter(c => c.words === AFFAIR_CLOCK_WORDS), slip = w => (w.secrets ?? []).filter(st => RANK[st.state] && /\b(affair|sleeping|seeing|lover|married|wife|husband|between)\b/.test((st.words ?? []).join(' ')))
+        .map(st => { const k = [...(st.words ?? [])].sort().join(' '), was = reached.get(k) ?? 0; if (RANK[st.state] > was) { reached.set(k, RANK[st.state]); return true; } return false; }).some(Boolean);
     const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? []), ...(affairClocks.length && slip(w) ? affairClocks.map(c => ({ name: c.label, step: 1 })) : [])], shape: shapeOf(pos), words: wordsOf(m), present }));
     return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1, wild: dialEffects(getStoryState(ch), { v5: isV5(ch) }).clocks });
 }

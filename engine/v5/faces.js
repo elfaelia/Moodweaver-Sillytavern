@@ -39,12 +39,14 @@ export function faceLines5(st, n, { present = [], strain = null, off = false, pl
     return out;
 }
 // Whether a strong feeling is straining the face, on the v5 scale ("strongly" lands at 45): sad or angry at
-// Clear (41) for a weak face, Strong (61) for medium, Intense (81) for strong; stress near breaking counts too. Returns { feel } or null.
+// see the thresholds below; stress near breaking counts too. Returns { feel } or null.
 export function faceStrain(st, stress = null) {
     const faces = facesOf(st); if (!faces.length) return null;
     const weakest = Math.min(...faces.map(f => holdStep(f.hold)));
-    const at = [41, 61, 81][weakest];
-    const hot = Object.entries(st?.moods ?? {}).filter(([id, v]) => v >= at && ['sad', 'angry'].includes(BY_ID[id]?.category) && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1])[0];
+    // 5.1.35: on the v5 scale "clearly" lands at 25, "strongly" at 45 and climbs to about 60, "overwhelmingly" at 85. The old
+    // 41/61/81 meant a medium face never strained short of overwhelming. Fear strains a face too.
+    const at = [25, 41, 60][weakest];
+    const hot = Object.entries(st?.moods ?? {}).filter(([id, v]) => v >= at && ['sad', 'angry', 'scared'].includes(BY_ID[id]?.category) && BY_ID[id]?.kind === 'mood').sort((a, b) => b[1] - a[1])[0];
     if (hot) return { feel: label(hot[0]) };
     if ((stress?.value ?? 0) >= 80) return { feel: 'the stress' };
     return null;

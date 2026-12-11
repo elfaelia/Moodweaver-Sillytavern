@@ -213,7 +213,7 @@ export function copingOf(st, last = '', turn = 0, swap = {}) {
     const order = [...fresh.slice(at), ...fresh.slice(0, at), ...ids.filter(id => id === last)];
     return order.slice(0, COPE_SENT).map(id => COPE_BY[swap[id] ?? id].how).join('; or ');
 }
-export const copeLabels = st => copesOf(st).ids.map(id => COPE_BY[id].label.toLowerCase());
+export const copeLabels = st => [...copesOf(st).ids.map(id => COPE_BY[id].label.toLowerCase()), ...(String(st?.hobbies ?? '').trim() ? [String(st.hobbies).trim().toLowerCase().slice(0, 60)] : [])];
 // How much coping eases, by kind and how many replies in a row it's the same thing again (2.0.4):
 //  - healthier ways ease steadily;
 //  - mixed ways ease well when fresh and fade to half if it's the same again, never to nothing. Switching it up
@@ -242,8 +242,17 @@ export function copeUsed(st, said) {
     const t = String(said ?? '').toLowerCase(), { ids } = copesOf(st), said_ = c => t.includes(c.label.toLowerCase()) || t.includes(c.base.replace('_', ' '));
     // Their own pick first, so the version they chose (healthy or unhealthy) is the one that counts.
     const hit = ids.map(id => COPE_BY[id]).find(c => c && said_(c)) ?? COPES.find(c => !c.alt && said_(c));
-    return hit ?? COPE_BY[ids[0]] ?? null;
+    if (hit) return hit;
+    // 5.1.35: a way that matches none of theirs (an audit found "coped painting" crashed the note, or was counted as
+    // their first pick, drinking). A hobby of theirs counts as a healthy way; anything else as a middling one of its own.
+    const hob = hobbyWords(st);
+    if (t.trim() === 'a hobby' || hob.some(w => t.includes(w))) return HOBBY_COPE;
+    return t.trim() ? { ...OTHER_COPE, label: t.trim().slice(0, 40) } : COPE_BY[ids[0]] ?? null;
 }
+// 5.1.35: their hobbies as a coping way (healthy), and a fallback for a way the list doesn't have.
+export const HOBBY_COPE = { id: 'hobby', base: 'hobby', label: 'a hobby', kind: 'h', alt: false, traits: [] };
+const OTHER_COPE = { id: 'other', base: 'other', label: 'their own way', kind: 'm', alt: false, traits: [] };
+const hobbyWords = st => String(st?.hobbies ?? '').toLowerCase().split(/[,;\n]|\band\b/).map(x => x.trim()).filter(x => x.length >= 3).flatMap(x => [x, x.split(/\s+/).filter(w => w.length >= 4)[0] ?? x]).slice(0, 12);
 
 // What a break looks like (2.0.65): a list to pick from, two or three per person on the Stress card, one of them at
 // random each time. With none picked, the ones their traits fit, weighted by how strong the trait is, so the same
@@ -378,7 +387,7 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
             w.last = t; lastU = { at: t, label: used.label };
         } else if (e.coped) {
             // How tired this way is: the same way in a row, or often in the last six replies (every other reply counts too).
-            const often = newSpark ? 1 : Math.max(streak, recent.slice(-6).filter(b => b === picked.base).length);
+            const often = newSpark ? 1 : Math.max(streak, recent.slice(-6).filter(b => b === picked?.base).length);
             cope = COPE_EASE[kind][Math.min(often, 4) - 1] + (newSpark && streak === 1 ? SPARK_BONUS : 0);
         }
         // Going without what they've come to need: a small strain each reply, the strongest one only.
@@ -506,14 +515,16 @@ export function stressLines(s, n) {
 // anxiety among strangers, a narcissist challenged). Worked out once when the reply arrives and kept with it, so it
 // doesn't change after the fact; swipes and deletes take it with them. Returns { v, why } with v from 0 to 6.
 const HELD_HARD = STRAIN_HARD;
-const PRESSING = ['in_debt', 'bankrupt', 'evicted', 'owes_dangerous_people', 'blackmailed', 'wanted', 'on_the_run', 'suspected', 'arrested', 'out_on_bail', 'suspected', 'found_out', 'reputation_at_stake', 'target_on_back', 'borrowed_time', 'terminally_ill', 'chronically_ill', 'disgraced', 'rumours', 'having_an_affair', 'closeted', 'separated_spouse', 'expecting', 'captive'];
+const PRESSING = ['in_debt', 'bankrupt', 'evicted', 'owes_dangerous_people', 'blackmailed', 'wanted', 'on_the_run', 'suspected', 'arrested', 'out_on_bail', 'suspected', 'found_out', 'reputation_at_stake', 'target_on_back', 'borrowed_time', 'terminally_ill', 'chronically_ill', 'disgraced', 'rumours', 'having_an_affair', 'closeted', 'separated_spouse', 'expecting', 'captive', 'unemployed', 'just_fired'];
 // Jobs by how much they weigh: [jobs, strain a reply while working, a little less when not at work].
-const JOBS = [[['surgeon', 'doctor', 'nurse', 'psychiatric_nurse', 'police_officer', 'government_agent', 'lawyer', 'investment_banker', 'journalist', 'drug_dealer', 'escort', 'stripper', 'informant'], 1.5],
-    [['teacher', 'chef', 'boss', 'psychiatrist', 'therapist', 'scientist', 'hacker', 'orderly', 'lab_technician', 'hospitality', 'waitress', 'secretary', 'housewife', 'student', 'club_promoter', 'salesman', 'pharmacist', 'mortician', 'factory_worker'], 1],
-    [['photographer', 'artist', 'musician', 'tattoo_artist', 'librarian', 'model', 'mechanic', 'assistant', 'priest'], 0.5]];
+const JOBS = [[['surgeon', 'doctor', 'nurse', 'psychiatric_nurse', 'police_officer', 'government_agent', 'lawyer', 'investment_banker', 'journalist', 'drug_dealer', 'escort', 'stripper', 'informant', 'mob_enforcer', 'paramedic', 'soldier', 'politician', 'private_eye', 'pimp', 'night_shift'], 1.5],
+    [['teacher', 'chef', 'boss', 'psychiatrist', 'therapist', 'scientist', 'hacker', 'orderly', 'lab_technician', 'hospitality', 'waitress', 'secretary', 'housewife', 'student', 'club_promoter', 'salesman', 'pharmacist', 'mortician', 'factory_worker', 'professor', 'ad_man', 'bartender', 'bouncer', 'stewardess', 'bookie', 'switchboard_operator', 'gallery_owner'], 1],
+    [['photographer', 'artist', 'musician', 'tattoo_artist', 'librarian', 'model', 'mechanic', 'assistant', 'priest', 'hairdresser', 'milkman'], 0.5]];
 const OFF_WORK = /\b(holiday|holidays|vacation|day off|days off|weekend|christmas|new year|time off|on leave|honeymoon|retired|sabbatical|night off)\b/i;
 // The dynamic's kind, and who it weighs on (anyone not on the easy list for it).
 const DYN_WEIGHT = { toxic: [1, ''], captor: [1, 'control'], secret: [0.5, 'secrets'], power: [0.5, 'control'], obsess: [0.5, ''], distance: [0.5, ''], society: [0.5, ''], clinic: [0.5, ''] };
+// 5.1.35: Moodweaver 5 has no named dynamic, so who they are to each other (the Bonds roles' groups) stands in for it.
+export const heaviestGroup = (groups = []) => groups.filter(g => DYN_WEIGHT[g]).sort((x, y) => DYN_WEIGHT[y][0] - DYN_WEIGHT[x][0])[0] ?? '';
 const TOUGH = ['cold_blooded', 'psychopathic', 'sociopathic', 'stoic', 'unflappable', 'emotionless'];
 // Mind settings that the scene can press on: [ids that match, what in the scene presses it, how hard].
 const MIND_PRESS = [

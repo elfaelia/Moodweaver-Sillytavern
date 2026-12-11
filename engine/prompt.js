@@ -1,4 +1,5 @@
 // The hidden note sent to the model with each reply: every active setting in words, at its strength.
+import { SENSUAL_SCENE } from './v5/bed.js';
 import { cleanVoice, pickVoice, voiceText } from './voice.js';
 import { houseStyleLines, draftCheck, folksyFix } from './house-style.js';
 import { profileLines5, HOBBY_RULE5 } from './v5/profile.js';
@@ -547,7 +548,7 @@ const OOC_RULE = `The player's out-of-character notes (in double brackets, or ma
 const STRENGTH5 = `Strength words on traits, Mind settings and facts say how deep something runs or how true it is, not how often it shows. Something deep can stay out of sight for a whole scene.`;
 const FEEL5 = n => `What someone feels comes with what caused it. It is underneath: it colours how ${n} takes things, what ${n} notices and how steady ${n} is, and it shows only where the moment gives it a way out, in ${n}'s own manner, or not at all. Nothing here needs showing in any one reply, and what someone hides can stay hidden. A feeling toward someone is about them alone.`;
 const WANTS5 = `Wants sit at different stages. One someone means to act on is theirs to move on, in their own time and way. A desire or something they're turning over sits underneath without deciding anything; holding back is there only where the story has shown a reason. People still act on their own aims without waiting to be asked.`;
-const REL5 = `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Who holds what between them (authority, money, someone's moods, a secret) is circumstance: it can sit unused, and not every scene is about it. Memories really happened.`;
+const REL5 = `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Who holds what between them (authority, money, someone's moods, a secret) is circumstance: it can sit unused, and not every scene is about it. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened.`;
 const NEW_REL_RULE = `In the relationships block, both-ways lines hold for both and the rest is one side's view, about these two only. Ties change slowly, and whoever holds control can still give way. Meters are standing tendencies that surface when the moment gives them a reason, and they temper each other. Where a both-ways line has two roles, the card and chat decide who's who. Memories really happened. A line on how someone shows it decides what the feeling looks like.`;
 const isFactRow = m => m.kind === 'state' && sectionOf(m) === 'state';
 const bullet = l => String(l).replace(/^((?:\u2063[a-z]+\u2063)?)/, '$1- ');
@@ -646,7 +647,7 @@ function composePrompt(state, name, extras = {}) {
         // reply. Now only when the scene draws attention to size, or one reply in five as a reminder.
         size: SIZE_SCENE.test(touch) || replyNo <= 1 || replyNo % 5 === 0,
         hands: HAND_SCENE.test(touch),
-        intimate: PRIVATE_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
+        intimate: PRIVATE_SCENE.test(scene) || SENSUAL_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
     // 2.3.9: in public (a place fact or the scene's own words) only a plainly sexual scene counts as intimate; arousal
     // alone stays under the surface there.
     const inPublic = publicScene(scene, [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)));

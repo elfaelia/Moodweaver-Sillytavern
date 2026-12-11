@@ -24,8 +24,8 @@ import { worldFor } from '../app/v5/world.js';
 import { CLASSES, SCHOOLING, ageNow, cleanProfile5, dayOfDate } from '../engine/v5/profile.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 import { secretList } from '../engine/secrets.js';
-import { HOLDS, STAKES } from '../engine/affair.js';
-import { affairInfo } from '../app/note.js';
+import { HOLDS, SIZES as AFFAIR_SIZES, STAGES, STAKES, TALKS } from '../engine/affair.js';
+import { affairInfo, hiddenRead, linesCrossed } from '../app/note.js';
 import { VOICE_MAX, cleanVoice } from '../engine/voice.js';
 import MOOD_GROUPS from '../data/catalogue/mood.js';
 import { typePairsAll } from '../engine/typepairs.js';
@@ -391,18 +391,43 @@ function secretBlock(state, ch, other) {
 }
 // 5.1.33 affairs: shown when the character is married to someone else and this looks like an affair. How they
 // hold it (Auto reads it from the story) and whether small traces of the spouse can turn up.
+// 5.1.35: a relationship kept secret that isn't an affair (family, work or school, sides, everyone, or no name yet).
+const KIND_WORDS = { family: 'kept from their families', work: 'kept from work or school', sides: 'kept from their own sides', plain: 'kept from everyone', unnamed: 'no name for it yet' };
+const HIDDEN_HOLDS = ['auto', 'nothing', 'torn', 'guilty', 'falling', 'none', 'thrill', 'quiet', 'reckless'];
+function hiddenBlock(state, ch) {
+    const chat = effectiveChat(ctx().chat ?? []), hk = hiddenRead(ch, chat); if (!hk) return '';
+    const hold = state.affairHold ?? 'auto', chip = (attr, id, text, on) => `<button type="button" class="mw-size-chip" ${attr}="${id}" aria-pressed="${on}">${esc(text)}</button>`;
+    const L = linesCrossed(ch, chat).slice(-6).reverse();
+    return `<div class="mw-profile-size mw-affair"><span class="mw-profile-sub">Kept secret <small>${esc(KIND_WORDS[hk.kind] ?? '')}; sent now and then, and when your message touches it</small></span>
+        <span class="mw-profile-sub"><small>How ${esc(shortName(subjectName()))} holds it</small></span>
+        <div class="mw-size-row" role="group" aria-label="How they hold it">${HOLDS.filter(([id]) => HIDDEN_HOLDS.includes(id)).map(([id, text]) => chip('data-affair-hold', id, text, hold === id)).join('')}</div>
+        <span class="mw-profile-sub"><small>How far it\u2019s gone</small></span>
+        <div class="mw-size-row" role="group" aria-label="How far it has gone">${STAGES.map(([id, text]) => chip('data-affair-stage', id, text, (state.affairStage ?? 'auto') === id)).join('')}</div>
+        ${L.length ? `<span class="mw-profile-sub"><small>Lines crossed so far (newest first; \u2715 if one is wrong)</small></span><ul class="mw-affair-lines">${L.map(x => `<li><span>${esc(x.who ? `${shortName(x.who)}: ` : '')}${esc(x.text)}</span><button type="button" class="mw-list" data-affair-line-drop="${esc(x.key)}" aria-label="Not a line crossed">\u00d7</button></li>`).join('')}</ul>` : ''}
+        <span class="mw-profile-sub"><small>How big it plays</small></span>
+        <div class="mw-size-row" role="group" aria-label="How big it plays">${AFFAIR_SIZES.map(([id, text]) => chip('data-affair-size', id, text, (state.affairSize ?? 'quiet') === id)).join('')}</div>
+        <span class="mw-profile-sub"><small>Small moments: a line nearly crossed while it\u2019s on the edge. Rare, and only what fits</small></span>
+        <div class="mw-size-row" role="group" aria-label="Small moments">${chip('data-affair-traces', 'off', 'Off', state.affairTraces === 'off')}${chip('data-affair-traces', 'some', 'Now and then', state.affairTraces !== 'off')}</div></div>`;
+}
 function affairBlock(state, ch) {
     if (ui.who !== 'char' || settings().affairs === false) return '';
-    const info = affairInfo(ch, effectiveChat(ctx().chat ?? [])); if (!info) return '';
-    const sp = info.spouse, who = sp.name || `their ${sp.role}`, hold = state.affairHold ?? 'auto', label = id => HOLDS.find(([k]) => k === id)?.[1] ?? '';
+    const info = affairInfo(ch, effectiveChat(ctx().chat ?? [])); if (!info) return hiddenBlock(state, ch);
+    const sp = info.spouse, pn = state.gender || (() => { try { return pronounsFor(ch, bondData(ch) ?? {}).n; } catch { return ''; } })(), his = { he: 'his', she: 'her' }[pn] ?? 'their', who = sp.name || `${his} ${sp.role}`, hold = state.affairHold ?? 'auto', label = id => HOLDS.find(([k]) => k === id)?.[1] ?? '';
     const chip = (attr, id, text, on) => `<button type="button" class="mw-size-chip" ${attr}="${id}" aria-pressed="${on}">${esc(text)}</button>`;
     return `<div class="mw-profile-size mw-affair"><span class="mw-profile-sub">Affair <small>married to ${esc(who)}${sp.where ? ` (${esc(sp.where)})` : sp.away ? ' (away)' : ''}; sent now and then, also when it\u2019s just the two of them</small></span>
         ${info.herKnows ? `<span class="mw-profile-sub"><small>${esc(shortName(playerName()))} ${{ knows: 'knows', suspects: 'suspects', no: 'doesn\u2019t know' }[info.herKnows]} about the marriage (from Who knows what, secrets, tags or the card)</small></span>` : ''}
         <span class="mw-profile-sub"><small>How ${esc(shortName(subjectName()))} holds it${hold === 'auto' ? `: Auto reads ${esc(info.auto === 'auto' ? 'nothing yet' : label(info.auto))}` : ''}</small></span>
         <div class="mw-size-row" role="group" aria-label="How they hold it">${HOLDS.map(([id, text]) => chip('data-affair-hold', id, text, hold === id)).join('')}</div>
+        <span class="mw-profile-sub"><small>How far it\u2019s gone${(state.affairStage ?? 'auto') === 'auto' ? `: Auto reads ${info.stage === 'started' ? 'it\u2019s started' : 'on the edge (nothing has happened yet)'}` : ''}</small></span>
+        <div class="mw-size-row" role="group" aria-label="How far it has gone">${STAGES.map(([id, text]) => chip('data-affair-stage', id, text, (state.affairStage ?? 'auto') === id)).join('')}</div>
+        ${(() => { const L = linesCrossed(ch, effectiveChat(ctx().chat ?? [])).slice(-6).reverse(); return L.length ? `<span class="mw-profile-sub"><small>Lines crossed so far (newest first; \u2715 if one is wrong)</small></span><ul class="mw-affair-lines">${L.map(x => `<li><span>${esc(x.who ? `${shortName(x.who)}: ` : '')}${esc(x.text)}</span><button type="button" class="mw-list" data-affair-line-drop="${esc(x.key)}" aria-label="Not a line crossed">\u00d7</button></li>`).join('')}</ul>` : ''; })()}
+        <span class="mw-profile-sub"><small>How ${esc(who)} comes up between them</small></span>
+        <div class="mw-size-row" role="group" aria-label="How the spouse comes up">${TALKS.map(([id, text]) => chip('data-affair-talk', id, text, (state.affairTalk ?? 'subtle') === id)).join('')}</div>
+        <span class="mw-profile-sub"><small>How big it plays</small></span>
+        <div class="mw-size-row" role="group" aria-label="How big it plays">${AFFAIR_SIZES.map(([id, text]) => chip('data-affair-size', id, text, (state.affairSize ?? 'quiet') === id)).join('')}</div>
         <span class="mw-profile-sub"><small>What it risks if it comes out</small></span>
         <div class="mw-size-row" role="group" aria-label="What it risks">${STAKES.map(([id, text]) => chip('data-affair-stakes', id, text, (state.affairStakes ?? 'auto') === id)).join('')}</div>
-        <span class="mw-profile-sub"><small>Small traces of ${esc(who)} (the ring, a photo, a letter), rare, and only what fits the story</small></span>
+        <span class="mw-profile-sub"><small>Small moments: a trace of ${esc(who)} (the ring, a photo, a letter) or, while it\u2019s on the edge, a line nearly crossed. Rare, and only what fits</small></span>
         <div class="mw-size-row" role="group" aria-label="Traces of the spouse">${chip('data-affair-traces', 'off', 'Off', state.affairTraces === 'off')}${chip('data-affair-traces', 'some', 'Now and then', state.affairTraces !== 'off')}</div></div>`;
 }
 // How they've come to feel about the people the story keeps bringing up (1.79, engine/opinions.js). Tap someone to

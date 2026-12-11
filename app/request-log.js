@@ -33,6 +33,23 @@ export function stoppedRequestText() {
     const head = `Moodweaver: stopped request, ${new Date(x.at).toISOString()} | ${x.kind} | ${x.model} | finish: ${x.finish}${x.why ? ` | ${x.why}` : ''}`;
     return [head, ...x.messages.map((m, i) => `===== ${i + 1}. ${m.role} =====\n${m.content}`)].join('\n\n');
 }
+// 5.1.35 (her ask): a short copy. The whole request can be 100k tokens, mostly the chat. This keeps what Moodweaver
+// added (the guide and the note, which hold the hidden-line instructions), the card and system text shortened, the last
+// four messages in full, and the reply that was cut off (partial), so the line that set the filter off can be found.
+export function stoppedRequestShort(partial = '') {
+    const x = stoppedRequest(); if (!x) return '';
+    const head = `Moodweaver: stopped request (short), ${new Date(x.at).toISOString()} | ${x.kind} | ${x.model} | finish: ${x.finish}${x.why ? ` | ${x.why}` : ''} | ${x.messages.length} messages`;
+    const ours = c => /<!--\s*weave|Moodweaver|hidden line/i.test(c), cut = (c, n) => c.length <= n * 2 ? c : `${c.slice(0, n)}\n[... ${c.length - n * 2} characters left out ...]\n${c.slice(-n)}`;
+    const last = x.messages.length - 4;
+    const parts = x.messages.map((m, i) => {
+        const c = String(m.content ?? '');
+        if (i >= last || ours(c)) return `===== ${i + 1}. ${m.role} =====\n${c}`;
+        if (m.role === 'system') return `===== ${i + 1}. system (shortened) =====\n${cut(c, 400)}`;
+        return null;
+    }).filter(Boolean);
+    const skipped = x.messages.length - parts.length;
+    return [head, ...(skipped ? [`(${skipped} older chat messages left out)`] : []), ...parts, ...(partial ? [`===== the reply that was cut off =====\n${partial}`] : [])].join('\n\n');
+}
 const errText = e => typeof e === 'string' ? e : String(e?.message ?? e?.error?.message ?? (e ? JSON.stringify(e) : '')).slice(0, 300);
 // Read an SSE body: text and thinking lengths, finish reason, any error.
 async function readStream(res, out) {
@@ -82,7 +99,7 @@ async function inspect(res, req) {
 export function describeProblem(r) {
     if (r.error) return `Error from the provider${r.status && r.status !== 200 ? ` (${r.status})` : ''}: ${r.error}`;
     if (r.finish === 'stopped') return '';
-    if (/content_filter|refusal|safety/i.test(r.finish)) return `${r.text ? 'The reply was cut off partway' : `${r.kind === 'continue' ? 'Continue' : 'The reply'} was stopped before it started`} by the provider's safety filter (${r.finish}${r.why ? `: ${r.why}` : ''}). A reply it stopped can't be continued: the same request gets stopped again. Swipe for a new reply, or edit out the last part first. To find what set it off: Story \u203a Note \u203a Last requests \u203a Copy the stopped request.`;
+    if (/content_filter|refusal|safety/i.test(r.finish)) return `${r.text ? 'The reply was cut off partway' : `${r.kind === 'continue' ? 'Continue' : 'The reply'} was stopped before it started`} by the provider's safety filter (${/cyber/i.test(r.why ?? '') ? 'its hacking and computer-security check, which misread something in the request or the reply as that kind of work' : `${r.finish}${r.why ? `: ${String(r.why).slice(0, 120)}` : ''}`}). A reply it stopped can't be continued: the same request gets stopped again. Swipe for a new reply, or edit out the last part first. To find what set it off: Story \u203a Note \u203a Last requests \u203a Copy a short version.`;
     if (!r.text && r.thinking) return `${r.kind === 'continue' ? 'Continue' : 'The reply'} came back with thinking only (${r.thinking} characters of thinking, no reply text). Finish: ${r.finish || 'not given'}.`;
     if (!r.text) return `${r.kind === 'continue' ? 'Continue' : 'The reply'} came back empty after ${(r.ms / 1000).toFixed(1)} s. Finish: ${r.finish || 'not given'}.`;
     if (/length|max_tokens/i.test(r.finish)) return `The reply was cut off at the output limit (${r.outTokens ?? '?'} tokens).`;

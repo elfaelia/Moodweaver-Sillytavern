@@ -69,6 +69,14 @@ export const WANT_STAGES = ['desire', 'considering', 'planning', 'restraining', 
 const STAGE_RX = [[/\b(?:dropped|let go|gave up|gone)\b/i, 'dropped'], [/\b(?:acted|did it|done|went through|did|had (?:it|one|her|him)|got (?:it|one|her|him|there)|finally|happened|managed|achieved|came true|fulfilled|ate|slept|kissed)\b/i, 'acted'],
     [/\b(?:restrain\w*|holding back|holds back|held back|resist\w*)\b/i, 'restraining'], [/\b(?:plan\w*|means to|intends?|going to)\b/i, 'planning'],
     [/\b(?:consider\w*|turning it over|thinking about|weighing)\b/i, 'considering'], [/\b(?:desire|wants?|longs?|pull|craves?)\b/i, 'desire']];
+// 5.1.35: "bed: Easterman: likes to lead; Lamb: wants to be praised" -> [{ who, text }].
+export function bedOf(v) {
+    return items(v).map(whoSplit).map(({ who, rest }) => { const text = unquote(rest).slice(0, 80).trim(); return text ? { who, text } : null; }).filter(Boolean).slice(0, 2);
+}
+// 5.1.35: "line: Easterman: let her rub his temples; Lamb: kept the door shut" -> [{ who, text }].
+export function linesOf(v) {
+    return items(v).map(whoSplit).map(({ who, rest }) => { const text = unquote(rest).slice(0, 90).trim(); return text ? { who, text } : null; }).filter(Boolean).slice(0, 3);
+}
 export function wantStepsOf(v) {
     return items(v).map(whoSplit).map(({ who, rest }) => {
         const parts = rest.split('/'), stageText = parts.length > 1 ? parts.at(-1) : '', want = unquote(parts.length > 1 ? parts.slice(0, -1).join('/') : rest).slice(0, 100);

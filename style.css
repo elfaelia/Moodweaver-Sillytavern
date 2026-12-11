@@ -2664,9 +2664,9 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 #moodweaver-panel .v2-tier ul{margin:0 0 10px;padding-left:16px;font-size:12.5px;line-height:1.4;color:var(--v2-ink-2)}
 /* Profile: placeholders read as hints, not values; size chips on one even row; group heads stand above field labels. */
 #moodweaver-panel input::placeholder,#moodweaver-panel textarea::placeholder{color:rgba(188,181,216,.45);font-style:italic}
-#moodweaver-panel .mw-size-row{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
-#moodweaver-panel .mw-size-row>span{flex:0 0 52px}
-#moodweaver-panel .mw-size-row .mw-size-chip{flex:1 1 0;min-width:0;padding:8px 2px;white-space:nowrap;font-size:12.5px}
+#moodweaver-panel .mw-size-row{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+#moodweaver-panel .mw-size-row>span{flex:0 0 52px;align-self:center}
+#moodweaver-panel .mw-size-row .mw-size-chip{flex:1 1 auto;min-width:0;padding:8px 10px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.25;font-size:12.5px}
 #moodweaver-panel .mw-profile-p5 .mw-profile-sub,#moodweaver-panel .mw-profile-favs>.mw-profile-sub,#moodweaver-panel .mw-profile-voice>.mw-profile-sub{margin-top:18px;padding-top:14px;border-top:1px solid var(--v2-hair);font:italic 400 20px/1.1 var(--v2-serif);letter-spacing:0;text-transform:none;color:#f3f0fb}
 #moodweaver-panel .mw-profile-p5 .mw-profile-sub,#moodweaver-panel .mw-profile-favs>.mw-profile-sub,#moodweaver-panel .mw-profile-voice>.mw-profile-sub{display:block}
 #moodweaver-panel .mw-profile-sub small{display:block;margin-top:3px;font:12px/1.3 -apple-system,system-ui,sans-serif;color:var(--v2-ink-2)}
@@ -2697,3 +2697,9 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 .mw-secret-added{margin:0;line-height:1.35}
 .mw-secret-added small{opacity:.7;margin-left:4px}
 .mw-secret-past .mw-secret-top{margin-top:6px}
+/* 5.1.35: side notes on section heads wrap onto a second line instead of being cut with "..." on a phone. */
+#moodweaver-panel :is(.mw-bond-block,.mw-board-block) h4 small{white-space:normal;overflow:visible;text-overflow:clip;max-width:62%;text-align:right;line-height:1.25}
+/* 5.1.35: Lines crossed under Affair. */
+#moodweaver-panel .mw-affair-lines{list-style:none;margin:2px 0 8px;padding:0}
+#moodweaver-panel .mw-affair-lines li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--v2-hair,#ffffff14);font-size:13px;line-height:1.35}
+#moodweaver-panel .mw-affair-lines li:first-child{border-top:0}

@@ -13,7 +13,10 @@ import { LIGHT_DESIRE } from '../data/catalogue/music.js';
 import { actsIn, needsMet } from '../engine/resolve.js';
 import { EXPLICIT_WORDS, PUBLIC_FACTS, publicScene, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
-import { callName, chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
+import { callName, chatStamp, clamp, escapeHtml as esc, keyName, shortName, sysMsg } from '../engine/util.js';
+import { person5 } from './v5/view.js';
+import { knowsOf } from './model.js';
+import { worldFor } from './v5/world.js';
 import { leftOut, recordPoint } from './storylog.js';
 import { ROLE_HOMES, fill as fillDynamic } from '../engine/dynamics.js';
 import { diff, effectiveChat, ledgerKey, settle, track, untrack, untrackBy, weaveKey } from '../engine/ledger.js';
@@ -119,7 +122,8 @@ export function userNeedsFor(ch = target(), chat = liveChat()) {
         const b = hasBoard(m.mes) ? parseBoard(m.mes) : null;
         steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes), met: needsMet(actsIn(stripWeave(m.mes), cr).user) });
     });
-    const sim = simulateNeeds(steps, { ...needOpts(ch), self: true }), off = getUserState()?.profile5?.needsOff ?? [];
+    // 5.1.35: her needs lean on her own traits, Mind and facts (they used his: a glutton or insomniac him drained her).
+    const sim = simulateNeeds(steps, { ...needOpts(ch), bias: needBias(getUserState()?.moods), self: true }), off = getUserState()?.profile5?.needsOff ?? [];
     return NEED_LIST.filter(([id]) => !off.includes(id)).map(([id, label]) => ({ id, label, value: sim.values[id], known: Boolean(sim.known[id]) }));
 }
 // Each of the character's replies with a board or reported needs, oldest first, so needs can
@@ -247,7 +251,10 @@ export function userStressNow(ch, chat = liveChat()) {
     const ids = copesOf(st).ids.map(id => COPE_BY[id]).filter(Boolean);
     // 3.6.1: only plain words for doing it count ("art" had matched inside "heart" and "start", so drawing helped
     // when she wasn't drawing). Ways with no clear words here don't ease it from your text.
-    const copedIn = text => { const t = String(text ?? ''); return ids.find(c => YOU_COPE[c.base]?.test(t))?.label ?? ''; };
+    // 5.1.35: her hobbies count too, when her own message shows her doing one (a healthy way).
+    const hobbies = String(st?.hobbies ?? '').toLowerCase().split(/[,;\n]|\band\b/).map(x => x.trim()).filter(x => x.length >= 4);
+    const hobbyIn = t => hobbies.some(h => new RegExp(`\\b${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split(/\s+/)[0]}`, 'i').test(t));
+    const copedIn = text => { const t = inStory(String(text ?? '')); return ids.find(c => YOU_COPE[c.base]?.test(t))?.label ?? (hobbyIn(t) ? 'a hobby' : ''); };
     const ways = breaksOf(st), breakIds = ways.length ? ways : Object.keys(YOU_BREAK);
     const brokeIn = text => { const t = inStory(String(text ?? '')); const id = breakIds.find(b => YOU_BREAK[b]?.test(t)); return id ? (BREAKS.find(b => b[0] === id)?.[1] ?? id) : ''; };
     let said = '';
@@ -258,8 +265,9 @@ export function userStressNow(ch, chat = liveChat()) {
             ...(V5 ? { standing: tr?.ss ?? 0, relief: tr?.relief ?? 0, hours: track.get(i)?.h ?? 0, rose: (tr?.rose ?? []).filter(([id]) => !easy.feelings.has(id)) }
                 : { rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) }) });
         said = ''; });
-    const fx = dialEffects(getStoryState(ch));
-    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest,
+    // 5.1.35: her stress follows the v5 Stress dial too (it read the classic dials), with the same tip shift as his.
+    const fx = dialEffects(getStoryState(ch), { v5: V5 });
+    return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest, ...(V5 ? { tipShift: fx.tipShift } : {}),
         // 5: she can reach breaking point like anyone (the same roll, kept for the dice log), but the break is hers to
         // write: a pop-up tells her, and the stress from a break waits for her to let it out (owed). 5.1.3: her coping
         // picks ease her stress over time skipped off the page, the same as his (only a break waits for her).
@@ -340,6 +348,13 @@ export function secretsNow(ch, chat = liveChat()) {
             for (const e of found) { const c = crimes.find(k => k.key === e.crime), to = TYPE_BY[e.type]?.[2] === 'knows' ? 'known' : 'suspected';
                 if ((rank[to] > (rank[y.state] ?? 0)) && (secretNear(y, `${e.t} ${c?.what ?? ''} ${c ? crimeLabel(c.kind) : ''}`))) y = { ...y, state: to, at: e.at, by: 'story' }; }
             return y; }); }
+    // 5.1.35: Who knows what and Secrets agree. When the story shows her knowing or suspecting one of his secrets (the
+    // knows field), the secret moves up to match (never down, never over what you set by hand).
+    if (isV5(ch)) { let claims = []; try { claims = knowsOf(ch, playerName(), chat).filter(c => ['knows', 'suspects', 'believes'].includes(c.stance) && !c.wrong); } catch { claims = []; }
+        if (claims.length) { const rank = { hidden: 0, suspected: 1, known: 2, out: 3, used: 3 };
+            mine = mine.map(y => { if (y.by === 'you' || st.secretSet?.[y.key]) return y; let z = y;
+                for (const c of claims) { const to = c.stance === 'suspects' ? 'suspected' : 'known'; if (rank[to] > (rank[z.state] ?? 0) && secretNear(z, c.claim)) z = { ...z, state: to, at: c.pos ?? z.at, by: 'story' }; }
+                return z; }); } }
     return { mine, yours: secretStates(secretListAll(ust, add.u), steps, ust?.secretSet, 'u', ust?.secretWho), now: Math.max(0, (chat?.length ?? 1) - 1) };
 }
 export function opinionsNow(ch, chat = liveChat()) {
@@ -370,11 +385,30 @@ function wantMatch(text, wants) {
 }
 // Wants from the meters (1.79, engine/auto-wants.js): character only, at most two, gone once the story marks one
 // done. bd: the bond already worked out for this reply, when the caller has it.
+const FEEL_METER = {
+    ob: ['obsessed', 'fixated_watching', 'limerent', 'keeping_tabs', 'cant_let_go', 'hooked'], po: ['possessive', 'possessive_lust', 'staking_a_claim', 'possessive_tenderness'],
+    je: ['jealous', 'jealous_lust', 'retroactive_jealousy', 'competing_for_them'], pr: ['protective', 'protective_rage', 'watching_over'],
+    lu: ['horny', 'heated', 'kiss_hungry', 'starved_for_them', 'forbidden_want', 'desperate_for_it', 'craving', 'guilty_lust', 'conflicted_attraction', 'dominant_hunger', 'wants_to_take'],
+    gu: ['guilty', 'remorseful'], fa: ['suspicious'], dv: ['devoted', 'worshipful', 'indulgent'], fe: ['afraid'], rs: ['resentful'], ca: ['caring', 'caretaker'], os: ['lovesick', 'yearning', 'butterflies_kiss'],
+};
+function feelMeters5(ch, chat) {
+    let p = null; try { p = person5(worldFor(ch, chat), 'char'); } catch { return {}; }
+    const uk = `>${keyName(playerName())}`, out = {};
+    for (const [key, f] of Object.entries(p?.feel ?? {})) {
+        if (!key.endsWith(uk)) continue;
+        const id = key.split('>')[0], m = Object.entries(FEEL_METER).find(([, ids]) => ids.includes(id))?.[0]; if (!m) continue;
+        out[m] = Math.max(out[m] ?? 0, Math.min(100, Math.round((f?.v ?? 0) * 61 / 45)));
+    }
+    return out;
+}
 export function autoWantsNow(ch, chat = liveChat(), bd = null) {
-    const st = getState(ch), bond = ch ? bondData(ch) : null; if (!st?.enabled || !bond?.on || settings().autoWants !== true) return { live: [], done: [] };
-    const b = bd ?? computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch, chat));
+    const st = getState(ch), bond = ch ? bondData(ch) : null; if (!st?.enabled || !bond || (!bond.on && !isV5(ch)) || settings().autoWants !== true) return { live: [], done: [] };
+    // 5.1.35: Moodweaver 5 doesn't move the extra Bonds meters, so these never came. There, the meter's want comes from
+    // the matching feeling aimed at her ("strongly" counts like a meter at 61).
+    const b = isV5(ch) ? { r: 0, t: 0, more: feelMeters5(ch, chat) } : bd ?? computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch, chat));
     const mine = writes(ch), replies = [];
-    (chat ?? []).forEach((m, i) => { if (mine(m) && !sysMsg(m)) { const w = weaveOf(m); if (w?.wants?.length) replies.push([i, w]); } });
+    // 5.1.35: on Moodweaver 5 a want is done when the report's want ladder says it was acted on.
+    (chat ?? []).forEach((m, i) => { if (mine(m) && !sysMsg(m)) { const w = weaveOf(m); const ws = [...(w?.wants ?? []), ...(w?.wantSteps ?? []).filter(x => x.stage === 'acted' && (!x.who || sameName(x.who, ch.name))).map(x => ({ text: x.want, status: 'done' }))]; if (ws.length) replies.push([i, { ...w, wants: ws }]); } });
     return autoWants({ values: { r: b.r, t: b.t, ...(b.more ?? {}) }, u: shortName(playerName()), replies, manual: st.wants ?? [], off: st.autoOff ?? [], moods: st.moods ?? {}, match: wantMatch, now: Math.max(0, chat.length - 1) });
 }
 // What the story set off, read from the hidden lines still in the chat: lit turn-ons and traits, wants
@@ -562,7 +596,9 @@ export function bondData(ch) {
 // feeling's strength when that's further along than where it stands, a side meter that was off comes on, and
 // the feeling leaves the list. Several feelings for one meter count as their strongest.
 function moveFeelingsToMeters(ch, bond) {
-    const st = getState(ch), rel = st ? userRelation(st) : null; if (!bond?.on || !rel?.moods) return [];
+    // 5.1.35: never on Moodweaver 5. Its meters aren't sent, so moving "jealous of" or "protective of" into one
+    // deleted the tag and nothing reached the story (audit).
+    const st = getState(ch), rel = st ? userRelation(st) : null; if (!bond?.on || !rel?.moods || isV5(ch)) return [];
     const ids = Object.keys(rel.moods).filter(id => TO_METER[id] && rel.moods[id] > 0); if (!ids.length) return [];
     const list = bondList(ch), cap = paceOf(bond).cap, want = {};
     for (const id of ids) { const [k, sign] = TO_METER[id], v = Math.round(rel.moods[id] * sign); if (Math.abs(v) > Math.abs(want[k] ?? 0)) want[k] = v; }

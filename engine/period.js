@@ -74,6 +74,32 @@ function wake(line, c, k) {
     if (line.dyn && line.dyn.includes(c.dynGroup)) hits.push(line.w ?? 55);
     return Math.max(0, ...hits);
 }
+// 5.1.44: what on this person's cards woke the line, in plain words, so a period combo can name what it joins
+// ("Easterman's repressed meets the 1960s"). '' when only the when-conditions woke it.
+const plainId = id => String(id).replace(/_/g, ' ');
+export function wakeBy(line, c, k) {
+    const moods = c.moods[k] ?? {}, prefs = c.prefs[k] ?? {};
+    const mood = (line.ids ?? []).filter(id => (moods[id] ?? 0) >= 41).sort((a, b) => moods[b] - moods[a])[0];
+    if (mood) return { kind: 'trait', id: mood, label: c.label?.(mood) ?? plainId(mood) };
+    const turn = (line.turns ?? []).filter(id => (prefs[id] ?? 0) > 40).sort((a, b) => prefs[b] - prefs[a])[0];
+    if (turn) return { kind: 'turn', id: turn, label: c.noun?.(turn) ?? plainId(turn) };
+    const fam = line.cats ? Object.entries(moods).filter(([id, v]) => v >= 41 && line.cats.includes(MOOD_CAT.get(id))).sort((a, b) => b[1] - a[1])[0]?.[0] : '';
+    if (fam) return { kind: 'feeling', id: fam, label: c.label?.(fam) ?? plainId(fam) };
+    const w = line.when ?? [];
+    if (w.includes('subWish') || w.includes('bedYield')) return { kind: 'bed', id: 'led', label: 'being led in bed' };
+    if (w.includes('domWish') || w.includes('bedLead')) return { kind: 'bed', id: 'leading', label: 'leading in bed' };
+    return null;
+}
+// 5.1.44: is the line woken by this very reply (not only by something always true)? Something lit or landed this
+// reply, a bed role while this reply is sexual (heatNow: desire just landed or the scene's words are sensual, not
+// arousal left over from earlier), or her message bringing its subject in.
+const LIVE_WHEN = ['heat', 'bedLead', 'bedYield', 'subWish', 'domWish'];
+function liveNow(line, c, k) {
+    if ((line.when ?? []).some(w => LIVE_WHEN.includes(w)) && c.heat && c.heatNow) return true;
+    if ((line.turns ?? []).some(id => c.lit?.[k]?.has(id))) return true;
+    if ((line.ids ?? []).some(id => c.landed?.[k]?.has(id))) return true;
+    return false;
+}
 const hasTriggers = line => ['ids', 'cats', 'turns', 'ties', 'need', 'scene', 'dyn'].some(key => line[key]);
 // A small seeded shuffle, so the same reply always gets the same lines (a swipe or re-read shows the same ones)
 // while the next reply can bring different ones.
@@ -114,18 +140,36 @@ export function periodLines(c) {
             if (!sets.includes(line.era) || (line.place && line.place !== place)) continue;
             const text = periodText(line, gender);
             if (!text || c.off?.[k]?.has(line.id)) continue;
+            // 5.1.44 (her ask): lines that read as a licence (no state calls a husband forcing his wife a crime, getting
+            // someone committed is easy) never go on their own; only when kept by hand on the Period page.
+            if (line.hand && !c.keep?.[k]?.has(line.id)) continue;
             if (line.other && c.g[o] !== line.other) continue;
             if ((line.when ?? []).some(w => !WHEN[w]?.(c, k, o))) continue;
             const score = hasTriggers(line) ? wake(line, c, k) : (line.w ?? 60);
             if (!score) continue;
-            const world = WORLD_CATS.has(line.cat), touched = touchedBy(line, c.said ?? '');
+            const world = WORLD_CATS.has(line.cat) && !line.specific, touched = touchedBy(line, c.said ?? '');
             const item = { id: line.id, who: k, label: line.label, group: line.group ?? '', score: score + (k === 'n' ? 5 : 0) + (touched ? 40 : 0), world, touched,
+                ...(c.v5 ? { kept: Boolean(line.hand), live: liveNow(line, c, k), by: wakeBy(line, c, k), cat: line.cat } : {}),
                 text: fill(text, { who: c[k], other: c[o], age: c.ages[k] || '' }) };
             // The same line for both of them: keep the one it fits better.
             if (!found.has(line.id) || found.get(line.id).score < item.score) found.set(line.id, item);
         }
     }
     const all = [...found.values()];
+    // 5.1.44 Moodweaver 5: the specific lines (a taste, a sexuality, the mind, manners, the body, the two of them) aren't
+    // sent here; app/note.js offers the ones this reply wakes to the combo picker, joined to what on the cards woke them.
+    // World lines (who has the say, money, neighbours, the police) go only when the scene has other people in it or
+    // her message brings their subject in (or about one reply in four while others are around), one at a time; a line kept
+    // by hand goes when the reply wakes it or one reply in four, one at a time.
+    if (c.v5) {
+        let worldSent = 0, keptSent = 0;
+        return [...all].sort((a, b) => b.score - a.score).map(x => {
+            const now = (Number(c.seed) || 0) % 4 === 0;
+            if (x.kept) { const ok = keptSent < 1 && (x.touched || x.live || now); if (ok) keptSent++; return { ...x, sent: ok }; }
+            if (x.world) { const ok = worldSent < 1 && (x.touched || (Boolean(c.outsiders) && now)); if (ok) worldSent++; return { ...x, sent: ok }; }
+            return { ...x, sent: false, combo: x.touched || x.live };
+        });
+    }
     const cap = ERA_LINE_CHOICES.includes(Number(c.cap)) ? Number(c.cap) : 3;
     // The strongest line always goes first (power, when someone holds it, is weighted to lead); the rest take
     // turns in bands of 20, shuffled by the reply number, so a long story keeps meeting new sides. One line per group.

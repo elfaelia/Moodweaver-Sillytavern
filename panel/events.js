@@ -956,6 +956,23 @@ export async function onPanelClick(e) {
         if (same >= 0) list[same] = { name, authors, roles }; else list.push({ name, authors, roles });
         ui.blendUndo = null; save(); run.status = `Saved the ${name} blend for ${ch.name}.`; render(); renderStatus(); return;
     }
+    // 5.1.44: combos on the Scene page: Off / Some / More for this character, retire a pairing with the x, or bring them back.
+    if (button.dataset.comboLevel || button.dataset.comboRetire || button.dataset.comboUnretire) {
+        const ch = target(); if (!ch) return;
+        const key = `char:${ch.avatar}`;
+        if (button.dataset.comboLevel) (settings().combos5 ??= {})[key] = button.dataset.comboLevel;
+        else if (button.dataset.comboRetire) { const all = settings().combosRetired ??= {}; all[key] = [...new Set([...(all[key] ?? []), button.dataset.comboRetire])].slice(-200); }
+        else if (settings().combosRetired) delete settings().combosRetired[key];
+        render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
+    }
+    // 5.1.44: a period line that only goes when kept by hand, kept or let go for this person.
+    if (button.dataset.periodKeep) {
+        const ch = target(); if (!ch) return;
+        const key = `char:${ch.avatar}`, k = periodWho(), all = settings().periodKeep ??= {}, keep = new Set(all[key]?.[k] ?? []), id = button.dataset.periodKeep;
+        if (keep.has(id)) keep.delete(id); else keep.add(id);
+        all[key] = { ...(all[key] ?? {}), [k]: [...keep] };
+        render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
+    }
     // The Setting tab (2.0.6): look at another era set, switch a whole set on or off for this chat, or pick the place.
     if (button.dataset.periodSet) { ui.periodSet = button.dataset.periodSet; render(); return; }
     if (button.dataset.periodUse || button.dataset.periodPlace) {

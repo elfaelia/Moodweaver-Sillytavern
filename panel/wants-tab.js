@@ -1,7 +1,8 @@
 // The Wants tab and the You tab (your persona's condition).
 import { withLift } from '../app/v5/meters5.js';
 import { isV5 } from '../app/v5/engine.js';
-import { getState, playerName, subjectName } from '../app/chat.js';
+import { storyWants, WANT_STAGE } from '../app/model.js';
+import { getState, getUserState, playerName, subjectName } from '../app/chat.js';
 import { autoWantsNow, boardSend, bondAxes, bondData, bondList, knowledgeNow, liveChat, liveFor, reactions } from '../app/replies.js';
 import { MORE_METERS } from '../engine/meters.js';
 import { icon, skyCard } from './needs-tab.js';
@@ -43,12 +44,24 @@ function autoCard(ch) {
         ${(getState(ch)?.autoOff ?? []).length ? `<button type="button" class="mw-list" data-auto-off-clear="1">Bring back ${(getState(ch).autoOff).length} taken away</button>` : ''}
         ${a.done.map(c => `<div class="mw-done-row is-done"><span>\u2713 ${esc(c.text)} <small>came true</small></span></div>`).join('')}</div>`;
 }
+// 5.1.44: what the story itself says they want (Moodweaver 5), with where each stands. Read from the replies; \uff0b keeps
+// one as a want of your own (it then shows below and stays when the story moves on), \u00d7 takes it away in this chat.
+function storyCard(ch, who) {
+    let s = { live: [], done: [] }; try { s = storyWants(ch, who); } catch { /* nothing yet */ }
+    const her = who === 'user', name = her ? playerName() : ch.name, mine = new Set(((her ? getUserState() : getState(ch))?.wants ?? []).map(w => String(w.text ?? '').toLowerCase()));
+    s = { live: s.live.filter(w => !mine.has(String(w.text).toLowerCase())), done: s.done };
+    const row = w => `<div class="mw-done-row"><span>\u2606 ${esc(w.text)} <small>${esc(WANT_STAGE[w.stage] ?? '')}</small></span><button type="button" class="mw-list" data-want-suggest="${esc(w.text)}" title="Keep as a want of ${esc(shortName(name))}'s" aria-label="Keep">\uff0b</button><button type="button" class="mw-list" data-want-dismiss="${esc(w.text)}" title="Not this one" aria-label="Take away">\u00d7</button></div>`;
+    return `<div class="mw-want-card mw-want-story5" style="--mw-accent:#e5ca7f"><div class="mw-want-head"><span class="mw-want-icon">\u2727</span><div><b>From the story</b><small>${her ? `What your messages show ${esc(shortName(name))} wanting.` : `What ${esc(shortName(name))} wants as the story goes, and where each stands. Tap \uff0b to keep one.`}</small></div>${s.live.length ? `<em>${s.live.length}</em>` : ''}</div>
+        ${s.live.slice(0, 6).map(row).join('') || `<p class="mw-want-empty">Nothing yet. A want shows here once a reply names one.</p>`}
+        ${s.done.slice(0, 3).map(w => `<div class="mw-done-row is-done"><span>\u2713 ${esc(w.text)} <small>did it</small></span></div>`).join('')}</div>`;
+}
 export function wantsView(state, ch) {
     const items = state.wants ?? [], name = subjectName(), done = items.filter(w => w.done);
     const react = ui.who === 'char' ? reactions(ch) : null, storyDone = react ? items.filter(w => !w.done && react.done.has(w.id)) : [];
     const intro = ui.who === 'user' ? `${esc(ch.name)} doesn\u2019t know these unless you show them.`
         : '\u2727 shows when the story helps, blocks or touches one.';
     return `<section class="mw-wants"><div class="mw-summary mw-hero" data-chapter="wants"><i class="mw-hero-art" aria-hidden="true"></i><div class="mw-section-label">Wants</div><p class="mw-hero-empty">${intro}</p></div>
+        ${isV5(ch) && ['char', 'user'].includes(ui.who) ? storyCard(ch, ui.who) : ''}
         ${storyDone.length ? `<div class="mw-want-card mw-want-story" style="--mw-accent:#8fd18a"><div class="mw-want-head"><span class="mw-want-icon">\u2713</span><div><b>The story says these came true</b><small>No longer sent. Swiping that reply brings them back.</small></div></div>
             ${storyDone.map(w => `<div class="mw-done-row"><span>${WANT_META[w.kind][0]} ${esc(w.text)}</span><button type="button" class="mw-list" data-want-done="${esc(w.id)}" title="Keep it done">\u2713</button><button type="button" class="mw-list" data-want-notyet="${esc(w.id)}" data-at="${react.doneAt.get(w.id) ?? -1}" title="Not yet: keep sending it">\u21ba</button></div>`).join('')}</div>` : ''}
         ${react?.suggest.length ? `<div class="mw-want-card mw-want-suggest" style="--mw-accent:#e5ca7f"><div class="mw-want-head"><span class="mw-want-icon">\u2727</span><div><b>The story suggests</b><small>Things ${esc(name)} started wanting lately. Add one with a tap.</small></div></div>
@@ -77,10 +90,10 @@ export function reactiveBlock(state, ch) {
     const opts = attr => `<select ${attr}><option value="">Choose\u2026</option>${things.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
     const label = token => things.find(([v]) => v === token)?.[1] ?? token;
     const own = cleanCombos(state.combos);
-    return `${r.combos.length ? `<div class="mw-combo">${r.combos.map(c => `<div><b>\u26a1 ${esc(c.name)}</b><small>${esc(c.text)}</small></div>`).join('')}</div>` : ''}
+    return `${r.combos.length && !isV5(ch) ? `<div class="mw-combo">${r.combos.map(c => `<div><b>\u26a1 ${esc(c.name)}</b><small>${esc(c.text)}</small></div>`).join('')}</div>` : ''}
         ${r.craving.size ? `<div class="mw-sparks mw-cravings"><small>Craving</small>${[...r.craving].map(([id, gap]) => `<span class="mw-spark is-craving" title="Not lit for ${gap} ${isV5(ch) ? 'story hours' : 'replies'}">\u25cc ${esc(TURN_BY_ID[id]?.label ?? id)} <b>${gap}</b></span>`).join('')}</div>` : ''}
         <details class="mw-combo-settings"><summary>Combos &amp; cravings</summary>
-            <label class="mw-toggle"><input type="checkbox" data-setting-bool="combosOn" ${settings().combosOn ? 'checked' : ''}> Combos: two things at once fire a bigger effect</label>
+            ${isV5(ch) ? '<p class="mw-fine">Combos: a turn-on she lights meeting how he feels. Off, Some or More is under Settings \u203a Combos, and what went with a reply is on the Scene page under What met.</p>' : `<label class="mw-toggle"><input type="checkbox" data-setting-bool="combosOn" ${settings().combosOn ? 'checked' : ''}> Combos: two things at once fire a bigger effect</label>`}
             <label class="mw-toggle"><input type="checkbox" data-setting-bool="cravingsOn" ${settings().cravingsOn ? 'checked' : ''}> Cravings: strong turn-ons that haven\u2019t lit in a while pull ${name} toward them</label>
             <p class="mw-fine">Built in: ${COMBOS.map(([n]) => esc(n)).join(', ')}. ${isV5(ch) ? 'Strong turn-ons crave after about a day and a half of story time without them, intense ones after half a day.' : 'Strong turn-ons crave after 8 quiet replies, intense ones after 5.'} All ${settings().combosOn || settings().cravingsOn ? '' : 'off, so nothing is '}worked out from the replies still in the chat, so a swipe undoes it.</p>
             <b class="mw-pre-label">${name}\u2019s own combos</b>

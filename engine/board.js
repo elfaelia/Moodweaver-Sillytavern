@@ -231,15 +231,18 @@ function boardClock(board) {
     else if (h24) minutes = Number(h24[1]) * 60 + Number(h24[2]);
     else if (/midnight/.test(t)) minutes = 0; else if (/noon|midday/.test(t)) minutes = 720;
     const raw = String(board.date ?? '').split('|')[0].replace(/^\s*[a-z]+day,?\s*/i, '').replace(/(\d)(st|nd|rd|th)\b/gi, '$1').trim();
-    const ms = raw && /\d{3,4}/.test(raw) ? Date.parse(raw) : NaN;
+    // 5.1.44: a date with a month and day but no year ("March 3" to "March 17") counts days too, read in one fixed
+    // year (a later month that reads earlier, December to January, is the next year: see hoursBetween).
+    const md = !/\d{3,4}/.test(raw) && /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(raw);
+    const ms = raw && /\d{3,4}/.test(raw) ? Date.parse(raw) : md ? Date.parse(`${raw.replace(/,/g, ' ')} 2001`) : NaN;
     // No year to date it by: the weekday still tells a new day from the same one ("Tuesday" to "Thursday").
     const wd = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf((String(board.date ?? '').toLowerCase().match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*day\b/)?.[1]) ?? '');
-    return { minutes, day: Number.isFinite(ms) ? Math.round(ms / 86400000) : null, wd: wd < 0 ? null : wd };
+    return { minutes, day: Number.isFinite(ms) ? Math.round(ms / 86400000) : null, noYear: md && Number.isFinite(ms), wd: wd < 0 ? null : wd };
 }
 // Hours from one board to the next; null when it can't be told or time went backwards.
 function hoursBetween(a, b) {
     if (a?.minutes == null || b?.minutes == null) return null;
-    if (a.day != null && b.day != null) { const h = ((b.day - a.day) * 1440 + b.minutes - a.minutes) / 60; return h < 0 ? null : h; }
+    if (a.day != null && b.day != null) { let h = ((b.day - a.day) * 1440 + b.minutes - a.minutes) / 60; if (h < 0 && a.noYear && b.noYear && h > -24 * 366) h += 24 * 365; return h < 0 ? null : h; }
     const diff = b.minutes - a.minutes;
     if (a.wd != null && b.wd != null && a.wd !== b.wd) return (((b.wd - a.wd + 7) % 7) * 1440 + diff) / 60;
     return (diff >= 0 ? diff : diff + 1440) / 60;
@@ -278,15 +281,23 @@ export function skipIn(text) {
     SKIP_MEMO.set(key, v); return v;
 }
 function skipInRaw(text) {
-    const t = String(text ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').toLowerCase().replace(/[\u2019\u2018]/g, "'");
+    const t = String(text ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').toLowerCase().replace(/[\u2019\u2018]/g, "'").replace(/\bfortnight/g, 'two weeks');
     let best = 0;
-    if (/\btime[- ]?skip|\bskip ahead\b|\bfast[- ]forward/.test(t)) best = 12;
+    const N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|few|several|couple|some|many|\\d{1,3})';
+    const amount = m => (m[1] ? (NUM[m[1]] ?? Number(m[1])) : 3) * UNIT[m[2]] + (m[3] ? UNIT[m[2]] / 2 : 0);
+    const said = /\btime[- ]?skip|\bskip(?:ping)? (?:ahead|forward)|\bfast[- ]forward/.test(t);
+    if (said) best = 12;
     if (/\b(the )?(next|following) (morning|day|afternoon|evening|night)\b|\bovernight\b|\bby morning\b|\bwakes? (up )?(the next|in the morning)/.test(t)) best = Math.max(best, 10);
-    const re = /\b(?:(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|few|several|couple|some|many|\d{1,3})\s+(?:of\s+)?)?(hour|day|week|month|year)s?(\s+and\s+a\s+half)?\s+(?:later|pass(?:ed|es)?|go(?:es)? by|went by|drag(?:s|ged)? by|crawl(?:s|ed)? by)\b/g;
-    for (const m of t.matchAll(re)) {
-        const n = m[1] ? (NUM[m[1]] ?? Number(m[1])) : 3;
-        best = Math.max(best, (n + (m[3] ? 0.5 : 0)) * UNIT[m[2]]);
-    }
+    // 5.1.44 (her ask): the ways she writes a skip. "Two weeks later / pass / go by / on", "after two weeks", "two weeks
+    // have passed", "it's been two weeks", "the following week", "later that week", "by the end of the month", and an
+    // amount anywhere in a line that says it's a time skip ("time skip: two weeks", "skip ahead a few days").
+    const later = new RegExp(`\\b(?:${N}\\s+(?:of\\s+)?)?(hour|day|week|month|year)s?(\\s+and\\s+a\\s+half)?\\s+(?:later|pass(?:ed|es)?|go(?:es)? by|went by|drag(?:s|ged)? by|crawl(?:s|ed)? by|(?:have|has|had) (?:passed|gone by|gone)|(?:have|has|had) passed)`, 'g');
+    for (const m of t.matchAll(later)) best = Math.max(best, amount(m));
+    for (const m of t.matchAll(new RegExp(`\\b(?:after|it's been|it has been|it had been)\\s+${N}\\s+(?:long\\s+)?(hour|day|week|month|year)s?(\\s+and\\s+a\\s+half)?\\b`, 'g'))) best = Math.max(best, amount(m));
+    for (const m of t.matchAll(new RegExp(`\\b${N}\\s+(hour|day|week|month|year)s?(\\s+and\\s+a\\s+half)?\\s+on[,.;]`, 'g'))) best = Math.max(best, amount(m));
+    const unitOnly = /\b(?:the )?(?:following|next) (week|month|year)\b|\blater that (week|month|year)\b|\bby the end of the (week|month|year)\b/.exec(t);
+    if (unitOnly) { const u = unitOnly[1] ?? unitOnly[2] ?? unitOnly[3]; best = Math.max(best, u === 'week' ? 120 : u === 'month' ? 504 : 4380); }
+    if (said) for (const m of t.matchAll(new RegExp(`\\b${N}\\s+(?:more\\s+)?(hour|day|week|month|year)s?(\\s+and\\s+a\\s+half)?\\b`, 'g'))) best = Math.max(best, amount(m));
     return Math.min(best, 24 * 400);
 }
 // Needs the people in a story see to off-screen: nobody has to eat, sleep or use the bathroom on the page.
@@ -310,7 +321,8 @@ export function simulateNeeds(timeline = [], options = {}) {
             if (h > o.skipHours && o.skips) {
                 for (const id of ['hunger', 'energy', 'bladder', 'hygiene', 'social', 'fun']) if (values[id] < 75) { values[id] = 75; source[id] = `${hrs(h)} later: life went on off-screen`; }
                 values.comfort = Math.max(values.comfort, Math.round((values.comfort + 80) / 2));
-                values.health = Math.min(100, values.health + Math.min(25, Math.floor(h / 8) * 5));
+                // 5.1.44: a long skip gives the body longer to mend (days: up to half back; a day: a quarter as before).
+                values.health = Math.min(100, values.health + Math.min(h >= 72 ? 50 : 25, Math.floor(h / 8) * 5));
             } else {
                 const span = Math.min(h, o.skipHours);
                 for (const [id, rate] of Object.entries(NEED_DRAIN)) {
@@ -863,7 +875,8 @@ export function placesIn(location, time = '') {
 // minutes a reply. Backwards time (a flashback) counts as the few minutes.
 export function replyHours(before, after, perReply) {
     const h = before && after ? hoursBetween(boardClock(before), boardClock(after)) : null;
-    if (h != null) return Math.min(h, 24 * 14);
+    // 5.1.44: up to about four months (it stopped at two weeks, so "a month later" on the board counted as fourteen days).
+    if (h != null) return Math.min(h, 24 * 120);
     const a = String(before?.location ?? '').split(',')[0].trim().toLowerCase(), b = String(after?.location ?? '').split(',')[0].trim().toLowerCase();
     return a && b && a !== b ? Math.max(1, perReply) : perReply;
 }

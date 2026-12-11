@@ -317,12 +317,30 @@ export function dynamicNames(ch, chat = liveChat()) {
     for (let i = log.length - 1; i >= 0; i--) { const dy = log[i].point?.dy; if (dy && dy !== now && dy !== 'Strangers') { was = dy; break; } }
     return { was, now: now === 'Strangers' ? null : now, underneath };
 }
-// wants(ch): what each wants from the other right now: { char, user }.
+// 5.1.44: what the story says each of them wants (Moodweaver 5's want ladder, from the hidden line's want: field),
+// live ones only, plans and holdbacks first, then the newest. A want she took away (wantsDismissed) stays away.
+const WANT_RANK = { planning: 0, restraining: 1, considering: 2, desire: 3 };
+export const WANT_STAGE = { planning: 'means to', restraining: 'holding back', considering: 'thinking about it', desire: 'wants', acted: 'did it', dropped: 'let it go' };
+export function storyWants(ch, who, chat = liveChat()) {
+    if (!ch || !isV5(ch) || !['char', 'user'].includes(who)) return { live: [], done: [] };
+    const p = person5(worldFor(ch, chat), who), st = who === 'user' ? getUserState() : getState(ch);
+    const off = new Set((st?.wantsDismissed ?? []).map(t => String(t).toLowerCase())), now = Math.max(0, chat.length - 1);
+    const all = (p?.wants ?? []).filter(w => w?.text && !off.has(String(w.text).toLowerCase()));
+    const live = all.filter(w => w.stage in WANT_RANK).sort((a, b) => WANT_RANK[a.stage] - WANT_RANK[b.stage] || (b.at ?? 0) - (a.at ?? 0));
+    const done = all.filter(w => w.stage === 'acted' && now - (w.at ?? 0) <= 20).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    return { live, done };
+}
+// wants(ch): what each wants from the other right now: { char, user }. On Moodweaver 5 the story's own want comes
+// first when it is a plan or a holdback; then the one set by hand; then whatever else the story named.
 export function wants(ch) {
-    const top = st => (st?.wants ?? []).filter(w => !w.done && w.value > 0).sort((a, b) => b.value - a.value)[0]?.text ?? null;
-    const c = top(getState(ch)), u = top(getUserState());
+    const top = st => (st?.wants ?? []).filter(w => !w.done && w.value > 0 && (!w.kind || ['want', 'goal'].includes(w.kind))).sort((a, b) => b.value - a.value)[0]?.text ?? null;
+    const pick = (who, st) => { const s = safe5(() => storyWants(ch, who).live, []), hand = top(st), first = s[0];
+        const told = w => w.stage === 'planning' ? `means to ${w.text}` : w.stage === 'restraining' ? `${w.text} (holding back)` : w.text;
+        return first && ['planning', 'restraining'].includes(first.stage) ? told(first) : hand ?? (first ? told(first) : null); };
+    const c = pick('char', getState(ch)), u = pick('user', getUserState());
     return { char: c ? short(c, 70) : null, user: u ? short(u, 70) : null };
 }
+const safe5 = (f, d) => { try { return f() ?? d; } catch { return d; } };
 // dials(ch): [{ key, label, char: { now, settles }, user: { now, settles } }], -100..100 (fear 0..100).
 //   now: where it stands after the last reply. settles: where it rests once this stretch passes. The last six replies
 //   count fully now but less once the scene is over, except a reply where something major happened, which counts fully.

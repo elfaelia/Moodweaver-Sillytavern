@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.1.44
+
+Combos rebuilt from the ground up, and every combo line rewritten.
+
+- A combo now only goes when something in this moment wakes it: a turn-on she just lit, a feeling that just came up, a skill the scene calls on, a part of her Mind that shows, or her message touching it. Two things merely both being true never counts any more.
+- One side of a combo has to be quiet. If both sides were already in his last replies, it adds nothing and isn't sent. This is what brings out the quieter sides of a profile instead of the loudest traits every time.
+- One theme guard across all combos (control, possession, desire, tenderness, care, pride, the mind and so on). Nothing goes whose theme already came up in the reply, the same theme rests a few replies, and two combos at once never share a theme. This stops several lines pushing him one way (in the review, 25 of 25 combo lines were cold, clinical or possessive).
+- No kind outranks another. Among what's left, the pairing whose sides have gone longest unused goes first. A pairing that went out rests about 15 replies.
+- Each line names what meets and what's at stake in it, and never which way it goes, how anyone takes it, or what Lamb does. No more "may do this or that" endings.
+- Combos: Off, Some or More, per character. Some is one at most and never two replies running. More is up to two. It's on the Scene page and under Settings > Combos (with Trait, Skill and Feeling combos underneath to leave a kind out).
+- New "What met" card on the Scene page: what went with the reply, what woke it, and an x to retire a pairing for good (with "Bring them back").
+- Every turn-on combo rewritten to work with every turn-on, by group, not by hand lists. A turn-on of hers that no combo takes still meets his warmest or wanting feeling.
+- All 207 trait pairs rewritten the same way; 4 cut (Nobody asks, Oral and anal, Colour and the blank, Method and mishap). All mood meetings rewritten.
+- Skill meetings rewritten: a manipulator or reader meeting her Mind only when that part of her shows in the scene (no more "could use it either way", no more random one in three). The care skills with nothing of hers to meet (medicine, cooking...) are cut: the skill line already says he's good at it.
+- 1960s lines: the specific ones (a taste, the mind, manners, the body, the bed) now go as combos, joined to what on his or her cards woke them ("Easterman's repressed meets the 1960s: ..."). Lines about the wider world (who has the say, money, neighbours, police) go one at a time, when her message brings the subject in, or now and then while other people are around. They no longer drop out every other reply.
+- 1960s balance: lines that read as a licence (a husband's rights over his wife, getting someone committed, gaslighting, and similar) only go if she keeps them by hand on the Period page. The "jealousy means love" line is gone. New lines: every boy is taught never to hit a girl, and men are taught to put a good woman on a pedestal. "Who decides", chivalry, the rough man, doctors and "no letting go" were rewritten to show the gentlemanly expectation alongside the sexism.
+- No double send: on 5, feelings, natures, opposites and type pairs no longer also go in the old "between them" lines, and the dynamic and ability skill combos are gone.
+- Fix: on 5, a titled name called by its surname ("Easterman" for "Doctor Easterman") was read as "they" in combo lines ("in their hands"). It's "his" now.
+- Fix: arousal left over from an earlier scene no longer wakes bedroom 1960s lines in a scene that isn't sexual.
+
+## 5.1.43
+
+Time skips carry the whole story forward, and what each of them wants shows again.
+
+- Time skips work on their own. Her message saying "Two weeks later", "a fortnight later", "it has been three days", "the following week" or "(time skip: a month)" counts as a skip. So do his reply saying it and the info board's date jumping (also across New Year, and with no year written). The time is lived through at her message, so the reply already reads it as passed. It is never counted twice. A date that leaps with no word of a skip counts two weeks at most.
+- Over a skip, everyday needs were seen to, unless the story said otherwise. Passing moods settle. Lasting feelings ease by kind: anger and fear fade most, sadness slowly, and grudges, guilt and jealousy slowest. Love, attachment and possessiveness barely move. Feelings she set by hand stay.
+- Wounds and illnesses run their course: short ones mend, long ones are still there. Claude is told what each of them still carries (for example "Easterman: injured" and health notes), and that it may have mended or got worse.
+- Stress and crime heat ease over the time passed.
+- Claude gets one plain line: how long passed, that needs were seen to and passing moods settled, and that what was open between them may have eased or hardened. It is told to start in the new time and move the info board on.
+- Wants fixed. Since 5.1.32 the wants the story named were never kept, so "Doctor Easterman wants" and "Lamb wants" on Us always said "Nothing named yet". They are kept again.
+- Wants now show on Us, on the Overview, and on a new "From the story" card on Wants, with where each stands (wants, thinking about it, means to, holding back, did it). Tap + to keep one as your own. Tap × to take it away; it is not sent after that.
+- Lamb's wants are read only from her own messages.
+
 ## 5.1.42
 
 An Overview page for Lamb and Easterman, Lamb's needs that matter, pages in a sensible order, and far less "never write Lamb".

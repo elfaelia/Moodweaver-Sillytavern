@@ -111,24 +111,30 @@ export function worldFor(ch = target(), chat = liveChat()) {
     const saved = getState(ch), still = saved ? Object.fromEntries(Object.entries(saved.moods ?? {}).filter(([id, v]) => v > 0 && !FEELING(id))) : {};
     W = W ? cloneWorld(W) : seedWorld(freshWorld(), base.people, names);
     const edits = editsByPos(), pace = () => paceMul(ch), fadeNow = fadeMul(ch), healNow = dialEffects(getStoryState(ch), { v5: true }).heal ?? 1;
-    let prevBoard = null, prevUser = null;
+    let prevBoard = null, prevUser = null, herSkip = 0, preSkip = null;
     const g = x => ['he', 'she'].includes(x) ? x : '';
     const actCtx = { char: { names: [ch.name], pro: g(names.genders.char) }, user: { names: [names.player], pro: g(names.genders.player) }, cast: getCast(ch).map(x => x?.name ?? '').filter(Boolean) };
     // The board before the first message folded (for hours) and the player's message before each reply.
     for (let i = start; i >= 0 && !prevBoard; i--) { const m = chat[i]; if (m && !m.is_user && !sysMsg(m)) prevBoard = parseBoard(m.mes); }
     // 5.1.30: resuming from a checkpoint that sits on her message: the next reply still reads it (skips, easing, pressure).
-    for (let i = start; i >= 0; i--) { const m = chat[i]; if (!m || sysMsg(m)) continue; if (m.is_user) prevUser = m; break; }
+    for (let i = start; i >= 0; i--) { const m = chat[i]; if (!m || sysMsg(m)) continue; if (m.is_user) { prevUser = m; const k = Math.min(24 * 400, skipIn(m.mes)); herSkip = k >= HER_SKIP_MIN ? k : 0; } break; }
     const needsKnown = {};
     // Resuming from a checkpoint: the last needs reported before it (up to 40 messages back).
     for (let i = start; i >= 0 && i > start - 40; i--) { const m = chat[i]; if (!m || m.is_user || sysMsg(m) || !writes(ch)(m)) continue; for (const [id, v] of Object.entries(weaveOf(m)?.needs ?? {})) if (Number.isFinite(v) && !(id in needsKnown)) needsKnown[id] = { v, at: i }; }
     for (let i = start + 1; i < chat.length; i++) {
         const m = chat[i]; if (!m) continue;
         if (sysMsg(m)) { if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W)); continue; }
-        if (m.is_user) { prevUser = m; stepWorld(W, { pos: i, key: keys[i], user: true, who: names.player, hours: 0, text: stripWeave(m.mes) }, names, edits.get(i)); }
+        // 5.1.44: a skip in her message ("two weeks later") is lived through at her message, so the note for the reply
+        // that covers it already reads the time as passed (needs met, passing moods gone, wounds further along). The
+        // reply then counts only time beyond it.
+        if (m.is_user) { prevUser = m; herSkip = Math.min(24 * 400, skipIn(m.mes)); preSkip = herSkip >= HER_SKIP_MIN ? charMoods(W) : null; stepWorld(W, { pos: i, key: keys[i], user: true, who: names.player, hours: herSkip >= HER_SKIP_MIN ? herSkip : 0, fade: fadeNow, heal: healNow, text: stripWeave(m.mes) }, names, edits.get(i)); if (herSkip < HER_SKIP_MIN) herSkip = 0; }
         else {
             const board = parseBoard(m.mes), clockH = replyHours(prevBoard, board, REPLY_HOURS);
-            const said = Math.min(24 * 400, Math.max(skipIn(m.mes), skipIn(prevUser?.mes ?? '')));
-            const hours = Math.max(said, clockH);
+            const own0 = Math.min(24 * 400, skipIn(m.mes)), said = Math.max(own0, skipIn(prevUser?.mes ?? ''));
+            // A board that leaps weeks with no word of a skip in her message or the reply is more likely a slip of the
+            // date than a skip: it counts at most two weeks.
+            const clock = said ? clockH : Math.min(clockH, 24 * 14);
+            const total = Math.max(said, clock), hours = Math.max(0, total - (prevUser ? herSkip : 0));
             const own = members().length < 2 || writes(ch)(m) || members().some(x => writes(x)(m));
             const report = own && i >= base.at ? prepared(weaveOf(m)) : null;
             // A sore spot or fear of his that her message touched: what lands on him this reply lands harder.
@@ -144,7 +150,7 @@ export function worldFor(ch = target(), chat = liveChat()) {
             const paceNow = (who, feel) => { if (!(who && sameName(who, ch.name))) return pace(); const cat = BY_ID[feelingId(feel ?? '') ?? '']?.category, hurt = HURT_CAT.has(cat);
                 const warm = cat === 'desire' || cat === 'closeness';
                 return (sore.length && hurt ? 1.3 : 1) * (empty && hurt ? 1.1 : 1) * (pub && cat === 'desire' ? 0.5 : 1) * (warm && spOn ? 1.25 : warm && spOff ? 0.8 : 1) * temper * pace(); };
-            const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
+            const mine = writes(ch)(m), before = mine ? preSkip ?? charMoods(W) : null;
             // 5.1.32: what the prose did about needs and the body (engine/resolve.js), for whoever it was done to: eating,
             // sleep, a bath, a rub, untying, a game. Rest, a rub or warmth eases only that person's aches.
             const acts = mine || members().length < 2 ? storyActs(stripWeave(m.mes), inStory(stripWeave(prevUser?.mes ?? '')), actCtx) : null;
@@ -154,8 +160,8 @@ export function worldFor(ch = target(), chat = liveChat()) {
             if (mine && report?.needs) for (const [id, v] of Object.entries(report.needs)) if (Number.isFinite(v)) needsKnown[id] = { v, at: i };
             // Twenty messages on, an old report is too stale to count.
             const needsNow = Object.fromEntries(Object.entries(needsKnown).filter(([, x]) => i - x.at <= 20).map(([id, x]) => [id, x.v]));
-            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours, ch, acts, needsNow), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
-            prevBoard = board ?? prevBoard; prevUser = null;
+            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, total, ch, acts, needsNow), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
+            prevBoard = board ?? prevBoard; prevUser = null; herSkip = 0; preSkip = null;
         }
         if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W));
     }
@@ -173,6 +179,8 @@ export function trackFor(ch = target(), chat = liveChat()) {
 // The focus character's feelings right now, and the strong ones a reply let go of (for Aftermath: was 41 or more,
 // which is what "strongly" lands at in v5, and fell by 25 or more), in the classic applied records' shape
 // { id: [before, after] }.
+// 5.1.44: her skips this long or more are lived through at her message (shorter ones go with the reply as before).
+const HER_SKIP_MIN = 8;
 export const AFTER5 = { was: 41, drop: 25, still: 25 };
 const charMoods = W => feelMap(Object.values(W.people).find(x => x.role === 'char')).moods ?? {};
 function dropped(before, after) {

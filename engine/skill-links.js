@@ -26,19 +26,19 @@ const HOLD = ['captivity', 'restraining', 'kidnapping', 'rope_work'];
 const ARGUE = ['negotiation', 'debate', 'law', 'bribery', 'gambling', 'card_games'];
 const BODY = ['strength', 'endurance', 'fitness', 'pain_tolerance', 'climbing', 'parkour', 'swimming', 'holding_liquor'];
 const MINDS = ['manipulation', 'gaslighting', 'conditioning', 'brainwashing', 'hypnosis', 'love_bombing', 'guilt_tripping', 'isolating', 'mental_torture', 'hot_and_cold', 'jealousy_games', 'playing_victim', 'psychology', 'psychiatry', 'counselling', 'reading_people'];
-// Skills that answer each other rather than fight: [a's skill, b's skill, what happens].
+// Skills that answer each other rather than fight: [a's skill, b's skill, what meets]. 5.1.44: said as what meets
+// and what's charged in it, never how it goes; the care rows with no other half (medicine, cooking...) are cut, since
+// the skill line already says he's good at it and nothing of hers met it.
 const FITS = [
-    ['domination', 'submission', '{a} leads and {b} knows how to follow, so it runs deep and smooth'],
-    ['topping', 'bottoming', '{a} tops and {b} knows how to take it, so they find a rhythm fast'],
-    ['brat_taming', 'bratting', '{b} pushes and {a} knows exactly how to answer it, which is half the fun for both'],
-    ['disciplining', 'submission', '{a} sets the rules and {b} is good at keeping them, or at being caught not keeping them'],
-    ['praising', 'submission', '{a} knows how to give praise, and {b} knows how to earn it'],
+    ['domination', 'submission', '{a} knows how to lead and {b} knows how to follow'],
+    ['topping', 'bottoming', '{a} knows how to top and {b} knows how to take it'],
+    ['brat_taming', 'bratting', '{b} knows how to push and {a} knows how to answer it'],
+    ['disciplining', 'submission', '{a} sets rules and {b} is good at keeping them'],
+    ['praising', 'submission', '{a} knows how to give praise and {b} knows how to earn it'],
     ['aftercare', 'submission', '{a} knows how to bring {b} back down after'],
     ['reading_limits', 'bratting', '{a} can tell {b}\u2019s real limit from the play-fighting'],
-    ['teaching', '', '{a} can teach {b} what {b} is bad at, and may enjoy it'],
-    ['medicine', '', '{a} can patch {b} up properly'], ['first_aid', '', '{a} can patch {b} up'], ['nursing', '', '{a} can nurse {b}'],
-    ['cooking', '', '{a} can feed {b} well'], ['caretaking', '', '{a} can look after {b}'], ['emotional_maturity', '', '{a} can stay steady when {b} isn\u2019t'],
 ];
+const FIT_THEME = { domination: ['control', 'desire'], topping: ['desire'], brat_taming: ['play', 'control'], disciplining: ['control'], praising: ['pride'], aftercare: ['care'], reading_limits: ['play'] };
 const best = (all, ids) => all.filter(x => ids.includes(x.id)).sort((x, y) => y.level - x.level)[0] ?? null;
 const levelOf = (all, ids) => best(all, ids)?.level ?? 0;
 const has = (moods, ids, at = 41) => ids.filter(id => (moods?.[id] ?? 0) >= at);
@@ -95,7 +95,6 @@ function fit(a, b, x) {
     for (const [mine, theirs, text] of FITS) {
         if (x.id !== mine) continue;
         if (theirs && levelOf(b.all, [theirs]) < 3) continue;
-        if (!theirs && mine === 'teaching') { const gap = b.all.filter(y => y.level < 0 && (a.all.find(z => z.id === y.id)?.level ?? 0) >= 5)[0]; if (!gap) continue; return `${a.name} can teach ${b.name} ${LABEL[gap.id]}, which ${b.name} is bad at, and may enjoy it`; }
         return text.replace(/\{a\}/g, a.name).replace(/\{b\}/g, b.name);
     }
     return '';
@@ -105,8 +104,8 @@ function shared(a, b, x) {
     const theirs = b.all.find(y => y.id === x.id);
     if (!theirs) return '';
     const comp = has(a.moods, ['competitive', 'sore_loser', 'proxy_competitor']).length || has(b.moods, ['competitive', 'sore_loser']).length;
-    if (x.level >= 5 && theirs.level >= 5) return `${a.name} and ${b.name} are both good at ${LABEL[x.id]} (${skillWord(x.level)} and ${skillWord(theirs.level)}): ${comp ? 'a rivalry neither will let go' : 'common ground, and something to show off to each other'}`;
-    if (x.level >= 5 && theirs.level < 0) return `${a.name} is good at ${LABEL[x.id]} and ${b.name} is hopeless at it: ${a.name} may show off, help, or tease`;
+    if (x.level >= 5 && theirs.level >= 5) return `${a.name} and ${b.name} are both good at ${LABEL[x.id]} (${skillWord(x.level)} and ${skillWord(theirs.level)}): ${comp ? 'and one of them hates to lose' : 'common ground, and each can measure the other by it'}`;
+    if (x.level >= 5 && theirs.level < 0) return `${a.name} is good at ${LABEL[x.id]} (${skillWord(x.level)}) and ${b.name} is hopeless at it (${skillWord(theirs.level)}): the gap between them shows here`;
     return '';
 }
 // A manipulator or reader who also knows the other's Mind can press on it (or soothe it, by nature).
@@ -125,10 +124,8 @@ export function weightedMind(mind = [], reader = {}, seed = 0) {
 }
 function mindLink(a, b, x, seed = 0) {
     if (!MINDS.includes(x.id) || x.level < 5 || !b.mind?.length) return '';
-    const kind = has(a.moods, ['kind_hearted', 'nurturing', 'gentle', 'empathetic', 'soft_hearted'], 41).length, cruel = has(a.moods, ['manipulator', 'callous', 'cold_blooded', 'pragmatic_villain', 'soft_spoken_sadist', 'gaslighter', 'brainwasher', 'evil_mentor', 'isolator', 'patient_breaker'], 41).length;
     const sore = weightedMind(b.mind, a, seed);
-    const use = cruel ? 'and may press right on it' : kind ? 'and is more likely to ease it than use it' : 'and could use it either way';
-    return `${a.name}'s ${LABEL[x.id]} (${skillWord(x.level)}) finds ${b.name}'s ${String(sore.label).toLowerCase()} ${use}`;
+    return `${a.name}'s ${LABEL[x.id]} (${skillWord(x.level)}) and ${b.name}'s ${String(sore.label).toLowerCase()}: ${a.name} knows how that works in a person`;
 }
 
 // people: [{ name, all, lit, moods, mind, masked }]. Returns { name: [line] }, one line per person at most.
@@ -146,7 +143,7 @@ export function skillLinkLines(people = [], seed = 0, cap = 1, rolled = [], opts
         for (const b of people) {
             if (b === a) continue;
             for (const x of (a.lit ?? []).filter(k => k.level > 0)) {
-                lines.push(...[mindLink(a, b, x, seed + i), rolledOver(rolled, a.name, b.name, x.id) ? '' : contest(a, b, x, opts), fit(a, b, x), shared(a, b, x)].filter(Boolean));
+                lines.push(...(opts.contestsOnly ? [rolledOver(rolled, a.name, b.name, x.id) ? '' : contest(a, b, x, opts)] : [mindLink(a, b, x, seed + i), rolledOver(rolled, a.name, b.name, x.id) ? '' : contest(a, b, x, opts), fit(a, b, x), shared(a, b, x)]).filter(Boolean));
             }
         }
         // 2.3.1: up to cap different lines (Settings \u203a Combos), taking turns from reply to reply.
@@ -154,4 +151,30 @@ export function skillLinkLines(people = [], seed = 0, cap = 1, rolled = [], opts
         if (pick.length) by[a.name] = Array.from({ length: Math.min(cap, pick.length) }, (_, j) => `${pick[(seed + i + j) % pick.length]}.`);
     });
     return by;
+}
+
+// 5.1.44: the skill meetings for the rebuilt combos (engine/v5/meet.js). Only a skill this reply or her message calls
+// on (why 'scene' or 'used'), and for a Mind it knows only when that part of her Mind shows in the scene. Contests stay
+// in the skill paragraph (they're odds, not a meeting). Returns candidates: { key, kind, text, themes, halves, why }.
+const THEME_OF = id => FIT_THEME[id] ?? (MINDS.includes(id) || SEE.includes(id) ? ['mind'] : CHARM.includes(id) ? ['play'] : CON.includes(id) ? ['secrecy'] : SCARE.includes(id) || HOLD.includes(id) ? ['control'] : FIGHT.includes(id) ? ['anger'] : ['pride']);
+export function skillMeetings(people = [], { seed = 0, touched = () => false } = {}) {
+    const out = [];
+    people.forEach((a, i) => {
+        for (const b of people) {
+            if (b === a) continue;
+            for (const x of (a.lit ?? []).filter(k => k.level > 0 && (k.why === 'scene' || k.why === 'used'))) {
+                const mine = { id: `skill:${a.name}:${x.id}`, label: LABEL[x.id] }, why = `${a.name}'s ${LABEL[x.id]} called on`;
+                const shown = (b.mind ?? []).filter(m => touched(m));
+                if (MINDS.includes(x.id) && x.level >= 5 && shown.length) {
+                    const text = mindLink(a, { ...b, mind: shown }, x, seed + i), sore = weightedMind(shown, a, seed + i);
+                    if (text) out.push({ key: `mind|${a.name}|${x.id}|${b.name}|${sore.id ?? sore.label}`, kind: 'skill', text, themes: ['mind'], halves: [mine, { id: `mind:${b.name}:${sore.id ?? sore.label}`, label: String(sore.label) }], why: `${why}, and ${b.name}'s ${String(sore.label).toLowerCase()} shows` });
+                }
+                const f = fit(a, b, x);
+                if (f) { const row = FITS.find(r => r[0] === x.id); out.push({ key: `fit|${a.name}|${x.id}|${b.name}`, kind: 'skill', text: f, themes: THEME_OF(x.id), halves: [mine, { id: `skill:${b.name}:${row[1]}`, label: LABEL[row[1]] }], why }); }
+                const sh = shared(a, b, x);
+                if (sh) out.push({ key: `shared|${[a.name, b.name].sort().join('|')}|${x.id}`, kind: 'skill', text: sh, themes: ['pride'], halves: [mine, { id: `skill:${b.name}:${x.id}`, label: LABEL[x.id] }], why });
+            }
+        }
+    });
+    return out;
 }

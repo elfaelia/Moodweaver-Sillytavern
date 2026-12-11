@@ -12,7 +12,7 @@ export const LADDER5 = (prose = false) => `When the writing settings pull differ
 export const SKILL_USE5 = 'someone good at something uses it when it serves what they want';
 
 // Section C: combos, one rule in the guide and one framing sentence in front of the paragraph.
-export const COMBO_RULE5 = `Combos are where two things about someone meet; they add pull, never a sequence, and most replies use none of them openly.`;
+export const COMBO_RULE5 = `A combo names two things about them that meet right now and what's at stake in it. It never says what happens next or how anyone takes it, and most replies leave them underneath.`;
 export const COMBO_FRAME5 = `Where some of what they are meets right now. These are pulls, not steps: one moment can carry more than one, or none, and any of them can stay underneath.`;
 
 // Section E: the player's prose examples, all sent together in the guide (never rotated: rotation breaks the cache and

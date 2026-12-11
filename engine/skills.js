@@ -298,3 +298,23 @@ export function insightLines(people = [], scene = '', seed = 0) {
     });
     return by;
 }
+
+// 5.1.44: the reading of a Mind as a meeting for the rebuilt combos (engine/v5/meet.js): only when that part of the
+// other person's Mind shows in the scene (no random one-in-three any more), said as what the reader sees, never what
+// they do with it. touchedMind(o, scene) is exported for the skill meetings too.
+export const touchedMind = (o, scene) => [...(o.mind ?? []), ...feltAsMind(o)].filter(m => sceneHas(m, scene) || signHas(m.id, scene));
+export function insightMeetings(people = [], scene = '', seed = 0) {
+    const out = [];
+    people.forEach((p, i) => {
+        const reader = (p.all ?? []).filter(x => READERS.includes(x.id) && x.level >= 3).sort((a, b) => b.level - a.level)[0];
+        if (!reader) return;
+        people.filter(o => o !== p).forEach(o => {
+            const shown = touchedMind(o, scene); if (!shown.length) return;
+            const m = weightedMind(shown, p, seed + i), what = `${midLabel(m.label)}${m.side ? ` (${m.side === 'light' ? 'healthy side' : 'unhealthy side'})` : ''}`;
+            out.push({ key: `read|${p.name}|${o.name}|${m.id ?? m.label}`, kind: 'insight',
+                text: `${pt(p.name)}'s ${reader.id} (${skillWord(reader.level)}) and what shows in ${pt(o.name)} right now: ${p.name} ${reader.level >= 6 ? 'reads' : 'has a hunch about'} the ${pt(what)} behind it${reader.level >= 9 ? ', and roughly where it comes from' : ''}`,
+                themes: ['mind'], halves: [{ id: `skill:${p.name}:${reader.id}`, label: reader.id }, { id: `mind:${o.name}:${m.id ?? m.label}`, label: String(m.label) }], why: `${o.name}'s ${midLabel(m.label)} shows in the scene` });
+        });
+    });
+    return out;
+}

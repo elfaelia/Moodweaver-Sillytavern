@@ -52,8 +52,8 @@ const L = (cat, sub, id, label, texts, on = {}) => ({ cat, sub, id, label, ...te
 const SIXTIES = [
     // ---- Power and roles ----
     L('power', 'Who decides', 'man_decides', 'A man\u2019s say', {
-        he: 'Most people take it for granted that a man has the final say over a woman. Police, doctors, banks and her own family will usually back {who} before they back {other}.' },
-    { when: ['lead'], other: 'she', group: 'power', w: 95 }),
+        he: 'Most people take it for granted that a husband or father has the final say, and police, doctors and banks usually back him. A gentleman is also expected to use that say kindly, and a man who bullies a woman in front of others is looked down on.' },
+    { when: ['lead'], other: 'she', group: 'power', w: 60 }),
     L('power', 'Who decides', 'woman_under', 'Not being believed', {
         she: 'If {who} complains about how {other} treats her, she is likely to be told she is overwrought. Few people outside would step in between a woman and the man in charge of her.' },
     { when: ['under'], other: 'he', group: 'power', w: 92 }),
@@ -107,9 +107,15 @@ const SIXTIES = [
         she: 'People expect a woman to cry, so they take it less seriously. {who}\u2019s tears are likely to be put down to her being emotional rather than to what upset her.' },
     { cats: ['sad'], ids: ['teary', 'crying_alone', 'grieving'] }),
     L('seen', 'What men are expected to be', 'chivalry', 'A gentleman', {
-        he: '{who} is expected to protect women. That means opening doors, walking on the street side, paying for dinner and stepping in if someone bothers her.',
+        he: '{who} was raised to be a gentleman: to open doors, walk on the street side, pay for dinner, stand when a woman comes in, and step in if anyone bothers her. A man who forgets his manners with a woman is thought badly of.',
         she: 'Men treat {who} with real courtesy because she is a woman. They open doors and stand when she comes in. The same men often assume she can\u2019t handle money, machines or bad news.' },
-    { ids: ['gentlemanly', 'protective', 'protector_role', 'feminine', 'girlish', 'polite', 'classy'], when: ['mixed'] }),
+    { specific: true, ids: ['gentlemanly', 'protective', 'protector_role', 'feminine', 'girlish', 'polite', 'classy'], when: ['mixed'] }),
+    L('seen', 'What men are expected to be', 'never_hit', 'Never hit a girl', {
+        he: 'Every boy is taught never to hit a girl. A man who handles a woman roughly where others can see is called a brute or a cad, even by other men; what happens behind a closed door is talked about far less.' },
+    { ids: ['gentlemanly', 'traditional', 'polite', 'protective', 'protector_role', 'classy'], other: 'she', specific: true }),
+    L('seen', 'What men are expected to be', 'pedestal', 'On a pedestal', {
+        he: 'Men are taught to put a good woman on a pedestal: purer and finer than they are, someone to be worthy of. A man in love is expected to court her, look after her and mind his language around her.' },
+    { ids: ['romanticising', 'hopeless_romantic', 'devoted', 'gentlemanly', 'worshipful', 'lovesick', 'idealistic'], other: 'she', when: ['romance'], specific: true }),
     L('seen', 'What men are expected to be', 'suspected', 'Who gets suspected', {
         he: 'When something goes wrong, people look at a man first. {who} would be suspected sooner than a woman and punished more harshly.',
         she: 'Nobody expects a woman to be dangerous. If {who} lies, steals or hurts someone, people are slow to suspect her, and juries are often reluctant to convict a woman.' },
@@ -198,10 +204,10 @@ const SIXTIES = [
     L('home', 'Married life', 'tyrant', 'Behind closed doors', {
         he: 'What a man does inside his own home is seen as his business. Neighbours who hear {who} shouting turn the radio up, and police tell him to cool off and leave.',
         she: 'Magazines and psychiatrists blame overbearing mothers for weak sons and nervous daughters. {who} is exactly the kind of mother they have in mind.' },
-    { ids: ['domestic_tyrant', 'petty_tyrant', 'smother_mother', 'controlling'], when: ['wed'] }),
+    { hand: true, ids: ['domestic_tyrant', 'petty_tyrant', 'smother_mother', 'controlling'], when: ['wed'] }),
     L('home', 'Married life', 'bruised', 'Bruises', {
         she: 'If {who} turns up bruised, people ask whether she fell. Doctors and police tend to treat a husband\u2019s violence as a private family matter and send her home.' },
-    { ids: ['bruised', 'injured', 'bleeding', 'black_eye'] }),
+    { hand: true, ids: ['bruised', 'injured', 'bleeding', 'black_eye'] }),
     L('home', 'Single, divorced or widowed', 'single', 'Unmarried', {
         he: 'At {age} and unmarried, {who} is a confirmed bachelor in other people\u2019s eyes. They wonder why he never settled down, and some of them whisper about it.',
         she: 'At {age} and still single, {who} is starting to be called an old maid. Relatives ask when she will settle down, and landlords and banks are wary of a woman alone.' },
@@ -264,7 +270,7 @@ const SIXTIES = [
     { when: ['bedYield'], other: 'she', group: 'bed', w: 80 }),
     L('bed', 'Who leads in bed', 'wife_duty', 'A wife\u2019s duty', {
         she: 'Sex is seen as part of a wife\u2019s duty, and no state treats it as a crime for a husband to force his wife. Whatever {who} feels about it, the law and her family would expect her to give way.' },
-    { when: ['wed', 'heat', 'under'], other: 'he' }),
+    { hand: true, when: ['wed', 'heat', 'under'], other: 'he' }),
     L('bed', 'Wanting it', 'wanting', 'Wanting it', {
         he: 'A man wanting sex is seen as natural. {who} chasing a woman gets a wink from other men, and he is rarely blamed for trying.',
         she: 'A woman who openly wants sex risks being called cheap. {who} is supposed to be wanted, not to want, so she may hide how much she feels it.' },
@@ -306,7 +312,7 @@ const SIXTIES = [
         she: 'A woman who wants to dominate a man is seen as unnatural, and the names for her are cruel ones. If {who} acts on it, it stays strictly behind closed doors.' },
     { when: ['domWish'], group: 'bed', w: 80 }),
     L('tastes', 'Rough and ruled', 'rough_man', 'Rough in bed', {
-        he: 'Spanking is ordinary discipline for children, and magazine ads of the time even joke about husbands spanking their wives. A man wanting to be rough in bed sits close to things {who} grew up with.' },
+        he: 'Spanking is ordinary discipline for children, and some magazine ads of the time joke about husbands spanking wives. Roughness in bed is still something nobody talks about, so {who} has nothing to measure his own tastes against.' },
     { turns: ['spanking_giving', 'rough_giving', 'rough_handling', 'ravishing_giving', 'caning_giving', 'whipping_giving'] }),
     L('tastes', 'Rough and ruled', 'ruled_woman', 'Liking to be ruled', {
         she: 'A woman who likes being dominated is close to what people expect of women, so few would question it. What would shock them is {who} admitting that she enjoys it.' },
@@ -417,12 +423,12 @@ const SIXTIES = [
 
     // ---- Medicine and the mind ----
     L('mind', 'Doctors and hospitals', 'doctors_rule', 'Doctors', {
-        any: 'Doctors are close to all-powerful. Patients are often not told their own diagnosis, and a husband or father may sign consent for treatment on a woman\u2019s behalf.' },
+        any: 'Doctors are trusted almost without question. Patients are often not told their own diagnosis, and a husband or father may sign consent for a woman\u2019s treatment. A good doctor is also expected to be kindly and reassuring, and bedside manner counts for a great deal.' },
     { when: ['medicine'], w: 70 }),
     L('mind', 'Doctors and hospitals', 'committed', 'Committed', {
         he: 'Getting someone committed is easy. In most states a relative and a doctor or two can sign the papers, and getting out again is much harder than getting in.',
         she: 'Women are committed by husbands and fathers for depression, for wanting sex, for disobedience or for being inconvenient. Once inside, {who}\u2019s word counts for very little.' },
-    { ids: ['committed', 'institutionalised', 'asylum_ward', 'ward_of_someone'] }),
+    { hand: true, ids: ['committed', 'institutionalised', 'asylum_ward', 'ward_of_someone'] }),
     L('mind', 'Doctors and hospitals', 'treatment', 'Treatment', {
         any: 'Treatment is harsh. Shock treatment, insulin comas, cold wet packs and heavy sedation are all normal, and lobotomies, though rarer than in the forties, still happen.' },
     { ids: ['after_shock_treatment', 'on_thorazine', 'sedated', 'hydrotherapy_room', 'committed'] }),
@@ -520,10 +526,6 @@ const SIXTIES = [
         he: 'Coldness in a man is read as strength and self-control.',
         she: 'A cold woman is called frigid, a cold fish or a career girl. People wonder what went wrong with {who}.' },
     { cats: ['cold'], ids: ['emotionless', 'stoic', 'cold_blooded', 'ice_queen'] }),
-    L('temper', 'Feelings', 'jealous', 'Jealousy', {
-        he: 'A man\u2019s jealousy is often seen as a sign of love. People, and sometimes the courts, sympathise with a husband protecting what he sees as his.',
-        she: 'A jealous woman is called a nag, and her husband\u2019s friends make jokes about it.' },
-    { ids: ['jealous', 'possessive'] }),
     L('temper', 'Feelings', 'soft_heart', 'A soft heart', {
         he: 'A soft-hearted man risks being called a sissy or a mama\u2019s boy. {who} may hide it behind a joke or a drink.',
         she: 'Everyone expects a woman to be gentle, so {who}\u2019s kindness is taken for granted. People lean on her and seldom ask how she is.' },
@@ -650,7 +652,7 @@ const SIXTIES = [
     L('power', 'Held and kept', 'held_captive', 'Held against their will', {
         he: 'If {who} went missing, police would likely treat a grown man as someone who chose to leave. There is no national list of missing people, and a locked door in a private house is nobody else\u2019s business.',
         she: 'If {who} went missing, people would first say she ran off with a man. There is no national list of missing people, and a locked door in a private house is nobody else\u2019s business.' },
-    { ties: ['captive_of', 'captor_captive'], ids: ['captive', 'long_captivity'] }),
+    { hand: true, ties: ['captive_of', 'captor_captive'], ids: ['captive', 'long_captivity'] }),
     L('power', 'Held and kept', 'ward', 'A ward', {
         any: 'As a ward, {who} has little say over money, schooling or where to live. Guardians are trusted, and almost nobody checks how a ward is treated at home.' },
     { ties: ['ward_of'] }),
@@ -672,7 +674,7 @@ const SIXTIES = [
     L('power', 'Held and kept', 'owned_body', 'Their body is not their own', {
         he: 'Nobody imagines a man\u2019s body could belong to someone else. If {who} feels owned, there is no one he could tell who would understand.',
         she: 'A wife\u2019s body is treated as her husband\u2019s. No state counts it as rape when a husband forces his wife, so {who} has no right to say no to him.' },
-    { ids: ['body_as_property', 'owned'] }),
+    { hand: true, ids: ['body_as_property', 'owned'] }),
     L('dating', 'Holding on', 'mine', 'Theirs to keep', {
         he: 'A man guarding what is his is seen as natural, even flattering. Few people would question {who} keeping a close eye on {other}.',
         she: 'A woman who clings is called possessive and smothering. {who} is supposed to keep a man by being sweet, not by watching him.' },
@@ -682,7 +684,7 @@ const SIXTIES = [
         she: 'Reforming a bad man is a woman\u2019s oldest romantic job. Magazines and films tell {who} that the right woman\u2019s love can change him.' },
     { ties: ['wants_to_fix', 'wants_to_mould'], ids: ['rescue_fixation', 'saviour_complex'] }),
     L('dating', 'Holding on', 'no_letting_go', 'Can\u2019t let go', {
-        he: 'There are no stalking laws. A man who keeps turning up, calls at all hours and won\u2019t take no for an answer is often called persistent, even romantic.',
+        he: 'There are no stalking laws yet, and the police rarely step in. Still, a man who keeps turning up uninvited and calling at all hours is thought ungentlemanly, and people talk about him behind his back.',
         she: 'There are no stalking laws, but a woman who won\u2019t let go is called unbalanced. If {who} keeps calling or turning up, people will say she is hysterical and send her to a doctor.' },
     { ties: ['obsessed', 'cant_let_go', 'wants_to_capture'], ids: ['obsessed', 'fixated_watching', 'shrine_keeping', 'limerent', 'cant_let_go'] }),
     L('dating', 'Holding on', 'protecting', 'Protecting them', {
@@ -706,7 +708,7 @@ const SIXTIES = [
     { ties: ['thinks_slutty', 'thinks_trashy'], other: 'she' }),
     L('seen', 'What they think of each other', 'thinks_mad', 'Thinking them mad', {
         any: 'Having someone declared mad is easy. A husband, parent or doctor can have a person committed with a signature or two, so {who} thinking {other} is unstable could be dangerous for {other}.' },
-    { ties: ['thinks_crazy'] }),
+    { hand: true, ties: ['thinks_crazy'] }),
     L('seen', 'What they think of each other', 'masks', 'Keeping a face on', {
         he: 'A man keeps a stiff upper lip and doesn\u2019t show his feelings. {who}\u2019s blank face is just what people expect of him.',
         she: 'A woman is expected to smile, be pleasant and keep her troubles to herself. Nobody wonders what is behind {who}\u2019s smile.' },
@@ -725,11 +727,11 @@ const SIXTIES = [
     { ids: ['dirty_old_man', 'sleazy'] }),
     L('home', 'Cruelty at home', 'gaslight', 'Making them doubt themselves', {
         any: 'Most people have seen the film Gaslight (1944), but nobody uses the word for real life yet. If {other} starts doubting their own mind, a doctor is far more likely to believe {who}.' },
-    { ids: ['gaslighting', 'gaslighter'], ties: ['manipulates'] }),
+    { hand: true, ids: ['gaslighting', 'gaslighter'], ties: ['manipulates'] }),
     L('home', 'Cruelty at home', 'control', 'Keeping control', {
         he: 'A husband who controls the money, the car and who his wife may see is just being the head of the house. Nobody would call what {who} does abuse.',
         she: 'A woman who controls is called a nag or a battle-axe. If {who} keeps a man on a short leash, other men will laugh at him for it.' },
-    { ids: ['isolating', 'coercive', 'paternalistic_control', 'possessive_cruelty', 'controlling'], ties: ['wants_to_isolate', 'controls'] }),
+    { hand: true, ids: ['isolating', 'coercive', 'paternalistic_control', 'possessive_cruelty', 'controlling'], ties: ['wants_to_isolate', 'controls'] }),
     L('home', 'Cruelty at home', 'closed_door', 'Behind a closed door', {
         any: 'Cruelty behind a closed door is a private matter. Neighbours may hear it, but almost nobody calls the police, and the police rarely come between two people who live together. Nobody will step in for {other}.' },
     { cats: ['cruel'], w: 45 }),
@@ -762,7 +764,7 @@ const SIXTIES = [
     L('bed', 'In private', 'swept_away', 'Swept away', {
         he: 'Films show the hero kissing a woman who struggles until she melts. {who} has grown up on that picture of romance.',
         she: 'Romance novels are full of women taken against their will who end up in love. Wanting that is common, and {who} could never say it aloud.' },
-    { ids: ['ravished', 'ravishing', 'predator', 'prey', 'captive_roleplay'], turns: ['cnc_giving', 'cnc_receiving', 'being_hunted'] }),
+    { hand: true, ids: ['ravished', 'ravishing', 'predator', 'prey', 'captive_roleplay'], turns: ['cnc_giving', 'cnc_receiving', 'being_hunted'] }),
     L('bed', 'In private', 'fight_kiss', 'Fighting and wanting', {
         any: 'Films love a couple who fight until they kiss, and a slap followed by an embrace is a stock scene. What {who} feels sits very close to what the screen calls passion.' },
     { ids: ['hate_as_desire', 'cruelty_as_intimacy', 'violent_desire', 'sex_as_punishment', 'revenge_sex'], ties: ['love_hate', 'fights_as_foreplay', 'hate_need'] }),
@@ -896,9 +898,6 @@ const SIXTIES = [
     L('pair', 'Their dynamic', 'dyn_obsess', 'Obsession', {
         any: 'Devotion is the ideal in every love song. People see the intensity between {who} and {other} as romantic long after it has turned frightening.' },
     { dyn: ['obsess'], group: 'dyn', w: 50 }),
-    L('pair', 'Their dynamic', 'dyn_power', 'Who is in charge', {
-        any: 'Someone is always in charge: the husband, the boss, the doctor, the father. People read who leads between {who} and {other} at a glance, and they expect it to stay that way.' },
-    { dyn: ['power'], group: 'dyn', w: 50 }),
     L('pair', 'Their dynamic', 'dyn_romance', 'Romance', {
         any: 'Love is supposed to lead to marriage, quickly. People will ask when {who} and {other} are getting engaged, and somebody\u2019s mother will start planning.' },
     { dyn: ['romance'], when: ['free'], group: 'dyn', w: 50 }),

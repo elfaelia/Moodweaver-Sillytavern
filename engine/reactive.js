@@ -1,5 +1,7 @@
 import { pronounize } from './pronouns.js';
-import { TURN_MERGED } from './turns.js';
+import { TURN_BY_ID, TURN_MERGED } from './turns.js';
+import { BY_ID } from '../data/catalogue.js';
+import { themeOf } from './v5/meet.js';
 // Cravings and combos, built on Lit.
 // Craving: a strong turn-on that hasn't been lit for a while starts pulling the character toward it.
 // Combo: two things at once (something lit, a feeling, a pressed button, a meter) fire a bigger effect.
@@ -29,72 +31,91 @@ const feel = (moods, ids, min = 41) => ids.some(id => (moods?.[id] ?? 0) >= min)
 // After the treatment (one person's state, not two things meeting). Merged: Claim and Prize into Mine; Treatment plan
 // and The doctor's eye into Subject or sweetheart; Good wife's smile into Behind closed doors; Shame spiral into
 // Shamed into it. Every cut and merge is on the review sheet (COMBO_CUTS below) and can come back.
-const met = (c, ids, min = 41) => feel(c.moods, ids, min);
+// 5.1.44 (her picks on the combos review): every turn-on combo rewritten. Each one is something she did or showed
+// that lit one of his turn-ons, meeting a feeling of his, and says what is charged between them: never what he does
+// next, how she takes it, or which way it goes. They are read by group as well as by id, so any turn-on in a group
+// counts (her ask: they work with everything that can be turned on), and the line names the actual thing that lit
+// ("Lamb's nightgowns meets Easterman's tenderness"). One person's state on its own (shame and want, devotion past
+// its limits, the obsession taking it in) and always-true pairs (a clinical man who wants her) were cut: they went
+// out on a timer rather than when something happened. A lit turn-on no row names still meets his strongest warm or
+// wanting feeling at her (Noticed), so every turn-on can pair.
+const feelOf = (c, ids, min = 41) => ids.filter(id => (c.moods?.[id] ?? 0) >= min).sort((a, b) => c.moods[b] - c.moods[a])[0] ?? '';
+const litOf = (c, ids = [], subs = []) => [...(c.lit ?? [])].find(id => ids.includes(id) || subs.includes(TURN_BY_ID[id]?.sub)) ?? '';
 const wanting = (c, min = 41) => (c.desire?.a ?? 0) >= min;
+const DESIRE_FEEL = ['horny', 'heated', 'craving', 'desperate_for_it', 'kiss_hungry', 'seductive', 'flirty', 'jealous_lust'];
+const WARM_FEEL = ['affectionate', 'tender', 'devoted', 'lovesick', 'worshipful', 'soft', 'indulgent', 'cherishing', 'fond', 'adoring', 'soft_spot', 'proud_of_them', 'protective', 'caretaker'];
+// [name, test(c) -> { thing, feel } | null, text(n, u, m), themes]
+const R = (name, spec, text, themes) => [name, c => {
+    const thing = spec.lit || spec.subs ? litOf(c, spec.lit, spec.subs) : '';
+    if ((spec.lit || spec.subs) && !thing && !(spec.rival && (c.more?.ri ?? 0) >= 61)) return null;
+    const feel = spec.feel ? feelOf(c, spec.feel, spec.min ?? 41) : '';
+    if (spec.feel && !feel && !(spec.want && wanting(c, spec.want))) return null;
+    if (spec.needWant && !wanting(c, spec.needWant)) return null;
+    return { thing, feel: feel || (spec.want ? 'want' : '') };
+}, text, themes];
+// How the lit thing reads with her name: "Lamb's obedience", "Lamb, innocent," (a kind of person), "being chosen by
+// Lamb" (something done to him). Feelings read "Easterman (affectionate)", since most are words like tender or proud.
+const T = (m, n, u, d) => { const t = m?.thingLabel; if (!t) return d;
+    if (/ (?:people|types|partners)$/.test(t)) return `${u}, ${t.replace(/ (?:people|types|partners)$/, '')},`;
+    if (/^being /.test(t)) return `${t} by ${u}`;
+    return `${u}'s ${t}`; };
+const F = (m, n, d) => m?.feel && m.feel !== 'want' ? `${n} (${m.feelLabel ?? m.feel})` : d;
 export const COMBOS = [
-    ['Mine', c => (any(c.lit, ['defiance', 'rebelliousness', 'stubbornness', 'a_struggle', 'being_ignored']) && met(c, ['possessive', 'controlling', 'jealous', 'power_drunk', 'reasserting']))
-        || (c.lit.size > 0 && met(c, ['jealous', 'possessive', 'jealous_fury', 'staking_a_claim'], 61)) || ((c.more?.ri ?? 0) >= 61 && met(c, ['jealous', 'possessive', 'competitive', 'territorial'])),
-        (n, u) => `possessiveness meets what ${u} just did: it lands with ${n} as a question of whose ${u} is`],
-    ['Undone', c => any(c.lit, ['crying', 'vulnerability', 'helplessness', 'trembling_people', 'begging']) && met(c, ['guilty', 'contrite', 'affectionate', 'devoted', 'lovesick', 'worshipful', 'soft', 'indulgent']),
-        (n, u) => `${u}'s distress meets the soft place in ${n}: resolve wears thin, and ${n} may give more than ${n} meant to`],
-    ['Feeding on it', c => any(c.lit, ['crying', 'screams', 'being_feared', 'begging', 'trembling_people', 'watching_break', 'whimpering']) && met(c, ['sadistic_glee', 'cruel', 'toying', 'predatory', 'bloodthirsty', 'power_drunk', 'breaking_them']),
-        (n, u) => `${u}'s fear meets the part of ${n} that enjoys it`],
-    ['Hate-heat', c => wanting(c, 61) && met(c, ['angry', 'resentful', 'contemptuous', 'seething', 'icy_contempt']),
-        (n) => `anger and want in the same person: ${n} may not know which one is moving ${n}'s hands`],
-    ['Good', c => any(c.lit, ['obedience', 'submissiveness', 'good_manners', 'surrender', 'being_pet_named']) && met(c, ['affectionate', 'indulgent', 'proud_of_them', 'caretaker', 'fond_exasperation']),
-        (n) => `obedience meets ${n}'s indulgence: ${n} likes rewarding it, in ${n}'s own way`],
-    ['Rush', c => any(c.lit, ['mortal_danger', 'danger', 'killers', 'hoplophilia', 'erotophonophilia', 'blood_on_others', 'gun_play', 'knife_play']) && met(c, ['horny', 'heated', 'adrenaline_high', 'thrill_of_chase']),
-        (n) => `danger and desire run together in ${n}: the risk sharpens the want`],
-    ['Keeping', c => any(c.lit, ['vulnerability', 'crying', 'bandaged', 'brokenness', 'helplessness', 'captives']) && met(c, ['possessive_tenderness', 'protective', 'caretaker', 'keeping_vigil', 'watching_over']),
-        (n, u) => `care and keeping sit close in ${n}: tending ${u} and holding on to ${u} are often the same gesture`],
-    ['Wounded', c => c.blocked && met(c, ['hurt', 'insecure', 'wounded_pride', 'desperate_for_approval', 'humiliated_rage']),
-        (n) => `being thwarted lands with ${n} as something personal`],
-    ['Into the obsession', c => c.lit.size > 0 && ((c.more?.ob ?? 0) >= 61 || (c.more?.fa ?? 0) >= 61 || met(c, ['obsessed', 'fixated', 'fascinated'], 61)),
-        (n) => `it goes into the obsession: ${n} will keep turning it over long after`],
-    ['Clinical heat', c => any(c.lit, ['hospital_gowns', 'clinical_voice', 'gurneys', 'being_experimented_on', 'being_studied', 'medplay_giving', 'clinical_scent', 'paperwork', 'glazed_eyes', 'sickliness']) && (wanting(c) || met(c, ['horny', 'heated', 'curious'])),
-        (n) => `the clinic and the want share the same hands: ${n}'s professional manner and what ${n} wants don't come apart cleanly`],
-    ['Subject or sweetheart', c => ((c.more?.cl ?? 0) >= 61 || (c.more?.cd ?? 0) >= 61 || met(c, ['god_complexed', 'saviour_complex', 'persona_bound', 'playing_god', 'paternalistic_control', 'clinical'], 41))
-        && (wanting(c) || (c.more?.dv ?? 0) >= 61 || met(c, ['obsessed', 'possessive', 'controlling', 'devoted', 'horny', 'heated'], 41)),
-        (n, u) => `${n} studies ${u} as a case and wants ${u} as a person, and doesn't keep the two apart`],
-    ['On schedule', c => any(c.lit, ['obedience', 'submissiveness', 'surrender', 'good_manners']) && ((c.more?.cd ?? 0) >= 41 || met(c, ['paternalistic_control', 'controlling', 'playing_god'])),
-        (n) => `obedience meets ${n}'s habit of shaping people: ${n} knows how to time warmth and its withdrawal`],
-    ['Taking the bait', c => any(c.lit, ['brattiness', 'defiance', 'rebelliousness', 'being_teased']) && met(c, ['playful', 'indulgent', 'fond_exasperation', 'smug', 'flirty', 'toying']),
-        (n, u) => `${u}'s provoking meets ${n}'s amusement: ${n} enjoys rising to it more than ${n} lets on`],
-    ['Something to keep', c => any(c.lit, ['keepsakes', 'polaroids', 'tape_recordings', 'writing_on_skin', 'posing_someone']) && (met(c, ['possessive', 'obsessed', 'predatory']) || (c.more?.ob ?? 0) >= 41),
-        (n) => `possessiveness reaches for keepsakes: ${n} would like something of this to keep`],
-    ['Punishment', c => any(c.lit, ['spanking_receiving', 'caning_receiving', 'whipping_receiving', 'being_punished', 'crop_play', 'being_scolded']) && met(c, ['punitive', 'commanding', 'stern', 'controlling', 'disappointed_in_them']),
-        (n) => `sternness in ${n} meets punishment as something wanted: discipline and desire can sit in the same act`],
-    ['Near miss', c => any(c.lit, ['almost_caught', 'risky_places', 'being_the_other_woman', 'backseat']) && met(c, ['fear_of_being_found_out', 'jumpy', 'paranoid', 'anxious', 'butterflies', 'hiding_arousal', 'daring']),
-        (n) => `the chance of being caught sharpens it for ${n}`],
-    ['Cooing cruelty', c => any(c.lit, ['being_mock_pitied', 'faux_sympathy_kink', 'crying', 'begging', 'whimpering']) && met(c, ['sadistic_glee', 'toying', 'mocking', 'weaponised_kindness', 'teasing_cruelly']),
-        (n) => `pity and cruelty meet in ${n}: the softness can be part of the cruelty`],
-    ['Mind going', c => any(c.lit, ['dumbification', 'mind_break_giving', 'mind_break_receiving', 'being_made_dumb', 'drool_mess', 'overstimulation', 'fucked_out']) && (wanting(c, 61) || met(c, ['subspace', 'broken_mind', 'hypnotised', 'dazed', 'domspace'])),
-        () => `the heat is past where thinking keeps up, and talk thins out with it`],
-    ['Smoke and mouths', c => any(c.lit, ['smoking', 'shotgunning', 'smoke_breath', 'oral_fixation_sound', 'lips', 'lipstick']) && (wanting(c) || met(c, ['flirty', 'heated', 'horny', 'seductive', 'kiss_hungry'])),
-        (n) => `smoke and wanting meet at the mouth: ${n}'s attention keeps going there`],
-    ['Captive heart', c => any(c.lit, ['lima_syndrome', 'stockholm_captive', 'captives', 'captors', 'being_kidnapped']) && met(c, ['soft_spot', 'tender_after_cruelty', 'grudging_fondness', 'conflicted_attraction', 'possessive_tenderness', 'trauma_bonded']),
-        (n) => `the locked door and the softening pull against each other in ${n}: gentleness doesn't open the door, and can make it harder to read`],
-    ['Brawl', c => any(c.lit, ['fighting_foreplay', 'wrestling_for_top', 'being_cornered', 'beating_giving', 'beating_receiving']) && (wanting(c) || met(c, ['spoiling_for_fight', 'provoked', 'feral_energy', 'primal'])),
-        (n) => `the fight and the want blur in ${n}: grabbing and holding are close, and ${n} won't name which it is`],
-    ['Behind closed doors', c => ((c.more?.ap ?? 0) >= 41 || met(c, ['keeps_up_appearances', 'masking_warmth', 'performing_obedience', 'polite_smile']))
-        && ((c.more?.se ?? 0) >= 41 || met(c, ['fear_of_being_found_out', 'hiding_fear', 'resentful', 'seething'])),
-        (n) => `the proper face and what's behind it: ${n} keeps one for the world, and the other leaks through small things`],
-    ['Afraid of wanting', c => ((c.more?.fe ?? 0) >= 61 || met(c, ['afraid', 'scared_of_feelings', 'fear_of_intimacy'], 41)) && (wanting(c) || met(c, ['lovesick', 'craving', 'touch_starved'])),
-        (n, u) => `wanting ${u} and fearing what ${u} could do with it, both at once in ${n}`],
-    ['Devoted to a fault', c => ((c.more?.dv ?? 0) >= 81 || met(c, ['devoted', 'worshipful'], 81)) && met(c, ['hurt', 'jealous', 'insecure', 'abandonment_dread', 'desperate']),
-        (n, u) => `${n}'s devotion is past its limits: what ${n} would forgive ${u} has no floor`],
-    ['Shamed into it', c => ((c.more?.sh ?? 0) >= 61 || (c.desire?.h ?? 0) >= 61 || met(c, ['ashamed', 'self_loathing', 'guilt_sick'], 41)) && wanting(c),
-        (n, u) => `desire and shame arrive together in ${n}, and the shame can turn on ${u}`],
-    ['Clings harder', c => met(c, ['anxious_attachment', 'abandonment_dread', 'anxious_attachment', 'borderline', 'dependent_personality']) && met(c, ['hurt', 'jealous', 'insecure', 'abandoned', 'rejected']),
-        (n) => `the old fear of being left meets this hurt: ${n} may hold on harder, or cut first`],
-    ['Cold method', c => met(c, ['psychopathic', 'sociopathic', 'malignant_narcissism', 'sadistic_personality']) && ((c.more?.ob ?? 0) >= 61 || met(c, ['obsessed', 'possessive'])),
-        (n, u) => `what ${n} wants with ${u} runs through ${n}'s coldness: charm and patience are tools`],
+    R('Mine', { lit: ['defiance', 'rebelliousness', 'stubbornness', 'a_struggle', 'being_ignored', 'brattiness', 'struggling_self'], rival: true, feel: ['possessive', 'jealous', 'territorial', 'controlling', 'staking_a_claim'] },
+        (n, u, m) => `${T(m, n, u, `what ${u} just did`)} meets ${F(m, n, `${n}'s possessiveness`)}: something ${n} thinks of as belonging to ${n} has been tested`, ['possession']),
+    R('Undone', { lit: ['crying', 'vulnerability', 'helplessness', 'trembling_people', 'begging', 'whimpering', 'brokenness', 'voice_cracking'], feel: ['guilty', 'contrite', ...WARM_FEEL] },
+        (n, u, m) => `${T(m, n, u, `${u}'s distress`)} meets ${F(m, n, `the soft place in ${n}`)}: ${n}'s resolve is what's on the line`, ['tenderness']),
+    R('Feeding on it', { lit: ['crying', 'screams', 'being_feared', 'begging', 'trembling_people', 'watching_break', 'whimpering', 'being_scared'], feel: ['sadistic_glee', 'cruel', 'toying', 'predatory', 'bloodthirsty', 'power_drunk', 'breaking_them'] },
+        (n, u, m) => `${T(m, n, u, `${u}'s fear`)} meets ${F(m, n, `the part of ${n} that enjoys fear`)}: the fear has an audience`, ['cruelty']),
+    R('Hate-heat', { feel: ['angry', 'resentful', 'contemptuous', 'seething', 'icy_contempt'], min: 41, needWant: 61 },
+        (n, u, m) => `want and ${m?.feelLabel ?? 'anger'} in ${n} at once, both pointed at ${u}`, ['desire', 'anger']),
+    R('Good', { lit: ['obedience', 'submissiveness', 'good_manners', 'surrender', 'being_pet_named', 'silent_obedience', 'kneeling_self', 'praise_in_bed', 'giving_in'], feel: ['affectionate', 'indulgent', 'proud_of_them', 'caretaker', 'fond_exasperation', 'devoted'] },
+        (n, u, m) => `${T(m, n, u, `${u}'s obedience`)} meets ${F(m, n, `${n}'s indulgence`)}: praise is in ${n}'s gift`, ['pride']),
+    R('Rush', { lit: ['mortal_danger', 'danger', 'killers', 'hoplophilia', 'erotophonophilia', 'blood_on_others', 'gun_play', 'knife_play'], feel: ['horny', 'heated', 'adrenaline_high', 'thrill_of_chase'], want: 41 },
+        (n, u, m) => `${T(m, n, u, 'danger')} and ${F(m, n, `${n}'s want`)} arrive in the same moment`, ['desire']),
+    R('Keeping', { lit: ['vulnerability', 'crying', 'bandaged', 'brokenness', 'helplessness', 'captives', 'sickliness', 'sleepy_rumpled'], feel: ['possessive_tenderness', 'protective', 'caretaker', 'keeping_vigil', 'watching_over'] },
+        (n, u, m) => `${T(m, n, u, `${u}'s need`)} meets ${F(m, n, `${n}'s care`)}: tending ${u} and holding on to ${u} sit close together in ${n}`, ['care']),
+    R('Cared for', { subs: ['Cared for'], feel: [...WARM_FEEL, 'possessive_tenderness'] },
+        (n, u, m) => `${m?.thingLabel ?? 'looking after someone'} meets ${F(m, n, `${n}'s tenderness`)}: looking after ${u} is in ${n}'s hands here`, ['care']),
+    R('Clinical heat', { lit: ['hospital_gowns', 'clinical_voice', 'gurneys', 'being_experimented_on', 'being_studied', 'medplay_giving', 'medplay_receiving', 'clinical_scent', 'paperwork', 'white_coats', 'doctors', 'nurses'], feel: ['horny', 'heated', 'curious'], want: 41 },
+        (n, u, m) => `${T(m, n, u, 'the clinic')} meets ${F(m, n, `${n}'s want`)}: work and want share the same hands here`, ['clinical', 'desire']),
+    R('Taking the bait', { lit: ['brattiness', 'defiance', 'rebelliousness', 'being_teased', 'teasing', 'sarcasm', 'wit'], feel: ['playful', 'indulgent', 'fond_exasperation', 'smug', 'flirty', 'toying'] },
+        (n, u, m) => `${T(m, n, u, `${u}'s provoking`)} meets ${F(m, n, `${n}'s amusement`)}: a rise is being asked for`, ['play']),
+    R('Something to keep', { lit: ['keepsakes', 'polaroids', 'tape_recordings', 'love_letters', 'handwriting', 'ribbons_bows', 'pearls', 'their_pillow', 'wearing_their_clothes'], feel: ['possessive', 'obsessed', 'devoted', 'lovesick', 'worshipful'] },
+        (n, u, m) => `${T(m, n, u, 'a keepsake')} meets ${F(m, n, `${n}'s attachment`)}: something of ${u}'s is within reach`, ['possession']),
+    R('Punishment', { lit: ['spanking_receiving', 'caning_receiving', 'whipping_receiving', 'being_punished', 'being_cropped', 'being_scolded', 'crop_play'], feel: ['punitive', 'commanding', 'stern', 'controlling', 'disappointed_in_them'] },
+        (n, u, m) => `${T(m, n, u, 'punishment')} meets ${F(m, n, `${n}'s sternness`)}: discipline and desire are in the same act`, ['control', 'desire']),
+    R('Near miss', { lit: ['almost_caught', 'risky_places', 'being_the_other_woman', 'backseat', 'taken_people', 'wedding_rings', 'infidelity'], feel: ['fear_of_being_found_out', 'jumpy', 'paranoid', 'anxious', 'butterflies', 'hiding_arousal', 'daring', 'guilty'] },
+        (n, u, m) => `${T(m, n, u, 'the risk')} meets ${F(m, n, `${n}'s nerves`)}: being caught is a real chance`, ['secrecy']),
+    R('Cooing cruelty', { lit: ['being_mock_pitied', 'faux_sympathy_kink', 'crying', 'begging', 'whimpering'], feel: ['sadistic_glee', 'toying', 'mocking', 'weaponised_kindness', 'teasing_cruelly'] },
+        (n, u, m) => `${T(m, n, u, `${u}'s tears`)} meets ${F(m, n, `${n}'s cruel streak`)}: pity and cruelty are close in ${n}`, ['cruelty']),
+    R('Smoke and mouths', { lit: ['smoking', 'shotgunning', 'smoke_breath', 'oral_fixation_sound', 'lips', 'lipstick', 'kiss_swollen_lips', 'lipstick_marks', 'frosted_lips'], feel: ['flirty', 'heated', 'horny', 'seductive', 'kiss_hungry'], want: 41 },
+        (n, u, m) => `${T(m, n, u, 'smoke')} and ${F(m, n, `${n}'s want`)} meet at the mouth`, ['desire']),
+    R('Dressed', { subs: ['Dressed', 'Clothes and fabrics'], feel: [...DESIRE_FEEL, ...WARM_FEEL], want: 41 },
+        (n, u, m) => `${u} in ${m?.thingLabel ?? 'what ' + u + ' has on'} meets ${F(m, n, `${n}'s want`)}: what ${u} has on is under ${n}'s eye`, ['desire']),
+    R('Titles and names', { lit: ['titles', 'name_said', 'being_named', 'being_pet_named', 'being_claimed', 'being_owned', 'being_kept'], feel: [...DESIRE_FEEL, 'possessive', 'devoted', 'proud_of_them'], want: 41 },
+        (n, u, m) => `${T(m, n, u, 'what ' + u + ' called ' + n)} meets ${F(m, n, `${n}'s want`)}: what ${u} is to ${n} has been said out loud`, ['control']),
+    R('Captive heart', { lit: ['lima_syndrome', 'stockholm_captive', 'captives', 'captors', 'being_kidnapped', 'being_kept', 'keeping_someone'], feel: ['soft_spot', 'tender_after_cruelty', 'grudging_fondness', 'conflicted_attraction', 'possessive_tenderness', 'trauma_bonded'] },
+        (n, u, m) => `${T(m, n, u, 'the locked door')} meets ${F(m, n, `${n}'s softening`)}: the lock and the softening are both real`, ['control', 'tenderness']),
+    R('Brawl', { lit: ['fighting_foreplay', 'wrestling_for_top', 'being_cornered', 'beating_giving', 'beating_receiving', 'pinning_receiving', 'rough_handling'], feel: ['spoiling_for_fight', 'provoked', 'feral_energy', 'primal', 'horny', 'heated'], want: 41 },
+        (n, u, m) => `${T(m, n, u, 'the fight')} meets ${F(m, n, `${n}'s want`)}: grabbing and holding are close`, ['desire', 'anger']),
+    R('Warm side', { subs: ['Warm'], lit: ['innocence', 'kindness', 'shyness', 'earnestness', 'bookishness', 'softness'], feel: WARM_FEEL },
+        (n, u, m) => `${T(m, n, u, `${u}'s warmth`)} meets ${F(m, n, `${n}'s tenderness`)}: warmth is coming from both sides`, ['tenderness']),
+    R('Wanted and chosen', { subs: ['Wanted and chosen'], feel: [...WARM_FEEL, ...DESIRE_FEEL] },
+        (n, u, m) => `${T(m, n, u, 'being chosen')} meets ${F(m, n, `${n}'s feeling for ${u}`)}: who chose whom is in the air`, ['tenderness']),
 ];
-// For the review sheet: what went, and where it went.
+// For the review sheet: what went, and where it went (5.1.44 cuts are one person's state or always-true pairs).
 export const COMBO_CUTS = [['Craving met', 'cut: Cravings already say it'], ['Snap', 'cut: stress and snaps cover it'], ['Breaking point', 'cut: stress covers it'],
     ['Then and now', 'cut: one person\u2019s state'], ['Nerves in the body', 'cut: one person\u2019s state'], ['After the treatment', 'cut: one person\u2019s state'],
-    ['Claim', 'merged into Mine'], ['Prize', 'merged into Mine'], ['Treatment plan', 'merged into Subject or sweetheart'], ['The doctor\u2019s eye', 'merged into Subject or sweetheart'],
-    ['Good wife\u2019s smile', 'merged into Behind closed doors'], ['Shame spiral', 'merged into Shamed into it']];
+    ['Claim', 'merged into Mine'], ['Prize', 'merged into Mine'], ['Treatment plan', 'cut'], ['The doctor\u2019s eye', 'cut'],
+    ['Good wife\u2019s smile', 'cut'], ['Shame spiral', 'cut'],
+    ['Subject or sweetheart', 'cut 5.1.44: always true for a clinical man who wants her, so it went out on a timer'], ['On schedule', 'cut 5.1.44: the same as Good, pushed toward using her'],
+    ['Into the obsession', 'cut 5.1.44: fired on any turn-on for an obsessed man'], ['Wounded', 'cut 5.1.44: one person\u2019s state'], ['Mind going', 'cut 5.1.44: one person\u2019s state'],
+    ['Behind closed doors', 'cut 5.1.44: two traits, always true'], ['Afraid of wanting', 'cut 5.1.44: one person\u2019s state'], ['Devoted to a fault', 'cut 5.1.44: one person\u2019s state'],
+    ['Shamed into it', 'cut 5.1.44: one person\u2019s state, and it turned the shame on her'], ['Clings harder', 'cut 5.1.44: one person\u2019s state'], ['Cold method', 'cut 5.1.44: two traits, always true']];
+const NOTICED = ['Noticed', null, (n, u, m) => `${T(m, n, u, `something about ${u}`)} meets ${F(m, n, `${n}'s feeling for ${u}`)}: it has ${n}'s attention`, []];
+const nounOf = id => String(TURN_BY_ID[id]?.noun ?? String(id).replace(/_/g, ' ')).toLowerCase();
+const feelLabel = id => id === 'want' ? 'want' : String(BY_ID[id]?.label ?? id).split('/')[0].replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase();
 // custom: [{ id, a, b, name, text }] where a and b are 'turn:id' (lit last reply), 'trait:id' (lit),
 // 'mood:id' (at clear or above), 'button' (a hot button went off) or 'need:id' (low).
 const comboToken = (token, c) => {
@@ -102,11 +123,27 @@ const comboToken = (token, c) => {
     return kind === 'turn' ? c.lit.has(id) : kind === 'trait' ? c.litTraits.has(id) : kind === 'mood' ? (c.moods?.[id] ?? 0) >= 41
         : kind === 'button' ? c.pressed : kind === 'need' ? c.needsLow.has(id) : false;
 };
-export function findCombos(ctx, custom = [], n = 'they', u = 'them') {
+export function findCombos(ctx, custom = [], n = 'they', u = 'them', all = false) {
     const c = { lit: new Set(), litTraits: new Set(), moods: {}, pressed: false, blocked: false, desire: null, needsLow: new Set(), more: {}, cravingMet: new Set(), ...ctx };
-    const mine = (custom ?? []).filter(x => x?.a && x?.b && x?.name && comboToken(x.a, c) && comboToken(x.b, c)).map(x => ({ name: x.name, text: x.text || x.name, own: true }));
-    const built = COMBOS.filter(([, test]) => test(c)).map(([name, , text]) => ({ name, text: pronounize(text(n, u), n, u) }));
-    return [...mine, ...built].slice(0, 3);
+    const mine = (custom ?? []).filter(x => x?.a && x?.b && x?.name && comboToken(x.a, c) && comboToken(x.b, c)).map(x => ({ name: x.name, text: x.text || x.name, own: true, themes: [], halves: [{ id: x.a, label: x.a }, { id: x.b, label: x.b }] }));
+    const done = new Set(), built = [];
+    for (const [name, test, text, themes] of COMBOS) {
+        const m = test(c); if (!m) continue;
+        const mm = { ...m, thingLabel: m.thing ? nounOf(m.thing) : '', feelLabel: m.feel ? feelLabel(m.feel) : '' };
+        if (m.thing) done.add(m.thing);
+        built.push({ name, text: pronounize(text(n, u, mm), n, u), themes: [...themes, ...(m.feel && m.feel !== 'want' ? [themeOf(m.feel)].filter(Boolean) : [])].filter((t, i, a) => a.indexOf(t) === i),
+            halves: [...(m.thing ? [{ id: `turn:${m.thing}`, label: mm.thingLabel }] : []), ...(m.feel ? [{ id: `feel:${m.feel}`, label: mm.feelLabel }] : [])], thing: m.thing });
+    }
+    // Noticed: a lit turn-on no row took, meeting his strongest warm or wanting feeling (aimed at her first).
+    const free = [...c.lit].filter(id => !done.has(id));
+    if (free.length) {
+        const aimed = id => c.about?.[id] && c.player && String(c.about[id]).toLowerCase().includes(String(c.player).toLowerCase().split(' ')[0]);
+        const feel = [...DESIRE_FEEL, ...WARM_FEEL].filter(id => (c.moods?.[id] ?? 0) >= 41).sort((a, b) => Number(aimed(b)) - Number(aimed(a)) || c.moods[b] - c.moods[a])[0];
+        if (feel) for (const id of free.slice(0, 2)) { const mm = { thing: id, feel, thingLabel: nounOf(id), feelLabel: feelLabel(feel) };
+            built.push({ name: `Noticed: ${mm.thingLabel}`, text: pronounize(NOTICED[2](n, u, mm), n, u), themes: [themeOf(feel)].filter(Boolean), halves: [{ id: `turn:${id}`, label: mm.thingLabel }, { id: `feel:${feel}`, label: mm.feelLabel }], thing: id }); }
+    }
+    const out = [...mine, ...built];
+    return all ? out : out.slice(0, 3);
 }
 export function cleanCombos(list = []) {
     const t = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);

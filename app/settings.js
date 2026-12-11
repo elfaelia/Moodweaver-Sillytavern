@@ -55,6 +55,11 @@ export function settings() {
         periodOff: periodOffFrom(saved),
         // The Setting tab's era sets switched on or off and the place, per character (2.0.6): { 'char:<avatar>': { on: { '80s': true }, place: 'uk' } }.
         periodSets: saved.periodSets && typeof saved.periodSets === 'object' ? saved.periodSets : {},
+        // 5.1.44: combos per character on Moodweaver 5 (Off / Some / More), pairings retired with the x on the Scene page, and
+        // period lines kept by hand on the Period page: { 'char:<avatar>': ... }.
+        combos5: Object.fromEntries(Object.entries(saved.combos5 && typeof saved.combos5 === 'object' ? saved.combos5 : {}).filter(([, v]) => ['off', 'some', 'more'].includes(v))),
+        combosRetired: Object.fromEntries(Object.entries(saved.combosRetired && typeof saved.combosRetired === 'object' ? saved.combosRetired : {}).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.map(String).slice(-200)])),
+        periodKeep: saved.periodKeep && typeof saved.periodKeep === 'object' ? saved.periodKeep : {},
         boardSend: saved.boardSend !== false, boardPresent: saved.boardPresent !== false, castAuto: saved.castAuto !== false, blendPlan: saved.blendPlan === true, bondTrack: saved.bondTrack !== false, boardStrip: saved.boardStrip !== false,
         // Board memories and board pins are opt-in; board words count alongside the hidden line.
         boardMemories: saved.boardMemories === true, boardPins: saved.boardPins === true, boardWithWeave: saved.boardWithWeave !== false,

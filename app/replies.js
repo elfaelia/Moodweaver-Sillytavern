@@ -167,6 +167,12 @@ function needTimeline(ch, chat = liveChat()) {
 const spentOn = (w, name) => settings().strings !== false && (w.strings ?? []).some(x => x.act === 'spend' && whoOf(x.who, name, playerName()) === 'u');
 // 5: the roll for whether a push tips someone at the edge: fixed for each version of a reply (a swipe rolls again).
 const tipDraw = m => { let h = 2166136261; const t = `${msgKey(m ?? {})}|${String(m?.mes ?? '').length}|tip`; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; return ((Math.imul(h, 2654435761) >>> 0) % 10000) / 10000; };
+// 5.1.44: her newest message skips ahead ("two weeks later"): the stress shown and sent for the reply that covers it
+// has already had that time to ease. Once the reply is in, its own record carries the time instead.
+function skipPending(entries, chat) {
+    const last = (chat ?? []).at(-1), h = last?.is_user ? Math.min(24 * 400, skipIn(last.mes ?? '')) : 0;
+    if (h >= 8) entries.push({ pos: chat.length - 1, standing: 0, hours: h, cleared: [], coped: '', chose: false, sparks: [], stress: 0, rose: [], needs: {}, release: false, relief: 0, harm: false, further: false, crime: 0, guilt: false, exposed: 0, heat: entries.at(-1)?.heat ?? 0 });
+}
 export function stressNow(ch, chat = liveChat()) {
     // 5: stress runs for every version 5 character (it no longer waits on the bond meters), from the feelings the
     // version 5 world gives them, with each reply's weight worked out as the reply was folded (app/v5/world.js).
@@ -192,6 +198,7 @@ export function stressNow(ch, chat = liveChat()) {
         const tr = track?.get(i);
         entries.push({ pos: i, standing: tr ? tr.ss ?? 0 : standing.get(readOf(m).wkey) ?? 0, press: tr ? (tr.ps ? { v: tr.ps, why: tr.pw ?? [] } : undefined) : pressed.get(readOf(m).wkey), hours: tr ? tr.h ?? 0 : passed.get(readOf(m).wkey) ?? 0, cleared: w.cleared ?? [], coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
             needs: w.needs ?? {}, release: Boolean(w.desire?.release), relief: tr?.relief ?? 0, harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, guilt: crimes.length ? guiltAt(i) : false, exposed: evAt(i) + (spentOn(w, ch.name) ? 6 : 0), heat: crimes.length ? heatAt(i) : 0 }); });
+    if (V5) skipPending(entries, chat);
     const fx = dialEffects(getStoryState(ch), { v5: V5 });
     const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest, ease: settings().stressEase, cleared: st.condCleared ?? {},
         ...(V5 ? { tip: pos => tipDraw(chat[pos]), habits: settings().copeHabits !== false, tipShift: fx.tipShift, slipRate: fx.slipRate } : {}) });
@@ -277,6 +284,7 @@ export function userStressNow(ch, chat = liveChat()) {
             ...(V5 ? { standing: tr?.ss ?? 0, relief: tr?.relief ?? 0, hours: track.get(i)?.h ?? 0, rose: (tr?.rose ?? []).filter(([id]) => !easy.feelings.has(id)) }
                 : { rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) }) });
         said = ''; });
+    if (V5) skipPending(entries, chat);
     // 5.1.35: her stress follows the v5 Stress dial too (it read the classic dials), with the same tip shift as his.
     const fx = dialEffects(getStoryState(ch), { v5: V5 });
     return computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: false, escalate: false, recover: false, build: fx.stressBuild, rest: fx.stressRest, ...(V5 ? { tipShift: fx.tipShift } : {}),
@@ -338,15 +346,31 @@ function evidenceLogged(ch, chat) {
     (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; for (const item of weaveOf(m)?.evidence ?? []) out.push({ pos, item }); });
     return out;
 }
+// 5.1.44: story time skipped up to each message, in reply-sized steps (six hours each, skips of a day or more only).
+// Her skip counts at her message; a reply that says the same skip again doesn't count it twice.
+function storyShift(chat) {
+    const out = []; let total = 0, herLast = 0;
+    (chat ?? []).forEach((m, i) => {
+        if (!m || sysMsg(m)) { out[i] = total; return; }
+        const h = skipIn(m.mes ?? ''), add = m.is_user ? h : Math.max(0, h - herLast);
+        if (m.is_user) herLast = h; else herLast = 0;
+        if (add >= 24) total += Math.round(add / 6);
+        out[i] = total;
+    });
+    return out;
+}
 export function crimesNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || settings().crimes === false) return null;
     const raw = crimeList(crimesLogged(ch, chat), st.crimes, cleanCrimeSet(st.crimeSet)), now = Math.max(0, (chat?.length ?? 1) - 1);
     const cover = st.crimeCover ?? 'none', dial = dialEffects(getStoryState(ch), { v5: isV5(ch) }).heat;
-    const heatAt = pos => crimeHeat(raw.filter(c => c.pos <= pos), st, cover, pos, dial).level;
+    // 5.1.44: heat cools with story time too: a long skip counts as a reply for every six hours of it, so two weeks
+    // later the hunt has gone quieter (it cooled by replies only, so a skip left it as hot as the night it happened).
+    const ext = storyShift(chat), at = pos => pos + (ext[Math.min(pos, ext.length - 1)] ?? 0), moved = list => list.map(c => ({ ...c, pos: at(c.pos), ...(Number.isFinite(c.last) ? { last: at(c.last) } : {}) }));
+    const heatAt = pos => crimeHeat(moved(raw.filter(c => c.pos <= pos)), st, cover, at(pos), dial).level;
     const evidence = settings().evidence === false ? [] : evidenceList({ logged: evidenceLogged(ch, chat), typed: cleanEvidence(st.evidence), set: cleanEvidenceSet(st.evidenceSet), crimes: raw, cover: coverOf(st), support: cover, heatAt, now });
     const crimes = raw.map(c => { const mine = evidence.filter(e => e.crime === c.key);
         return { ...c, her: raiseHer(c.her, mine), ev: { live: mine.filter(isLive).length, police: mine.filter(e => e.state === 'police').length, items: mine.length } }; });
-    return { crimes, evidence, now, cover, heat: crimeHeat(crimes, st, cover, now, dial) };
+    return { crimes, evidence, now, cover, heat: crimeHeat(moved(crimes), st, cover, at(now), dial) };
 }
 export function secretsNow(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return null;
@@ -469,11 +493,14 @@ export function reactions(ch, chat = liveChat(), live = null) {
         out.craving = new Map(now.map(c => [c.id, c.gap]));
         out.cravingMet = new Set(before.filter(c => litPer.at(-1)?.has(c.id)).map(c => c.id));
     }
-    if (settings().combosOn && newest) {
+    if ((V5 ? settings().combosOn !== false : settings().combosOn) && newest) {
         const list = V5 ? [] : bondList(ch, chat), bond = V5 ? { more: {} } : bondData(ch), statuses = [...out.wants.values()];
         out.combos = findCombos({ lit: litPer.at(-1) ?? new Set(), litTraits: out.traits, moods: st.moods, pressed: statuses.includes('pressed'), blocked: statuses.includes('-'),
             desire: V5 ? { a: Math.max(0, ...Object.entries(st.moods ?? {}).filter(([id]) => BY_ID[id]?.category === 'desire').map(([, v]) => v)) } : bond.desire?.on ? computeDesire(bond, list) : null, more: V5 ? computeMore({ ...bondData(ch).more, on: MORE_METERS.map(([k]) => k) }, [], 10, lift5(ch, chat).more).values : computeMore(bond.more, list, paceOf(bond).cap).values, cravingMet: out.cravingMet,
-            needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)) }, cleanCombos(st.combos), V5 ? callName(ch.name, st) : shortName(ch.name), V5 ? callName(playerName(), getUserState()) : shortName(playerName())).slice(0, V5 ? 3 : Number(settings().turnComboCap) || 2);
+            needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)), about: st.about ?? {}, player: playerName() }, cleanCombos(st.combos), V5 ? callName(ch.name, st) : shortName(ch.name), V5 ? callName(playerName(), getUserState()) : shortName(playerName()), V5);
+        // 5.1.44: on 5 every turn-on meeting goes to the combo picker (engine/v5/meet.js), which chooses; the old path keeps its cap.
+        if (!V5) out.combos = out.combos.slice(0, Number(settings().turnComboCap) || 2);
+        out.lit = litPer.at(-1) ?? new Set();
     }
     return out;
 }
@@ -547,8 +574,9 @@ export function pronounsFor(ch, bond) {
 }
 function usePronouns(ch, bond) {
     const p = pronounsFor(ch, bond);
-    for (const name of [ch.name, shortName(ch.name)]) setPronoun(name, p.n);
-    for (const name of [playerName(), shortName(playerName())]) setPronoun(name, p.u);
+    // 5.1.44: and the names Moodweaver 5 calls them by ("Easterman" for "Doctor Easterman"), which were read as "they".
+    for (const name of [ch.name, shortName(ch.name), callName(ch.name, getState(ch))]) setPronoun(name, p.n);
+    for (const name of [playerName(), shortName(playerName()), callName(playerName(), getUserState())]) setPronoun(name, p.u);
 }
 // 3.5.0: the gender of someone a feeling is aimed at, for sexuality. The character and you from Gender on the profile;
 // a side character from their own Gender on the profile, then a relation word ("her father"), then how the

@@ -198,52 +198,52 @@ const SHY = ['coy', 'shy_desire', 'butterflies'];
 const SORRY = ['guilty', 'contrite', 'ashamed', 'guilt_sick'];
 const AGGRIEVED = ['angry', 'resentful', 'hurt', 'betrayed'];
 const CLASHES = [
-    [LEAD, LEAD, (a, b, x, y) => `both want the lead (${a} ${x}, ${b} ${y}): they may butt heads, or one may give way for a price`, true, false, false, 'power', 'Butting heads'],
-    [BED_LEAD, BED_LEAD, (a, b, x, y) => `both lean to leading in bed (${a} ${x}, ${b} ${y}): neither waits to be led, so it can turn into a contest, or a game of who gives first`, true, false, true, 'power', 'Both want to lead in bed'],
-    [BED_LED, BED_LED, (a, b, x, y) => `both lean to being led (${a} ${x}, ${b} ${y}): each may wait on the other to take charge, or one may have to step up`, true, false, true, 'power', 'Both wait to be led'],
-    [['angry'], ['angry'], (a, b, x, y) => `both are angry (${a} ${x}, ${b} ${y}): it can flare into a real fight or burn out fast`, true, false, false, 'toxic', 'Both fired up'],
-    [STIRRED, LOOSE, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b}'s mood may feed ${a}'s, whether ${b} means it to or not`, false, false, false, 'obsess', 'Jealous and flirting'],
-    [['desire'], ['closeness', 'love'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y} without the heat: ${a} may want more than ${b} is in the mood for, or the tenderness may bring ${b} round`, false, true, false, 'heat', 'Heat and tenderness'],
-    [['desire'], WORN, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b} may be too worn out for it, or be talked round`, false, true, false, 'heat', 'Wanting and worn out'],
-    [['desire'], ['sad', 'scared', 'angry', 'cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b} may not be in the mood, and how ${a} takes that matters`, false, true, false, 'heat', 'Not in the mood'],
-    [['closeness', 'attachment', 'love'], ['cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: one reaching, one pulling back; it can sting, or make ${a} try harder`, false, false, false, 'distance', 'Reaching and pulling back'],
-    [['happy'], ['sad'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: ${a}'s good mood may jar on ${b}, or lift ${b} a little`, false, false, false, 'allies', 'Cheer and gloom'],
-    [['happy'], ['angry'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a}'s lightness may needle ${b}, or take the edge off`, false, false, false, 'toxic', 'Lightness and temper'],
-    [['happy'], ['cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may reach out and meet a wall, or thaw ${b} a little`, false, false, false, 'distance', 'Warmth against a wall'],
-    [['calm'], ['angry'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: the calm may steady ${b}, or make ${b} angrier`, false, false, false, 'toxic', 'Calm against temper'],
-    [['angry'], ['sad'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: ${a}'s temper may land hard on ${b}, or soften on seeing it`, false, false, false, 'toxic', 'Temper and hurt'],
-    [['angry'], ['closeness', 'love'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b}'s softness may get snapped at, or slowly disarm ${a}`, false, false, false, 'romance', 'Temper and softness'],
-    [['cruel'], ['closeness', 'love'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b}'s warmth may meet ${a}'s edge, or catch ${a} off guard`, false, false, false, 'toxic', 'Edge and warmth'],
-    [['scared'], ['happy', 'bold'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: ${b} may miss it entirely, or see it and steady ${a}`, false, false, false, 'captor', 'Fear unnoticed'],
-    [WIRED, WORN, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: they're at different speeds, and ${a} may wear ${b} out or get ${b} moving`, false, false, false, 'allies', 'Different speeds'],
-    [SOCIAL, QUIET, (a, b, x, y) => `${a} is ${x} and ${b} wants quiet (${y}): ${a} may grate, or coax ${b} out`, false, false, false, 'distance', 'Noise and quiet'],
+    [LEAD, LEAD, (a, b, x, y) => `both want the lead (${a} ${x}, ${b} ${y}), and only one can have it`, true, false, false, 'power', 'Butting heads'],
+    [BED_LEAD, BED_LEAD, (a, b, x, y) => `both lean to leading in bed (${a} ${x}, ${b} ${y}), and neither is waiting to be led`, true, false, true, 'power', 'Both want to lead in bed'],
+    [BED_LED, BED_LED, (a, b, x, y) => `both lean to being led (${a} ${x}, ${b} ${y}), and someone has to start`, true, false, true, 'power', 'Both wait to be led'],
+    [['angry'], ['angry'], (a, b, x, y) => `both are angry (${a} ${x}, ${b} ${y}), in the same room`, true, false, false, 'toxic', 'Both fired up'],
+    [STIRRED, LOOSE, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}, and ${a} is watching who the mood is for`, false, false, false, 'obsess', 'Jealous and flirting'],
+    [['desire'], ['closeness', 'love'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y} without the heat: want and tenderness, side by side`, false, true, false, 'heat', 'Heat and tenderness'],
+    [['desire'], WORN, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: want meets a tired body`, false, true, false, 'heat', 'Wanting and worn out'],
+    [['desire'], ['sad', 'scared', 'angry', 'cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: want meets someone who isn't in that place`, false, true, false, 'heat', 'Not in the mood'],
+    [['closeness', 'attachment', 'love'], ['cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: one reaching, one pulled back`, false, false, false, 'distance', 'Reaching and pulling back'],
+    [['happy'], ['sad'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: a good mood next to a low one`, false, false, false, 'allies', 'Cheer and gloom'],
+    [['happy'], ['angry'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: lightness next to a temper`, false, false, false, 'toxic', 'Lightness and temper'],
+    [['happy'], ['cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: warmth meeting a wall`, false, false, false, 'distance', 'Warmth against a wall'],
+    [['calm'], ['angry'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: calm next to a temper`, false, false, false, 'toxic', 'Calm against temper'],
+    [['angry'], ['sad'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}: a temper near someone already hurting`, false, false, false, 'toxic', 'Temper and hurt'],
+    [['angry'], ['closeness', 'love'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: a temper meeting softness`, false, false, false, 'romance', 'Temper and softness'],
+    [['cruel'], ['closeness', 'love'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: an edge meeting warmth`, false, false, false, 'toxic', 'Edge and warmth'],
+    [['scared'], ['happy', 'bold'], (a, b, x, y) => `${a} is ${x} while ${b} is ${y}, and the fear is easy to miss`, false, false, false, 'captor', 'Fear unnoticed'],
+    [WIRED, WORN, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: two different speeds`, false, false, false, 'allies', 'Different speeds'],
+    [SOCIAL, QUIET, (a, b, x, y) => `${a} is ${x} and ${b} wants quiet (${y})`, false, false, false, 'distance', 'Noise and quiet'],
     // Mind settings (Mind tab), set at clear or above, against each other or against a mood.
-    [CLINGS, PULLS_AWAY, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: the more one reaches, the more the other backs off, and each move feeds the other's`, false, false, false, 'toxic', 'Chase and retreat'],
-    [CLINGS, ['cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b}'s coolness may read to ${a} as being left`, false, false, false, 'toxic', 'Clinging to a cold shoulder'],
-    [NEEDS_MIRROR, GIVES_SELF, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${b} may feed what ${a} needs and lose a little of themselves each time`, false, false, false, 'mind', 'Mirror and giver'],
-    [RESCUER, WOUNDED, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may want to fix ${b}, and ${b} may not want to be anyone's project`, false, false, false, 'romance', 'Rescuer and wound'],
-    [SUSPICIOUS, ['masks', 'secretive', 'lying', 'compartmentalising', 'false_self'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may smell what ${b} is hiding, or invent worse`, false, false, false, 'secret', 'Suspicion and secrets'],
-    [ORDERLY, IMPULSIVE, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: order meets impulse; it can grate, or loosen ${a} up`, false, false, false, 'allies', 'Order and impulse'],
+    [CLINGS, PULLS_AWAY, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: one reaches when scared, the other backs off when reached for`, false, false, false, 'toxic', 'Chase and retreat'],
+    [CLINGS, ['cold'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}, and coolness is what ${a} fears most`, false, false, false, 'toxic', 'Clinging to a cold shoulder'],
+    [NEEDS_MIRROR, GIVES_SELF, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: one needs to be mirrored, the other gives themselves away`, false, false, false, 'mind', 'Mirror and giver'],
+    [RESCUER, WOUNDED, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: someone who fixes people, next to a wound`, false, false, false, 'romance', 'Rescuer and wound'],
+    [SUSPICIOUS, ['masks', 'secretive', 'lying', 'compartmentalising', 'false_self'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: suspicion next to something hidden`, false, false, false, 'secret', 'Suspicion and secrets'],
+    [ORDERLY, IMPULSIVE, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: order next to impulse`, false, false, false, 'allies', 'Order and impulse'],
     // 2.0.20: moments where the two moods fit, or one leads and the other follows. Same shape; named ones beat families.
-    [['desire'], ['desire'], (a, b, x, y) => `both want it (${a} ${x}, ${b} ${y}): it may spill over fast, or the waiting may stretch it out`, true, false, false, 'heat', 'Both wanting it'],
-    [['happy'], ['happy'], (a, b, x, y) => `both are in good spirits (${a} ${x}, ${b} ${y}): it may loosen things between them, or tip into silliness`, true, false, false, 'allies', 'Good spirits'],
-    [['closeness', 'love'], ['closeness', 'love'], (a, b, x, y) => `both are soft on each other right now (${a} ${x}, ${b} ${y}): it may draw them closer, or one may get shy of it`, true, false, false, 'romance', 'Soft on each other'],
-    [['sad'], ['sad'], (a, b, x, y) => `both are low (${a} ${x}, ${b} ${y}): they may lean on each other, or each sink into their own`, true, false, false, 'distance', 'Both low'],
-    [['scared'], ['scared'], (a, b, x, y) => `both are frightened (${a} ${x}, ${b} ${y}): they may hold together, or the fear may make them snap at each other`, true, false, false, 'allies', 'Scared together'],
-    [['cold'], ['cold'], (a, b, x, y) => `both are cool and closed (${a} ${x}, ${b} ${y}): neither may give first, or one may crack`, true, false, false, 'distance', 'Cold standoff'],
-    [['calm'], ['calm'], (a, b, x, y) => `both are settled (${a} ${x}, ${b} ${y}): an easy stretch, with room for something quiet to be said or left alone`, true, false, false, 'romance', 'Easy quiet'],
-    [['masks'], ['masks'], (a, b, x, y) => `both are hiding part of themselves (${a} ${x}, ${b} ${y}): they may circle each other politely, or see straight through each other`, true, false, false, 'secret', 'Two masks'],
-    [['attachment'], ['attachment'], (a, b, x, y) => `both are hooked on each other (${a} ${x}, ${b} ${y}): it may seem a perfect match at last, or wind them both tighter`, true, false, false, 'obsess', 'Hooked on each other'],
-    [['cruel'], ['cruel'], (a, b, x, y) => `both have an edge out (${a} ${x}, ${b} ${y}): it may turn into a contest, or a grim kind of understanding`, true, false, false, 'toxic', 'Two edges'],
-    [BED_LEAD, BED_LED, (a, b, x, y) => `${a} leans to leading in bed (${x}) and ${b} to being led (${y}): it may click into place, or ${b} may test how firm ${a} is`, false, false, true, 'power', 'Leading and following'],
-    [LEAD, SUB_HEAD, (a, b, x, y) => `${a} wants the lead (${x}) and ${b} wants to give it (${y}): it may settle easily, or ${b} may test how firmly ${a} holds it`, false, false, false, 'power', 'Taking charge, giving way'],
-    [BRAT, [...LEAD, ...BED_LEAD], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may push for a rise, and ${b} may rise to it or refuse to`, false, false, false, 'power', 'Brat and handler'],
-    [SHIELDS, ['scared'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may steady ${b}, or ${b} may not want steadying`, false, false, false, 'allies', 'Shelter'],
-    [TENDS, HURTING, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may reach for ${b}, or hold back unsure what ${b} wants`, false, false, false, 'romance', 'Tending'],
-    [['cruel'], ['scared'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a}'s edge may sharpen at it, or blunt on seeing it`, false, false, false, 'captor', 'Edge and fear'],
-    [['desire'], SHY, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may close in, and ${b} may let it happen slowly or slip away to be followed`, false, false, false, 'heat', 'The chase'],
-    [['calm'], ['scared'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a}'s calm may settle ${b}, or ${b} may resent how unbothered ${a} seems`, false, false, false, 'allies', 'Steady hand'],
-    [SORRY, AGGRIEVED, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: ${a} may try to make it right, and ${b} may take it or not yet`, false, false, false, 'toxic', 'Making amends'],
+    [['desire'], ['desire'], (a, b, x, y) => `both want it (${a} ${x}, ${b} ${y})`, true, false, false, 'heat', 'Both wanting it'],
+    [['happy'], ['happy'], (a, b, x, y) => `both are in good spirits (${a} ${x}, ${b} ${y})`, true, false, false, 'allies', 'Good spirits'],
+    [['closeness', 'love'], ['closeness', 'love'], (a, b, x, y) => `both are soft on each other right now (${a} ${x}, ${b} ${y})`, true, false, false, 'romance', 'Soft on each other'],
+    [['sad'], ['sad'], (a, b, x, y) => `both are low (${a} ${x}, ${b} ${y})`, true, false, false, 'distance', 'Both low'],
+    [['scared'], ['scared'], (a, b, x, y) => `both are frightened (${a} ${x}, ${b} ${y})`, true, false, false, 'allies', 'Scared together'],
+    [['cold'], ['cold'], (a, b, x, y) => `both are cool and closed (${a} ${x}, ${b} ${y}), and neither has given first`, true, false, false, 'distance', 'Cold standoff'],
+    [['calm'], ['calm'], (a, b, x, y) => `both are settled (${a} ${x}, ${b} ${y}): an easy stretch`, true, false, false, 'romance', 'Easy quiet'],
+    [['masks'], ['masks'], (a, b, x, y) => `both are hiding part of themselves (${a} ${x}, ${b} ${y})`, true, false, false, 'secret', 'Two masks'],
+    [['attachment'], ['attachment'], (a, b, x, y) => `both are hooked on each other (${a} ${x}, ${b} ${y})`, true, false, false, 'obsess', 'Hooked on each other'],
+    [['cruel'], ['cruel'], (a, b, x, y) => `both have an edge out (${a} ${x}, ${b} ${y})`, true, false, false, 'toxic', 'Two edges'],
+    [BED_LEAD, BED_LED, (a, b, x, y) => `${a} leans to leading in bed (${x}) and ${b} to being led (${y})`, false, false, true, 'power', 'Leading and following'],
+    [LEAD, SUB_HEAD, (a, b, x, y) => `${a} wants the lead (${x}) and ${b} wants to give it (${y})`, false, false, false, 'power', 'Taking charge, giving way'],
+    [BRAT, [...LEAD, ...BED_LEAD], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: a push meeting someone who holds the line`, false, false, false, 'power', 'Brat and handler'],
+    [SHIELDS, ['scared'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: someone who shelters, next to fear`, false, false, false, 'allies', 'Shelter'],
+    [TENDS, HURTING, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: someone who tends, next to someone hurting`, false, false, false, 'romance', 'Tending'],
+    [['cruel'], ['scared'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: an edge next to fear`, false, false, false, 'captor', 'Edge and fear'],
+    [['desire'], SHY, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: want next to shyness`, false, false, false, 'heat', 'The chase'],
+    [['calm'], ['scared'], (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: calm next to fear`, false, false, false, 'allies', 'Steady hand'],
+    [SORRY, AGGRIEVED, (a, b, x, y) => `${a} is ${x} and ${b} is ${y}: something to make right, and someone it was done to`, false, false, false, 'toxic', 'Making amends'],
 ];
 // 2.0.23: one person's nature against the other's mood, used only when no two moods pair up. Either way round.
 const T_CARER = ['nurturing', 'kind_hearted', 'soft_hearted', 'gentle', 'empathetic', 'protector_role', 'fatherly', 'big_sibling_energy', 'hidden_heart', 'secretly_sentimental'];
@@ -256,15 +256,15 @@ const T_JEALOUS = ['possessive_nature', 'jealous_nature'];
 const T_DRY = ['morbid_humour', 'sarcastic', 'deadpan', 'wry', 'roaster', 'gremlin'];
 const T_OLD = ['chauvinist', 'misogynist', 'anti_feminist', 'traditional', 'provider_pride'];
 const NATURE_MOOD = [
-    [T_CARER, ['sad', 'scared'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: it may draw ${a} in, or ${a} may not know what ${b} needs`, 'romance', 'A soft spot for it'],
-    [T_COLD, ['sad', 'scared'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may barely register it, or be thrown by caring at all`, 'distance', 'Cold to it'],
-    [T_STORMY, ['angry'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: it may catch light, or ${a} may surprise them both by staying level`, 'toxic', 'Tinder'],
-    [T_STEADY, ['angry', 'scared'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may hold steady for ${b}, or ${b} may resent how unshaken ${a} is`, 'allies', 'Steady ground'],
-    [T_PROUD, ['sad', 'closeness', 'love'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may not stoop to meet it, or soften in spite of that pride`, 'society', 'Pride in the way'],
-    [T_SLY, ['sad', 'scared', 'closeness'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may see an opening, or let it pass`, 'mind', 'An opening'],
-    [T_JEALOUS, ['happy', 'bold', 'desire'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may wonder who it's for, or simply enjoy it`, 'obsess', 'Who is it for'],
-    [T_DRY, ['sad', 'angry'], (a, b, x, y) => `${a} has a ${x} streak and ${b} is ${y}: a joke may help, or land wrong`, 'allies', 'Joking it off'],
-    [T_OLD, ['bold', 'angry'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: ${a} may bristle at it, or find it more appealing than ${a} lets on`, 'power', 'Not how it should be'],
+    [T_CARER, ['sad', 'scared'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y} right now`, 'romance', 'A soft spot for it'],
+    [T_COLD, ['sad', 'scared'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y} right now`, 'distance', 'Cold to it'],
+    [T_STORMY, ['angry'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: a temper near a short fuse`, 'toxic', 'Tinder'],
+    [T_STEADY, ['angry', 'scared'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y} right now`, 'allies', 'Steady ground'],
+    [T_PROUD, ['sad', 'closeness', 'love'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}: pride is in the room`, 'society', 'Pride in the way'],
+    [T_SLY, ['sad', 'scared', 'closeness'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y} right now: an opening for someone who looks for them`, 'mind', 'An opening'],
+    [T_JEALOUS, ['happy', 'bold', 'desire'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}, and ${a} notices who it's for`, 'obsess', 'Who is it for'],
+    [T_DRY, ['sad', 'angry'], (a, b, x, y) => `${a} has a ${x} streak and ${b} is ${y}`, 'allies', 'Joking it off'],
+    [T_OLD, ['bold', 'angry'], (a, b, x, y) => `${a} is ${x} by nature and ${b} is ${y}, which isn't how ${a} thinks a person should be`, 'power', 'Not how it should be'],
 ];
 // For tests/pronouns.mjs, which renders every line.
 export const LINK_LINES = { ROLE_LINKS, TIE_LINKS, CORE_BENDS, NATURE_MOOD };
@@ -296,6 +296,21 @@ export function clashOf(moods, names, word) {
         }
     }
     return best;
+}
+// 5.1.44: every pairing, not just the strongest, for the rebuilt combos (engine/v5/meet.js), which choose by what just
+// landed and what's quiet. Each: { name, group, line, a, b, x, y, nature } with x/y the feeling or trait ids (a, b = 'n'
+// or 'u'). Feelings only: no nature fill-in when two moods meet; the natures come in on their own here too.
+export function clashAll(moods, names, word) {
+    const strong = { n: Object.entries(moods.n ?? {}).filter(([, v]) => v >= 41), u: Object.entries(moods.u ?? {}).filter(([, v]) => v >= 41) };
+    if (!strong.n.length || !strong.u.length) return [];
+    const wants = k => strong[k].some(([id]) => CAT.get(id) === 'desire'), out = [];
+    for (const [sa, sb, text, same, notWanting, inHeat, group, name] of CLASHES) for (const [a, b] of same ? [['n', 'u']] : [['n', 'u'], ['u', 'n']]) {
+        if ((notWanting && wants(b)) || (inHeat && !wants('n') && !wants('u'))) continue;
+        for (const [x] of strong[a]) if (fits(x, sa)) for (const [y] of strong[b]) if (fits(y, sb)) out.push({ name, group, a, b, x, y, line: text(names[a], names[b], word(x), word(y)) });
+    }
+    for (const [traits, fam, text, group, name] of NATURE_MOOD) for (const [a, b] of [['n', 'u'], ['u', 'n']])
+        for (const [x] of strong[a]) if (traits.includes(x)) for (const [y] of strong[b]) if (fits(y, fam)) out.push({ name, group, a, b, x, y, nature: true, line: text(names[a], names[b], word(x), word(y)) });
+    return out;
 }
 // The line for this reply, or '': how is 'off' | 'sometimes' (about one reply in three) | 'often' (about two
 // in three); seed is the reply number.

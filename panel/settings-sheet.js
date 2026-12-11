@@ -49,6 +49,18 @@ export function oneLine(html) {
         .replace(/<small>([\s\S]*?)<\/small>/g, (all, inner) => { const x = splitHelp(inner); return x ? `<small>${x[0]} ${MORE}<span class="mw-more-text" hidden> ${x[1]}</span></small>` : all; });
 }
 export const settingsView = state => oneLine(settingsViewFull(state));
+// 5.1.44: on Moodweaver 5 combos are one choice per character, with three kinds that can be left out underneath.
+function combosCard5() {
+    const ch = target(), level = settings().combos5?.[`char:${ch?.avatar}`] ?? 'some', label = { off: 'Off', some: 'Some', more: 'More' }[level] ?? 'Some';
+    return card('combos', '\u2726', '#f0c987', 'Combos', `${label} for ${esc(shortName(ch?.name ?? ''))}`, `
+            <p class="mw-fine">A combo names two things about them that meet in this moment (a turn-on she just lit and how he feels, his nature and hers, a skill and her Mind, a 1960s habit and a trait) and what\u2019s at stake in it. It never says what happens next. One only goes when the scene wakes it, never about what already happened in the reply, and each pairing rests about 15 replies. See what went on the Scene page, under What met.</p>
+            <div class="mw-pills" role="group" aria-label="Combos for this character">${[['off', 'Off'], ['some', 'Some'], ['more', 'More']].map(([v, l]) => `<button type="button" class="${level === v ? 'is-on' : ''}" data-combo-level="${v}" aria-pressed="${level === v}">${l}</button>`).join('')}</div>
+            <p class="mw-fine">Off: none. Some: one at most, never two replies running. More: up to two a reply.</p>
+            ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos', 'Their nature against yours, when the scene touches it.')}
+            ${sw('data-setting-bool="skillCombos"', on('skillCombos'), 'Skill combos', 'A skill the scene calls on, against the other person\u2019s skill or Mind.')}
+            ${choice('moodClash', 'Feeling combos', [['off', 'Off'], ['sometimes', 'On'], ...(settings().moodClash === 'often' ? [['often', 'On']] : [])], 'Two feelings that meet, when one of them just came up.')}
+            ${choice('traitCombos', 'Traits used in combos', [['all', 'All clear traits'], ['starred', 'Starred only']], '')}`);
+}
 function settingsViewFull(state) {
     const whose = ui.who === 'user' ? playerName() : ui.who === 'story' ? 'the story' : subjectName();
     const n = pinCounts(), words = n ? pinWords(n) : '';
@@ -140,7 +152,7 @@ function settingsViewFull(state) {
             ${choice('webQuiet', 'Side characters go inactive after', [[10, '10 replies'], [20, '20 replies'], [30, '30 replies'], [50, '50 replies'], [80, '80 replies']], 'They move to an inactive list, keep their feelings, and come back when named.')}
             ${sw('data-setting-bool="loreChips"', on('loreChips'), 'Save to lorebook chips', 'When leverage, a turning point or a secret comes out, offers to save it to the lorebook.')}
             ${sw('data-setting-bool="shelf"', on('shelf'), 'Set-ups', 'Things the story planted and hasn\u2019t paid off. When it goes quiet, Bonds suggests one.')}`)}
-        ${card('combos', '\u2726', '#f0c987', 'Combos', `${combosOn} of 5 on`, `
+        ${isV5(target()) ? combosCard5() : card('combos', '\u2726', '#f0c987', 'Combos', `${combosOn} of 5 on`, `
             <p class="mw-fine">Every kind of combo in one place: two things that together make something more than either alone. Each is one short line at most, so they stay light on tokens.</p>
             ${isV5(target()) ? `${choice('combosAtOnce', 'Combos at once', [['1', '1'], ['2', '2'], ['3', '3']], 'All kinds together (turn-ons, skills, traits, Mind, moods). Only ones the scene brings up go, as one paragraph. Each waits about 8 replies before it can go again.')}` : ''}
             ${sw('data-setting-bool="natureFit"', on('natureFit'), 'Trait combos', 'Their traits against yours (a gentleman and a wild thing, a liar and a truth-teller). Shown on Bonds as By nature. Sent when the scene touches it, or every sixth reply.')}

@@ -4,7 +4,7 @@ import { fillPoint } from './storylog.js';
 import { historyLine as ownHistoryLine, reasonLine, isPinned, ledgerAdd, noteLedger, noteLines, resetLedger, seedGate, tension, things as trackedThings } from './model.js';
 import { pickIntervention } from '../engine/interventions.js';
 import { pacing } from '../engine/pacing.js';
-import { skillLinkLines } from '../engine/skill-links.js';
+import { skillLinkLines, skillMeetings } from '../engine/skill-links.js';
 import { typePairLine } from '../engine/typepairs.js';
 import { castForNote, isFull } from '../engine/cast.js';
 import { meterTies } from '../engine/relationships.js';
@@ -19,7 +19,7 @@ import { crimeLines, crimeName, near as crimeNear } from '../engine/crimes.js';
 import { settingsFor as settings } from './settings.js';
 import { GUIDE_KEY, KEY, PROMPT_KEY, TAIL_KEY, clearNotes, ctx, run, tintLauncher } from './state.js';
 import { moodTone } from '../engine/tone.js';
-import { boardPromptLines, cleanBoardMeta, feelingId, latestBoard } from '../engine/board.js';
+import { boardPromptLines, cleanBoardMeta, feelingId, latestBoard, skipIn } from '../engine/board.js';
 import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf, underPlan } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
 import { CYCLE_DEFAULT, ROTATE_KINDS, budgetPrompt, rotating, wildcardNow } from '../engine/prompt.js';
@@ -29,7 +29,7 @@ import { knowledgeEntry } from '../engine/state.js';
 import { fill as fillDynamic } from '../engine/dynamics.js';
 import { DOM_TRAITS, DOM_TURNS, MEDICINE_PAIRS, MEDICINE_ROLES, POWER_PAIRS, POWER_ROLES, ROMANCE_PAIRS, SCENE, SUB_TRAITS, SUB_TURNS, UNDER_ROLES, periodLines } from '../engine/period.js';
 import { effectiveChat } from '../engine/ledger.js';
-import { clashOf, coreLinks, moodClash, moodLink, roleLink, tieLink } from '../engine/links.js';
+import { clashAll, coreLinks, moodClash, moodLink, roleLink, tieLink } from '../engine/links.js';
 import { natureLine, oppositesLine, oppositesOf } from '../engine/nature.js';
 import { TURN_BY_ID, cleanAge, heightCm } from '../engine/turns.js';
 import { cleanMore, computeMore, meterWeaveNames } from '../engine/meters.js';
@@ -60,7 +60,7 @@ function yearOfStory() {
 }
 import { compulsionLine, outsideLine, outsidePressure } from '../engine/pressure.js';
 import { pronounize } from '../engine/pronouns.js';
-import { insightLines, litSkills, skillLines, skillPairs5, skillsOf, usedBy } from '../engine/skills.js';
+import { insightLines, insightMeetings, litSkills, skillLines, skillsOf, touchedMind, usedBy } from '../engine/skills.js';
 import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks.js';
 import { dialEffects, speechStartLine, stepOf, stuckAt } from '../engine/dials.js';
 import { hasWeave, stripWeave, weavePrompt } from '../engine/weave.js';
@@ -116,7 +116,7 @@ import { DANGER_SCENE } from '../engine/inventory.js';
 import { isV5, v5Meta } from './v5/engine.js';
 import { SENSUAL_SCENE } from '../engine/v5/bed.js';
 import { memoriesOf, pickMemory, memoryUsed, memoryLine } from '../engine/memories.js';
-import { comboCap, comboPara5, herSafe, pickCombos } from '../engine/v5/combos.js';
+import { comboLevel, feelingIdOf, kindThemes, meetMeta, meetPara5, periodThemes, pickMeetings, themeOf as themeOfMeet } from '../engine/v5/meet.js';
 import { person5, view5 } from './v5/view.js';
 import { AFTER5, soreHits, trackFor, worldFor } from './v5/world.js';
 import { recordTray } from './v5/dicelog.js';
@@ -133,6 +133,7 @@ import { VIVID_KEYS } from '../engine/dials.js';
 // 5: the Feelings dial (Story dials), per character: subtle, measured or vivid.
 const vividOf = story => VIVID_KEYS[story?.enabled ? stepOf(story, 'vivid') : 1] ?? 'measured';
 import { bodyMoment, bodyMomentLine, herNeedsLine } from '../engine/v5/body.js';
+import { SKIP_LINE_MIN, skipLine } from '../engine/v5/skip.js';
 // 5: the lead author changes with the scene, not on a reply count: a skip of SCENE_HOURS story hours or more starts a
 // new scene, and a very long scene still moves on every SCENE_LONG replies. Swipe-safe (read from the chat each time).
 const SCENE_HOURS = 3, SCENE_LONG = 14;
@@ -334,7 +335,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             for (const [who, lines] of Object.entries(ab.by)) (dice.by[who] ??= []).push(...lines); dice.rolls.push(...ab.rolls); }
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
-        const insight = insightLines(skillFolk, touchNow, history.length), skillLinks = settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1, dice.rolls ?? [], { v5: V5, player: shortName(playerName()) }) : {};
+        // 5.1.44: on 5 the reading of a Mind and the skill meetings go to the combo picker (combosFor5); only the contests stay.
+        const insight = V5 ? {} : insightLines(skillFolk, touchNow, history.length), skillLinks = V5 || settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1, dice.rolls ?? [], { v5: V5, player: shortName(playerName()), contestsOnly: V5 }) : {};
         // 5: at most one line of reading someone (insight or a skill combo) a reply, and none when a check already says it.
         const oneRead = parts => { if (!V5) return parts; let left = Object.values(dice.by).some(l => l.length) ? 0 : 1; return parts.map(part => Object.fromEntries(Object.entries(part).map(([who, l]) => { const keep = l.slice(0, left); left -= keep.length; return [who, keep]; }))); };
         const [insight1, links1] = oneRead([insight, skillLinks]);
@@ -370,7 +372,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const count = async text => { try { const n = await c.getTokenCountAsync(text); return Number.isFinite(n) ? n : Math.ceil(text.length / 3.6); } catch { return Math.ceil(text.length / 3.6); } };
         const pairs = pairExtras(ch).map(p => pairDrop.size && p.names[0] === name && p.names[1] === player ? { ...p, moods: zero(p.moods, pairDrop) } : p);
         const storyNote = story && [...storyDrop].some(id => story.moods?.[id] > 0) ? { ...story, moods: zero(story.moods, storyDrop) } : story;
-        const links = sceneLinks({ ch, state, mine, story, bond, bd: bd5, n, u, turn, said: saidStory, noDyn: NEW, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
+        const links = sceneLinks({ ch, state, mine, story, bond, bd: bd5, n, u, turn, said: saidStory, noDyn: NEW, v5: V5, react, history, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
         // 2.3.1: every combo line going out this reply, by kind and whose, for the Scene page's "Combos now".
         run.combosNow = { avatar: ch.avatar, items: [
             ...(bd && settings().layerCombos !== false && settings().dynamicNames === 'all' ? (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2).map(c => ({ kind: 'Dynamic layers', text: `${c.name}: ${c.line}` })) : []),
@@ -413,6 +415,13 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             const hrs = [...trackFor(ch, history).values()].map(r => Number(r?.h) || 0);
             const bodyNow = bodyMomentLine(bodyMoment(liveNow?.needs ?? [], hrs, dialEffects(story, { v5: true }).bodyEvery), n); if (bodyNow) fore.push(bodyNow);
             const herBody = mine?.enabled !== false ? herNeedsLine(userNeedsFor(ch, history), u) : ''; if (herBody) settledNew.push(herBody);
+            // 5.1.44: her message skips ahead: the time has already passed in what this note says; this tells the reply so.
+            const lastMsg = history.at(-1), skipH = lastMsg?.is_user ? skipIn(lastMsg.mes ?? '') : 0;
+            if (skipH >= SKIP_LINE_MIN) {
+                const kept = st => Object.entries(st?.moods ?? {}).filter(([id, v]) => v > 0 && BY_ID[id]?.kind === 'state' && ['body', 'substances'].includes(BY_ID[id]?.category) && (!(BY_ID[id].lasts > 0) || BY_ID[id].lasts >= 24)).map(([id]) => BY_ID[id].label.split('/')[0].trim().toLowerCase());
+                const notes = st => String(st?.profile5?.health ?? '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2);
+                fore.push(skipLine(skipH, { carried: [{ name: n, items: [...kept(state), ...notes(state)] }, ...(mine?.enabled !== false ? [{ name: u, items: [...kept(mine), ...notes(mine)] }] : [])] }));
+            }
             // 5: fallout a past roll set up, once it's due, while the scene isn't at a peak.
             if (settings().diceOn !== false && !CLIMAX.test(sceneNew)) { const W5 = worldFor(ch, history), due = falloutDue(W5.fallout, history.length, W5.hours); const fl = falloutLine(due, x => sameName(x, ch.name) || sameName(ch.name, x) ? n : sameName(x, playerName()) ? u : shortName(x)); if (fl) fore.push(fl); }
         }
@@ -440,7 +449,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const swiped = settings().swipeMemory !== false && history.length < (c.chat ?? []).length ? swipeLine(rejectedTakes(c.chat.at(-1))) : '';
         // 4.3.4: a budget kind pinned from the Note page (kind|period...) counts as always sent and never rests its turn.
         const always = ROTATE_KINDS.map(([k]) => k).filter(k => settings()[`always${k[0].toUpperCase()}${k.slice(1)}`] || isPinned(`kind|${k}`));
-        const cycle = settings().cycle === false ? [] : ROTATE_KINDS.map(([k]) => k).filter(k => (settings()[`cycle${k[0].toUpperCase()}${k.slice(1)}`] ?? CYCLE_DEFAULT.includes(k)) && !isPinned(`kind|${k}`));
+        // 5.1.44: on 5 the period lines never take turns: what's left of them (a world line, a line kept by hand) is already
+        // rare, and cycling dropped the paragraph every other reply.
+        const cycle = settings().cycle === false ? [] : ROTATE_KINDS.map(([k]) => k).filter(k => !(V5 && k === 'period') && (settings()[`cycle${k[0].toUpperCase()}${k.slice(1)}`] ?? CYCLE_DEFAULT.includes(k)) && !isPinned(`kind|${k}`));
         if (!forGeneration) { await breathe(); if (version !== run.promptVersion) return; }
         // 3.5.0: sexuality. Stored attraction toward someone outside it stays out of the note, warmth toward them reads as
         // friendship, and attraction a closeted person hides is marked hidden.
@@ -456,7 +467,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
         const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { dynNames: settings().dynamicNames ?? 'one', trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, face5, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: V5 ? null : firstRead && !bond.fixed && bond.start?.by !== 'you' && !/^the intro/.test(bond.start?.why ?? '') ? null : bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false }, plain: NEW && (settings().freedom === false || settings().deepPeople === false ? true : 'nopower') }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead, turn, NEW ? settledNew : null), ...(settings().history !== false && !firstRead && !V5 ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead && !V5 ? [reasonLine(ch, 'c', history, '', NEW ? fromOoc(history) : null), !NEW && mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: NEW ? threads.lines.filter(l => !/ lands this reply:/.test(l)) : threads.lines, newNote: NEW, settled: settledNew, v5: V5, v5under: V5 ? [...v5Under(ch, history, n, u, saidStory, react, forGeneration), ...combosFor5({ ch, state, mine, react, skillFolk, name, player, n, u, turn, forGeneration })] : [], done: NEW ? doneLately(ch, history, n) : '', fore: NEW ? [...fore, ...threads.lines.filter(l => / lands this reply:/.test(l))] : [], threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidStory), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidStory), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, combosOn: settings().combosOn !== false, ...proseFor(V5, story, turn), lead: V5 ? sceneLead(ch, history) : null, turn, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on || V5, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead, turn, NEW ? settledNew : null), ...(settings().history !== false && !firstRead && !V5 ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead && !V5 ? [reasonLine(ch, 'c', history, '', NEW ? fromOoc(history) : null), !NEW && mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: NEW ? threads.lines.filter(l => !/ lands this reply:/.test(l)) : threads.lines, newNote: NEW, settled: settledNew, v5: V5, v5under: V5 ? [...v5Under(ch, history, n, u, saidStory, react, forGeneration), ...combosFor5({ ch, state, mine, react, skillFolk, name, player, n, u, turn, history, eraAll: links.eraAll ?? [], touchNow, forGeneration })] : [], done: NEW ? doneLately(ch, history, n) : '', fore: NEW ? [...fore, ...threads.lines.filter(l => / lands this reply:/.test(l))] : [], threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidStory), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidStory), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, combosOn: V5 ? comboLevel(settings().combos5?.[`char:${ch.avatar}`]) !== 'off' : settings().combosOn !== false, ...proseFor(V5, story, turn), lead: V5 ? sceneLead(ch, history) : null, turn, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on || V5, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -800,24 +811,58 @@ function proseFor(V5, story, turn) {
     const p = story?.prose; if (!V5 || !story?.enabled || !p?.list?.length) return {};
     return { proseExamples: p.send === 'always' || (p.send === 'first' && turn <= p.n) ? p.list : [], proseNow: p.send === 'every' && (turn <= 1 || turn % p.n === 0) ? p.list : [] };
 }
-function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u, turn, forGeneration }) {
-    if (settings().combosOn === false) return [];
+// 5.1.44: combos, rebuilt (engine/v5/meet.js has the rules). Every kind offers what this moment woke, each with the two
+// halves that meet and their themes; the picker chooses by what's quiet and fresh, never by kind.
+function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u, turn, history = [], eraAll = [], touchNow = '', forGeneration }) {
+    const key = `char:${ch.avatar}`, level = comboLevel(settings().combos5?.[key]);
+    if (level === 'off') { if (!forGeneration) run.combosNow = { avatar: ch.avatar, level, items: [] }; return []; }
     const scene = readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo ?? '', t = ` ${String(scene).toLowerCase().replace(/[^a-z']+/g, ' ')} `;
     const touched = words => String(words ?? '').split(' ').filter(w => w.length >= 4).some(w => [w, `${w}s`, `${w}ed`, `${w}d`, `${w}ing`].some(f => t.includes(` ${f} `)));
-    const swap = l => String(l).split(name).join(n).split(player).join(u), cands = [];
-    for (const c of react?.combos ?? []) cands.push({ key: `turn:${c.name}`, kind: 'Turn-on combo', text: herSafe(swap(c.text), u), weight: 3, uses: [`turn:${c.name}`] });
-    if (settings().skillCombos !== false) for (const c of skillPairs5(skillFolk, player)) cands.push({ ...c, text: herSafe(swap(c.text), u), weight: 2 });
-    if (settings().natureFit !== false && mine?.enabled) for (const p of natureFor5(ch, state, mine, { n, u })) if (touched(p.words) && (!p.mind || Number(settings().mindCap ?? 1) > 0)) cands.push({ key: `nature:${p.name}`, kind: 'Natures and Mind', text: herSafe(p.line, u), weight: 2, uses: p.uses ?? [] });
-    if (mine?.enabled && settings().moodClash !== 'off') {
-        const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
-        const cl = clashOf({ n: Object.fromEntries(Object.entries(state.moods ?? {}).filter(([id]) => !state.about?.[id])), u: mine.moods ?? {} }, { n, u }, word);
-        if (cl?.line) cands.push({ key: `clash:${cl.name}`, kind: 'Moods meeting', text: herSafe(cl.line, u), weight: 1, uses: [] });
+    const swap = l => String(l).split(name).join(n).split(player).join(u), say = l => pronounize(swap(l), n, u), cands = [];
+    const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
+    // What landed this reply: his feelings from the newest moment, her readings from it.
+    const W = worldFor(ch, history), moment = W?.moments?.at(-1), me5 = person5(W, 'char');
+    const landed = { n: new Set((moment?.feelings ?? []).filter(f => f.delta > 0 && (!me5 || f.who === me5.name)).map(f => feelingIdOf(f.feeling)).filter(Boolean)),
+        u: new Set((moment?.her ?? []).map(f => feelingIdOf(f.feeling)).filter(Boolean)) };
+    const landedThemes = new Set([...landed.n].map(id => themeOfMeet(id)).filter(Boolean));
+    // Turn-ons: a turn-on of hers lit this reply, meeting a feeling or trait of his.
+    for (const c of react?.combos ?? []) cands.push({ key: `turn:${c.name}`, kind: 'Turn-on', text: swap(c.text), themes: c.themes ?? [], halves: c.halves ?? [], why: `${c.halves?.[0]?.label ?? 'a turn-on'} lit this reply` });
+    // Skills: a skill the scene calls on meeting the other person's skill, or a part of her Mind that shows.
+    if (settings().skillCombos !== false) {
+        for (const c of skillMeetings(skillFolk, { seed: turn, touched: m => touchedMind({ mind: [m] }, touchNow).length > 0 })) cands.push({ ...c, kind: 'Skill', text: say(c.text) });
+        for (const c of insightMeetings(skillFolk, touchNow, turn)) cands.push({ ...c, kind: 'Reading someone', text: say(c.text) });
     }
-    const meta = v5Meta(), shown = meta?.combosShown ?? {};
-    const picks = pickCombos(cands.filter(c => c.text), { cap: comboCap(settings().combosAtOnce), turn, shown, u, rest: dialEffects(getStoryState(ch), { v5: true }).comboRest });
-    if (forGeneration && meta && picks.length) { meta.combosShown = { ...Object.fromEntries(Object.entries(shown).filter(([, at]) => turn - at < 40)), ...Object.fromEntries(picks.map(p => [p.key, turn])) }; }
-    if (!forGeneration) run.combosNow = { avatar: ch.avatar, items: picks.map(p => ({ kind: p.kind, text: p.text })) };
-    return comboPara5(picks);
+    // Natures: two traits that fit or rub, when the scene's words touch them.
+    if (settings().natureFit !== false && mine?.enabled) for (const p of natureFor5(ch, state, mine, { n, u })) if (touched(p.words) && (!p.mind || Number(settings().mindCap ?? 1) > 0))
+        cands.push({ key: `nature:${p.name}`, kind: 'Natures', text: say(p.line), themes: kindThemes(p.group), halves: (p.uses ?? []).map(x => ({ id: `trait:${x}`, label: word(x.split(':')[1]) })), why: 'the scene touched it' });
+    // Feelings: two live feelings (or a trait and a feeling) that meet, when one of them just landed.
+    if (mine?.enabled && settings().moodClash !== 'off') {
+        for (const cl of clashAll({ n: state.moods ?? {}, u: mine.moods ?? {} }, { n, u }, word)) {
+            const just = [[cl.a, cl.x], [cl.b, cl.y]].filter(([k, id]) => landed[k].has(id));
+            if (!just.length) continue;
+            cands.push({ key: `feel:${cl.name}:${cl.x}:${cl.y}`, kind: cl.nature ? 'Nature and feeling' : 'Feelings', text: say(cl.line), themes: kindThemes(cl.group),
+                halves: [[cl.a, cl.x], [cl.b, cl.y]].map(([k, id]) => ({ id: `${k === 'n' ? 'feel' : 'her'}:${id}`, label: word(id) })), why: `${word(just[0][1])} just landed` });
+        }
+        if (bondData(ch)?.opposites || (getPair(`char:${ch.avatar}`, 'user')?.moods?.opposites_attract ?? 0) > 0) {
+            const op = oppositesOf(state.moods ?? {}, mine.moods ?? {});
+            if (op && (touched(word(op.x)) || touched(word(op.y)) || [[op.a, op.x], [op.b, op.y]].some(([k, id]) => landed[k].has(id))))
+                cands.push({ key: `opp:${op.x}:${op.y}`, kind: 'Opposites', text: say(`${op.a === 'n' ? n : u} is ${word(op.x)} and ${op.b === 'n' ? n : u} is ${word(op.y)}, and the difference is part of the pull between them`), themes: ['desire'],
+                    halves: [{ id: `trait:${op.a}:${op.x}`, label: word(op.x) }, { id: `trait:${op.b}:${op.y}`, label: word(op.y) }], why: 'the scene touched it' });
+        }
+    }
+    // The 1960s: a specific period line (a taste, the mind, manners, the body, the bed) this reply woke, joined to what
+    // on the cards woke it. World lines go on their own (engine/period.js), not here.
+    for (const x of eraAll.filter(e => e.combo)) {
+        const who = x.who === 'n' ? n : u, by = x.by;
+        cands.push({ key: `period:${x.id}:${x.who}`, kind: '1960s', text: by ? `${who}'s ${by.label} meets the 1960s: ${x.text}` : `The 1960s: ${x.text}`, themes: periodThemes(x.cat),
+            halves: [{ id: `period:${x.id}`, label: x.label }, ...(by ? [{ id: `${by.kind}:${x.who}:${by.id}`, label: by.label }] : [])], why: x.touched ? 'the scene touched it' : 'woken this reply' });
+    }
+    const meta = v5Meta(), mm = meta?.meet ?? {};
+    const recent = (history ?? []).filter(m => m && !sysMsg(m) && writes(ch)(m)).slice(-2).map(m => stripWeave(m.mes ?? '')).join('\n');
+    const picks = pickMeetings(cands, { level, turn, meta: mm, landed: landedThemes, recent, retired: settings().combosRetired?.[key] ?? [] });
+    if (forGeneration && meta) meta.meet = meetMeta(mm, picks, turn);
+    if (!forGeneration) run.combosNow = { avatar: ch.avatar, level, items: picks.map(p => ({ key: p.key, kind: p.kind, text: p.text, why: p.why })), woke: cands.map(c => ({ key: c.key, kind: c.kind, text: c.text })) };
+    return meetPara5(picks);
 }
 function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     const W = worldFor(ch, history), p = person5(W, 'char'); if (!p) return [];
@@ -829,8 +874,8 @@ function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     // (sent when the scene touches one, else the strongest now and then).
     const meterWants = kindsOn => { try { return kindsOn.includes('want') ? autoWantsNow(ch, history).live : []; } catch { return []; } };
     const st = getState(ch), me = getUserState(), set = kinds => [...(st?.wants ?? []).filter(w => w?.text && !w.done && kinds.includes(w.kind)), ...meterWants(kinds)];
-    const sore = soreHits(st, said);
-    const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text), u, W.pos), wantsLine(p, n, dial, touched, set(['want', 'goal']), turn, (history?.length ?? 1) - 1), soreLine(sore, n),
+    const sore = soreHits(st, said), offW = new Set((st?.wantsDismissed ?? []).map(t => String(t).toLowerCase()));
+    const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text), u, W.pos), wantsLine({ ...p, wants: (p.wants ?? []).filter(w => !offW.has(String(w.text ?? '').toLowerCase())) }, n, dial, touched, set(['want', 'goal']), turn, (history?.length ?? 1) - 1), soreLine(sore, n),
         herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to))), W.pos),
         ...powerLines(W.power, { recentAt: history.length - 4 }, touched), profileLine(W.profile, touched), storyLine(W.stories, n, { touched, turn, now: history.length, same: (a, b) => sameName(a, b) || sameName(b, a) || sameName(a, ch.name) }),
         standLine5(ch, history, n, u),
@@ -927,7 +972,22 @@ const LEADING_MOODS = ['demanding', 'commanding', 'taking_charge', 'controlling'
 const YIELDING_MOODS = ['submissive_longing', 'fawning', 'performing_obedience', 'wants_to_be_taken', 'indulgent', 'melting', 'worshipful', 'wants_praise', 'pleading', 'cowed', 'desperate_for_approval', 'devotion_quiet', 'helpful', 'soft'];
 // Feelings of the desire family, for telling whether a scene is sexual right now.
 const DESIRE = MOODS.filter(m => m.category === 'desire').map(m => m.id);
-function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '', hideDyn = false, noDyn = false }) {
+// 5.1.44: what the period lines need on 5 to tell a line this reply woke from one that's merely true: his turn-ons lit
+// this reply, the feelings that just landed (his) or were read in her (hers), lines she keeps by hand, whether other
+// people are around (for the world lines), and plain names for what woke a line.
+const OUTSIDERS = /\b(bar|diner|restaurant|party|street|office|hospital|ward|nurses?|orderl(?:y|ies)|guards?|crowd|church|store|shop|police|neighbou?rs?|waiter|waitress|staff|patients?|colleagues?|visitors?|doctors?)\b/i;
+function periodNow5(ch, history, react, said) {
+    const W = worldFor(ch, history), moment = W?.moments?.at(-1), me5 = person5(W, 'char'), ids = list => new Set(list.map(f => feelingIdOf(f.feeling)).filter(Boolean));
+    const keep = settings().periodKeep?.[`char:${ch.avatar}`] ?? {};
+    return { v5: true, lit: { n: react?.lit ?? new Set(), u: new Set() },
+        landed: { n: ids((moment?.feelings ?? []).filter(f => f.delta > 0 && (!me5 || f.who === me5.name))), u: ids(moment?.her ?? []) },
+        keep: { n: new Set(keep.n ?? []), u: new Set(keep.u ?? []) },
+        outsiders: getCast(ch).some(p => p.inScene && p.name) || OUTSIDERS.test(String(said ?? '')),
+        heatNow: [...ids((moment?.feelings ?? []).filter(f => f.delta > 0))].some(id => BY_ID[id]?.category === 'desire') || SENSUAL_SCENE.test(String(said ?? '')),
+        label: id => (BY_ID[id]?.label ?? String(id).replace(/_/g, ' ')).split('/')[0].trim().toLowerCase(),
+        noun: id => String(TURN_BY_ID[id]?.noun ?? String(id).replace(/_/g, ' ')).toLowerCase() };
+}
+function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '', hideDyn = false, noDyn = false, v5 = false, react = null, history = [] }) {
     // 5.1.36: the Bonds roles count like the tags they stand for (his boss, her doctor, married to someone else), seen from
     // his side: his half of a two-sided role, both halves of a shared one.
     const roleTies = Object.fromEntries((bond?.roles ?? []).flatMap(x => { const r = ROLE_BY_ID[x.id], t = r?.[5] ?? []; if (!t.length) return []; return r[3] ? t : x.dir === 'u' ? [t[1] ?? t[0], ...t.slice(2)] : [t[0], ...t.slice(2)]; }).map(id => [id, 61]));
@@ -989,7 +1049,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '
         ties: { n: { ...pairMoods, ...relMoods }, u: { ...pairMoods, ...yourSide } },
         needs: { n: (liveFor(ch)?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id), u: [] },
         ages: { n: cleanAge(state.age), u: you ? cleanAge(you.age) : 0 }, heights: { n: heightCm(state.height), u: you ? heightCm(you.height) : 0 },
-        off: { n: new Set(offs.n ?? []), u: new Set(offs.u ?? []) }, cap: Number(settings().eraLines) || 3, seed: turn, said: [said, n, u].join(' ') })
+        off: { n: new Set(offs.n ?? []), u: new Set(offs.u ?? []) }, cap: Number(settings().eraLines) || 3, seed: turn, said: [said, n, u].join(' '), ...(v5 ? periodNow5(ch, history, react, said) : {}) })
         .map(x => ({ ...x, text: pronounize(x.text, n, u) }));
     // Every period line that applies, with the ones sent marked, for the Setting tab's "Lines now".
     run.eraNow = { avatar: ch.avatar, lines: eraAll };
@@ -1013,6 +1073,9 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '
         const mood = topMood ? moodLink({ label: topMood.label, family: topMood.category, value: state.moods[topMood.id] }, dyn, n) : '';
         if (mood && links.length < 3) addDyn('Mood and the dynamic', pronounize(mood, n, u));
     }
+    // 5.1.44: on 5 the feelings, natures, opposites and types meet only through the combo picker (combosFor5); sent
+    // here as well, they went out twice (the old Between block).
+    if (v5) return { lenses, links, tagged, eraAll };
     // Where their moods don't match right now: one line at most, and only on some replies.
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
     const clash = mine?.enabled ? moodClash({ n: Object.fromEntries(Object.entries(state.moods ?? {}).filter(([id]) => !state.about?.[id])), u: mine.moods }, { n, u }, word, clashFor(settings().moodClash, getStoryState(ch)?.dial), turn) : '';
@@ -1028,7 +1091,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '
     }
     // How their personality types get on (2.3.0): both need a type set; about one reply in three.
     if (settings().typeFit !== false && mine?.enabled) { const tl = typePairLine(state, mine, { n, u }, { seed: turn, text: readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo, romance: bd?.r ?? 0 }); if (tl) add('Personality types', pronounize(tl, n, u)); }
-    return { lenses, links, tagged };
+    return { lenses, links, tagged, eraAll };
 }
 // The feelings on a character's list, as the plain names the hidden line uses (first part of the label).
 // Feelings the hidden line keeps raising: named rising in 4 or more of the character's last 8 lines, never lowered,

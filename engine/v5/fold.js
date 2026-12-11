@@ -50,6 +50,10 @@ export const isLasting = f => f?.src === 'you' || (aimed(f) && !MOMENT_FEEL.has(
 const BOND_MOOD = f => (LASTING_CATS.has(BY_ID[f?.id]?.category) && !MOMENT_MASKS.has(f?.id)) || (aimed(f) && (MOMENT_FEEL.has(f?.id) || NEED_FEEL.has(f?.id))) || smallAimed(f);
 // A passing mood halves over this many story hours with nothing behind it; a lasting one only over a long skip.
 const MOOD_HALF_H = 8, LASTING_HALF_H = 24 * 90, LONG_SKIP_H = 72;
+// 5.1.44: days for a lasting feeling to halve across a long skip, by its family (the rest: LASTING_HALF_H).
+const SKIP_HALF_D = { closeness: 400, attachment: 400, desire: 120, sad: 75, masks: 90, cold: 50, cruel: 50, angry: 35, scared: 35, bold: 45, happy: 45, calm: 60 };
+const GRUDGE_HALF_D = 50;
+export const skipHalf = f => 24 * (['resentful', 'vengeful', 'hateful', 'jealous', 'suspicious', 'betrayed', 'guilty', 'ashamed'].includes(f?.id) ? GRUDGE_HALF_D : SKIP_HALF_D[BY_ID[f?.id]?.category] ?? LASTING_HALF_H / 24);
 const CAUSES_KEPT = 3, ECHO_WITHIN = 8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const low = s => String(s ?? '').toLowerCase().trim();
@@ -124,7 +128,10 @@ function passTime(W, hours, fade = 1, heal = 1, pos = W.pos, ease = false) {
         for (const id of Object.keys(st.age)) st.age[id] += hours * (HURTS.has(id) ? heal : 1) + (eases(p) && EASED.has(id) ? 2 + hours * 2 : 0);
         st.ids = (st.ids ?? []).filter(id => !(BY_ID[id]?.lasts > 0 && (st.age[id] ?? 0) >= BY_ID[id].lasts)); }
     for (const p of Object.values(W.people)) for (const [k, f] of Object.entries(p.feel)) {
-        const half = isLasting(f) ? (hours >= LONG_SKIP_H ? LASTING_HALF_H : 0) : MOOD_HALF_H * (fade > 0 ? fade : 1) * (BOND_MOOD(f) ? 3 : 1);
+        // 5.1.44 (her ask: a two-week skip moves feelings on): over a long skip a lasting feeling eases by what it is.
+        // Love and attachment hold for a year or more; grief and shame for months; anger, fear and grudges ease faster.
+        // One she set by hand stays as she set it. What the story has made of them since is the reply's to say.
+        const half = isLasting(f) ? (hours >= LONG_SKIP_H && f.src !== 'you' ? skipHalf(f) : 0) : MOOD_HALF_H * (fade > 0 ? fade : 1) * (BOND_MOOD(f) ? 3 : 1);
         if (!half) continue;
         const v = Math.round(f.v * 0.5 ** (hours / half));
         if (v < 3) delete p.feel[k]; else f.v = v;
@@ -329,6 +336,8 @@ export function stepWorld(W, input, ctx, edits = null) {
             if (f && about) f.aimed = Boolean(personOf(W, about, ctx, false)) || /^(?:[A-Z]|her\b|him\b|them\b|his\b)/.test(about.trim());
             moment.feelings.push({ who: p.name, feeling: x.feeling, delta: x.delta, about, cause: x.cause, v: f?.v ?? 0 });
         }
+        // 5.1.44: wants move on their ladder (this line was lost in 5.1.32, so no want the story named was ever kept).
+        for (const x of r.wantSteps ?? []) { const p = pOf(x); if (p) stepWant(p, x, input.pos, p.role === 'user' ? 'read' : 'story'); }
         // 5.1.32: a feeling that answers a need-like one relieves it (entertained ends bored, cuddly ends lonely, sated
         // ends horny). Ordinary opposites (angry and calm) are left alone: mixed feelings are wanted.
         for (const x of r.landed ?? []) { if (!(x.delta > 0) || bodyNotFeeling(x)) continue; const p = pOf(x); if (!p) continue;

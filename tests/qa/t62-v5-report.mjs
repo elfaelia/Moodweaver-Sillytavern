@@ -34,9 +34,9 @@ const REPORT = 'moment: Easterman lied to Lamb about where he had been | meant: 
     user('Lamb looks at him for a long moment.'); rec();
     const n = await note();
     ok(/Underneath/.test(n.note) && /What (?:Doctor )?Easterman feels: [^\n]*guilty, strongly \(the lie\)/.test(n.note), 'his feeling goes with its cause, underneath', n.note.match(/What [^\n]*/)?.[0]);
-    ok((n.note.split('\n').filter(l => !/^Where some of what they are meets/.test(l)).join('\n').match(/guilt/gi) ?? []).length === 1, 'guilt said once outside the one clash line (the open item about it is folded into the feeling)', n.note.match(/[^\n]*guilt[^\n]*/gi));
+    ok((n.note.split('\n').filter(l => !/^What meets in them right now/.test(l)).join('\n').match(/guilt/gi) ?? []).length === 1, 'guilt said once outside the one clash line (the open item about it is folded into the feeling)', n.note.match(/[^\n]*guilt[^\n]*/gi));
     ok(/Still open from the last reply[^\n]*believed him/.test(n.note), 'what is still open is carried');
-    ok(!/(What|How) [^\n]*Lamb[^\n]* feels?[^\n]*hurt/.test(n.note) && (n.note.match(/[^\n]*hurt[^\n]*/g) ?? []).every(l => /can see or already knows|meets right now/.test(l)), "her feeling goes out only as what he can see (never as hers to act)", n.note.match(/[^\n]*hurt[^\n]*/g));
+    ok(!/(What|How) [^\n]*Lamb[^\n]* feels?[^\n]*hurt/.test(n.note) && (n.note.match(/[^\n]*hurt[^\n]*/g) ?? []).every(l => /can see or already knows|meets in them right now/.test(l)), "her feeling goes out only as what he can see (never as hers to act)", n.note.match(/[^\n]*hurt[^\n]*/g));
     const raw = C.chatMetadata.moodweaver.characters['char:easterman.png'];
     ok(!(raw.moods.guilty > 0) && raw.moods.possessive === 40, 'the classic state is never written', raw.moods);
     const W = WD.worldFor(ch());

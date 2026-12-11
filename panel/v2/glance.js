@@ -1,6 +1,6 @@
 // 5.1.42 (her ask): one page that shows how someone is doing at a glance, so she doesn't hunt through tabs before
 // writing her own message. Each tile is a button that opens the tab it sums up. Read-only: nothing here changes state.
-import { feelings, faces } from '../../app/model.js';
+import { feelings, faces, storyWants, WANT_STAGE } from '../../app/model.js';
 import { getState, getUserState, playerName } from '../../app/chat.js';
 import { liveFor, reactions, stressNow, userNeedsFor, userStressNow } from '../../app/replies.js';
 import { panelLit } from '../../app/note.js';
@@ -76,10 +76,13 @@ function socialTile(social, other, otherName, dyn) {
     return tile('Social', parts.length ? parts.join('') : none('Nothing yet'), 'rel');
 }
 
-function wantsTile(st) {
-    const list = (st?.wants ?? []).filter(w => !w.done && w.value > 0).sort((a, b) => b.value - a.value).slice(0, 2);
+// 5.1.44: hand-set wants first, then what the story says they want (with where it stands), two in all.
+function wantsTile(st, ch, who) {
     if (settings().wantsTab === false) return '';
-    return tile('Wants', list.length ? list.map(w => `<span class="v2-gl-line">${esc(w.text)}</span>`).join('') : none('None set'), 'wants');
+    const hand = (st?.wants ?? []).filter(w => !w.done && w.value > 0 && (!w.kind || ['want', 'goal'].includes(w.kind))).sort((a, b) => b.value - a.value).map(w => ({ text: w.text }));
+    const seen = new Set(hand.map(w => String(w.text).toLowerCase())), story = (safe(() => storyWants(ch, who).live) ?? []).filter(w => !seen.has(String(w.text).toLowerCase()));
+    const list = [...hand, ...story].slice(0, 2);
+    return tile('Wants', list.length ? list.map(w => `<span class="v2-gl-line">${esc(w.text)}${w.stage && w.stage !== 'desire' ? ` <small class="v2-gl-q">${esc(WANT_STAGE[w.stage])}</small>` : ''}</span>`).join('') : none('Nothing yet'), 'wants');
 }
 
 // who: 'char' or 'user'. The other side of the pair is the one whose feelings at this person show under Social.
@@ -108,6 +111,6 @@ export function glancePage(ch, who) {
         ${feelTile(feels, shows)}${stressTile(stress)}
         ${bodyTile(facts, condition, who === 'user' ? 'needs' : 'state', who === 'user' ? 'Body' : 'Facts now')}${socialTile((needs ?? []).find(n => n.id === 'social'), other, otherName, dyn)}
         ${skillsTile(lit)}${outfit ? tile('Wearing', `<span class="v2-gl-line">${esc(outfit)}</span>`, 'needs') : ''}
-        ${wantsTile(st)}${carried.length ? tile('Carrying', `<span class="v2-gl-chips">${carried.map(c => `<span>${esc(c)}</span>`).join('')}</span>`, 'items') : ''}
+        ${wantsTile(raw, ch, who)}${carried.length ? tile('Carrying', `<span class="v2-gl-chips">${carried.map(c => `<span>${esc(c)}</span>`).join('')}</span>`, 'items') : ''}
         <p class="v2-gl-foot">Tap a tile to open its page.</p></div>`;
 }

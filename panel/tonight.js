@@ -149,7 +149,22 @@ export function tonightView(ch, savedChar, live = liveFor(ch)) {
 // 2.3.1: every combo line that went out with the last reply, grouped by kind, so they can be seen in one place.
 // Read from the note as it was last built (app/note.js run.combosNow); nothing is worked out again here.
 const COMBO_ORDER = ['Who they are', 'Dynamic layers', 'Ties and the dynamic', 'Trait bends the dynamic', 'Mood and the dynamic', 'Moods meeting', 'Natures and Mind', 'Personality types', 'Skill combo', 'Skill meets the other person', 'Mind read', 'Turn-on combo', 'Period line'];
+// 5.1.44: on Moodweaver 5, "What met": what the combo picker sent this reply, what woke it, an x to retire a pairing for
+// good, and the Off / Some / More picker for this character.
+function metCard(ch) {
+    const key = `char:${ch.avatar}`, mine = run.combosNow?.avatar === ch?.avatar ? run.combosNow : null, now = mine?.items ?? [];
+    const level = settings().combos5?.[key] ?? 'some', retired = settings().combosRetired?.[key] ?? [];
+    const tidy = t => { const x = String(t ?? '').trim().replace(/\.$/, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+    const pick = [['off', 'Off'], ['some', 'Some'], ['more', 'More']].map(([v, l]) => `<button type="button" class="${level === v ? 'is-on' : ''}" data-combo-level="${v}" aria-pressed="${level === v}">${l}</button>`).join('');
+    return `<details class="mw-tn-combos" data-anchor="tonight-combos"${now.length ? ' open' : ''}><summary>What met <small>${level === 'off' ? 'combos off' : now.length ? `${now.length} going to the story` : 'nothing this reply'}</small></summary>
+        <div class="mw-pills" role="group" aria-label="Combos for this character">${pick}</div>
+        ${now.length ? now.map(x => `<div class="mw-tn-combo"><b>${esc(x.kind)}</b><p>${esc(tidy(x.text))}</p><p class="mw-fine">Woken by: ${esc(x.why ?? '')} <button type="button" class="mw-x" data-combo-retire="${esc(x.key)}" title="Never send this pairing again">\u2715</button></p></div>`).join('')
+            : `<p class="mw-fine">${level === 'off' ? 'Combos are off for this character.' : 'Nothing met on this reply. A combo only goes when something in the scene wakes it, one side of it is quiet, and it isn\u2019t about what already happened in this reply.'}</p>`}
+        ${retired.length ? `<p class="mw-fine">${retired.length} pairing${retired.length > 1 ? 's' : ''} retired. <button type="button" class="mw-link" data-combo-unretire="1">Bring them back</button></p>` : ''}
+    </details>`;
+}
 function combosCard(ch) {
+    if (isV5(ch)) return metCard(ch);
     const now = run.combosNow?.avatar === ch?.avatar ? run.combosNow.items ?? [] : [];
     const groups = COMBO_ORDER.map(kind => [kind, now.filter(x => x.kind === kind)]).filter(([, l]) => l.length);
     const tidy = t => { const x = String(t ?? '').trim().replace(/\.$/, ''); return x.charAt(0).toUpperCase() + x.slice(1); };

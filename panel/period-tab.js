@@ -10,6 +10,7 @@ import { MOODS } from '../data/catalogue.js';
 import { PERIOD, PERIOD_CATS } from '../data/catalogue/period.js';
 import { ERA_LINE_CHOICES, ERA_SETS, PLACES, settingFor, periodText } from '../engine/period.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
+import { isV5 } from '../app/v5/engine.js';
 
 // Which of the pair this tab is about: 'n' the character, 'u' your character.
 export const periodWho = () => ui.who === 'user' ? 'u' : 'n';
@@ -28,7 +29,9 @@ export function periodView(state, ch) {
     const names = { n: shortName(ch.name), u: shortName(playerName()) }, gender = pronounsFor(ch, bondData(ch))[k];
     const era = storyEra(), choice = periodChoice(ch), setting = settingFor(era?.id, choice), set = browsedSet(ch);
     const setName = ERA_SETS.find(([x]) => x === set)[1], placeName = PLACES.find(([x]) => x === setting.place)[1], setOn = setting.sets.includes(set);
-    const lines = periodFor(gender, set, setting.place), off = periodOff(ch, k), on = lines.filter(l => !off.has(l.id)).length;
+    const lines = periodFor(gender, set, setting.place), off = periodOff(ch, k), on = lines.filter(l => !off.has(l.id)).length, v5 = isV5(ch);
+    // 5.1.44: lines that read as a licence (a husband's rights, getting someone committed) go only when kept by hand.
+    const keep = new Set(settings().periodKeep?.[`char:${ch.avatar}`]?.[k] ?? []);
     const fill = text => text.replace(/\{who\}/g, names[k]).replace(/\{other\}/g, names[o]).replace(/\{age\}/g, state.age ? String(state.age) : 'their age');
     const pick = `<label class="mw-field mw-era-lines">Setting lines per reply<select data-setting-choice="eraLines" aria-label="Setting lines per reply">${ERA_LINE_CHOICES.map(String).map(v => `<option value="${v}" ${settings().eraLines === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
     // One tab per era set; a lit star marks the sets in use. Under it, this set's switch and the place.
@@ -44,13 +47,15 @@ export function periodView(state, ch) {
     const now = run.eraNow?.avatar === ch.avatar ? run.eraNow.lines.filter(x => x.who === k) : [];
     const nowBox = `<details class="mw-era-now" data-anchor="period-now"><summary><span>Lines about ${esc(names[k])} now</span><small>${now.length ? `${now.length} apply \u00b7 ${now.filter(x => x.sent).length} sent` : 'none'}</small></summary>
         ${now.length ? `<ol class="mw-era-list">${now.map(x => `<li class="${x.sent ? 'is-sent' : ''}"><b>${x.sent ? '\u2713 ' : ''}${esc(x.label)}</b> ${esc(x.text)}</li>`).join('')}</ol>
-        <p class="mw-fine">\u2713 went with the latest note. The strongest line always goes; the rest take turns from reply to reply.</p>` : '<p class="mw-fine">Nothing on the cards wakes a line about them right now.</p>'}</details>`;
+        <p class="mw-fine">\u2713 went with the latest note. ${v5 ? 'Lines about a taste, the mind, manners, the body or the bed go as combos (Scene page, What met) when the reply wakes them. Lines about the wider world go one at a time, when the scene brings their subject in or now and then while other people are around.' : 'The strongest line always goes; the rest take turns from reply to reply.'}</p>` : '<p class="mw-fine">Nothing on the cards wakes a line about them right now.</p>'}</details>`;
     const cats = PERIOD_CATS.map(([cat, title]) => {
         const mine = lines.filter(l => l.cat === cat); if (!mine.length) return '';
         const count = mine.filter(l => !off.has(l.id)).length, subs = [...new Set(mine.map(l => l.sub))];
         return `<details class="mw-period-cat" data-anchor="period-${cat}"><summary><span>${esc(title)}</span><small>${count} of ${mine.length} on</small></summary>
             <button type="button" class="mw-period-catbtn" data-period-cat="${cat}" data-period-to="${count ? 'off' : 'on'}">${count ? 'Switch all of these off' : 'Switch all of these on'}</button>
             ${subs.map(sub => `<h4 class="mw-period-sub">${esc(sub)}</h4>${mine.filter(l => l.sub === sub).map(l => {
+                if (l.hand) { const kept = keep.has(l.id);
+                    return `<button type="button" class="mw-period-line ${kept ? 'is-on' : 'is-off'}" data-period-keep="${esc(l.id)}" aria-pressed="${kept}"><b>${kept ? '\u2713' : '\u25cb'} ${esc(l.label)} <i>${kept ? 'kept by hand' : 'only if you keep it'}</i></b><span>${esc(fill(periodText(l, gender)))}</span></button>`; }
                 const isOn = !off.has(l.id);
                 return `<button type="button" class="mw-period-line ${isOn ? 'is-on' : 'is-off'}" data-period-line="${esc(l.id)}" aria-pressed="${isOn}"><b>${isOn ? '\u2713' : '\u25cb'} ${esc(l.label)}${l.world ? ' <i>everyday life</i>' : ''}</b><span>${esc(fill(periodText(l, gender)))}</span></button>`;
             }).join('')}`).join('')}</details>`;

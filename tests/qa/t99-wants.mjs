@@ -1,0 +1,31 @@
+// 5.1.44: wants the story names (the hidden line's want: field) are kept again (lost in 5.1.32), show on the Us cards,
+// the Overview and a "From the story" card on Wants, and one she takes away stays away (and isn't sent).
+import { C, reset, user, bot, rec, ch, w, note, CH } from './sim.mjs';
+let bad = 0; const ok = (c, m, got) => { if (!c) { bad++; console.log('FAIL', m, got === undefined ? '' : JSON.stringify(got)); } else console.log('ok  ', m); };
+reset({ v5: true });
+C.name1 = 'Lamb'; C.name2 = 'Doctor Easterman';
+C.characters[0] = { name: 'Doctor Easterman', avatar: 'easterman.png', description: 'x', personality: '', scenario: '', first_mes: '', mes_example: '' };
+const st = CH.getState(ch()); st.enabled = true; st.gender = 'he'; const me = CH.getUserState(); me.enabled = true; me.gender = 'she';
+const M = await import('../../app/model.js'), ST = await import('../../app/state.js');
+user('Lamb asks if she could see the garden someday.'); rec();
+bot('He considers it.' + w('moment: she asks about the garden | want: Doctor Easterman: keep Lamb close tonight / planning; Doctor Easterman: kiss her / restraining; Lamb: see the garden / desire')); rec();
+const s = M.storyWants(ch(), 'char');
+ok(s.live.length === 2 && s.live[0].stage === 'planning', 'his wants are kept, plan first', s.live.map(x => [x.text, x.stage]));
+ok(M.storyWants(ch(), 'user').live.some(x => /garden/.test(x.text)), 'her want, read from her message, is kept for her');
+const W = M.wants(ch());
+ok(/means to keep Lamb close/.test(W.char ?? ''), 'Us card: what he wants', W);
+ok(/see the garden/.test(W.user ?? ''), 'Us card: what she wants', W);
+const G = await import('../../panel/v2/glance.js');
+ok(/keep Lamb close tonight/.test(G.glancePage(ch(), 'char')), 'Overview shows his wants');
+ST.ui.who = 'char'; ST.ui.tab = 'wants';
+const T = await import('../../panel/wants-tab.js'), page = T.wantsView(st, ch());
+ok(/From the story/.test(page) && /kiss her/.test(page) && /holding back/.test(page), 'Wants tab: From the story card with stages');
+user('Lamb waits.'); rec(); let nt = (await note()).note;
+ok(/means to keep Lamb close tonight/.test(nt), 'the note carries his plan', nt.match(/Doctor Easterman means[^\n]*/)?.[0]);
+st.wantsDismissed = ['keep lamb close tonight']; st.revision = (st.revision ?? 0) + 1;
+ok(!M.storyWants(ch(), 'char').live.some(x => /close tonight/.test(x.text)), 'one she takes away is gone');
+nt = (await note()).note;
+ok(!/keep Lamb close tonight/.test(nt), 'and is not sent');
+bot('He kisses her.' + w('moment: he kisses her | want: Doctor Easterman: kiss her / acted')); rec();
+ok(M.storyWants(ch(), 'char').done.some(x => /kiss/.test(x.text)), 'a want acted on shows as done');
+if (bad) { console.log(`${bad} failed`); process.exit(1); } else console.log('all ok');

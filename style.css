@@ -2703,3 +2703,7 @@ button.mw-inv-tag[aria-expanded="true"]{background:#efd59c2a}
 #moodweaver-panel .mw-affair-lines{list-style:none;margin:2px 0 8px;padding:0}
 #moodweaver-panel .mw-affair-lines li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--v2-hair,#ffffff14);font-size:13px;line-height:1.35}
 #moodweaver-panel .mw-affair-lines li:first-child{border-top:0}
+
+/* 5.1.40: the count on a picked side tab (Bonds > Both 2) was pale on the cream button */
+#moodweaver-panel .mw-mode button[aria-pressed=true] small{background:#2a2346;color:#e9e1cf;opacity:1}
+#moodweaver-panel .v2-ml small{opacity:.62;font-size:.78em;margin-left:.3em}

@@ -258,6 +258,27 @@ function relieveLanded(p, rid, strength, about, pos, ctx) {
         (p.relieved ??= {})[key] = pos;
     }
 }
+const first5 = s => String(s ?? '').trim().split(/\s+/).find(w => !/^(?:doctor|dr\.?|mr\.?|mrs\.?|ms\.?|miss|nurse|professor|the)$/i.test(w)) ?? String(s ?? '');
+// 5.1.40: grudge-like feelings at a person, and the warm ones that wear them down.
+export const GRUDGE = new Set(['resentful', 'sour', 'sullen', 'petulant', 'grumpy', 'snappish', 'passive_aggressive', 'icy', 'frosty_politeness', 'arms_length', 'silent_treatment', 'stonewalling', 'dismissive', 'unimpressed', 'wounded_pride', 'spiteful', 'petty', 'petty_rage', 'indignant', 'frustrated', 'exasperated']);
+export const WARM = new Set(['happy', 'affectionate', 'grateful', 'grateful_joy', 'flattered', 'charmed', 'smitten', 'proud_of_them', 'warm', 'soft', 'soft_spot', 'melting', 'deeply_moved', 'tender_after_cruelty', 'indulgent', 'cherishing', 'sweet_on_them', 'fond_exasperation', 'grudging_fondness', 'forgiving', 'tickled', 'basking', 'cosy_happiness', 'savouring', 'content', 'cuddly', 'caring', 'romantic', 'devotion_quiet', 'openhearted']);
+function easeGrudges(p, landed, pos, ctx) {
+    const at = x => x.about && !sameName(x.about, p.name) ? x.about : '';
+    const hits = (f, who) => who ? sameName(f.about, who) || sameName(who, f.about) : (sameName(f.about, ctx.player ?? '') || sameName(f.about, ctx.char ?? ''));
+    for (const [key, f] of Object.entries(p.feel)) {
+        if (p.role === 'user' || !(GRUDGE.has(f.id) || ['cruel', 'cold'].includes(BY_ID[f.id]?.category)) || !f.about || f.src === 'you') continue;
+        // Held up again for real this reply (it landed, not an echo of the note's line copied back): no easing.
+        if (f.at === pos) continue;
+        const warm = landed.filter(x => x.delta > 0 && WARM.has(feelingId(x.feeling)) && hits(f, at(x)));
+        if (!warm.length) continue;
+        const by = Math.max(...warm.map(x => Math.round(step5(x.delta) * 0.25)));
+        const v = f.v - Math.max(3, by);
+        if (v < 8) { delete p.feel[key]; (p.relieved ??= {})[key] = pos; continue; }
+        // top stays where it last landed, so the note's line copied back ("resentful, strongly, same reason") is still
+        // an echo and doesn't lift it back up.
+        f.v = v; f.eased = { by: warm[0].feeling, at: pos };
+    }
+}
 // What the story's prose did (engine/resolve.js actsIn, worked out in app/v5/world.js): acts.char and acts.user.
 function applyActs(W, acts, ctx, pos) {
     const people = { char: Object.values(W.people).find(x => x.role === 'char') ?? personOf(W, ctx.char, ctx), user: personOf(W, ctx.player, ctx) };
@@ -292,7 +313,14 @@ export function stepWorld(W, input, ctx, edits = null) {
             // 5.1.2: her character's feelings move from what the report reads in her own message (her words, thoughts and
             // actions), the same way as everyone's; marked 'read' so pages can say where they came from. The note never
             // asks Claude to write them (prompt.js keeps her side the player's to write). Still listed as readings for the log.
-            const about = x.about && !sameName(x.about, p.name) ? x.about : '';
+            let about = x.about && !sameName(x.about, p.name) ? x.about : '';
+            // 5.1.40: an unaimed grudge or anger whose reason names one side character ("Alice taught Lamb what she
+            // shouldn't know") is at that character. Left bare, it went out as "resentful, strongly" and was played at
+            // whoever was in the room. Only side characters: never guessed onto the main two.
+            if (!about && x.cause && ['angry', 'cold', 'cruel'].includes(BY_ID[feelingId(x.feeling)]?.category)) {
+                const named = Object.values(W.people).filter(q => q.role === 'cast' && q !== p && new RegExp(`\\b${first5(q.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(x.cause));
+                if (named.length === 1) about = named[0].name;
+            }
             // 5.1.32: a need just relieved (he ate, they played) said back within a few replies is the old wording.
             { const fk = feelKey(x.feeling, about); if (NEED_FEEL.has(fk.id) && p.relieved?.[fk.key] != null && input.pos - p.relieved[fk.key] <= 4 && x.delta > 0 && x.delta < 25 && !p.feel[fk.key]) continue; }
             if (p.role === 'user') { const rd = { feeling: x.feeling, about: x.about, cause: x.cause, at: input.pos }; p.readings = [...p.readings, rd].slice(-30); moment.her.push(rd); }
@@ -305,6 +333,13 @@ export function stepWorld(W, input, ctx, edits = null) {
         // ends horny). Ordinary opposites (angry and calm) are left alone: mixed feelings are wanted.
         for (const x of r.landed ?? []) { if (!(x.delta > 0) || bodyNotFeeling(x)) continue; const p = pOf(x); if (!p) continue;
             const rid = feelingId(x.feeling); if (rid) relieveLanded(p, rid, step5(x.delta), x.about && !sameName(x.about, p.name) ? x.about : '', input.pos, ctx); }
+        // 5.1.40: warmth at someone wears down a grudge at them. A reply where he's pleased with her, grateful, charmed
+        // or touched by what she did eases resentment, sourness, sulking and coldness at her a little (more the stronger
+        // the warmth), unless the same report lands the grudge again for a new reason (the note's line said back is an
+        // echo and doesn't count). Deep wounds (hurt, betrayed, hateful, vengeful)
+        // and anything she set by hand stay as they are; only the story or she moves those. Before, a grudge at her never
+        // eased unless a report said so in as many words, so it was sent every reply and he kept playing it.
+        for (const p of new Set((r.landed ?? []).map(x => bodyNotFeeling(x) ? null : pOf(x)).filter(Boolean))) easeGrudges(p, (r.landed ?? []).filter(x => !bodyNotFeeling(x) && pOf(x) === p), input.pos, ctx);
         // Release (the desire field) ends his arousal.
         if (r.desire?.release && writer) relieve(writer, AROUSAL_IDS, input.pos, 'release', '');
         // The report's needs: a need it calls fine or okay ends the facts that went with it (he ate: not hungry).

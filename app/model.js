@@ -140,7 +140,15 @@ function feelings5(ch, who, chat) {
 export function readings5(ch, chat = liveChat()) { return [...(person5(worldFor(ch, chat), 'user')?.readings ?? [])].reverse(); }
 // Unresolved feelings (4.1 hidden line `unresolved` / `resolved`), newest record wins, while the chat still has them.
 export function unresolvedOf(ch, who = 'char', chat = liveChat()) {
-    return kept(edited(unresolvedAll(ch, who, chat)));
+    const list = kept(edited(unresolvedAll(ch, who, chat)));
+    // 5.1.40: on 5, an open item whose feeling has since eased away (warmth wore a grudge down, or the story ended it)
+    // isn't open any more; it was listed every reply until a report said "resolved" in so many words.
+    if (!isV5(ch)) return list;
+    const p = person5(worldFor(ch, chat), who === 'char' || who === 'user' ? who : holderName(ch, who)); if (!p) return list;
+    const live = (id, at) => Object.values(p.feel ?? {}).some(f => f.id === id && f.v >= 20 && (!at || !f.about || nameHit(f.about, at) || nameHit(at, f.about)));
+    const easedAway = x => Object.entries(p.relieved ?? {}).some(([k, at]) => (k === x.id || k.startsWith(`${x.id}>`)) && at >= x.pos);
+    const faded = x => Object.values(p.feel ?? {}).some(f => f.id === x.id && (!x.at || !f.about || nameHit(f.about, x.at) || nameHit(x.at, f.about))) && !live(x.id, x.at);
+    return list.filter(x => !easedAway(x) && !faded(x));
 }
 // 5.0 (for the pages): her edits to an item, by its .forget token. model.edits[token] = { text, why, resolved, at }.
 // text renames it, why corrects the reason, resolved closes it (until a reply after that brings it up again). The
@@ -614,10 +622,11 @@ export async function forget(ch, token, text = '') {
 export async function unforget(ch, token) { const g = readModel().gone; if (!g?.[token]) return; delete g[token]; await saved(); }
 export const forgotten = () => Object.entries(goneOf()).map(([token, e]) => ({ token, text: e.text })).reverse();
 // setFeeling(ch, who, id, value): set a feeling by hand; 0 takes it off.
-export async function setFeeling(ch, who, id, value) {
+export async function setFeeling(ch, who, id, value, about = '') {
     const st = holderState(ch, who); if (!st || !BY_ID[id]) return;
     // 5: a feeling set by hand is her edit in version 5 (app/v5/view.js); traits and facts are still saved as always.
-    if (isV5(ch) && isFeeling(id)) return setFeel5(ch, who === 'char' || who === 'user' ? who : holderName(ch, who), id, value);
+    // 5.1.40: the row's aim goes with it. A step on "possessive at Lamb" used to save a second, unaimed possessive.
+    if (isV5(ch) && isFeeling(id)) return setFeel5(ch, who === 'char' || who === 'user' ? who : holderName(ch, who), id, value, about || '');
     const was = st.moods[id] ?? 0, v = clamp(Math.round(Number(value) || 0));
     st.moods[id] = v;
     st.loadout ??= []; if (v > 0 && !st.loadout.includes(id)) st.loadout.push(id);
@@ -1030,7 +1039,14 @@ export function freedomLine(ch, chat = liveChat(), opts = {}) {
     const n = shortName(ch.name), u = shortName(playerName()), fc = freedom(ch, 'char', chat), fu = freedom(ch, 'user', chat), k = powerNow(ch, chat) ?? {};
     const plain = opts.settled === true;
     const parts = [freedomPart(n, fc, { plain }), freedomPart(u, fu, { plain, onlySaid: plain })].filter(Boolean), pw = powerPart(n, u, k, plain);
-    if (plain) return { line: parts.length || pw ? `What keeps them${pw ? ', and who holds what' : ''}: ${[...parts, ...(pw ? [`${pw[0].toUpperCase()}${pw.slice(1)}`] : [])].join('. ')}.` : '' };
+    if (plain) {
+        const line = parts.length || pw ? `What keeps them${pw ? ', and who holds what' : ''}: ${[...parts, ...(pw ? [`${pw[0].toUpperCase()}${pw.slice(1)}`] : [])].join('. ')}.` : '';
+        // 5.1.40: the same rest as below. On 5 this went every reply, so "Easterman holds the circumstances" sat in
+        // every note of a captor story and kept the power in front.
+        const fresh = [fc, fu].some(f => f?.since !== null && f?.since !== undefined && chat.length - f.since <= 6);
+        const last = chat.filter(m => !sysMsg(m)).at(-1), leaving = last?.is_user && triggersIn(last.mes).includes('leaving');
+        return fresh || leaving || turnOf(chat) % 5 === 0 ? { line } : { line: '', text: line, why: 'rests between changes (one reply in five)' };
+    }
     if (!parts.length && !k.crossed) return { line: '' };
     const text = `${parts.join('. ')}${pw ? `${parts.length ? '. ' : ''}Power: ${pw}` : ''}`;
     const fresh = [fc, fu].some(f => f?.since !== null && f?.since !== undefined && chat.length - f.since <= 6);

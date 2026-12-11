@@ -24,9 +24,13 @@ const first = s => String(s ?? '').trim().split(/\s+/).find(w => !TITLE_WORD.tes
 
 // Feelings ranked for this reply: stirred by what is live or what her message touched first, then by strength, newer
 // first. touched(text): whether the scene touches these words.
-export function rankFeel(p, { touched = () => false, live = [] } = {}) {
+// 5.1.40: skip = the main two's names. A cause that names them ("she taught Lamb...") used to count as touched every
+// time her message said "Lamb", so a feeling about someone else kept being ranked to the front.
+export function rankFeel(p, { touched = () => false, live = [], skip = [] } = {}) {
+    const drop = new Set(skip.flatMap(s => String(s ?? '').toLowerCase().split(/[^a-z']+/)).filter(w => w.length >= 3));
+    const bare = t => String(t ?? '').split(/\s+/).filter(w => !drop.has(w.toLowerCase().replace(/['\u2019]s$/, '').replace(/[^a-z']/g, ''))).join(' ');
     return Object.values(p?.feel ?? {}).filter(f => f.v >= 8 && !isManner(f)).map(f => {
-        const words = [f.label, f.about, ...(f.causes ?? []).map(c => c.text)].join(' ');
+        const words = bare([f.label, f.about, ...(f.causes ?? []).map(c => c.text)].join(' '));
         const stir = live.some(x => overlap(x.what ?? x.text ?? '', words) >= 0.5) || touched(words);
         return { f, score: f.v + (stir ? 60 : 0) + (f.src === 'you' ? 40 : 0) - (f.src === 'old' ? 5 : 0), stir };
     }).sort((a, b) => b.score - a.score);
@@ -35,12 +39,23 @@ export function rankFeel(p, { touched = () => false, live = [] } = {}) {
 export function feelLine(p, n, dial = 'measured', opts = {}) {
     const D = DIALS5[dial] ?? DIALS5.measured, all = rankFeel(p, opts);
     // The same feeling aimed at someone and unaimed (an old carried one) is said once, aimed.
-    const ranked = all.filter(({ f }) => f.about || !all.some(({ f: g }) => g !== f && g.id && g.id === f.id && g.about)).slice(0, D.feel);
+    // 5.1.40: and the same feeling at the same person under two keys ("Lamb", "Lamb's work") is said once, the stronger.
+    const who = f => first(f.about).replace(/['\u2019]s$/i, '').toLowerCase(), seen = new Set();
+    // 5.1.40: a feeling at someone who isn't in the scene (a side character, his wife) goes only when the scene touches
+    // it, and then says they aren't here, so it isn't taken out on whoever is (a grudge at another woman for what she
+    // taught Lamb was played at Lamb). The main two always count as here.
+    const here = name => !opts.present || [...opts.present, ...(opts.skip ?? [])].some(x => first(x).toLowerCase() === first(name).replace(/['\u2019]s$/i, '').toLowerCase());
+    const away = f => f.about && f.aimed !== false && !here(f.about);
+    const ranked = all.filter(({ f, stir }) => !away(f) || stir)
+        .filter(({ f }) => f.about || !all.some(({ f: g }) => g !== f && g.id && g.id === f.id && g.about))
+        .filter(({ f }) => { if (!f.id || !f.about) return true; const k = `${f.id}>${who(f)}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, D.feel);
     if (!ranked.length) return { line: '', used: [] };
     const bits = ranked.map(({ f }) => {
-        const about = f.about ? ` ${/^(drawn|attracted|devoted|attached|close|loyal)/.test(f.label) ? 'to' : 'toward'} ${first(f.about)}` : '';
+        const about = f.about ? ` ${/^(drawn|attracted|devoted|attached|close|loyal)/.test(f.label) ? 'to' : 'toward'} ${first(f.about).replace(/['\u2019]s$/i, '')}` : '';
         const cause = f.causes?.[0]?.text ? ` (${short(f.causes[0].text, 60)})` : f.src === 'old' ? '' : '';
-        return `${f.label}${about}, ${BAND(f.v)}${cause}`;
+        // 5.1.40: a grudge that warmth has been wearing down says so, so it reads as fading, not as today's quarrel.
+        const easing = f.eased && opts.now != null && opts.now - f.eased.at <= 6 ? ', easing' : '';
+        return `${f.label}${about}${away(f) ? ` (${first(f.about).replace(/['\u2019]s$/i, '')} isn't here)` : ''}, ${BAND(f.v)}${easing}${cause}`;
     });
     const how = D.word ? `, ${D.word}` : '';
     return { line: `What ${n} feels${how}: ${bits.join('; ')}.`, used: ranked.map(x => x.f) };
@@ -132,13 +147,16 @@ export function faceLine(p, n, present = [], now = null) {
 // How they're carrying themselves with people right now (masks, cruel streaks), strongest two: manner, not feeling.
 export function mannerLine(p, n) {
     const top = Object.values(p?.feel ?? {}).filter(f => f.v >= 20 && isManner(f)).sort((a, b) => b.v - a.v).slice(0, 2);
-    return top.length ? `How ${n} is with people right now: ${listJoin(top.map(f => `${f.label}${f.about ? ` toward ${first(f.about)}` : ''}`))}.` : '';
+    // 5.1.40: with how strongly, so a passing "controlling, a little" doesn't read like a settled habit.
+    return top.length ? `How ${n} is with people right now: ${listJoin(top.map(f => `${f.label}${f.about ? ` toward ${first(f.about)}` : ''}, ${BAND(f.v)}`))}.` : '';
 }
 // Power, by kind, as circumstance: only the kinds the scene touches, and never "a struggle".
 export function powerLines(power = [], names, touched = () => false) {
     const now = new Map();
     for (const x of power) { const k = `${x.who}|${x.over}|${x.kind}`; const was = now.get(k); now.set(k, { ...x, used: (was?.used ?? 0) + (x.act === 'used' ? 1 : 0), lost: x.act === 'lost' }); }
-    const live = [...now.values()].filter(x => !x.lost && (touched(`${x.kind} ${x.why}`) || x.act === 'used' && x.at >= (names.recentAt ?? Infinity)));
+    // 5.1.40: only when the scene touches it. "Used in the last two replies" fed itself: the note said he holds authority,
+    // he used it, the report said used, and the next note said it again.
+    const live = [...now.values()].filter(x => !x.lost && touched(`${x.kind} ${x.why}`));
     return live.slice(0, 3).map(x => `${first(x.who)} holds ${x.kind === 'emotional' ? 'emotional sway' : x.kind === 'knowledge' ? 'what the other doesn\u2019t know' : x.kind} over ${first(x.over)}${x.why ? ` (${short(x.why, 50)})` : ''}.`);
 }
 // The two stories: how each one understands the two of them. Only the character's own goes out (hers, as Claude read

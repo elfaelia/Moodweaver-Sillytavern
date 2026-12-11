@@ -101,3 +101,21 @@ export function tapFeelings(key, value, feel = {}, to = '', more = false) {
     if (lead) out.push({ id: lead, v: target });
     return out;
 }
+
+// 5.1.40: a Bonds tag that is really a feeling (Trusts, Loves, Hates, Possessive of...) -> that feeling's id, so on 5
+// setting the tag sets the feeling (bars and note agree, and it's said once). Hand-picked where the plain word is
+// clear; otherwise the bar or meter the tag already stood for (TO_METER) gives its first feeling. '' for tags that are
+// opinions, stances or roles (Thinks they're naive, Wants to mould, Boss of), which stay tags.
+const TAG_FEEL = { fascinated: 'curious', intrigued_by: 'curious', safe_with: 'feels_safe', proud: 'proud_of_them', grateful_to: 'grateful',
+    crush: 'smitten', charmed_by: 'charmed', finds_creepy: 'creeped_out', heartbroken_over: 'hurt', cant_let_go: 'cant_let_go',
+    walks_on_eggshells: 'eggshells', hurt_by: 'hurt', betrayed_by: 'betrayed', rejected_by: 'rejected', used_by: 'used', abandoned_by: 'left_behind',
+    disappointed: 'disappointed_in_them', embarrassed_by: 'embarrassed', already_mourning: 'grieving', disgusted_by: 'disgusted', fears: 'afraid',
+    revenge: 'vengeful', judges: 'condescending', cold_shoulder: 'silent_treatment', hates: 'hateful', despises: 'contemptuous', resents: 'resentful',
+    loves: 'affectionate', possessive: 'possessive', obsessed: 'obsessed', jealous: 'jealous', smitten: 'smitten', turned_off_by: 'turned_off', idealises: 'worshipful', idolises: 'worshipful', hides_life_from: '' };
+export function tagFeeling(id, toMeter = {}) {
+    if (id in TAG_FEEL) return TAG_FEEL[id];
+    const m = toMeter[id]; if (!m) return '';
+    const [k, sign] = m;
+    if (LEAD[k]) return k === 'l' ? '' : LEAD[k][sign >= 0 ? 0 : 1];
+    const row = MORE[k]; return row ? (sign >= 0 ? row[0]?.[0] : row[1]?.[0]) ?? '' : '';
+}

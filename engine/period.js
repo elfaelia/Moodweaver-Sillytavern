@@ -89,6 +89,18 @@ const fill = (text, map) => text.replace(/\{(\w+)\}/g, (m, key) => map[key] ?? m
 //   medicine, sub / dom: { n, u } (has a submissive or dominant streak), scene: { key: true }, moods / prefs / ties /
 //   needs / ages / heights: { n, u }, dynGroup (the pair's dynamic group key, '' when none), off: { n, u } (Sets of line ids switched off on their Period tab), cap, seed }.
 // Returns every line that applies right now, most important first, with the ones sent this reply marked.
+// 5.1.40 (her ask): two kinds of period line. Combos are about something on someone's own cards (a taste, a
+// sexuality, a mind, a manner, a vice, their body or age, the two of them): they go as before, the specific flavour.
+// World lines are the general 1960s (who has the say, money, the office, dress, neighbours, the police): the cached
+// guide already keeps the story set in its time, so these go only when the player's message brings their subject in,
+// or now and then (one reply in four), one at a time. "A man's say" led every single note before, as the heaviest line.
+export const WORLD_CATS = new Set(['power', 'seen', 'money', 'home', 'dating', 'world', 'name', 'scene', 'crime']);
+const LINE_STOP = new Set(['about', 'after', 'again', 'other', 'their', 'there', 'these', 'thing', 'things', 'which', 'while', 'would', 'could', 'should', 'people', 'person', 'still', 'never', 'where', 'every', 'being', 'often', 'usually', 'expected', 'because', 'before', 'around', 'without', 'someone', 'something', 'anyone', 'nobody', 'woman', 'women', 'their', 'whole']);
+const wordsCache = new Map();
+const lineWords = line => { let w = wordsCache.get(line.id); if (w) return w;
+    const t = [line.label, line.sub, line.he, line.she, line.any].filter(Boolean).join(' ').replace(/\{\w+\}/g, ' ').toLowerCase().replace(/[\u2019']s\b/g, '');
+    w = [...new Set(t.split(/[^a-z]+/).filter(x => x.length >= 5 && !LINE_STOP.has(x)).map(x => x.slice(0, 6)))]; wordsCache.set(line.id, w); return w; };
+const touchedBy = (line, said) => { if (!said) return false; const have = new Set(said.toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 5).map(x => x.slice(0, 6))); return lineWords(line).filter(x => have.has(x)).length >= 2; };
 export function periodLines(c) {
     const { sets, place } = settingFor(c.era, c.choice);
     if (!sets.length) return [];
@@ -103,7 +115,8 @@ export function periodLines(c) {
             if ((line.when ?? []).some(w => !WHEN[w]?.(c, k, o))) continue;
             const score = hasTriggers(line) ? wake(line, c, k) : (line.w ?? 60);
             if (!score) continue;
-            const item = { id: line.id, who: k, label: line.label, group: line.group ?? '', score: score + (k === 'n' ? 5 : 0),
+            const world = WORLD_CATS.has(line.cat), touched = touchedBy(line, c.said ?? '');
+            const item = { id: line.id, who: k, label: line.label, group: line.group ?? '', score: score + (k === 'n' ? 5 : 0) + (touched ? 40 : 0), world, touched,
                 text: fill(text, { who: c[k], other: c[o], age: c.ages[k] || '' }) };
             // The same line for both of them: keep the one it fits better.
             if (!found.has(line.id) || found.get(line.id).score < item.score) found.set(line.id, item);
@@ -114,14 +127,23 @@ export function periodLines(c) {
     // The strongest line always goes first (power, when someone holds it, is weighted to lead); the rest take
     // turns in bands of 20, shuffled by the reply number, so a long story keeps meeting new sides. One line per group.
     const band = x => Math.floor(x.score / 20);
-    const lead = [...all].sort((a, b) => b.score - a.score)[0];
-    const order = lead ? [lead, ...seededOrder(all.filter(x => x !== lead), c.seed).sort((a, b) => band(b) - band(a))] : [];
-    const groups = new Set();
-    let sent = 0;
+    // 5.1.40: with the player's message to go by (c.said), what it touches goes first; the rest are drawn by weight with
+    // the reply number as the dice, so a heavy line comes up more often without going out every single reply.
+    let order;
+    if (c.said != null) {
+        const r = seededOrder(all.map((_, i) => i), c.seed), key = new Map(all.map((x, i) => [x, ((r.indexOf(i) + 0.5) / all.length) ** (60 / Math.max(10, x.score))]));
+        order = [...all].sort((a, b) => (b.touched - a.touched) || key.get(b) - key.get(a));
+    } else {
+        const lead = [...all].sort((a, b) => b.score - a.score)[0];
+        order = lead ? [lead, ...seededOrder(all.filter(x => x !== lead), c.seed).sort((a, b) => band(b) - band(a))] : [];
+    }
+    const groups = new Set(), worldTurn = c.said == null || (Number(c.seed) || 0) % 4 === 0;
+    let sent = 0, worldSent = 0;
     return order.map(x => {
-        const ok = sent < cap && !(x.group && groups.has(x.group));
-        if (ok) { sent++; if (x.group) groups.add(x.group); }
-        return { ...x, sent: ok };
+        const worldOk = !x.world || (x.touched && worldSent < 1) || (worldTurn && worldSent < 1);
+        const ok = sent < cap && worldOk && !(x.group && groups.has(x.group));
+        if (ok) { sent++; if (x.world) worldSent++; if (x.group) groups.add(x.group); }
+        return { ...x, sent: ok, ...(x.world && !ok && !x.touched && !worldTurn ? { rests: true } : {}) };
     });
 }
 

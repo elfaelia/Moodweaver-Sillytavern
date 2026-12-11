@@ -1,5 +1,5 @@
 // Building the hidden note sent with each reply, and holding it steady while a reply is written.
-import { lift5, withLift } from './v5/meters5.js';
+import { lift5, withLift, tagsAsFeelings } from './v5/meters5.js';
 import { fillPoint } from './storylog.js';
 import { historyLine as ownHistoryLine, reasonLine, isPinned, ledgerAdd, noteLedger, noteLines, resetLedger, seedGate, tension, things as trackedThings } from './model.js';
 import { pickIntervention } from '../engine/interventions.js';
@@ -244,7 +244,10 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const covered = new Set(bd?.dynamic.covers ?? []);
         // One idea, one line. Whatever's doubled up is sent once, from the most specific place.
         // 5.1.35: on Moodweaver 5 nothing is dropped as a "duplicate" of a classic dynamic or meter, since neither is sent.
-        const dropped = V5 ? { shared: new Set(), story: new Set(), rel: new Set() } : droppedIds(bondOverlaps(ch, history, bond, bondList0, bd));
+        // 5.1.40: on 5, a Bonds tag that is a feeling already held (Trusts, Hates...) is said once, as the feeling, and a tag a
+        // picked Bonds role already stands for (Boss of, Married) is said once, as the role.
+        const roleTied = new Set(V5 ? (bond?.roles ?? []).flatMap(x => ROLE_BY_ID[x.id]?.[5] ?? []) : []);
+        const dropped = V5 ? { shared: roleTied, story: new Set(), rel: new Set([...roleTied, ...tagsAsFeelings(ch, 'char', userRelation(state)?.moods ?? {}, history)]) } : droppedIds(bondOverlaps(ch, history, bond, bondList0, bd));
         const pairDrop = new Set([...covered, ...dropped.shared]), storyDrop = new Set([...covered, ...dropped.story]);
         const zero = (moods, ids) => Object.fromEntries(Object.entries(moods ?? {}).map(([id, v]) => [id, ids.has(id) ? 0 : v]));
         const youRel = dropped.rel.size ? userRelation(state) : null;
@@ -302,7 +305,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 5.1.35: the bed: field only while the scene is intimate or sensual (a massage counts).
         const lastTwo = history.filter(m => m && !sysMsg(m)).slice(-2).map(m => stripWeave(m.mes ?? '')).join('\n');
         const bedAsk = V5 && (SENSUAL_SCENE.test(lastTwo) || /\b(naked|nude|undress\w*|sex\w*|kiss(?:ed|es|ing)?|moan\w*|aroused|climax\w*)\b/i.test(lastTwo));
-        const weave = bond.on || V5 ? weavePrompt({ bed: bedAsk, lines: linesAsk, v5: V5, tray: V5 && settings().diceOn !== false, did: NEW, people: settings().deepPeople !== false, now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, already: firstRead ? ALREADY_WORDS : null, things: settings().things !== false && settings().deepPeople !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
+        const weave = bond.on || V5 ? weavePrompt({ bed: bedAsk, lines: linesAsk, v5: V5, readLvl: readLevel(state), tray: V5 && settings().diceOn !== false, did: NEW, people: settings().deepPeople !== false, now: askNow, sides: bond.sides?.user ?? 'auto', arc: arcAsk, notice, n, u, bond: true, extra: bond.extra, pace: bond.pace, dynamic: storyNames, moods: bm.feed, feelings: state.moodAuto !== false, moodPace: movePace(ch), moodNames: state.moodScope === 'list' ? listedFeelings(state) : null, remember: memories || settings().turningPoints !== false, already: firstRead ? ALREADY_WORDS : null, things: settings().things !== false && settings().deepPeople !== false, wants: live.some(w => ['want', 'goal'].includes(w.kind)),
             fears: live.some(w => w.kind === 'fear'), buttons: live.some(w => w.kind === 'button'), suggest: settings().wantSuggest && settings().wantsTab !== false && live.filter(w => w.kind === 'want').length < 3, you: settings().youTrack, stress: settings().stress !== false && { conds: (stressCur?.conditions ?? []).map(x => x.id), copes: copeLabels(state), easy: easyFor(settledOf(state)).what, slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false }, secrets: secTitles, crimes: crimeNow ? (crimeListed.length ? `Listed: ${crimeListed.slice(-6).map(c => `${crimeName(c).toLowerCase()}, ${c.what}`).join('; ')}.` : true) : null, desire: bond.desire?.on === true ? cleanDesire(bond.desire).scales : false, meters: meterWeaveNames(cleanMore(bond.more).on), skills: skillPeople(ch, state, mine).some(p => skillsOf(p.st).length), settle: settleNow, split,
             web: settings().web !== false && (split ? getCast(ch).some(p => p.name) : getCast(ch).some(p => p.inScene)), castOn: settings().castAuto !== false && bm.feed && getCast(ch).some(p => p.name && p.state?.enabled !== false), strings: settings().strings !== false, clocks: settings().clocks !== false ? threads.clocks : null, shelf: settings().shelf !== false, cast: settings().castAuto !== false && bm.feed ? getCast(ch).filter(p => p.inScene && p.state?.enabled !== false).map(p => shortName(p.name)).filter(Boolean) : [] }) : [];
         // 2.0.48: the hidden line's instructions, kept for the short "Add the hidden line" request (app/fill-in.js).
@@ -367,7 +370,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const count = async text => { try { const n = await c.getTokenCountAsync(text); return Number.isFinite(n) ? n : Math.ceil(text.length / 3.6); } catch { return Math.ceil(text.length / 3.6); } };
         const pairs = pairExtras(ch).map(p => pairDrop.size && p.names[0] === name && p.names[1] === player ? { ...p, moods: zero(p.moods, pairDrop) } : p);
         const storyNote = story && [...storyDrop].some(id => story.moods?.[id] > 0) ? { ...story, moods: zero(story.moods, storyDrop) } : story;
-        const links = sceneLinks({ ch, state, mine, story, bond, bd: bd5, n, u, turn, noDyn: NEW, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
+        const links = sceneLinks({ ch, state, mine, story, bond, bd: bd5, n, u, turn, said: saidStory, noDyn: NEW, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
         // 2.3.1: every combo line going out this reply, by kind and whose, for the Scene page's "Combos now".
         run.combosNow = { avatar: ch.avatar, items: [
             ...(bd && settings().layerCombos !== false && settings().dynamicNames === 'all' ? (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2).map(c => ({ kind: 'Dynamic layers', text: `${c.name}: ${c.line}` })) : []),
@@ -448,7 +451,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
                 else if (who && isRomance(m) && hiddenToward(st, self, tg)) out[id] = 'hidden'; }
             return out; };
         const dropOut = (st, marks) => Object.values(marks).includes('drop') ? { ...st, moods: Object.fromEntries(Object.entries(st.moods).map(([id, v]) => [id, marks[id] === 'drop' ? 0 : v])) } : st;
-        const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mine, markU) : mine;
+        const markC = aimFor(stateNote, gs.n), markU = aimFor(mine, gs.u), noteC = dropOut(stateNote, markC), noteU = mine ? dropOut(mineOnce(ch, mine, history, V5), markU) : mine;
         aims.set(noteC, markC); if (noteU) aims.set(noteU, markU);
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
         const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { dynNames: settings().dynamicNames ?? 'one', trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, face5, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
@@ -632,6 +635,16 @@ function affairRead(ch, history, sec) {
     const hold = relN.above_spouse > 0 ? 'duty' : autoHold({ feel: p?.feel ?? {}, spouse: sp, cardText: card, principles: String(state?.profile5?.principles ?? '') });
     return { sp, card, first, persona, p, knows, herKnows, secretState: affairSecret?.state ?? '', auto: hold, stage: stageFromStory(ch, history), mine, state, roleUnder, cut, herMarriedAway: roleOn('married_away', 'u') };
 }
+// 5.1.40: how well he reads people (the better of Reading people and Psychology), for learning her turn-ons.
+export const readLevel = st => Math.max(Number(st?.skills?.reading_people) || 0, Number(st?.skills?.psychology) || 0);
+// 5.1.40: on 5, her side's tags that are feelings she already holds toward him go out once, as her feelings.
+function mineOnce(ch, mine, history, V5) {
+    if (!V5 || !mine?.relationships?.length) return mine;
+    const rel = mine.relationships.find(r => r.target === '{{char}}' || sameName(resolveRelationName(r.target), ch.name));
+    const drop = rel ? tagsAsFeelings(ch, 'user', rel.moods ?? {}, history) : new Set();
+    if (!drop.size) return mine;
+    return { ...mine, relationships: mine.relationships.map(r => r === rel ? { ...r, moods: Object.fromEntries(Object.entries(r.moods ?? {}).map(([id, v]) => [id, drop.has(id) ? 0 : v])) } : r) };
+}
 // For the Profile page: the character's spouse and what Auto reads, when this looks like an affair.
 // 5.1.35: lines crossed so far, from the hidden lines still in the chat (a swipe takes its own with it), newest last.
 // Ones you took off on the Profile (x) stay off.
@@ -809,7 +822,7 @@ function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     const dial = vividOf(getStoryState(ch)), turn = turnOf(history);
     const low = String(said ?? '').toLowerCase(), touched = text => { const w = String(text ?? '').toLowerCase().match(/[a-z']{4,}/g) ?? []; return w.filter(x => low.includes(x)).length >= (w.length > 3 ? 2 : 1); };
     const present = [u, ...getCast(ch).filter(x => x.inScene && x.name).map(x => x.name)];
-    const fl = feelLine(p, n, dial, { touched, live: W.stirred });
+    const fl = feelLine(p, n, dial, { touched, live: W.stirred, now: W.pos, present, skip: [ch.name, n, u, playerName()] });
     // 5.1.35: wants from the Bonds meters (Wants tab switch) were never sent on Moodweaver 5; they join her set wants here
     // (sent when the scene touches one, else the strongest now and then).
     const meterWants = kindsOn => { try { return kindsOn.includes('want') ? autoWantsNow(ch, history).live : []; } catch { return []; } };
@@ -912,7 +925,7 @@ const LEADING_MOODS = ['demanding', 'commanding', 'taking_charge', 'controlling'
 const YIELDING_MOODS = ['submissive_longing', 'fawning', 'performing_obedience', 'wants_to_be_taken', 'indulgent', 'melting', 'worshipful', 'wants_praise', 'pleading', 'cowed', 'desperate_for_approval', 'devotion_quiet', 'helpful', 'soft'];
 // Feelings of the desire family, for telling whether a scene is sexual right now.
 const DESIRE = MOODS.filter(m => m.category === 'desire').map(m => m.id);
-function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, hideDyn = false, noDyn = false }) {
+function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, said = '', hideDyn = false, noDyn = false }) {
     // 5.1.36: the Bonds roles count like the tags they stand for (his boss, her doctor, married to someone else), seen from
     // his side: his half of a two-sided role, both halves of a shared one.
     const roleTies = Object.fromEntries((bond?.roles ?? []).flatMap(x => { const r = ROLE_BY_ID[x.id], t = r?.[5] ?? []; if (!t.length) return []; return r[3] ? t : x.dir === 'u' ? [t[1] ?? t[0], ...t.slice(2)] : [t[0], ...t.slice(2)]; }).map(id => [id, 61]));
@@ -973,7 +986,7 @@ function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, hideDyn 
         ties: { n: { ...pairMoods, ...relMoods }, u: { ...pairMoods, ...yourSide } },
         needs: { n: (liveFor(ch)?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id), u: [] },
         ages: { n: cleanAge(state.age), u: you ? cleanAge(you.age) : 0 }, heights: { n: heightCm(state.height), u: you ? heightCm(you.height) : 0 },
-        off: { n: new Set(offs.n ?? []), u: new Set(offs.u ?? []) }, cap: Number(settings().eraLines) || 3, seed: turn })
+        off: { n: new Set(offs.n ?? []), u: new Set(offs.u ?? []) }, cap: Number(settings().eraLines) || 3, seed: turn, said: [said, n, u].join(' ') })
         .map(x => ({ ...x, text: pronounize(x.text, n, u) }));
     // Every period line that applies, with the ones sent marked, for the Setting tab's "Lines now".
     run.eraNow = { avatar: ch.avatar, lines: eraAll };

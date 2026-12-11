@@ -1,5 +1,6 @@
 // The Wants tab and the You tab (your persona's condition).
 import { withLift } from '../app/v5/meters5.js';
+import { isV5 } from '../app/v5/engine.js';
 import { getState, playerName, subjectName } from '../app/chat.js';
 import { autoWantsNow, boardSend, bondAxes, bondData, bondList, knowledgeNow, liveChat, liveFor, reactions } from '../app/replies.js';
 import { MORE_METERS } from '../engine/meters.js';
@@ -79,11 +80,11 @@ export function reactiveBlock(state, ch) {
     const label = token => things.find(([v]) => v === token)?.[1] ?? token;
     const own = cleanCombos(state.combos);
     return `${r.combos.length ? `<div class="mw-combo">${r.combos.map(c => `<div><b>\u26a1 ${esc(c.name)}</b><small>${esc(c.text)}</small></div>`).join('')}</div>` : ''}
-        ${r.craving.size ? `<div class="mw-sparks mw-cravings"><small>Craving</small>${[...r.craving].map(([id, gap]) => `<span class="mw-spark is-craving" title="Not lit for ${gap} replies">\u25cc ${esc(TURN_BY_ID[id]?.label ?? id)} <b>${gap}</b></span>`).join('')}</div>` : ''}
+        ${r.craving.size ? `<div class="mw-sparks mw-cravings"><small>Craving</small>${[...r.craving].map(([id, gap]) => `<span class="mw-spark is-craving" title="Not lit for ${gap} ${isV5(ch) ? 'story hours' : 'replies'}">\u25cc ${esc(TURN_BY_ID[id]?.label ?? id)} <b>${gap}</b></span>`).join('')}</div>` : ''}
         <details class="mw-combo-settings"><summary>Combos &amp; cravings</summary>
             <label class="mw-toggle"><input type="checkbox" data-setting-bool="combosOn" ${settings().combosOn ? 'checked' : ''}> Combos: two things at once fire a bigger effect</label>
             <label class="mw-toggle"><input type="checkbox" data-setting-bool="cravingsOn" ${settings().cravingsOn ? 'checked' : ''}> Cravings: strong turn-ons that haven\u2019t lit in a while pull ${name} toward them</label>
-            <p class="mw-fine">Built in: ${COMBOS.map(([n]) => esc(n)).join(', ')}. Strong turn-ons crave after 8 quiet replies, intense ones after 5. All ${settings().combosOn || settings().cravingsOn ? '' : 'off, so nothing is '}worked out from the replies still in the chat, so a swipe undoes it.</p>
+            <p class="mw-fine">Built in: ${COMBOS.map(([n]) => esc(n)).join(', ')}. ${isV5(ch) ? 'Strong turn-ons crave after about a day and a half of story time without them, intense ones after half a day.' : 'Strong turn-ons crave after 8 quiet replies, intense ones after 5.'} All ${settings().combosOn || settings().cravingsOn ? '' : 'off, so nothing is '}worked out from the replies still in the chat, so a swipe undoes it.</p>
             <b class="mw-pre-label">${name}\u2019s own combos</b>
             ${own.map(c => `<div class="mw-done-row"><span><b>${esc(c.name)}</b>: ${esc(label(c.a))} + ${esc(label(c.b))}</span><button type="button" class="mw-list" data-combo-remove="${esc(c.id)}" title="Delete">\u00d7</button></div>`).join('') || '<p class="mw-fine">None yet.</p>'}
             <div class="mw-combo-maker">${opts('data-combo-a aria-label="First thing"')}<span>+</span>${opts('data-combo-b aria-label="Second thing"')}

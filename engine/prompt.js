@@ -178,7 +178,7 @@ function listLines(state, list, other, people = {}, lit = null, afterFeelings = 
     // 3.13.6 (her ask): a feeling under Clear never gets the how-it-shows words, even when it leads, so a faint jealousy
     // isn't written out three times in one reply.
     const told = new Set(feelings.filter((m, i) => SHOWS !== 'off' && ((i < 2 && val(m) >= 41) || state.shows?.[m.id])));
-    const item = m => joinNote(`${analysed(m) && m.kind === 'mood' && !told.has(m) ? quiet(m) : bracket(moodName(m, other, val(m), state, people))}`, `${causeOf(state, m.id, m, other)}${lit?.traits?.has(m.id) ? ' (lit last reply)' : ''}`);
+    const item = m => joinNote(`${analysed(m) && m.kind === 'mood' && !told.has(m) ? quiet(m) : bracket(moodName(m, other, val(m), state, people))}`, `${causeOf(state, m.id, m, other)}${lit?.traits?.has(m.id) && !TURNS.v5 ? ' (lit last reply)' : ''}`);
     const byTier = rows => { const out = []; for (const m of rows) { const w = word(m), last = out[out.length - 1];
         if (last?.[0] === w) last[1].push(item(m)); else out.push([w, [item(m)]]); } return out; };
     // One line per group, strongest first, as sentences rather than a bulleted form.
@@ -421,7 +421,9 @@ function bedVoice(st, name) {
     const extra = [(sk.degradation ?? 0) >= 5 ? 'degrades the other in their own words when that is wanted' : '', (mood.perverted ?? 0) >= 41 || (mood.dirty_minded ?? 0) >= 41 ? 'says the dirty thought out loud' : ''].filter(Boolean);
     return how || extra.length ? `${name} in bed is ${how || 'their everyday self'}${extra.length ? `, and ${extra.join(' and ')}` : ''}.` : '';
 }
-const PRIVATE_SCENE = /\b(shower\w*|bath(e|es|ed|ing|tub)?|naked|nude|undress\w*|strip\w*|bed|bedroom|sex\w*|cock|dick|penis|crotch|groin|trousers|pants|zipper|erection|hard-on|kiss\w*|moan\w*|thighs?)\b/i;
+// 5.1.40: plainly sexual words, for when his own reply may open the intimate gate on 5 (a bed or an apartment doesn't).
+const SEX_NOW = /\b(?:having sex|have sex|sex with|fuck(?:s|ed|ing)? (?:me|her|him|you|them)|naked|nude|undress\w*|orgasm\w*|climax\w*|thrust\w* (?:into|inside)|inside (?:her|him|me|you)|pussy|clit\w*|cock|erection|hard-on)\b/i;
+const PRIVATE_SCENE = /\b(shower\w*|bath(e|es|ed|ing|tub)?|naked|nude|undress\w*|strip(?:s|ped|ping)? (?:off|down|naked|bare)|stripped|bed|bedroom|sex\w*|cock|dick|penis|crotch|groin|trousers|pants|zipper|erection|hard-on|kiss\w*|moan\w*|thighs?)\b/i;
 const SIZE_SCENE = /\b(size|sized|inch(es)?|girth|measur\w*|endowed|hung|cup size|flat-chested|compar\w* (him|her|them|it|his|hers)|(small|smaller|little|tiny|big|bigger|huge|large|larger) (cock|dick|penis|prick|breasts|tits|chest))\b/i;
 // Hand size (2.0.24) goes only when hands are in play: holding, gripping, touching, fingers, a hand on someone.
 const HAND_SCENE = /\b(hands?|fingers?|fingertips?|palms?|fists?|knuckles?|wrists?|thumbs?|grip\w*|grasp\w*|clasp\w*|cup(s|ped|ping)?|cradl\w*|span\w*|gloves?|rings?|hold(s|ing)? (her|his|their|my|your|it|them|him|hands?)|held (her|his|their|my|your|it|them|him|hands?)|touch\w*|strok\w*|caress\w*|squeez\w*|pinn\w*|choke\w*|grabb?\w*|slap\w*|spank\w*)\b/i;
@@ -470,11 +472,14 @@ const livePrefs = state => Object.entries(state?.prefs ?? {}).filter(([id, v]) =
 const turnRoll = (id, salt) => { let h = 2166136261; for (const c of `${TURNS.seed}:${salt}:${id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const reminderDue = () => TURNS.every > 0 && (TURNS.turn <= 2 || TURNS.turn % TURNS.every === 0);
 // Which of someone's turn-ons go this reply. signs: Map(turn id \u2192 { is }) of what the other person shows; lit: Set lit last reply.
-function sentPrefs(state, signsMap = null, lit = null, salt = '') {
+function sentPrefs(state, signsMap = null, lit = null, salt = '', remindable = null) {
     const prefs = livePrefs(state);
     if (TURNS.mode !== 'fit' || TURNS.intimate) return prefs;
-    const due = reminderDue() ? new Set([...prefs].sort((a, b) => turnRoll(a[0], salt) - turnRoll(b[0], salt)).slice(0, TURNS.nudge).map(([id]) => id)) : new Set();
-    return prefs.filter(([id]) => due.has(id) || touchesTurn(id, TURNS.scene) || signsMap?.get(id)?.is?.length || lit?.has(id));
+    // 5.1.40: on 5, the player's reminder picks only from what he knows or suspects (an unknown one sent out of the blue
+    // invited a made-up "noticed"), and "lit last reply" (read from his own reply) no longer sends one again.
+    const pool = TURNS.v5 && salt === 'player' && remindable ? prefs.filter(([id]) => remindable(id)) : prefs;
+    const due = reminderDue() ? new Set([...pool].sort((a, b) => turnRoll(a[0], salt) - turnRoll(b[0], salt)).slice(0, TURNS.nudge).map(([id]) => id)) : new Set();
+    return prefs.filter(([id]) => due.has(id) || touchesTurn(id, TURNS.scene) || signsMap?.get(id)?.is?.length || (!TURNS.v5 && lit?.has(id)));
 }
 // Turn-ons, wants, their own rows and inventory, for one person. Kinds pick which of their own rows belong here.
 // lit (main character only): { turns: Set, free: [{ text, off }], wants: Map(id \u2192 status), done: Set }.
@@ -493,14 +498,14 @@ function extraLines(state, kinds = ['mood', 'trait', 'state'], owner = '', lit =
         // 1.86: what the character knows stays known, but each one is only sent when it fits the moment: in an
         // intimate scene, when the scene's words touch it, when the other person shows it, or (the two strongest)
         // one reply in six as a reminder. Saves tokens on long lists without anyone forgetting anything.
-        const sent = new Set(sentPrefs(state, signs?.map, null, 'player').map(([id]) => id));
+        const sent = new Set(sentPrefs(state, signs?.map, null, 'player', id => ['known', 'suspected'].includes(knowledgeEntry(know.knowledge?.[`turn:${id}`]).mode)).map(([id]) => id));
         const rows = prefs.filter(([id]) => sent.has(id)).map(row), pick = modes => rows.filter(([m]) => modes.includes(m)).map(([, line]) => line);
         const known = pick(['known']), suspected = pick(['suspected']), unknown = pick(['scene', 'private']);
         if (known.length) out.push(`Turn-ons and turn-offs ${know.observer} knows about:`, ...known);
         if (suspected.length) out.push(`Turn-ons and turn-offs ${know.observer} suspects:`, ...suspected);
         if (unknown.length) out.push(`Turn-ons and turn-offs ${know.observer} doesn't know about:`, ...unknown);
-    } else if (prefs.length && sentPrefs(state, signs?.map, lit?.turns, 'char').length) out.push('Turn-ons and turn-offs:', ...sentPrefs(state, signs?.map, lit?.turns, 'char').map(([id, v]) => `- ${tierWord(Math.abs(v))} turn-${v > 0 ? 'on' : 'off'}: ${pt(TURN_BY_ID[id].prompt ?? TURN_BY_ID[id].noun)}${signNote(id, signs)}${lit?.turns?.has(id) ? ' (lit last reply)' : lit?.craving?.has(id) && !lit.v5 ? ` (craving: not lit for ${lit.craving.get(id)} replies)` : ''}`));
-    const free = person ? (lit?.free ?? []) : [];
+    } else if (prefs.length && sentPrefs(state, signs?.map, lit?.turns, 'char').length) out.push('Turn-ons and turn-offs:', ...sentPrefs(state, signs?.map, lit?.turns, 'char').map(([id, v]) => `- ${tierWord(Math.abs(v))} turn-${v > 0 ? 'on' : 'off'}: ${pt(TURN_BY_ID[id].prompt ?? TURN_BY_ID[id].noun)}${signNote(id, signs)}${lit?.turns?.has(id) && !TURNS.v5 ? ' (lit last reply)' : lit?.craving?.has(id) && !lit.v5 ? ` (craving: not lit for ${lit.craving.get(id)} replies)` : ''}`));
+    const free = person && !TURNS.v5 ? (lit?.free ?? []) : [];
     if (free.length) out.push(`Also set off last reply: ${free.map(x => `${pt(x.text)}${x.off ? ' (turn-off)' : ''}`).join(', ')}`);
     const wants = person ? liveWants(state, lit?.done) : [];
     if (wants.length) out.push('Wants, goals, fears and hot buttons:', ...wants.map(w => `- ${tierWord(w.value)} ${WANT_WORD[w.kind] ?? w.kind}: ${pt(w.text)}${lit?.wants?.has(w.id) ? ` (${STATUS_WORD[lit.wants.get(w.id)]})` : ''}`));
@@ -537,7 +542,7 @@ const isDark = (m, set) => set.has(m.id) || m.dark === true;
 // Said once, in the cached guide (1.97): Opus 5.5 plans as itself unless told the people in the story aren't it, and
 // then talks itself out of villains being villains. This frames the work as the player's adult fiction and asks it
 // to judge choices by the character and the story. It doesn't ask it to drop its own judgement.
-const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Each person does what they would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Get these right: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle; someone who schemes or manipulates keeps doing it under pressure instead of suddenly raging, breaking down or confessing. Someone goes along with what the player's character wants only for a reason of their own in the story; otherwise they bargain, set terms, stall or refuse. When tension rises, people press their own agenda. Menace has reasons: it doesn't soften into safe romance or flatten into plain cruelty. A dark or dangerous person can be tender, funny, attached, scared, petty or contradictory, or slip back into old ways, without it redeeming them or wearing away what makes them dangerous; nobody hardens or softens just because the story goes on, only when something in it changes them. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
+const FICTION = `This is the player's adult fiction and you're its co-author: get each person right, never better than they are. Their ethics are theirs; a selfish, callous or cruel person stays that way, because that's what the player wants to write against. Each person does what they would really do given their nature, wants and ties: not what's safest or kindest, and not what's harshest either. Get these right: someone who doesn't care about a person notices their trouble and leaves it or uses it, while someone who cares acts on it in their own manner, gruff, tender, controlling or sly; guilt waits until the story causes it; people talk like themselves, never like a therapist; the player's character's kindness softens only someone it really would; cold people stay calm and work the angle; someone who schemes or manipulates keeps doing it under pressure instead of suddenly raging, breaking down or confessing. Someone goes along with what the player's character wants only for a reason of their own in the story (loving them, wanting to please them or simply liking it count); otherwise they bargain, set terms, stall or refuse. When tension rises, people press their own agenda. Menace has reasons: it doesn't soften into safe romance or flatten into plain cruelty. A dark or dangerous person can be tender, funny, attached, scared, petty or contradictory, or slip back into old ways, without it redeeming them or wearing away what makes them dangerous; nobody hardens or softens just because the story goes on, only when something in it changes them. Warm feelings reach only whoever they're aimed at. Dark settings here are the player's deliberate choices.`;
 // Story settings that make a reply darker, cruder or more explicit. When any is clear or stronger, one short line near
 // the end names them and asks for them on the page (1.97); before, they sat in long lists and read as a mood.
 // 4.11.0: the New note test (per character, off by default). The note comes in three parts, and the guide says what each is.
@@ -647,13 +652,15 @@ function composePrompt(state, name, extras = {}) {
         // reply. Now only when the scene draws attention to size, or one reply in five as a reminder.
         size: SIZE_SCENE.test(touch) || replyNo <= 1 || replyNo % 5 === 0,
         hands: HAND_SCENE.test(touch),
-        intimate: PRIVATE_SCENE.test(scene) || SENSUAL_SCENE.test(scene) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
+        // 5.1.40: on 5 the words are read from her newest message (touch); his own reply counts only with plainly sexual
+        // words, so "he sat on the bed" in his reply no longer sends every turn-on and the Intimacy tab (an echo loop).
+        intimate: (extras.v5 === true ? PRIVATE_SCENE.test(touch) || SENSUAL_SCENE.test(touch) || SEX_NOW.test(scene) : PRIVATE_SCENE.test(scene) || SENSUAL_SCENE.test(scene)) || [state, player?.state, ...(extras.cast ?? []).filter(p => p.inScene).map(p => p.state)].some(st => st?.enabled && aroused(st)) };
     // 2.3.9: in public (a place fact or the scene's own words) only a plainly sexual scene counts as intimate; arousal
     // alone stays under the surface there.
     const inPublic = publicScene(scene, [state, player?.state].some(st => PUBLIC_FACTS.some(id => (st?.moods?.[id] ?? 0) > 0)));
     if (inPublic && !EXPLICIT_WORDS.test(scene)) gate.intimate = false;
     TURNS = { mode: ['all', 'fit', 'heat'].includes(extras.turnsSend) ? extras.turnsSend : extras.turnsWhenRelevant === false ? 'all' : 'fit', strong: extras.turnsStrong === true,
-        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, turn: replyNo, intimate: gate.intimate, scene: touch };
+        every: Number.isFinite(Number(extras.turnsEvery)) ? Math.max(0, Math.round(Number(extras.turnsEvery))) : 6, nudge: extras.turnsNudge === 'all' ? 99 : Math.max(1, Number(extras.turnsNudge) || 2), seed, turn: replyNo, intimate: gate.intimate, scene: touch, v5: extras.v5 === true };
     const cardOf = st => st === state ? String(extras.card ?? '') : st === player?.state ? String(extras.persona ?? '') : '';
     // 2.3.9: the Intimacy tab (bed roles, sexual nature, attraction, psychosexual) goes only in intimate moments: a
     // private or sexual scene, or someone aroused.
@@ -676,7 +683,11 @@ function composePrompt(state, name, extras = {}) {
     const memWords = new Set(String(touch).toLowerCase().match(/[a-z']{4,}/g) ?? []);
     const memNear = m => new Set((String(m.text).toLowerCase().match(/[a-z']{4,}/g) ?? []).filter(w => memWords.has(w))).size >= 2;
     const autoMem = m => m.boardText && m.text === m.boardText && m.value === 55;
-    const pairs = (extras.pairs ?? []).map(p => ({ ...p, tags: activeSharedTags(p), memories: (p.memories ?? []).filter(m => m.value >= 41 && m.text && (!autoMem(m) || memNear(m) || replyNo % 5 === 0)) }))
+    // 5.1.40: on 5 the Bonds memories work like the Memories page: one comes up when the scene touches it (her message
+    // or the last reply), or the strongest one reply in six; one at the top strength is always there.
+    const memsOf5 = list => { const ok = list.filter(m => m.value >= 41 && m.text); const near = ok.filter(m => memNear(m) || m.value >= 91);
+        return near.length ? near.slice(0, 2) : replyNo % 6 === 0 ? [...ok].sort((a, b) => b.value - a.value).slice(0, 1) : []; };
+    const pairs = (extras.pairs ?? []).map(p => ({ ...p, tags: activeSharedTags(p), memories: extras.v5 === true ? memsOf5(p.memories ?? []) : (p.memories ?? []).filter(m => m.value >= 41 && m.text && (!autoMem(m) || memNear(m) || replyNo % 5 === 0)) }))
         .filter(p => p.tags.length || p.memories.length);
     const lit = extras.lit ?? null;
     const signs = extras.signs ?? null, signed = Boolean(signs?.char?.size || signs?.user?.size);
@@ -862,7 +873,8 @@ function composePrompt(state, name, extras = {}) {
     }
     // Cravings and combos.
     if (!V5 && lit?.craving?.size) under.push(ROT.craving + `A craving hasn't come up in a while: ${n} steers toward it with hints and small provocations, aimed at whoever is in the scene now and played out with them, rather than in thoughts of someone elsewhere.`);
-    for (const c of lit?.combos ?? []) under.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
+    // 5.1.40: on 5 combos go once, through the shared combo cap (app/note.js combosFor5), which also keeps her lines safe.
+    if (!V5) for (const c of lit?.combos ?? []) under.push(ROT.combos + `${pt(c.name)}: ${pt(c.text)}.`);
     if ([...mine, ...theirs].some(m => COMPARISONS.has(m.id)) || relationships.some(r => r.tags.some(t => COMPARISONS.has(t.id) || t.id === 'richer')) || pairs.some(p => p.moods.size_difference > 0) || between) out.push('',
         ROT.noticed + `Differences in height, size and age are noticed, felt and used at their strength.`);
     const ageGapStrength = Math.max(mine.some(m => m.id === 'age_gap') ? state.moods.age_gap : 0, theirs.some(m => m.id === 'age_gap') ? player.state.moods.age_gap : 0,

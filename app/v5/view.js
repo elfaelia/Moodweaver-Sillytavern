@@ -12,7 +12,7 @@ import { getState, getUserState, persist, playerName, target } from '../chat.js'
 import { isV5, v5Meta } from './engine.js';
 import { forgetWorlds, worldFor } from './world.js';
 import { ageNow, dayOfDate, narrationName } from '../../engine/v5/profile.js';
-import { latestBoard } from '../../engine/board.js';
+import { latestBoard, placesIn, isNone } from '../../engine/board.js';
 
 const views = new WeakMap(); // world -> Map(key -> view)
 const low = s => String(s ?? '').toLowerCase();
@@ -63,6 +63,14 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     const setAt = handSet(st, who, p, chat);
     for (const [id, at] of Object.entries(p?.facts?.off ?? {})) if (!st.pins?.[id] && !((setAt[id] ?? -Infinity) >= at && (st.moods?.[id] ?? 0) > 0)) moods[id] = 0;
     if (who === 'user' && p?.facts?.story) for (const id of p.facts.story.ids ?? []) if (!(moods[id] > 0)) moods[id] = 60;
+    // 5.1.40: places (Facility, Corporate office, Bar...) the story put on follow where the scene is now. The info
+    // board's location names the place; a place the story put on in an earlier scene (his office) was kept for good
+    // and sent as if they were still there. One she set or pinned herself stays.
+    const where = latestBoard(chat)?.board?.location;
+    if (where && !isNone(where)) {
+        const here = placesIn(where), story = new Set([...(st.fromStory ?? []), ...Object.keys(p?.facts?.on ?? {})]);
+        for (const id of Object.keys(moods)) if (BY_ID[id]?.category === 'setting' && BY_ID[id]?.id !== 'late_night' && moods[id] > 0 && !here.has(id) && !st.pins?.[id] && story.has(id)) moods[id] = 0;
+    }
     // 5.1.37: where the story moves his things (left in the car, put in a drawer). On 5 the classic reader that did this
     // never runs, so his Carrying list stood still; it is read from the chat here instead (swipes undo it).
     let inventory = null;

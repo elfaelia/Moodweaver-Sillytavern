@@ -8,7 +8,7 @@ import { answerReading, confirmPossible } from '../app/model.js';
 import { cleanVoice } from '../engine/voice.js';
 import { currentPeer, ensureRelation, getCast, getKnowledge, getPair, getState, getStoryState, getUserState, keyForTarget, loadCastDefault, members, pairId, peers, persist, personKeyOfSubject, playerName, relationshipList, resolveRelationName, saveCastDefault, selectedCast, selectedRelation, subjectName, swapTarget, target, validRelationName, viewState } from '../app/chat.js';
 import { isV5 } from '../app/v5/engine.js';
-import { tapBar5 } from '../app/v5/meters5.js';
+import { tapBar5, tagFeel5 } from '../app/v5/meters5.js';
 import { setLaunch } from '../app/launcher.js';
 import { switchWriter } from '../app/writer.js';
 import { syncPrompt } from '../app/note.js';
@@ -375,7 +375,11 @@ export async function onPanelChange(e) {
     }
     if (input.dataset.relSlider && RELATIONSHIP_BY_ID[input.dataset.relSlider]) {
         const peer = currentPeer(); if (!peer) return;
-        await changeState(() => { ensureRelation(peer).moods[input.dataset.relSlider] = Number(input.value); }); return;
+        await changeState(() => { ensureRelation(peer).moods[input.dataset.relSlider] = Number(input.value); });
+        // 5.1.40: on 5, a tag that is really a feeling (Trusts, Hates...) also sets that feeling between the two of them.
+        const ch = target(), toHer = ui.who === 'char' && peer.key === '{{user}}', toHim = ui.who === 'user' && (peer.key === '{{char}}' || String(peer.name ?? '').toLowerCase() === String(ch?.name ?? '').toLowerCase());
+        if (toHer || toHim) await tagFeel5(ch, toHer ? 'char' : 'user', input.dataset.relSlider, Number(input.value));
+        return;
     }
     if (input.dataset.relKnowledge && ui.who === 'user' && RELATIONSHIP_BY_ID[input.dataset.relKnowledge]) {
         const relation = selectedRelation(); if (!relation) return;

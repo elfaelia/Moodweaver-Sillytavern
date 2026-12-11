@@ -1,5 +1,28 @@
 # Changelog
 
+## 5.1.41
+
+A grudge at someone else stops landing on Lamb.
+
+- A feeling at someone who isn't in the scene (a side character, his wife) goes to Claude only when your message brings them up, and then says they aren't here. A grudge at another woman for what she taught Lamb went out every reply and was played at Lamb, the one in the room.
+- A reason that names Lamb or Easterman no longer counts as "the scene touches it" whenever your message says her name, which kept that grudge at the front of the note.
+- A grudge or anger the report left without a target, whose reason names one side character ("Alice taught Lamb..."), is now at that character. It is never guessed onto the main two.
+- Feelings rows say who each feeling is at, right on the row.
+
+## 5.1.40
+
+Easterman too harsh with Lamb, a stray "Cold", the office mix-up, era lines rethought, Bonds and turn-ons.
+
+- Grudges ease: when he's pleased with her, grateful, charmed or touched by what she did, resentment, sourness, sulking and cold or controlling manners aimed at her wear down a little each time (more the stronger the warmth). The note's own line said back doesn't hold them up; a new reason does. Deep hurts, betrayal, hate and anything set by hand stay. A grudge that warmth is wearing down is sent as "easing", and an open "unresolved" item goes once its feeling has eased away.
+- The same feeling at the same person is sent once (possessive toward Lamb and toward "Lamb's" went as two). On his Feelings page, two rows of the same word say who each is at, and - / + changes that row only (it used to add a second, unaimed copy).
+- Under his name, the panel colour and the Feelings count now read his live feelings. "Cold (manner)" was a leftover from before Moodweaver 5, never sent and on no list, so it couldn't be taken off.
+- Places follow the scene: a place the story put on earlier (his office) goes off when the info board says they're somewhere else (her sleep room). One you set or pinned stays.
+- Era lines, two kinds: combos about someone's own cards (tastes, sexuality, mind, manner, vices, body and age, the two of them) go as before, taking turns by weight. General 1960s lines (who has the say, money, the office, dress, neighbours, police) go when your message brings their subject in, or one reply in four. "A man's say" used to lead every note.
+- Less pushing toward power: "who holds the circumstances" rests one reply in five on 5 as it did before; power lines go only when the scene touches them (one he'd used went straight back in and fed itself); manners say how strongly; a "charming predator" face is sent as charming; the guide adds tender to the ways someone who cares acts, and love or wanting to please counts as a reason to go along.
+- Bonds > Both: the list no longer shows empty with a count, and the count badge is readable. Feeling tags (Idealises, Resents, Protective of...) set the matching feeling and are sent once; a Dynamics role and the same tag are sent once; Bonds memories go only when the scene touches them.
+- Turn-ons: no echo of "lit last reply"; combos sent once; signs read live feelings, facts and looks; the bedroom gate reads your message, not his reply; reminders only for turn-ons he knows or suspects; Reading people or Psychology 5+ learns from one reaction, -3 or lower needs three and can misread; desire builds at half speed in public; a lit turn-on warms desire, a lit turn-off cools it; a turn-off never counts as lit for cravings.
+- Fixed a loop where building the story could ask for turn-on signs that asked for the story.
+
 ## 5.1.39
 
 - **The note is lighter, with nothing taken away.**

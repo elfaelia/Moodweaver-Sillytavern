@@ -172,12 +172,17 @@ export function turnSigns(self, other) {
     const carried = (st.inventory ?? []).filter(i => i?.carried && i.text).map(i => ({ text: String(i.text).toLowerCase().slice(0, 40), words: String(i.text).toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3 && !STOP.has(w)) }));
     const carries = id => { if (!carried.length) return ''; const t = TURN_BY_ID[id], names = `${t.noun} ${t.keys}`.toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3);
         const hit = carried.find(c => c.words.some(w => names.some(n => n === w || (w.length >= 5 && n.startsWith(w.slice(0, 5)))))); return hit ? `carries ${hit.text}` : ''; };
+    // 5.1.40: their looks on the Moodweaver 5 profile (hair, build, marks): red hair, tattoos, freckles, a big build.
+    const lk = st.profile5?.looks ?? {}, lookText = [lk.hair, lk.build, lk.marks].filter(Boolean).join(' ').toLowerCase();
+    const lookWords = lookText.split(/[^a-z]+/).filter(w => w.length >= 3 && !STOP.has(w));
+    const looksIt = id => { if (!lookWords.length) return ''; const t = TURN_BY_ID[id], names = `${t.noun} ${t.keys}`.toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3);
+        const hit = lookWords.find(w => names.some(n => n === w || (w.length >= 5 && n.startsWith(w.slice(0, 5))))); return hit ? `looks: ${hit}` : ''; };
     const fits = id => !/_(men|women)$/.test(id) || (id.endsWith('_women') ? other.he === 'she' : other.he === 'he');
     const out = new Map();
     for (const [id, v] of Object.entries(prefs)) {
         const sign = v && (SIGNS[id] ?? NO_SIGNS); if (!sign || !fits(id)) continue;
-        const into = intoIt(id), carry = carries(id);
-        const is = [...new Set([...sign.is.map(label), into, carry].filter(Boolean))].slice(0, 2), not = v < 0 ? [...new Set(sign.not.map(label).filter(Boolean))].slice(0, 2) : [];
+        const into = intoIt(id), carry = carries(id), look = looksIt(id);
+        const is = [...new Set([...sign.is.map(label), into, carry, look].filter(Boolean))].slice(0, 2), not = v < 0 ? [...new Set(sign.not.map(label).filter(Boolean))].slice(0, 2) : [];
         if (is.length || not.length) out.set(id, { v, is, not });
     }
     return out;

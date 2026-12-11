@@ -15,10 +15,14 @@ export function cleanFaces(list) {
         .filter(f => f.to).slice(0, FACES_MAX);
 }
 const label = id => String(BY_ID[id]?.label ?? '').split('/')[0].replace(/ \(.*\)$/, '').trim().toLowerCase();
+// 5.1.40: a face is what people see, so a type named by what it hides is said as what it shows ("comes across to
+// people as charming predator" read as a visible predator).
+const SHOWN = { charming_predator: 'charming' };
+const shownAs = id => SHOWN[id] ?? label(id);
 // Every face: the everyone face from the act (Traits > Shows), then the ones for someone in particular.
 export function facesOf(st) {
     const ids = (st?.mask?.ids ?? []).filter(id => BY_ID[id]);
-    const all = ids.length ? [{ to: 'everyone', shows: ids.map(label).join(', '), hides: '', why: '', hold: Number(st.mask?.hold) || 55, act: true }] : [];
+    const all = ids.length ? [{ to: 'everyone', shows: [...new Set(ids.map(shownAs))].join(', '), hides: '', why: '', hold: Number(st.mask?.hold) || 55, act: true }] : [];
     return [...all, ...cleanFaces(st?.profile5?.faces)];
 }
 const HOLD_LINE = ['It slips easily: small tells get through, more when tired, cornered or crossed.',

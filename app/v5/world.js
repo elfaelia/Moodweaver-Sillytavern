@@ -10,6 +10,7 @@ import { REPLY_HOURS } from '../../engine/moodpace.js';
 import { chatStamp, sysMsg } from '../../engine/util.js';
 import { msgKey } from '../../engine/rewind.js';
 import { stripWeave } from '../../engine/weave.js';
+import { EXPLICIT_WORDS, publicScene } from '../../engine/scene-words.js';
 import { cloneWorld, feelMap, freshWorld, seedWorld, stepWorld, touches } from '../../engine/v5/fold.js';
 import { actsIn, easesBody, calms } from '../../engine/resolve.js';
 import { factStep } from '../../engine/weave.js';
@@ -136,8 +137,13 @@ export function worldFor(ch = target(), chat = liveChat()) {
             // 5.1.37: his temperament (volatile or impulsive land harder, even-tempered or reserved softer) and running on empty
             // (hungry or worn out: hurt and anger land a little harder) shape how feelings land on him.
             const temper = tempOf(saved), empty = Object.entries(needsKnown).some(([id, x]) => ['hunger', 'energy'].includes(id) && i - x.at <= 20 && x.v <= 30);
-            const paceNow = (who, feel) => { if (!(who && sameName(who, ch.name))) return pace(); const hurt = HURT_CAT.has(BY_ID[feelingId(feel ?? '') ?? '']?.category);
-                return (sore.length && hurt ? 1.3 : 1) * (empty && hurt ? 1.1 : 1) * temper * pace(); };
+            // 5.1.40: desire builds at half speed in public unless the scene is plainly sexual (the classic rule, lost on 5),
+            // and a turn-on this reply set off makes desire and closeness land a little harder (a turn-off, a little softer).
+            const prose = stripWeave(m.mes ?? ''), pub = publicScene(prose, false) && !EXPLICIT_WORDS.test(prose);
+            const sp = report?.sparked ?? [], spOn = sp.some(x => !x.off), spOff = !spOn && sp.some(x => x.off);
+            const paceNow = (who, feel) => { if (!(who && sameName(who, ch.name))) return pace(); const cat = BY_ID[feelingId(feel ?? '') ?? '']?.category, hurt = HURT_CAT.has(cat);
+                const warm = cat === 'desire' || cat === 'closeness';
+                return (sore.length && hurt ? 1.3 : 1) * (empty && hurt ? 1.1 : 1) * (pub && cat === 'desire' ? 0.5 : 1) * (warm && spOn ? 1.25 : warm && spOff ? 0.8 : 1) * temper * pace(); };
             const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
             // 5.1.32: what the prose did about needs and the body (engine/resolve.js), for whoever it was done to: eating,
             // sleep, a bath, a rub, untying, a game. Rest, a rub or warmth eases only that person's aches.

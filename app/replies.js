@@ -46,7 +46,7 @@ import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.j
 import { inStory } from '../engine/ooc.js';
 import { landedSplit, sameName } from '../engine/report.js';
 import { isV5 } from './v5/engine.js';
-import { view5 } from './v5/view.js';
+import { view5, liveState } from './v5/view.js';
 import { trackFor } from './v5/world.js';
 import { actsOf } from '../engine/recurring.js';
 import { pairSignals } from '../engine/signatures.js';
@@ -438,7 +438,8 @@ export function reactions(ch, chat = liveChat(), live = null) {
     for (const [, w] of replies.slice(-12)) if (Array.isArray(w.you)) out.condition = w.you;
     // Cravings (strong turn-ons that haven't lit in a while) and combos (two things at once).
     const prefs = st.prefs ?? {}, bedroom = bedroomTraits(st);
-    const litPer = replies.map(([, w]) => new Set((w.sparked ?? []).filter(sp => !sp.off).map(sp => sparkTarget(sp.text, prefs, bedroom).id).filter(Boolean)));
+    // 5.1.40: a turn-off the report forgot to mark (off) never counts as lit for cravings or combos.
+    const litPer = replies.map(([, w]) => new Set((w.sparked ?? []).filter(sp => !sp.off).map(sp => sparkTarget(sp.text, prefs, bedroom).id).filter(id => id && !(Number(prefs[id]) < 0))));
     if (settings().cravingsOn && V5) {
         // 5: cravings build over story time, not replies: a strong turn-on unmet for a day and a half of story time (half
         // a day for an intense one) starts to pull. Lighting it again settles it.
@@ -735,8 +736,14 @@ function yourSide(ch) {
 }
 // What each of you shows of the other's turn-ons and turn-offs (engine/turns.js), read from what's set:
 // char: his turn-ons and turn-offs that you show; user: yours that he shows.
+let signsBusy = false;
 export function chatSigns(ch, bond = bondData(ch)) {
-    const st = getState(ch), me = getUserState();
+    // 5.1.40: on 5 the feelings and story facts live in the v5 world, so the signs read the live view (raw state kept
+    // pre-5 feelings forever and never saw facts the story set). Building the v5 world can ask for the signs itself
+    // (bond seeding); that inner call reads the saved state, or the two would call each other forever.
+    let st, me;
+    if (signsBusy) { st = getState(ch); me = getUserState(); }
+    else { signsBusy = true; try { st = liveState('char', ch); me = liveState('user', ch); } finally { signsBusy = false; } }
     if (!st || !me) return { char: new Map(), user: new Map() };
     const g = pronounsFor(ch, bond), rel = userRelation(st);
     // Ages from the card and persona when the profile's Age box is empty.
@@ -760,10 +767,13 @@ export function knowledgeNow(ch, chat = liveChat()) {
         }
     });
     if (!counts.size) return known;
-    const out = { ...known }, u = shortName(playerName());
+    const out = { ...known }, u = shortName(playerName()), sk = getState(ch)?.skills ?? {}, lvl = Math.max(Number(sk.reading_people) || 0, Number(sk.psychology) || 0);
     for (const [key, n] of counts) {
         const e = knowledgeEntry(known[key]); if (e.mode === 'known') continue;
-        out[key] = { mode: e.mode === 'suspected' || n >= 2 ? 'known' : 'suspected', source: e.source || `picked it up from how ${u} reacts`, learned: true };
+        // 5.1.40: someone good at reading people (Reading people or Psychology 5+) knows from one clear reaction; someone
+        // bad at it (-3 or lower) needs three before it's more than a guess.
+        const need = lvl >= 5 ? 1 : lvl <= -3 ? 3 : 2;
+        out[key] = { mode: n >= need || (e.mode === 'suspected' && need <= 2) ? 'known' : 'suspected', source: e.source || `picked it up from how ${u} reacts`, learned: true };
     }
     return out;
 }

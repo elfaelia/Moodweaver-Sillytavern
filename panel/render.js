@@ -11,6 +11,7 @@ import { settings } from '../app/settings.js';
 import { SELF, VERSION, ctx, folderOf, generationSnapshots, run, tintLauncher, ui } from '../app/state.js';
 import { boardView, herNeedsBlock, stressCard } from './needs-tab.js';
 import { isV5 } from '../app/v5/engine.js';
+import { liveState } from '../app/v5/view.js';
 import { matchMood } from '../engine/board.js';
 import { bondMini } from './bonds-tab.js';
 import { dynamicsView } from './dynamics-tab.js';
@@ -156,6 +157,10 @@ function drawPanel() {
     if (charState) migratePairs(ch);
     if (ui.who === 'cast' && !selectedCast()) ui.who = 'char';
     const state = charState ? viewState() : null;
+    // 5.1.40: on Moodweaver 5 the feelings live in the v5 world. The line under a name, the panel's colour and the
+    // Feelings count read that live view; the saved list still held feelings from before 5 ("Cold (manner)" showed
+    // under his name with no row anywhere to take it off).
+    const shown = state && ch && isV5(ch) && ['char', 'user'].includes(ui.who) ? liveState(ui.who, ch) ?? state : state;
     if (ui.who === 'story') ui.tab = 'mood';
     if (ui.tab === 'personality') ui.tab = 'trait';
     if (ui.tab === 'bond') ui.tab = 'rel';
@@ -170,10 +175,10 @@ function drawPanel() {
     const kind = tabKind();
     // The faint "why" lines under rows and on chips (Settings \u203a Show why).
     const whyNow = () => state && charState && settings().whyOn !== false && ['char', 'user'].includes(ui.who) && ['mood', 'trait', 'psyche', 'intimacy', 'state'].includes(kind) ? whyMap(ch, ui.who) : new Map();
-    const active = state ? activeMoods(state) : [];
+    const active = state ? activeMoods(state) : [], activeShown = shown && shown !== state ? activeMoods(shown) : active;
     const live = charState ? liveFor(ch) : null;
     const countsNow = () => { const relationshipCount = state && ui.who !== 'story' ? peers().reduce((n, p) => n + (p.relation?.enabled !== false && p.relation ? activeRelationshipTags(p.relation).length : 0) + (p.pair ? activeSharedTags(p.pair).length : 0), 0) : 0;
-    const counts = { mood: active.filter(m => sectionOf(m) === 'mood').length, trait: active.filter(m => sectionOf(m) === 'trait').length + activePersonalities(state).length, psyche: active.filter(m => sectionOf(m) === 'psyche').length, intimacy: active.filter(m => sectionOf(m) === 'intimacy').length, turn: Object.values(state?.prefs ?? {}).filter(Boolean).length,
+    const counts = { mood: activeShown.filter(m => sectionOf(m) === 'mood').length, trait: active.filter(m => sectionOf(m) === 'trait').length + activePersonalities(state).length, psyche: active.filter(m => sectionOf(m) === 'psyche').length, intimacy: active.filter(m => sectionOf(m) === 'intimacy').length, turn: Object.values(state?.prefs ?? {}).filter(Boolean).length,
         rel: relationshipCount, state: active.filter(m => m.kind === 'state' && sectionOf(m) === 'state').length,
         needs: ui.who === 'user' ? (settings().youTrack && ch ? reactions(ch).condition.length : 0) : live?.needs.filter(n => n.known && n.value <= 35).length ?? 0,
         items: (state?.inventory ?? []).filter(i => i.carried).length, wants: (state?.wants ?? []).filter(w => !w.done && w.value > 0).length, skills: state ? skillsOf(state).length : 0 }; return counts; };
@@ -190,7 +195,7 @@ function drawPanel() {
     ui.openGroups = snapshot?.details ?? {}; ui.lazyBodies = new Map();
     ui.panel.dataset.view = view; ui.panel.dataset.dock = ui.who === 'story' ? 'story' : ui.tab === 'tonight' ? 'tonight' : dockOf(ui.tab);
     // The plumbob shows the leading feelings, or the board's mood when nothing is set by hand.
-    let plumbob = moodTone(state?.moods);
+    let plumbob = moodTone(shown?.moods);
     if (!plumbob.strength) { const boardMood = live?.state.map(t => matchMood(t.text)).find(m => m && TONES[m.category]); if (boardMood) plumbob = { lead: TONES[boardMood.category], shade: TONES[boardMood.category], strength: 40, id: boardMood.id }; }
     ui.panel.style.setProperty('--mw-mood', plumbob.lead); tintLauncher(plumbob.lead);
     // A new tab slides in from the side it lives on (swiping left brings the next one in from the right).
@@ -226,7 +231,7 @@ function drawPanel() {
     // page on screen, and the others are rebuilt the next time they're opened.
     const topHtml = `<div class="mw-top" data-sky="${live?.sky.time ?? ''}" data-weather="${live?.sky.weather ?? ''}"><div class="mw-bar">${ui.settingsOpen ? `<button type="button" class="mw-back" data-action="settings-close">${icon('back')}<span>Back</span></button>` : '<span class="v2-bar-gap"></span>'}
         <div class="mw-top-actions"><button type="button" class="mw-token-pill" data-action="tokens" data-token-pill hidden>${icon('clock')}<b></b></button><button type="button" class="mw-icon-btn" data-action="find" aria-pressed="${Boolean(ui.findOpen)}" aria-label="Search every tab" title="Search every tab">${icon('search')}</button><button type="button" class="mw-icon-btn" data-action="${ui.settingsOpen ? 'settings-close' : 'settings'}" aria-pressed="${ui.settingsOpen}" aria-label="Settings and what\u2019s sent" title="Settings and what\u2019s sent">${icon('cog')}</button><button type="button" class="mw-icon-btn mw-close" data-action="close" aria-label="Close Moodweaver">${icon('x')}</button></div></div>
-        ${state ? pageHead(ch, state, live) : '<header class="mw-head"><div class="mw-head-text"><h1 class="mw-title">Moodweaver</h1></div></header>'}</div>
+        ${state ? pageHead(ch, shown, live) : '<header class="mw-head"><div class="mw-head-text"><h1 class="mw-title">Moodweaver</h1></div></header>'}</div>
     ${charState && members().length > 1 ? `<div class="mw-context"><label>Group chat \u00b7 main character<select data-field="character" aria-label="Main character">${members().map(m => `<option value="${esc(m.avatar)}" ${m.avatar === ch.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label></div>` : ''}`;
     // 4.0.1: the dock comes last, so on a short page it still sits on the bottom edge of the sheet.
     const tailHtml = `<div data-status role="status" class="mw-status">${esc(run.status)}</div><div class="mw-footer"><span data-token-mini></span>v${VERSION}</div><button class="mw-to-top" data-action="top" aria-label="Back to top" title="Back to top" hidden>\u2191</button>
@@ -407,6 +412,9 @@ export function filterRelationships(value) {
     ui.panel.querySelectorAll('[data-relation-group]').forEach(group => {
         let visible = 0;
         group.querySelectorAll('[data-relation-row]').forEach(row => { row.hidden = !searchText(row).includes(term); if (!row.hidden) visible++; });
+        // 5.1.40: with no search, a folded group whose rows aren't drawn yet still shows (it was hidden as empty, so
+        // Bonds > Both read "No matching relationship settings" with nothing typed).
+        if (!term && group.querySelector(':scope > [data-lazy]')) visible = Math.max(visible, 1);
         group.hidden = !visible; shown += visible;
         showGroupMatches(group, visible, term);
     });

@@ -737,6 +737,12 @@ export function noteLines(ch, chat = liveChat(), opts = {}) {
     sent('beliefs', beliefLine(ch, chat, names, left));
     sent('things', thingLine(ch, chat, names, left));
     sent('side', awayLine(ch, chat, names, left));
+    // 5.1.45: what the hidden line's other: field said changed for good (a thing moved, a job lost, a door now locked).
+    // It was asked every reply but only ever reached the History page, so once the reply left Claude's view it was gone.
+    sent('changed', changedLine(ch, chat, left));
+    // 5.1.45: his own words about who he is (self:), asked every reply but never sent back: now when the scene touches
+    // them, or now and then. Hers stay on her pages (they're her thoughts).
+    sent('self', selfLine(ch, chat, [...chat].reverse().find(m => m?.is_user)?.mes ?? ''));
     const takes = takesNow(ch, chat); if (takes.length) sent('takes', readingLine(takes, shortName(ch.name), shortName(playerName())));
     if (settingsFor(ch).repertoire !== false) sent('ways', repertoireNoteLine(ch, chat, takes));
     if (settingsFor(ch).recurring !== false) { const rl = recurringLine(ch, chat); if (rl.line) sent('recurring', rl.line); else if (rl.text) left('recurring', rl.text, rl.why); }
@@ -746,6 +752,28 @@ export function noteLines(ch, chat = liveChat(), opts = {}) {
     if (agreed.length) sent('readings', `Moodweaver's reading of ${shortName(ch.name)}, which the player agreed with but which can still be wrong: ${agreed.slice(0, 3).map(r => `${r.text.toLowerCase()}${r.answer === 'partly' ? ' (partly)' : ''}`).join('; ')}.`);
     for (const f of forgotten().slice(0, 12)) left('removed', f.text || f.token, 'you removed it', f.token);
     return out;
+}
+
+const CHANGED_MAX = 4, CHANGED_FRESH = 4;
+function changedLine(ch, chat, left) {
+    const out = [], n = callName(ch.name), end = chat.length;
+    for (const r of [...replies(ch, chat)].reverse()) for (const x of r.w.other ?? []) {
+        if (end - r.pos <= CHANGED_FRESH) continue;
+        const text = String(x.text ?? '').trim(); if (!text) continue;
+        const item = { text, pos: r.pos, forget: `other|${text.toLowerCase().slice(0, 40)}` };
+        if (!kept([item]).length || out.some(o => overlap(reasonWords(o.text), reasonWords(text)) >= 0.6)) continue;
+        const whoName = x.who && !nameHit(x.who, ch.name) ? (nameHit(x.who, playerName()) ? callName(playerName()) : callName(x.who)) : x.who ? n : '';
+        if (out.length >= CHANGED_MAX) { left('changed', text, 'four at most'); continue; }
+        const line = !whoName || new RegExp(`^${whoName}\\b`, 'i').test(text) ? text : /^(?:he|she|they)\s/i.test(text) ? text.replace(/^(?:he|she|they)\s/i, `${whoName} `) : `${whoName}: ${text}`;
+        out.push({ text, line });
+    }
+    return out.length ? `Changed for good earlier in the story, and still so unless the story undid it: ${out.map(o => short(o.line, 100)).join('; ')}.` : '';
+}
+function selfLine(ch, chat, said = '') {
+    const s = selfImage(ch, 'char', chat), n = callName(ch.name); if (!s?.quote) return '';
+    const touched = overlap(reasonWords(s.quote), reasonWords(said)) >= 0.34, fresh = chat.length - (s.pos ?? 0) <= 2;
+    if (fresh || !(touched || Math.floor(chat.length / 2) % 5 === 0)) return '';
+    return `How ${n} puts who ${n} is, in ${n}'s own words: \u201c${short(s.quote, 120)}\u201d. It can be true, half true or a story ${n} tells, and it is background, not a line to say again.`;
 }
 
 // ---- Relationship profile, seen from one side (4.0.3) ----

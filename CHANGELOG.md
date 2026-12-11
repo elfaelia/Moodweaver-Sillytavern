@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.45
+
+A sweep for anything else silently lost the way the wants were.
+
+- Every one of the 28 things Claude reports at the end of a reply was traced, to check that Moodweaver keeps it and uses it. Two were dead ends:
+  - "What changed for good" (for example "he moved the files to the safe") was asked for in every reply but only reached the History page. Once that reply scrolled out of Claude's view, it was gone. These are now sent as settled facts: up to four, newest first, once the reply is a few messages back.
+  - Easterman's own words about who he is (for example "I am a man of science") were also asked for every reply and never sent back. Now they go when the scene touches them, and now and then otherwise, as background, never as a line to repeat. Lamb's stay on her pages, since they are her thoughts.
+- A new test checks that every reported field lands somewhere, so a silent drop like the wants one is caught before a release.
+
 ## 5.1.44
 
 Combos rebuilt from the ground up, and every combo line rewritten.

@@ -426,13 +426,13 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             if (settings().diceOn !== false && !CLIMAX.test(sceneNew)) { const W5 = worldFor(ch, history), due = falloutDue(W5.fallout, history.length, W5.hours); const fl = falloutLine(due, x => sameName(x, ch.name) || sameName(ch.name, x) ? n : sameName(x, playerName()) ? u : shortName(x)); if (fl) fore.push(fl); }
         }
         if (NEW) { fore.push(...[snapAt, heldAt, stressCur && !stressCur.breaking ? outsideLine(iv.send?.kind === 'outside' ? iv.send.text : '', n) : ''].filter(Boolean));
-            for (const x of tagged) if (['freedom', 'beliefs', 'things', 'side'].includes(x.kind)) settledNew.push(x.line); }
+            for (const x of tagged) if (['freedom', 'beliefs', 'things', 'side', 'changed'].includes(x.kind)) settledNew.push(x.line); }
         // 5.1.35: a breaking point is never trimmed to save tokens (echo lines can be); it goes with the fresh notes.
         const stressSay = NEW ? V5 ? stressLines5(stressCur, n, { dial: vividOf(story), breakLabels: ids => ids.map(id => BREAKS.find(b => b[0] === id)?.[1] ?? id), hobby: state.profile5?.hobbyCopes && String(state.hobbies ?? '').trim() ? String(state.hobbies).trim() : '' }) : stressLines(stressCur, n) : [];
         if (NEW && stressCur?.breaking) fore.push(...stressSay);
         const echoes = NEW ? [...(settings().aftermath !== false ? (V5 ? aftermathLines([...trackFor(ch, history).values()], state, n, AFTER5) : aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n)) : []),
             ...(offNow.on ? [offstageLine(offNow, n, (state?.mask?.ids ?? []).length > 0)] : []), ...(V5 ? [speechStartLine(story, n, seedOf(`${c.chatId ?? ''}|${turnOf(history)}`))] : []), ...(stressCur?.breaking ? [] : stressSay), ...(stressCur && !stressCur.breaking && !V5 ? [compulsionLine(state, stressCur.level, n, u)].filter(Boolean) : []), ...(gate.hold ? [`The player has asked for ordinary life for now: nothing new comes in from outside (no calls, visitors, discoveries, threats, accidents or bad news) unless the player brings it in. Whatever is already between them can still run under the everyday.`] : []), ...opinionLines(opinionsNow(ch, history), n, touchNow),
-            ...tagged.filter(x => !['freedom', 'beliefs', 'things', 'side'].includes(x.kind)).map(x => x.line),
+            ...tagged.filter(x => !['freedom', 'beliefs', 'things', 'side', 'changed'].includes(x.kind)).map(x => x.line),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidStory, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name), turn: turnOf(history) }) : []),
             ...affairLines5,
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidStory, pressure: settings().crimePressure === 'story' || V5 ? fx.pressure : settings().crimePressure, st: state }) : []),

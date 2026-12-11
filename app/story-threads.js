@@ -72,7 +72,9 @@ export function clocksNow(ch, chat = liveChat()) {
     }
     const shapeAt = bond.shapeAt ?? {}, shapeOf = pos => { let best = ''; for (const [p, s] of Object.entries(shapeAt)) if (Number(p) <= pos) best = s; return best; };
     // 3.2: offscreen lives tick a clock at a time skip (by its kind, Found out and the rest).
-    const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).map(i => ({ name: i.clock, step: 1 }))]));
+    // 5.1.38: the affair's own clock takes the web's Found out ticks (the spouse noticing while they were apart).
+    const affairLabels = all.filter(c => c.words === AFFAIR_CLOCK_WORDS).map(c => c.label);
+    const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).flatMap(i => i.clock === 'Found out' && affairLabels.length ? affairLabels.map(name => ({ name, step: 1 })) : [{ name: i.clock, step: 1 }])]));
     // 5.1.33: a secret about the affair or the marriage that the story moves (suspected, known, out) ticks the affair's clock.
     // 5.1.35: only when it moves further out (suspected, then known, then out), not each time a reply repeats it.
     const RANK = { suspected: 1, known: 2, out: 3 }, reached = new Map();

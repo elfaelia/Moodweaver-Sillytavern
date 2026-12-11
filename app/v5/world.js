@@ -30,6 +30,8 @@ import { DICE_KEY } from '../../engine/v5/dice.js';
 import { BY_ID, analysed } from '../../data/catalogue.js';
 import { secretList } from '../../engine/secrets.js';
 const HURT_CAT = new Set(['sad', 'scared', 'angry', 'cold', 'cruel']);
+const tempOf = st => { const t = st?.moods ?? {}, on = id => (t[id] ?? 0) >= 41; return on('volatile') || on('impulsive') ? 1.15 : on('even_tempered') || on('reserved') || on('cold_blooded') ? 0.85 : 1; };
+const HEALTH_PAIN = [[/\b(chronic pain|bad back|back pain|arthritis|rheumatism|old (?:war )?(?:wound|injury)|bad (?:knee|leg|hip|shoulder)|shrapnel|sciatica)\b/i, 'chronic_pain'], [/\bmigraines?\b/i, 'migraine'], [/\blimp/i, 'limping']];
 // Whether a reply comes near a secret: two of its longer words (one for a short secret), or marriage words for an affair.
 const STOP5 = new Set(['about', 'their', 'there', 'which', 'while', 'would', 'never', 'other', 'after', 'being', 'knows', 'secret']);
 function nearSecret(secret, text) {
@@ -131,7 +133,11 @@ export function worldFor(ch = target(), chat = liveChat()) {
             // A sore spot or fear of his that her message touched: what lands on him this reply lands harder.
             const sore = own && report ? soreHits(saved, inStory(stripWeave(prevUser?.mes ?? ''))) : [];
             // 5.1.36: only hurt lands harder (sad, scared, angry, cold, cruel feelings); a sore spot doesn't make him happier too.
-            const paceNow = sore.length ? ((who, feel) => (who && sameName(who, ch.name) && HURT_CAT.has(BY_ID[feelingId(feel ?? '') ?? '']?.category) ? 1.3 : 1) * pace()) : pace;
+            // 5.1.37: his temperament (volatile or impulsive land harder, even-tempered or reserved softer) and running on empty
+            // (hungry or worn out: hurt and anger land a little harder) shape how feelings land on him.
+            const temper = tempOf(saved), empty = Object.entries(needsKnown).some(([id, x]) => ['hunger', 'energy'].includes(id) && i - x.at <= 20 && x.v <= 30);
+            const paceNow = (who, feel) => { if (!(who && sameName(who, ch.name))) return pace(); const hurt = HURT_CAT.has(BY_ID[feelingId(feel ?? '') ?? '']?.category);
+                return (sore.length && hurt ? 1.3 : 1) * (empty && hurt ? 1.1 : 1) * temper * pace(); };
             const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
             // 5.1.32: what the prose did about needs and the body (engine/resolve.js), for whoever it was done to: eating,
             // sleep, a bath, a rub, untying, a game. Rest, a rub or warmth eases only that person's aches.
@@ -181,6 +187,9 @@ function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), act
     let group = ''; try { group = heaviestGroup((bondData(ch)?.roles ?? []).map(r => ROLE_BY_ID[r.id]?.[4])); } catch { group = ''; }
     for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(st.moods[id] > 0)) st.moods[id] = x.v;
     for (const id of Object.keys(p?.facts?.off ?? {})) if (!saved.pins?.[id]) st.moods[id] = 0;
+    // 5.1.37: health notes on his Profile (a bad back, migraines) weigh when the reply brings pain into it.
+    const healthNote = String(saved.profile5?.health ?? ''), sayNow = `${stripWeave(m.mes)} ${stripWeave(prevUser?.mes ?? '')}`;
+    if (healthNote && /\b(pain|ache|aching|sore|throb\w*|winc\w*|limp\w*|stiff)\b/i.test(sayNow)) for (const [re, id] of HEALTH_PAIN) if (re.test(healthNote) && !(st.moods[id] > 0)) st.moods[id] = 41;
     const needs = Object.entries(needsKnown ?? report?.needs ?? {}).filter(([, v]) => Number.isFinite(v)).map(([id, value]) => ({ id, value }));
     const said = stripWeave(prevUser?.mes ?? '');
     // 5.1.36: a secret he keeps (an affair too) weighs when the reply comes near it.
@@ -188,7 +197,9 @@ function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), act
     const ss = standingStrain(st, { text: sayAll, group, needs, secrets: kept });
     // 5.1.36: crossing a line (toeing the line) weighs on someone who holds it with guilt, or tells himself nothing happened.
     if (['guilty', 'torn', 'nothing', 'auto'].includes(saved.affairHold ?? 'auto') && (report?.lines ?? []).some(x => !x.who || sameName(x.who, ch.name))) {
-        const guilty = (saved.affairHold ?? 'auto') !== 'auto' || Object.keys(fm.moods ?? {}).some(id => /^(guilty|guilt_sick|ashamed|remorseful|contrite)$/.test(id));
+        // 5.1.38: principles of faithfulness or faith on his Profile (vows, fidelity, church, sin) count as a conscience too.
+        const vows = /\b(faithful|fidelity|vows?|marriage|adulter\w*|church|god|sin|commandments?|honou?r)\b/i.test(String(saved.profile5?.principles ?? ''));
+        const guilty = (saved.affairHold ?? 'auto') !== 'auto' || vows || Object.keys(fm.moods ?? {}).some(id => /^(guilty|guilt_sick|ashamed|remorseful|contrite)$/.test(id));
         if (guilty) { ss.v = Math.min(6, Math.round((ss.v + 0.5) * 10) / 10); ss.why.push('crossing a line'); }
     }
     if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }

@@ -186,12 +186,14 @@ const HOLD_LINE = {
     auto: s => `{He} has thought about it, even if {he} never says so: ${s} is never quite out of {his} mind.`,
 };
 // Feelings keyed "id>name" (Moodweaver 5): guilt or shame about the spouse reads guilty; scorn or cold reads duty.
-export function autoHold({ feel = {}, spouse, cardText = '' } = {}) {
+export function autoHold({ feel = {}, spouse, cardText = '', principles = '' } = {}) {
     const k = keyName(spouse?.name || spouse?.role || ''), at = id => Object.entries(feel).some(([key, f]) => key.startsWith(`${id}>`) && key.endsWith(`>${k}`) && (f?.v ?? 0) >= 15);
     if (['guilty', 'ashamed', 'guilt_sick', 'remorseful'].some(at)) return 'guilty';
     if (['resentful', 'contemptuous', 'cold', 'bitter', 'trapped', 'scornful'].some(at)) return 'duty';
     if (/\bno (?:remorse|conscience|guilt)\b|\bremorseless\b|\bconscienceless\b|\bpsychopath/i.test(cardText)) return 'none';
     if (/\bloveless marriage\b|\bmarriage of convenience\b|\barranged marriage\b|\bfor appearances\b/i.test(cardText)) return 'duty';
+    // 5.1.38: principles of faith or faithfulness (his Profile, passed in with the card) make it something he is torn over.
+    if (/\b(faithful(?:ness)?|fidelity|(?:wedding |marriage )?vows|adultery|devout|church ?goer|god-fearing|catholic)\b/i.test(principles)) return 'torn';
     return 'auto';
 }
 // Fix the pronouns in a hold line for n's gender: g 'he' | 'she' | 'they'.

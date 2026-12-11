@@ -99,6 +99,9 @@ export function secretLines({ mine = [], yours = [], n, u, scene = '', now = 0, 
         if (apart(s) || s.state === 'over') continue;
         const x = pt(s.text);
         if (s.state === 'hidden' && (near(s, scene) || knowerHere(s))) out.push(`${pt(n)}'s secret, which ${pt(u)} doesn't know: ${x}.${also(s)} The scene is close to it: ${pt(n)} guards it, deflects or lies, and it costs something to; hinting that there is a secret would give it away.`);
+        // 5.1.37: a hidden secret the scene isn't near was never sent, so the story forgot he had one. Now and then (one
+        // reply in ten) it sits underneath, to colour him, not to come up.
+        else if (s.state === 'hidden' && turn % 10 === 3) out.push(`Underneath, ${pt(n)} keeps a secret ${pt(u)} doesn't know: ${x}. It needn't come up; it can colour what ${pt(n)} avoids or says too quickly.`);
         // 3.6.4: a suspected or known secret the scene isn't near goes one reply in three, so it stays a hook, not a refrain.
         else if (['suspected', 'known'].includes(s.state) && !near(s, scene) && turn % 3 !== 0) continue;
         else if (s.state === 'suspected') out.push(`${pt(u)} suspects ${pt(n)}'s secret (${x}) without being sure.${also(s)} ${pt(n)} can feel it and watches what ${pt(u)} knows.${keptFrom(s)}`);

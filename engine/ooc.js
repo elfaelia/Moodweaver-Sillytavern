@@ -20,7 +20,17 @@ const HYPO = new RegExp([
 ].join('|'), 'i');
 // Quoted speech, kept as it is: straight or curly double quotes.
 const QUOTE = /("[^"\n]*"|\u201c[^\u201d\n]*\u201d)/;
-const dropHypotheticals = part => part.split(/(?<=[.!?;])\s+|\n+/).filter(s => !HYPO.test(s)).join(' ');
+// 5.1.38: a statement that only starts as a guess keeps the real action after it ("Suppose he's right, she thinks,
+// and leans in" keeps "and leans in"). Questions and anything with would/could/might stay out.
+const MODAL = /\b(?:would|could|might|should)\b|'d\b/i;
+const keepAfter = s => {
+    if (/\?\s*$/.test(s)) return '';
+    const cl = s.split(/,\s*(?=(?:and|but|then|so|before)\s)/i);
+    let last = -1; cl.forEach((c, i) => { if (HYPO.test(c)) last = i; });
+    const rest = cl.slice(last + 1).filter(c => !MODAL.test(c));
+    return rest.length && rest.length === cl.length - last - 1 ? rest.join(', ') : '';
+};
+const dropHypotheticals = part => part.split(/(?<=[.!?;])\s+|\n+/).map(s => HYPO.test(s) ? keepAfter(s) : s).filter(Boolean).join(' ');
 export function inStory(text) {
     let t = String(text ?? '').replace(/\r/g, '');
     t = t.replace(DOUBLE, ' ').replace(TAGGED, ' ').replace(LINE_TAG, ' ').replace(SLASHES, ' ').replace(WHOLE_LINE, ' ');

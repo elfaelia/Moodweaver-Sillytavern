@@ -2,6 +2,8 @@
 // skills, voice, profile...) with the feelings and the story's facts from the version 5 world on top. It is never
 // saved: writes to the player's settings go to the saved state as always (app/chat.js), and feelings set by hand go
 // to version 5's own edits (setFeel5).
+import { placesFrom } from '../../engine/inventory.js';
+import { his } from '../../engine/intake.js';
 import { BY_ID, analysed } from '../../data/catalogue.js';
 import { sameName } from '../../engine/report.js';
 import { liveChat, weaveOf } from '../replies.js';
@@ -61,6 +63,15 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     const setAt = handSet(st, who, p, chat);
     for (const [id, at] of Object.entries(p?.facts?.off ?? {})) if (!st.pins?.[id] && !((setAt[id] ?? -Infinity) >= at && (st.moods?.[id] ?? 0) > 0)) moods[id] = 0;
     if (who === 'user' && p?.facts?.story) for (const id of p.facts.story.ids ?? []) if (!(moods[id] > 0)) moods[id] = 60;
+    // 5.1.37: where the story moves his things (left in the car, put in a drawer). On 5 the classic reader that did this
+    // never runs, so his Carrying list stood still; it is read from the chat here instead (swipes undo it).
+    let inventory = null;
+    if (who === 'char' && (st.inventory ?? []).some(i => !i.where)) {
+        const items = (st.inventory ?? []).map(i => ({ ...i })), loose = items.filter(i => !i.where), pro = st.gender === 'she' ? 'she' : st.gender === 'they' ? 'they' : 'he';
+        for (const m of chat ?? []) { if (!m || m.is_user || m.is_system || (m.name && ch?.name && !sameName(m.name, ch.name))) continue;
+            const moved = placesFrom(his(m.mes ?? '', { name: ch?.name ?? '', pronoun: pro }), loose); for (const it of loose) if (moved[it.id]) it.at = moved[it.id]; }
+        if (items.some((it, i) => it.at !== st.inventory[i].at)) inventory = items;
+    }
     // 5.1.35: Intimacy entries the story showed (bed: field), a few at most, never over what she set or took off.
     let bedAdded = [];
     if (who === 'char' || who === 'user') {
@@ -72,7 +83,7 @@ export function view5(st, who, ch = target(), chat = liveChat()) {
     // Things that happen to them update the profile on their own (both main characters): a birthday the story's date
     // passes adds a year. The narration's name from "What people call them" is what Claude calls them.
     const today = dayOfDate(latestBoard(chat)?.board?.date), aged = ageNow(st, today), called = narrationName(st.profile5);
-    const view = { ...st, moods, about, v5: true, ...(bedAdded.length ? { loadout: [...new Set([...(st.loadout ?? []), ...bedAdded.map(x => x.id)])], bedAdded } : {}), ...(aged.up ? { age: aged.age, ageUp: aged.up } : {}), ...(called ? { callName: called } : {}) };
+    const view = { ...st, moods, about, v5: true, ...(inventory ? { inventory } : {}), ...(bedAdded.length ? { loadout: [...new Set([...(st.loadout ?? []), ...bedAdded.map(x => x.id)])], bedAdded } : {}), ...(aged.up ? { age: aged.age, ageUp: aged.up } : {}), ...(called ? { callName: called } : {}) };
     byKey.set(k, { st, view });
     return view;
 }

@@ -35,7 +35,7 @@ export function bondView({ page = '', bond, charName, userName, chatLength, axes
     // 3.2: Story gets the recent changes and the line's settings; Us gets the rest.
     const tail = `${changes.length ? `<div class="mw-bond-block" data-anchor="bond-recent"><h4>Recent changes</h4><ul class="mw-bond-recent">${changes.map(s => `<li><b>#${s.index + 1}</b>${[['f', 'friendship'], ['r', 'romance'], ['t', 'trust'], ['p', 'control'], ['l', 'pull']].filter(([k]) => s[k]).map(([k, w]) => `<span class="${s[k] > 0 ? 'is-up' : 'is-down'}">${w} ${sign(s[k])}</span>`).join('')}</li>`).join('')}</ul></div>` : ''}
         <details class="mw-bond-settings"><summary>Weave line settings</summary>
-            <label class="mw-toggle"><input type="checkbox" data-bond-on checked> Hidden weave line for ${esc(charName)} in this chat</label>
+            ${isV5(target()) ? '' : `<label class="mw-toggle"><input type="checkbox" data-bond-on checked> Hidden weave line for ${esc(charName)} in this chat</label>`}
             <label class="mw-toggle"><input type="checkbox" data-bond-extra ${bond.extra ? 'checked' : ''}> ${isV5(target()) ? 'Trust, Control and Pull' : 'Trust, Control, Pull and the named dynamic'}</label>
             <p class="mw-fine">Control: who holds the doors, money and freedom. Pull: who\u2019s hooked on whom.</p>
             <p class="mw-fine">Each reply ends with a hidden line saying what changed. Swipes and deletes undo it. Pin \u25c6 a meter to hold it.</p>

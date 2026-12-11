@@ -569,6 +569,9 @@ export function bondData(ch) {
     }
     let bond = cleanBond(meta.bond[key], settings().bondTrack);
     if (bond.v !== 2) bond = migrateBond(bond, ch);
+    // 5.1.37: Moodweaver 5 always reads its hidden line, so a chat where the old weave switch was turned off would
+    // have lost the web, the dials, power and wants on 5 without saying so.
+    if (!bond.on && isV5(ch)) bond.on = true;
     usePronouns(ch, bond);
     meta.bond[key] = bond;
     // Roles left the dynamics list. Any picked (or chosen with I pick) move to their Relationships tag.

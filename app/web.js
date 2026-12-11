@@ -86,18 +86,25 @@ export function webNow(ch, chat = liveChat()) {
         ...cast.filter(p => p.name).map(p => ({ key: nodeKey(p.name), name: shown(p.name), kind: 'cast', inScene: Boolean(p.inScene), id: p.id }))];
     const base = [...loreTies(), ...sliderLinks(ch), ...opinionLinks(ch, chat), ...sideLinks(ch, chat)], steps = [], away = [], mine = writes(ch), off = settings().webShapesOff ?? {};
     const mode = settings().offscreen ?? 'subtle';
+    const awayItems = (mes, prevMes, pos, hours, len) => {
+        const t = ` ${String(mes).toLowerCase()} ${String(prevMes ?? '').toLowerCase()} `, keysNow = [...new Set([...people.map(p => p.key), ...[...base, ...steps].flatMap(l => [nodeKey(l.a), nodeKey(l.b)])])];
+        const present = new Set([nodeKey(n), nodeKey(u), ...keysNow.filter(k => t.includes(` ${k} `) || t.includes(` ${k}'s `))]);
+        const web = buildWeb(people, [...base, ...steps.filter(x => x.pos < pos)], seenIn(chat.slice(0, pos), keysNow));
+        return offscreenAt(web, webShapes(web, off), present, { mode, hours, seed: pos * 7919 + len, quiet, now: pos });
+    };
     (chat ?? []).forEach((m, pos) => {
         if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m);
         for (const s of w?.web ?? []) steps.push({ ...s, scale: SCALE, pos });
         if (mode === 'off') return;
-        const prev = chat[pos - 1], hours = Math.max(skipIn(m.mes), skipIn(prev?.is_user ? prev.mes : ''), replyHours(prev ? parseBoard(prev.mes) : null, parseBoard(m.mes), REPLY_HOURS) || 0);
+        const prev = chat[pos - 1], herSkip = prev?.is_user ? skipIn(prev.mes) : 0;
+        // 5.1.38: a skip in her message is told before the reply that covers it (pendingAway, worked out from her message
+        // alone), so here it is worked out the same way and not sent a second time.
+        const fromHer = herSkip > 0 && herSkip >= skipIn(m.mes) && herSkip * drift >= 3;
+        const hours = fromHer ? herSkip : Math.max(skipIn(m.mes), herSkip, replyHours(prev ? parseBoard(prev.mes) : null, parseBoard(m.mes), REPLY_HOURS) || 0);
         if (hours * drift < 3) return;
-        const t = ` ${String(m.mes).toLowerCase()} ${String(prev?.mes ?? '').toLowerCase()} `, keysNow = [...new Set([...people.map(p => p.key), ...[...base, ...steps].flatMap(l => [nodeKey(l.a), nodeKey(l.b)])])];
-        const present = new Set([nodeKey(n), nodeKey(u), ...keysNow.filter(k => t.includes(` ${k} `) || t.includes(` ${k}'s `))]);
-        const web = buildWeb(people, [...base, ...steps], seenIn(chat.slice(0, pos), keysNow));
-        const items = offscreenAt(web, webShapes(web, off), present, { mode, hours: hours * drift, seed: pos * 7919 + String(m.mes).length, quiet, now: pos });
+        const items = awayItems(fromHer ? '' : m.mes, prev?.mes ?? '', pos, hours * drift, fromHer ? String(prev.mes).length : String(m.mes).length);
         if (!items.length) return;
-        away.push({ pos, items });
+        away.push({ pos, items, fromHer });
         for (const it of items) for (const l of it.links) steps.push({ ...l, scale: 2, pos });
     });
     const links = [...base, ...steps];
@@ -106,6 +113,9 @@ export function webNow(ch, chat = liveChat()) {
     const shapes = webShapes(web, off), present = new Set(people.filter(p => p.inScene).map(p => p.key));
     const scene = ` ${(chat ?? []).slice(-2).map(m => String(m.mes ?? '').toLowerCase()).join(' ')} `, named = new Set(keys.filter(k => scene.includes(` ${k} `) || scene.includes(` ${k}'s `)));
     for (const node of web.nodes.values()) node.dormant = isDormant(node, now, quiet) && !named.has(node.key);
-    memo.key = key; memo.val = { web, shapes, away, present, named, now };
+    // 5.1.38: her newest message skips time ("three days later"): what happened offscreen goes with the reply that covers it.
+    const last = chat?.at(-1), skipNext = last?.is_user && mode !== 'off' ? skipIn(last.mes) * drift : 0;
+    const pending = skipNext >= 3 ? awayItems('', last.mes, chat.length, skipNext, String(last.mes).length) : [];
+    memo.key = key; memo.val = { web, shapes, away, present, named, now, pending };
     return memo.val;
 }

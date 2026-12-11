@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.1.38
+
+- **Loose ends from older work, finished.**
+  - **News from while he was away arrives on time.** When you skip ahead ("three days later"), what happened offscreen now comes with that same reply, not one reply late.
+  - **Story clocks work on 5 again.** Clocks that grow out of the cast web (a debt, a lie, a search) start and tick on 5. The affair keeps one clock: if something slips while he's away, it ticks "Irene finds out" instead of starting a second one.
+  - **Principles count.** If his Profile says he's faithful, keeps his vows, is devout or churchgoing, an affair makes him Torn by default, and every line he crosses weighs on him.
+  - **"What if" talk keeps the real action.** "Suppose he's right, she thinks, and leans in" used to drop the whole sentence. Now the guess is ignored but "leans in" still counts. Questions and "would/could" lines stay out, as before.
+
+## 5.1.37
+
+- **Weak links found in a fresh check, fixed.**
+  - **The old weave switch could quietly break 5.** On a chat where "Hidden weave line" had been turned off, the cast web, the five dials, power and the meters' wants stopped on 5 without saying so. 5 always reads its hidden line, so it now counts as on there, and the switch is hidden on 5.
+  - **His things move again on 5.** "Left his keys in the car" or "put the gun in the drawer" used to update his Carrying list, but that reader never ran on 5. It's read from the chat now, so a swipe takes it back.
+  - **Hidden secrets weren't sent unless the scene came close.** So the story forgot he had one. Now, one reply in ten, it sits underneath as background: it can colour what he avoids or says too quickly, and doesn't need to come up.
+  - **Health notes count.** A bad back, arthritis, an old wound, migraines or a limp on his Profile now add to stress when the scene brings pain into it.
+  - **Temperament and running on empty.** A volatile or impulsive character feels things land a little harder, and an even-tempered or reserved one a little softer. When he's hungry or worn out, hurt and anger land a bit harder.
+  - **Discoveries** no longer tell the same moment twice when it grew two of them.
+
 ## 5.1.36
 
 - **The Bonds bars move again on Moodweaver 5.** Friendship, Romance, Trust, Control, Pull and the extra meters (Obsession, Jealousy, Lust and the rest) had stopped moving, because 5 tracks his feelings toward you instead. They now follow those feelings: obsessed at Lamb fills Obsession, affectionate lifts Friendship, suspicious lowers Trust, his being hooked tips Pull his way. A bar shows the stronger of where it stood and what his feelings say.

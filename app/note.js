@@ -221,6 +221,13 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             // 3.2: a web shape's own clock (an affair's Found out, a triangle's Forced to choose), for the people in it.
             for (const sh of webNow(ch, history)?.shapes ?? []) webClockFor(bond, sh, history.length, mk);
         }
+        // 5.1.38: on 5 there is no classic dynamic, so the cast web's own clocks (a triangle's Forced to choose, rivals)
+        // were never made. An affair keeps its own clock (affairClock), so the web's Found out isn't added beside it.
+        if (V5 && bond.on && settings().clocks !== false) {
+            const mk = msgKey([...history].reverse().find(m => !sysMsg(m)));
+            dropOrphanClocks(bond, history);
+            for (const sh of webNow(ch, history)?.shapes ?? []) if (!(sh.kind === 'affair' && settings().affairs !== false)) webClockFor(bond, sh, history.length, mk);
+        }
         if (!forGeneration) { await breathe(); if (version !== run.promptVersion) return; }
         const threads = bond.on || V5 ? storyThreads(ch, history, n, u, state, mine, turn, V5) : { between: [], lines: [], rules: [], clocks: [] };
         // Wants from the meters (1.79), sent like hand-written ones while they last.
@@ -622,7 +629,7 @@ function affairRead(ch, history, sec) {
     if (!herKnows && (roleOn('married_away', 'n') || ['affair', 'above_spouse'].some(tagOn))) herKnows = 'knows';
     const UNDER_TIE = { doctor_of: 'patient', teacher_of: 'student', boss_of: 'employee', employs_in_house: 'servant', guardian_of: 'ward', captor_of: 'captive' };
     const roleUnder = Object.entries(UNDER_TIE).find(([t]) => hisTie(t))?.[1] ?? '', cut = tagOn('captor_of') || tagOn('captive_of');
-    const hold = relN.above_spouse > 0 ? 'duty' : autoHold({ feel: p?.feel ?? {}, spouse: sp, cardText: card });
+    const hold = relN.above_spouse > 0 ? 'duty' : autoHold({ feel: p?.feel ?? {}, spouse: sp, cardText: card, principles: String(state?.profile5?.principles ?? '') });
     return { sp, card, first, persona, p, knows, herKnows, secretState: affairSecret?.state ?? '', auto: hold, stage: stageFromStory(ch, history), mine, state, roleUnder, cut, herMarriedAway: roleOn('married_away', 'u') };
 }
 // For the Profile page: the character's spouse and what Auto reads, when this looks like an affair.
@@ -736,7 +743,9 @@ function storyThreads(ch, history, n, u, state, mine, turn = turnOf(history), v5
     if (echo) lines.push(rotating('echoes', echoLine(echo, cyc?.u?.on ? u : cyc?.c?.on ? n : '')));
     // 3.2: the web's shapes with a third person in the scene (two at most), and offscreen news the reply after a skip.
     const wn = webNow(ch, history);
-    if (wn) { lines.push(...webLines(wn.shapes, wn.present, wn.named)); const away = wn.away.at(-1); if (away && away.pos >= now - 2) lines.push(awayLine(away.items)); }
+    if (wn) { lines.push(...webLines(wn.shapes, wn.present, wn.named)); const away = wn.away.at(-1);
+        // 5.1.38: a skip in her newest message is told now, with the reply that covers it; one already told isn't sent again.
+        if (wn.pending?.length) lines.push(awayLine(wn.pending)); else if (away && !away.fromHer && away.pos >= now - 2) lines.push(awayLine(away.items)); }
     const bond = bondData(ch), pay = bond.payoff && bond.payoff.pos >= now - 1 ? shelfNow(ch, history).find(x => x.key === bond.payoff.key) : null;
     if (pay) lines.push(payoffLine(pay));
     // 3.14: sent while holds or clocks are switched on, not from the first one, so the cached guide holds.

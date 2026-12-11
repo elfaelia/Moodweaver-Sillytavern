@@ -53,7 +53,8 @@ export function sendable(list) {
 export function discoveryLine(list, mode = 'labels', moments = []) {
     if (mode === 'off') return '';
     const send = sendable(list); if (!send.length) return '';
-    const history = d => d.seen.slice(-3).map(at => moments.find(m => m.pos === at)?.text).filter(Boolean).map(t => short(t, 80));
+    // 5.1.37: a moment that grew two discoveries is told once, under the first.
+    const told = new Set(), history = d => d.seen.slice(-3).map(at => moments.find(m => m.pos === at)?.text).filter(Boolean).map(t => short(t, 80)).filter(t => !told.has(t) && told.add(t));
     const one = (d, i) => {
         const name = `${i ? 'underneath, ' : ''}${d.shown}${d.lean ? ', which the player wants more of' : ''}`;
         const sub = history(d), about = d.about ? `about ${short(d.about, 50)}` : '';

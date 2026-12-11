@@ -6,6 +6,8 @@ import { linesOf, bedOf } from '../../engine/report.js';
 import { liftFrom, blend, blendDir, tapFeelings } from '../../engine/v5/meters5.js';
 import { standingStrain } from '../../engine/stress.js';
 import { computeMore } from '../../engine/meters.js';
+import { secretLines } from '../../engine/secrets.js';
+import { discoveryLine } from '../../engine/v5/discover.js';
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
 ok(LADDER.length >= 25 && new Set(LADDER.map(x => x[0])).size === 7, 'lines in seven kinds');
 ok(dimOf('let her rub his temples') === 'touch' && dimOf('a small lie to cover the time') === 'hidden' && dimOf('a gift for no occasion') === 'gifts', 'a crossed line is read by kind');
@@ -35,4 +37,7 @@ ok(computeMore({ on: ['ob'], pins: { ob: 20 } }, [], 10, LF.more).values.ob === 
 const T = tapFeelings('f', -40, F, 'lamb');
 ok(T.some(x => x.id === 'affectionate' && x.v === 0) && T.some(x => x.id === 'contemptuous' && x.v === 30), 'dragging Friendship down sets the feelings to match');
 ok(standingStrain({ moods: {} }, { secrets: [{ state: 'suspected' }] }).why.includes('keeping a secret') && standingStrain({ moods: {} }, {}).v === 0, 'a secret the scene comes near weighs');
+const HS = [{ key: 'k', text: 'he burned the letters', words: ['burned', 'letters'], state: 'hidden', knows: [], at: -1 }];
+ok(/Underneath, Easterman keeps a secret/.test(secretLines({ mine: HS, n: 'Easterman', u: 'Lamb', turn: 13 }).join(' ')) && !secretLines({ mine: HS, n: 'Easterman', u: 'Lamb', turn: 12 }).length, 'a hidden secret sits underneath one reply in ten');
+ok(!/he stayed.*he stayed/.test(discoveryLine([{ shown: 'A', seen: [1], state: 'kept' }, { shown: 'B', seen: [1], state: 'kept' }], 'both', [{ pos: 1, text: 'he stayed' }])), 'a moment is told once across discoveries');
 console.log(bad ? `${bad} failing` : 'all ok'); process.exit(bad ? 1 : 0);

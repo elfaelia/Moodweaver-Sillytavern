@@ -77,8 +77,8 @@ export const DIALS = [TURNS,
 const ROLLS = { key: 'rolls', title: 'Dice', steps: [
     ['\u2661', 'Easy', 'Rolls are easier.'],
     ['\u25d0', 'Normal', 'Normal rolls.'],
-    ['\u2736', 'Hard', 'Rolls are harder, and near misses go clearly wrong.'],
-    ['\u2620\ufe0e', 'Brutal', 'Rolls are much harder, and every miss goes clearly wrong.'],
+    ['\u2736', 'Hard', 'Rolls are harder, and near misses go clearly wrong (a plus skill still only slips).'],
+    ['\u2620\ufe0e', 'Brutal', 'Rolls are much harder, and every miss goes clearly wrong (a plus skill still only slips).'],
 ] };
 // Stress: how fast it builds, how close breaking points sit, how easily coping slips, how fast cravings build.
 const STRAIN = { key: 'strain', title: 'Stress', steps: [
@@ -237,7 +237,7 @@ export function dialEffectText(key, step) {
     const o = { v5: true }, fx = dialEffects(story(key), o), base = dialEffects({ enabled: true }, o);
     const out = [];
     if (fx.dc !== base.dc) out.push(`dice bar ${signed(fx.dc - base.dc)}`);
-    if (key === 'rolls' && fx.worse) out.push(fx.worse > 1 ? 'every miss goes clearly wrong' : 'near misses go clearly wrong');
+    if (key === 'rolls' && fx.worse) out.push(fx.worse > 1 ? 'every miss without a plus skill goes clearly wrong' : 'near misses without a plus skill go clearly wrong');
     if (key === 'turns') { if (fx.swing) out.push(fx.swing > 1 ? 'dice swing very wide' : 'dice swing wider'); if (fx.comboRest !== base.comboRest) out.push(`combos every ${fx.comboRest} replies at most`); const w = DIAL_WILD[step]; if (w) out.push(`wildcard ${w}% of replies`); if (fx.clocks !== 1) out.push(times(fx.clocks, 'clocks')); }
     if (key === 'danger') { if (fx.heal !== 1) out.push(fx.heal > 1 ? 'injuries heal faster' : times(fx.heal, 'injuries heal')); if (fx.edge !== base.edge) out.push(fx.edge > base.edge ? 'opponents with no skills set fight harder' : 'opponents with no skills set are weaker'); }
     if (key === 'strain') { if (fx.stressBuild !== 1) out.push(times(fx.stressBuild, 'stress builds')); if (fx.tipShift) out.push(fx.tipShift < 0 ? 'breaking points come sooner' : 'breaking points come later'); if (fx.slipRate !== 1) out.push(times(fx.slipRate, 'coping slips')); if (fx.crave !== 1) out.push(times(fx.crave, 'cravings build')); }

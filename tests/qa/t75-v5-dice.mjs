@@ -17,7 +17,7 @@ const herDo = { ...her, lit: [{ id: 'lying', prompt: 'lying', level: 3 }], all: 
 const himRead = { name: 'Easterman', all: [{ id: 'reading_people', prompt: 'reading people', level: 2 }], lit: [], moods: {} };
 ok(Object.keys(checkLines([himRead, herDo], 3, { player: 'Lamb', char: 'Easterman', v5: true, noDo: 'Lamb' }).by).length === 0, 'her switch off: her own attempts are not rolled');
 ok(Object.keys(checkLines([himRead, herDo], 3, { player: 'Lamb', char: 'Easterman', v5: true }).by).length > 0, 'her switch on: they are');
-ok(resultOf(14, 20) === 'brilliant' && resultOf(10, 12) === 'mixed' && resultOf(1, 9) === 'disaster' && resultOf(20, 15) === 'brilliant' && resultOf(4, 4) === 'disaster', 'results table');
+ok(resultOf(14, 20) === 'brilliant' && resultOf(10, 12) === 'mixed' && resultOf(1, 0) === 'disaster' && resultOf(1, 9) === 'poor' && resultOf(5, 8) === 'mixed' && resultOf(20, 15) === 'brilliant' && resultOf(4, 4) === 'disaster', 'results table');
 // The tray in the note, kept on the reply, checked.
 reset({ v5: true });
 C.name1 = 'Lamb'; C.name2 = 'Doctor Easterman';
@@ -45,7 +45,7 @@ ok(used.length === 2 && used[0].ok === true, 'a correct draw adds up', used[0]);
 ok(used[1]?.ok === false && /not one of the dice/.test(used[1].why.join(' ')), 'a wrong draw is caught', used[1]);
 // Fallout: a disaster rolls its shape now and comes due later.
 const f = rollFallout('k1', { result: 'disaster', who: 'Doctor Easterman', what: 'the lock', pos: 10, hours: 0 });
-ok(f && ['real', 'serious'].includes(f.size) && f.dueAt > 10, 'fallout shape rolled at once', f);
+ok(f && ['small', 'real', 'serious'].includes(f.size) && f.dueAt > 10, 'fallout shape rolled at once', f);
 ok(!falloutDue([f], 10, 0).length && falloutDue([f], f.dueAt, 0).length === 1, 'due later, not now');
 ok(rollFallout('k1', { result: 'mixed' }) === null && rollFallout('k1', { result: 'good' }) === null, 'ordinary results leave no fallout');
 // Her switch off: the tray says her attempts are hers.

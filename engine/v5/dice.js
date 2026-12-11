@@ -13,10 +13,13 @@ import { d20 } from '../checks.js';
 
 export const DRAWS = 3, DICE_KEY = 'moodweaver_dice';
 export const spareDraws = (seed, k = DRAWS) => Array.from({ length: k }, (_, i) => d20(seed, `spare#${i}`));
-// The result for a total against a bar (dc 12 by default, moved by the Dice dial): a 1 is always disaster, a 20 always brilliant.
+// The result for a total against a bar (dc 12 by default, moved by the Dice dial): a 20 is always brilliant; a 1 is disaster only with no skill or a minus one (5.1.26).
 export const RESULTS = ['disaster', 'poor', 'mixed', 'good', 'brilliant'];
+// 5.1.26: with a skill above 0 the worst is poor (on a 1) and any other miss is mixed.
 export function resultOf(roll, total, dc = 12) {
-    if (roll === 1) return 'disaster'; if (roll === 20) return 'brilliant';
+    if (roll === 20) return 'brilliant';
+    if (total - roll > 0 && total < dc - 2) return roll === 1 ? 'poor' : 'mixed';
+    if (roll === 1) return 'disaster';
     return total >= dc + 8 ? 'brilliant' : total >= dc + 3 ? 'good' : total >= dc - 2 ? 'mixed' : total >= dc - 7 ? 'poor' : 'disaster';
 }
 const band = dc => `${dc + 8} or more brilliant, ${dc + 3} to ${dc + 7} good, ${dc - 2} to ${dc + 2} mixed, ${dc - 7} to ${dc - 3} poor, ${dc - 8} or less disaster`;
@@ -27,7 +30,7 @@ export function trayLine(draws = [], { dc = 12, her = '', herRolls = true, herSh
     const herPart = !her ? '' : herRolls
         ? ` For ${her}, a die says only how well ${her}'s attempt goes, never what ${her} feels or chooses${herShift ? `; count ${her}'s totals ${herShift} ${herShift > 0 ? 'lower' : 'higher'}` : ''}.`
         : ` Not for ${her}: how ${her}'s attempts go is the player's to write.`;
-    return `Spare dice, only if someone tries something uncertain that no check in this note covers: ${draws.join(', ')}, used in that order. Die plus the skill's level (0 if none): ${band(dc)}; a 1 is disaster and a 20 brilliant, whatever the total. Unused dice are thrown away.${herPart}`;
+    return `Spare dice, only if someone tries something uncertain that no check in this note covers: ${draws.join(', ')}, used in that order. Die plus the skill's level (0 if none): ${band(dc)}; a 20 is brilliant whatever the total. With a skill above 0, a miss is at worst mixed, and a 1 is poor; with none or a minus, a 1 is disaster. A miss comes from what they lack and is sized to what they were trying. Unused dice are thrown away.${herPart}`;
 }
 // drew: [die] + [level] ([name], [what]) = [total] [result], split by ;.
 export function drewOf(v) {
@@ -60,9 +63,10 @@ const SOON = [[2, 1], [4, 4], [8, 12], [15, 36]]; // [replies, story hours]
 export function rollFallout(key, { result, who = '', what = '', pos = 0, hours = 0 }) {
     if (!['disaster', 'poor', 'brilliant'].includes(result)) return null;
     const h = hash(`${key}|${who}|${what}|fallout`), soon = SOON[h % SOON.length];
-    // A poor result mostly comes to little, sometimes to something real; a disaster to something real or serious.
-    const size = result === 'brilliant' ? 'good' : result === 'poor' ? (h % 10 < 6 ? 'small' : 'real') : (h % 10 < 5 ? 'real' : 'serious');
-    if (result === 'poor' && (h >>> 4) % 3 === 0) return null; // and a third of poor results come to nothing at all
+    // 5.1.26: a poor result has no fallout (it went wrong at the time, and that's it). A disaster comes to something
+    // small or real, now and then serious; how big is still sized to what was tried (falloutLine says so).
+    if (result === 'poor') return null;
+    const size = result === 'brilliant' ? 'good' : (h % 10 < 4 ? 'small' : h % 10 < 9 ? 'real' : 'serious');
     return { who, what, result, size, from: pos, dueAt: pos + soon[0] * 2, dueH: hours + soon[1], until: pos + soon[0] * 2 + 8 };
 }
 export const falloutDue = (list = [], pos = 0, hours = 0) => list.filter(f => (pos >= f.dueAt || hours >= f.dueH) && pos <= Math.max(f.until, f.dueAt + 8) && !f.done);
@@ -70,5 +74,5 @@ const SIZE = { small: 'a small consequence', real: 'a real consequence', serious
 export function falloutLine(due = [], call = s => s) {
     const x = due[0]; if (!x) return '';
     const how = x.result === 'brilliant' ? 'went brilliantly' : x.result === 'poor' ? 'went badly' : 'went very badly';
-    return `Fallout due: ${SIZE[x.size] ?? 'a consequence'} from earlier, when ${call(x.who)}'s try at ${x.what || 'something'} ${how}. If the scene allows, it can surface now or in the next few replies, in a shape the story has set up; never in the middle of a climax.`;
+    return `Fallout due: ${SIZE[x.size] ?? 'a consequence'} from earlier, when ${call(x.who)}'s try at ${x.what || 'something'} ${how}. If the scene allows, it can surface now or in the next few replies, in a shape the story has set up and no bigger than what was tried; never in the middle of a climax.`;
 }

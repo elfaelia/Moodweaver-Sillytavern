@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.26
+
+- **Plus skills lean good.** A skill above 0, even +1, can still slip, but never into a disaster: a roll of 1 goes clearly wrong, and any other miss only comes out a little wrong, whatever the Difficulty or Dice dials say. Untrained and minus skills keep the full range, disasters included. The same goes for the spare dice (a plus skill's worst is poor on a 1, mixed otherwise).
+- **Failures fit the person and the size of the thing.** A miss now says it comes from what they lack and their body as it is (someone weak fumbles or can't manage it; they don't tear or break things), sized to what they were doing. "Goes badly wrong, in a way people will remember" is gone; a disaster is "as badly wrong as something this size can".
+- **Less fallout.** A poor result no longer leaves a consequence for later. A disaster still does, more often small or real than serious, and never bigger than what was tried.
+
 ## 5.1.25
 
 - **The real filter behind the stopped replies.** The stop message now gives its reason: Anthropic's filter against "reverse engineering or duplicating model outputs", which watches for requests that try to pull out a model's thinking or have it label its own output. It isn't about the story's content, so the 5.1.24 change wasn't the cause (it stays; it's harmless). The lines in Moodweaver's notes that look most like that are reworded, with the same meaning: the hidden line no longer says "not only your thinking" (now: it goes at the very end of the reply text), it is "a short record of what happened in this part of the story" instead of "a report of what this reply's own prose did", "Where Claude usually slips" is now "Get these right", and the notes outrank "the style of the story so far" instead of "the way earlier replies were written". The "Add the hidden line" request is worded the same way.

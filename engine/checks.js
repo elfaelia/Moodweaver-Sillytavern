@@ -66,12 +66,19 @@ const DC = 12;
 // Volatile or Chaos story swings wider: a 1 or 2 goes badly wrong and a 19 or 20 goes brilliantly.
 // 5: worse (the danger dial's top steps) makes a miss land a shade harder: at 1 a near miss goes clearly wrong, at 2
 // every miss does. cost (Bittersweet and darker endings): a plain pass comes at a price.
-const tier = (roll, total, dc, swing = 0, worse = 0, cost = false) => roll <= 1 + swing ? 'botch' : roll >= 20 - swing ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? (cost ? 'paid' : 'pass') : total <= dc - 8 + 4 * worse ? 'bad' : 'fail';
+// 5.1.26 (her rule): a plus skill leans good. Someone with a skill above 0 can still slip, but never into disaster:
+// their worst roll (a 1) goes clearly wrong, and any other miss only comes out a little wrong, whatever the dials say.
+// Untrained (0) and minus skills keep the full range.
+const tier = (roll, total, dc, swing = 0, worse = 0, cost = false) => {
+    const level = total - roll;
+    if (level > 0 && total < dc && roll < 20 - swing) return roll <= 1 ? 'bad' : 'fail';
+    return roll <= 1 + swing && level <= 0 ? 'botch' : roll >= 20 - swing ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? (cost ? 'paid' : 'pass') : total <= dc - 8 + 4 * worse ? 'bad' : 'fail';
+};
 // Each tier has a few ways to say it, picked by the roll, so the same outcome isn't worded the same way every reply.
 // They say how well it goes, never exactly how: that is left to the writing.
 const PLAIN = {
-    botch: ['goes badly wrong, in a way people will remember', 'backfires on them', 'goes wrong and costs them something'],
-    bad: ['goes clearly wrong', 'misfires, and it shows', 'goes wrong in a way the other person notices'],
+    botch: ['goes as badly wrong as something this size can', 'backfires on them, as far as something this size can', 'goes wrong and costs them something in proportion to it'],
+    bad: ['goes clearly wrong, in a way that fits what they were doing', 'misfires, and it shows', 'goes wrong in a way the other person notices'],
     fail: ['falls short or comes out a little wrong', 'half works, with a catch', 'doesn\u2019t quite land'],
     pass: ['works', 'works, more or less as meant', 'gets there'],
     paid: ['works, but it costs something', 'gets there, at a price', 'works, and something is lost on the way'],
@@ -102,6 +109,10 @@ const openContest = (seed, name, sk, c, side, edge = 1) => {
     return { win: m > 0, roll: ra, total: ra + sk.level, olevel: lv, oroll: rd,
         text: `If ${(side === 'a' ? c.oa : c.od).replaceAll('{a}', name)} anyone else, ${OPEN[t][ra % OPEN[t].length].replaceAll('{a}', name)}.` };
 };
+// 5.1.26: a miss comes from what someone lacks (skill, strength, care) and from their body as it is: a weak person
+// fumbles or can't manage it, they don't break or tear things. Sized to what was being tried.
+const MISS = new Set(['botch', 'bad', 'fail']);
+const MISS_WHY = 'A miss comes from what they lack and their body as it is, never from strength or skill they don\u2019t have, and it is sized to what they were doing.';
 const contestOf = id => CONTESTS.find(c => c.oa && c.att.includes(id)) ?? CONTESTS.find(c => c.oa && c.def.includes(id));
 const best = (all, ids) => all.filter(x => ids.includes(x.id)).sort((a, b) => b.level - a.level)[0];
 // people: [{ name, all: skillsOf(), lit: litSkills(), moods }]; two people at most are compared (the first two).
@@ -144,7 +155,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
         }
         const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing, worse, cost);
         rolls.push({ kind: 'check', a: person.name, skill: sk.prompt, level: sk.level, roll: r, total, tier: t,
-            text: `If ${person.name} tries ${String(sk.prompt).replace(/\s*\([^)]*\)\s*$/, '')}, it ${PLAIN[t][r % PLAIN[t].length]}.` });
+            text: `If ${person.name} tries ${String(sk.prompt).replace(/\s*\([^)]*\)\s*$/, '')}, it ${PLAIN[t][r % PLAIN[t].length]}.${MISS.has(t) ? ` ${MISS_WHY}` : ''}` });
     }
     // Contests first (they're the ones between the two of you), then the plain checks, worst and best rolls first.
     const order = rolls.sort((x, y) => (x.kind === 'contest' ? 0 : 1) - (y.kind === 'contest' ? 0 : 1) || Math.abs(y.total - bar(y.a)) - Math.abs(x.total - bar(x.a))).slice(0, max);
@@ -191,7 +202,7 @@ const ABILITY = {
 // A feeling or trait counts more the stronger it is; a body fact (on or off) counts in full.
 const weightOf = v => v >= 81 ? 1.25 : v >= 61 ? 1 : v >= 41 ? 0.75 : v > 0 ? 0.5 : 0;
 const ABILITY_WORDS = {
-    botch: ['goes badly wrong, in a way that fits who they are', 'goes wrong at the worst moment'],
+    botch: ['goes as badly wrong as something this size can, in a way that fits who they are', 'goes wrong at the worst moment, in proportion to what they were doing'],
     bad: ['goes clearly wrong', 'goes wrong, and it shows'],
     fail: ['comes out a little wrong', 'half works, with a fumble or a slip'],
     pass: ['goes fine', 'gets there'],

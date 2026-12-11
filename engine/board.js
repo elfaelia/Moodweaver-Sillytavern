@@ -123,17 +123,17 @@ const RULES = [
     ['hunger', 8, 'p', /starv|famished|ravenous|hasn'?t eaten in days/],
     ['hunger', 30, 'p', /hungry|hunger|stomach (growl|rumbl|empty|cramp)|peckish|empty stomach|hasn'?t eaten|skipped (a )?meal|munchies/],
     ['hunger', 95, 'p', /\b(full|well[- ]fed|sated|stuffed|just ate)\b/],
-    ['energy', 10, 'ps', /exhaust|dead on (his|her|their) feet|can'?t keep (his|her|their) eyes open|nodding off|running on fumes|collaps/],
+    ['energy', 10, 'ps', /exhaust|\bshattered\b(?!\s+(?:bones?|legs?|arms?|jaw|knees?|hips?|ribs?|skull|wrists?|pelvis|spine|glass|window|mirror))|dead on (his|her|their) feet|can'?t keep (his|her|their) eyes open|nodding off|running on fumes|collaps/],
     ['energy', 30, 'ps', /tired|sleepy|drowsy|weary|fatigue|yawn|heavy[- ]lidded|worn out|sluggish|no sleep|sleep[- ]deprived|drained|hungover|coming down|hasn'?t slept/],
     ['energy', 92, 'ps', /well[- ]rested|wide awake|wired|buzzing|alert/],
     ['bladder', 8, 'p', /bursting|about to wet|desperate (to pee|for the (toilet|bathroom|loo))/],
     ['bladder', 30, 'ps', /needs? (the|a) (toilet|bathroom|loo|piss|pee|wee)|needs? to (pee|piss|wee)|has to (pee|piss|go)|holding it|full bladder|bladder|squirming|crossing (his|her|their) legs/],
     ['bladder', 95, 'p', /just (peed|pissed|relieved (himself|herself|themselves))|empty bladder/],
     ['hygiene', 12, 'p', /filthy|caked|covered in (blood|filth|mud|grime|shit|vomit|sick)|reeks|stinks|soaked in (blood|sweat)|blood[- ]spattered|drenched in blood|gore/],
-    ['hygiene', 35, 'p', /sweat|grimy|dirty|greasy|unwashed|sticky|muddy|grime|smells? of|blood on|tacky with|needs? a (shower|bath|wash)|hasn'?t (showered|washed|bathed)|\bripe\b|\brank\b|musky/],
+    ['hygiene', 35, 'p', /\bsweat(?!er|shirt|pants)|grimy|dirty|greasy|unwashed|sticky|muddy|grime|smells? of|blood on|tacky with|needs? a (shower|bath|wash)|hasn'?t (showered|washed|bathed)|\bripe\b|\brank\b|musky/],
     ['hygiene', 95, 'p', /fresh(ly)? (showered|washed|bathed|shaved)|clean[- ]shaven|just (bathed|showered)|fresh (from|out of) the (bath|shower)|scrubbed clean|squeaky clean/],
     ['comfort', 8, 'p', /agony|excruciat|unbearable|screaming pain|white[- ]hot pain/],
-    ['comfort', 35, 'p', /pain|ache|aching|sore|stiff|cramp|headache|migraine|throb|\braw\b|tender|freezing|shiver|chilled|\bcold\b|numb|itch|nause|queasy|hungover|overheat|sweltering|dizzy/],
+    ['comfort', 35, 'p', /\bpain(?!t|kill)|\bache|aching|\bsore\b|\bstiff\b|cramp|headache|migraine|throb|\braw\b|\btender\b|freezing|shiver|chilled|\bcold\b|\bnumb\b|\bitch(?:y|ing|es)?\b|nause|queasy|hungover|overheat|sweltering|dizzy/],
     ['comfort', 35, 'p', /soaked|drenched|soaking|wet through|dripping wet|rain[- ]soaked|wet (clothes|hair)|damp clothes/],
     ['comfort', 30, 'p', /\btied\b|bound|restrained|shackled|cuffed|cramped|chafing|chafed|uncomfortable|kneeling for|hard floor|stiff neck/],
     ['comfort', 35, 'p', /(needs?|craving|dying for) (a |another )?(smoke|cigarette|drink|fix|hit|line)|jonesing|itching for (a )?(smoke|fix|hit|drink)/],
@@ -145,7 +145,7 @@ const RULES = [
     ['fun', 20, 'ps', /bored stiff|bored out of|stir[- ]crazy|nothing to do|climbing the walls/],
     ['fun', 30, 'ps', /bored|tedium|listless|restless|antsy|itching for (trouble|something)/],
     ['fun', 90, 'ps', /thrilled|amused|entertained|delighted|giddy|playful|having fun/],
-    ['health', 10, 'p', /dying|bleeding out|gut[- ]shot|stab wound|stabbed|mortal|unconscious|overdos|convuls|shattered/],
+    ['health', 10, 'p', /\bdying\b(?!\s+(?:for|to|of laughter|of embarrassment))|bleeding out|gut[- ]shot|stab wound|stabbed|mortal|unconscious|overdos|convuls|shattered\s+(?:bones?|legs?|arms?|jaw|knees?|hips?|ribs?|skull|wrists?|pelvis|spine)/],
     ['health', 38, 'p', /feverish|vomit|throwing up|withdrawals?\b|concussed|bruised ribs|bleed|\bcuts?\b|gash|wound|bruis|split lip|\bburns?\b|burned|burnt|scald|blister|singed|sprain|injur|limp|sick|fever|bitten|fractur|broken|black eye|swollen|concuss|cracked|withdrawal|dope ?sick/],
     ['health', 95, 'p', /unhurt|unharmed|uninjured|healthy|in perfect health/],
 ];
@@ -156,7 +156,11 @@ const HORNY = [
     [8, /\bspent\b|sated|satisfied|drained|nothing|none|not in the mood|dead below|numb|repulsed|zero|\bcold\b/],
 ];
 const COLDISH = /freezing|shiver|chilled|\bcold\b|numb/, WARMING = /\b(?:warm(?:ing|ed|er|s)?|thaw\w*|massag\w*|rubb(?:ed|ing)|soothed|eased|snug|tucked|under the (?:covers|blankets?|duvet|sheets))\b/;
-const negated = (text, index) => /\b(not|no longer|isn'?t|wasn'?t|without|no)\s+(\w+\s+){0,2}$/.test(String(text).replace(/[\u2019\u2018]/g, "'").slice(Math.max(0, index - 24), index));
+// 5.1.29: an ordinary ache being rubbed, eased or rested in the same phrase ("back aching less under her hands") is easing.
+const ACHEY = /ache|aching|sore|stiff|cramp|throb|tender/, EASING_ACHE = /\b(?:massag\w*|rubb(?:ed|ing)|knead\w*|soothed|eas(?:ed|ing)|easier|less(?:ening)?|loosen\w*|unknott\w*|relax\w*|fading|dulled|dulling|resting|rested)\b/;
+// 5.1.30: also never, hardly, barely, neither/nor, less, "anything but", "far from", with up to four words between.
+const negated = (text, index) => /\b(not|no longer|isn'?t|wasn'?t|aren'?t|weren'?t|without|no|never|hardly|barely|neither|nor|less|anything but|far from)\s+(\w+\s+){0,4}$/.test(String(text).replace(/[\u2019\u2018]/g, "'").slice(Math.max(0, index - 40), index));
+const easedIn = line => { const t = String(line ?? '').toLowerCase().replace(/[\u2019\u2018]/g, "'"), m = EASING_ACHE.exec(t); return Boolean(m) && !negated(t, m.index); };
 // Reads needs from the State and Physical State lines. Returns { id: { value, source } } for needs the words touch.
 // The worst reading wins, so "wired but exhausted" still counts as exhausted.
 function needsFromBoard(board) {
@@ -169,6 +173,7 @@ function needsFromBoard(board) {
             const m = re.exec(text); if (!m || negated(text, m.index)) continue;
             // 5.1.28: "cold feet warming in her lap", "chilled, thawing under the blanket": being warmed beats the cold.
             if (id === 'comfort' && value <= 35 && COLDISH.test(m[0]) && WARMING.test(text)) continue;
+            if (id === 'comfort' && value === 35 && ACHEY.test(m[0]) && !/agony|excruciat|unbearable/.test(text) && easedIn(line)) { if (!out.comfort || out.comfort.value > 70) out.comfort = { value: 70, source: phrase }; continue; }
             if (!out[id] || value < out[id].value) out[id] = { value, source: phrase };
         }
     }
@@ -176,9 +181,12 @@ function needsFromBoard(board) {
 }
 // Needs a stretch of story says are going unmet ("he hasn't eaten", "starving"): the low readings only.
 // 5.1.28: other: the other person's pronoun ('he' or 'she'), so "his cold foot" in her message isn't read as hers.
-export function needsInText(text, other = '') {
+export function needsInText(text, other = '', names = []) {
     const t = String(text ?? '').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').toLowerCase().replace(/[\u2019\u2018]/g, "'"), out = {};
-    const theirs = other === 'he' ? /\b(?:his|him)\s+(?:\w+\s+){0,2}$/ : other === 'she' ? /\b(?:her)\s+(?:\w+\s+){0,2}$/ : null;
+    // 5.1.30: also "he's starving", "he is exhausted", and his name as the subject (names: his and side characters').
+    const pro = other === 'he' ? 'he|his|him' : other === 'she' ? 'she|her' : '';
+    const who = [pro, ...names.map(n => String(n).trim().split(/\s+/).pop()).filter(n => n && n.length > 1).map(n => n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))].filter(Boolean).join('|');
+    const theirs = who ? new RegExp(`\\b(?:${who})(?:'s|'re| is| was| looks| seems| feels| sounds| gets| got| has been)?\\s+(?:\\w+\\s+){0,2}$`) : null;
     for (const [id, value, , re] of RULES) { if (value > 35) continue; const m = re.exec(t); if (m && !negated(t, m.index) && !(theirs && theirs.test(t.slice(Math.max(0, m.index - 30), m.index))) && !(out[id] <= value)) out[id] = value; }
     return out;
 }
@@ -273,7 +281,7 @@ const hrs = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.roun
 export function simulateNeeds(timeline = [], options = {}) {
     const o = cleanNeedOpts(options), speed = NEED_SPEEDS[o.speed];
     const values = Object.fromEntries(NEEDS.map(n => [n.id, NEED_DEFAULT])), source = {}, known = {}, unsaid = {};
-    let prev = null;
+    let prev = null, lastPhr = new Set();
     for (const step of timeline ?? []) {
         const clock = boardClock(step.board);
         // A skip said in words counts even without a clock, and after one the old clock no longer measures anything.
@@ -297,7 +305,13 @@ export function simulateNeeds(timeline = [], options = {}) {
             }
         }
         if (clock?.minutes != null) prev = clock;
-        const read = step.board ? needsFromBoard(step.board) : {};
+        const read0 = step.board ? needsFromBoard(step.board) : {};
+        // 5.1.30: a Physical/State phrase copied word for word from the last board is the board carried forward, not
+        // news: it doesn't hold an ache or hurt down (a copied "back aching" kept comfort low for good).
+        const phr = new Set([...phrases(step.board?.physical), ...phrases(step.board?.state)].map(x => x.toLowerCase()));
+        // Only aches and hurts: a copied "hungry" or "tired" still stands (the scene may really be going without).
+        const read = Object.fromEntries(Object.entries(read0).filter(([id, r]) => !(['comfort', 'health'].includes(id) && lastPhr.has(String(r.source).toLowerCase()))));
+        lastPhr = phr;
         // An everyday need the story set low stays low only while the story keeps saying so. Two replies (or two
         // in-world hours) without a word about it, and it was seen to off-screen: it comes back up a step each reply.
         // 5.1.28: comfort comes back the same way (it stayed low for good once a board said "cold").
@@ -306,6 +320,11 @@ export function simulateNeeds(timeline = [], options = {}) {
             unsaid[id] = told ? 0 : (unsaid[id] ?? 0) + 1;
             if (!told && values[id] < 75 && (unsaid[id] >= 2 || (ticked ?? 0) >= 2)) { values[id] = Math.min(75, values[id] + 25); source[id] = 'seen to off-screen'; }
         }
+        // 5.1.29: health too, slowly: a hurt the board hasn't mentioned for four replies is mending (it lists a real injury
+        // every reply), so it climbs back a little each reply instead of staying low until a long skip.
+        if (o.self) { const told = 'health' in read || 'health' in (step.needs ?? {}) || 'health' in (step.deltas ?? {});
+            unsaid.health = told ? 0 : (unsaid.health ?? 0) + 1;
+            if (!told && values.health < 75 && unsaid.health >= 4) { values.health = Math.min(75, values.health + 10); source.health = 'mending'; } }
         for (const [id, r] of Object.entries(read)) { values[id] = r.value; source[id] = r.source; known[id] = true; }
         for (const [id, v] of Object.entries(step.needs ?? {})) if (id in values) { values[id] = v; source[id] = 'the story'; known[id] = true; }
         for (const [id, d] of Object.entries(step.deltas ?? {})) if (id in values) { values[id] = Math.max(0, Math.min(100, values[id] + d)); source[id] = `the story (${d > 0 ? '+' : ''}${d})`; known[id] = true; }
@@ -470,7 +489,7 @@ export function boardPromptLines({ send, live, char, user, n, u, stripped = fals
     // 3.14: the rule for the last board's record goes in the guide whenever boards are taken out, not from the first one on.
     if (stripped && split) fixed.push(`The last reply's board, when the notes give it: ${CONTINUITY_RULE}`);
     if (stripped && live?.found) { const record = boardContinuity(live, char, user, split); if (record) out.push(record); }
-    fixed.push(`The board reports; it doesn't steer. State is ${n}'s strongest feelings this moment, fresh each reply; Physical State is ${n}'s body now; a lasting ache or injury stays on the board, and the story brings it up only when it changes or gets in the way.${send && toward ? ` Toward ${u} is ${n}'s strongest feelings about ${u}.` : ''}${send && remember ? ' Remember stays none except at a real turning point.' : ''} Nothing's invented to fill a row.${includeHorny ? ' Horny reports desire that\u2019s already there, including none.' : ''}`);
+    fixed.push(`The board reports; it doesn't steer. State is ${n}'s strongest feelings this moment, fresh each reply; Physical State is ${n}'s body now; an injury stays on it while it still hurts or slows ${n}, while an ache, a chill or tiredness leaves once rest, warmth or time has eased it; the story brings any of it up only when it changes or gets in the way.${send && toward ? ` Toward ${u} is ${n}'s strongest feelings about ${u}.` : ''}${send && remember ? ' Remember stays none except at a real turning point.' : ''} Nothing's invented to fill a row.${includeHorny ? ' Horny reports desire that\u2019s already there, including none.' : ''}`);
     if (!live) return out;
     const b = live.meta;
     const pins = [['date', 'Date'], ['time', 'Time'], ['location', 'Location'], ['activity', 'Activity'], ['charOutfit', `${char}\u2019s Outfit`], ['userOutfit', `${user}\u2019s Outfit`], ['horny', 'Horny']]
@@ -485,7 +504,7 @@ export function boardPromptLines({ send, live, char, user, n, u, stripped = fals
     const needRule = `low ones nag at mood and choices until ${n} deals with them; a critical one takes over.`;
     if (split) fixed.push(`${n}'s needs, when listed: ${needRule}`);
     // 2.0 brief: one paragraph, each low or pinned need with how it shows; needs that are fine aren't sent.
-    const items = [...needs.map(nd => `${nd.label.toLowerCase()} ${needWord(nd.value).toLowerCase()} ${nd.value > 65 ? '' : nd.value > 35 ? '(can show in small ways)' : `(${nd.cue})`}`.trimEnd()),
+    const items = [...needs.map(nd => `${nd.label.toLowerCase()} ${needWord(nd.value).toLowerCase()} ${nd.value > 65 ? '' : nd.value > 35 ? '(can show in small ways)' : nd.value > 15 ? `(now and then: ${nd.cue})` : `(${nd.cue})`}`.trimEnd()),
         ...(includeHorny && live.hornyPinned ? [`horny, set by the player (${HORNY_CUES.find(([min]) => live.hornyValue >= min)[1]})`] : [])];
     if (items.length) out.push('', `${n}'s needs right now${split ? '' : `, where ${needRule.replace(/\.$/, '')}`}: ${items.join('; ')}.`);
     return out;
@@ -637,12 +656,15 @@ function read(line, lookup, phraseList, bare = false) {
 // same words and synonyms the State row uses. Only feelings resolve; traits and story settings never do.
 // Everyday feeling words the hidden line uses that matched nothing before, so they were dropped.
 const PLAIN_FEELINGS = {
+    // 5.1.30: "controlled" (holding himself in) is composure, not the cruel Controlling; "comfortable" is at ease, not bold.
+    'wound up': 'anxious', 'sick with worry': 'anxious', 'sick with fear': 'afraid', 'shook up': 'shocked', 'cut up': 'sad',
+    'controlled': 'stoic', 'self-controlled': 'stoic', 'tightly controlled': 'stoic', 'comfortable': 'calm', 'at ease': 'calm',
     'turned on': 'horny', 'hot': 'heated', 'hot and bothered': 'heated', 'wanting': 'craving', 'hungry': 'craving', 'hungry for her': 'starved_for_them', 'hungry for him': 'starved_for_them',
     'tempted': 'forbidden_want', 'teased': 'heated', 'teasing': 'playful', 'flirtatious': 'flirty', 'coy': 'shy', 'provoked': 'angry', 'riled': 'angry', 'goaded': 'angry', 'insulted': 'angry',
     'displeased': 'angry', 'vexed': 'angry', 'fascinated': 'curious', 'captivated': 'curious', 'gratified': 'content', 'horrified': 'in_shock', 'appalled': 'disgusted', 'devastated': 'hurt',
     'fixated': 'obsessed', 'awkward': 'embarrassed', 'conflicted': 'confused', 'torn': 'confused', 'surprised': 'shocked', 'startled': 'shocked', 'weary': 'tired', 'touched': 'deeply_moved',
     'unimpressed': 'distant', 'aloof': 'distant', 'menacing': 'smiling_threat', 'threatening': 'smiling_threat', 'cornered': 'afraid', 'trapped': 'helpless', 'superior': 'condescending',
-    'haughty': 'condescending', 'arrogant': 'smug', 'controlled': 'controlling', 'in control': 'controlling', 'commanding': 'controlling', 'dominant': 'controlling', 'authoritative': 'controlling',
+    'haughty': 'condescending', 'arrogant': 'smug', 'in control': 'controlling', 'commanding': 'controlling', 'dominant': 'controlling', 'authoritative': 'controlling',
     'powerful': 'power_drunk', 'submissive': 'vulnerable', 'obedient': 'vulnerable', 'meek': 'vulnerable', 'docile': 'vulnerable', 'compliant': 'vulnerable', 'deferential': 'vulnerable',
     'passionate': 'heated', 'arousal': 'horny', 'desirous': 'craving', 'wants her': 'craving', 'wants him': 'craving', 'enthralled': 'smitten', 'consumed': 'obsessed', 'besotted': 'smitten', 'lovestruck': 'smitten', 'spoiled': 'demanding', 'spoilt': 'demanding', 'pampered': 'content', 'bratty': 'demanding', 'pouty': 'sulking', 'petulant': 'sulking', 'cagey': 'defensive',
 };
@@ -691,7 +713,8 @@ function relationIdNow(name, other = '') {
     for (const word of text.split(' ')) { const hit = buildRelIndex().get(word); if (hit) return hit.id; }
     return null;
 }
-export const feelingsFromBoard = board => read(board?.state, w => buildFeelIndex().get(w), () => (buildFeelIndex(), feelPhrases));
+// 5.1.30: "the patient" (a doctor's work) isn't the feeling Patient.
+export const feelingsFromBoard = board => read(String(board?.state ?? '').replace(/\b(?:the|a|his|her|my|each|new|next|last) patients?\b/gi, ' '), w => buildFeelIndex().get(w), () => (buildFeelIndex(), feelPhrases));
 // other: the player's name, taken out first so "obsessed with Lamb" reads as Obsessed with.
 export function relationsFromBoard(board, other = '') {
     let text = String(board?.toward ?? '');
@@ -760,8 +783,13 @@ export function factId(name, hot = false, all = false) {
 }
 // Facts a piece of text mentions by name (the board's Physical State line, the hidden line's "you" list).
 // hot: the person is heated right now, for the words that could mean water or arousal.
+// 5.1.30: lookalikes that aren't the fact ("drunk on her", "sick of it", "high collar", "smells of ether" on a doctor),
+// and negated ones ("not drunk", "no longer bleeding") are taken out before reading.
+const NOT_FACT = / (?:drunk|intoxicated) (?:on|with) (?!(?:gin|wine|whisk(?:e)?y|beer|rum|vodka|brandy|bourbon|scotch|champagne|booze|liquor|sherry|cider|moonshine|absinthe)\b)\w+| sick (?:of|and tired)\b| high (?:collar|ceiling|heels?|shelf|window|wall|street|school|noon|society|spirits|alert|time|ground|hopes|standards?)\b| (?:smells?|smelling|reeks?|reeking) (?:faintly )?of (?:ether|chloroform)\b| starving for (?!food\b)\w+/g;
+const NEG_FACT = / (?:not|no longer|never|isn't|isnt|wasn't|wasnt|without|no) (?:\w+ ){0,2}?(?=\w)/g;
 export function factsIn(text, hot = false, all = false) {
-    const t = ` ${factKey(text)} `, out = new Set();
+    let t = ` ${factKey(text)} `; const out = new Set();
+    t = t.replace(NOT_FACT, ' ').replace(new RegExp(`${NEG_FACT.source}(\\w+)`, 'g'), ' ');
     if (!t.trim()) return out;
     if (!factIndex) factId('');
     if (all && nameIndex.has(t.trim())) out.add(nameIndex.get(t.trim()));

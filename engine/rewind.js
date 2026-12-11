@@ -29,7 +29,9 @@ function setPath(obj, path, value) {
 }
 // A step counts as one message: its send time and which swipe, so a swipe or a regenerate is a new step.
 export const msgKey = m => m ? `${m.send_date ?? ''}|${m.swipe_id ?? 0}|${m.is_user ? 'u' : m.name ?? ''}` : '';
-const snap = meta => { const { rw, ...rest } = meta; void rw; return clone(rest); };
+// 5.1.30: not v5 either: version 5 is folded from the chat, and what's kept under it is the player's own edits
+// (feelings she set, kept moments, removed links), which a delete must not take back.
+const snap = meta => { const { rw, v5, ...rest } = meta; void rw; void v5; return clone(rest); };
 const KEEP = 40;
 
 // Call after the chat has settled. meta: the chat's Moodweaver metadata; chat: the real chat. Returns how many

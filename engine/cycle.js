@@ -65,4 +65,4 @@ export function cycleLine(c, who, other, { player = false, consequences = 'off',
     return `${base} ${body}${urge}. ${pt(who)}'s words and choices stay the player's.`;
 }
 // Consequences for me, beyond the bond: after-effects of danger and injury land on the player's character's body.
-export const consequenceLine = (u, level) => level === 'off' ? '' : `After-effects land on ${pt(u)} too: pain, shock, exhaustion and fear show in ${pt(u)}'s body as hard as they really would${level === 'impulses' ? ', along with small involuntary urges' : ''}, while ${pt(u)}'s words and choices stay the player's.`;
+export const consequenceLine = (u, level) => level === 'off' ? '' : `Injuries, shock and exhaustion affect ${pt(u)}'s body as hard as they really would${level === 'impulses' ? ', along with small involuntary urges' : ''}. How ${pt(u)} feels, speaks and chooses stays the player's.`;

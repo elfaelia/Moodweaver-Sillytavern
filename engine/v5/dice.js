@@ -18,8 +18,9 @@ export const RESULTS = ['disaster', 'poor', 'mixed', 'good', 'brilliant'];
 // 5.1.26: with a skill above 0 the worst is poor (on a 1) and any other miss is mixed.
 export function resultOf(roll, total, dc = 12) {
     if (roll === 20) return 'brilliant';
-    if (total - roll > 0 && total < dc - 2) return roll === 1 ? 'poor' : 'mixed';
-    if (roll === 1) return 'disaster';
+    // 5.1.30: a 1 with a plus skill is poor however high the skill (a +10 rolling 1 for 11 was graded a disaster).
+    if (roll === 1) return total - roll > 0 ? 'poor' : 'disaster';
+    if (total - roll > 0 && total < dc - 2) return 'mixed';
     return total >= dc + 8 ? 'brilliant' : total >= dc + 3 ? 'good' : total >= dc - 2 ? 'mixed' : total >= dc - 7 ? 'poor' : 'disaster';
 }
 const band = dc => `${dc + 8} or more brilliant, ${dc + 3} to ${dc + 7} good, ${dc - 2} to ${dc + 2} mixed, ${dc - 7} to ${dc - 3} poor, ${dc - 8} or less disaster`;

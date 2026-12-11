@@ -390,11 +390,15 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         const exposed = Number(e.exposed) || 0, heatNow = heatStrain(e.heat ?? 0, easy), guiltNow = e.guilt ?? (Number(e.crime) || 0) > 0;
         const crime = e.coped && CRUEL_WAYS.has(used?.base) ? 0 : (Number(e.crime) || 0) + exposed + heatNow;
         const press = Number(e.press?.v) || 0;
-        const up = ((Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0) + (Number(e.standing) || 0) + press) * worn;
+        // 5.1.30: standing strain (their work, the dynamic, feelings held) is a weight that holds stress up to about twelve
+        // times its size, not one that adds forever: a job alone used to build a quiet scene up to a break.
+        const standingNow = Number(e.standing) || 0, standUp = v < standingNow * 12 ? standingNow : 0;
+        const up = ((Math.min(6, feel) + 2 * crit + low + pushed) * (e.chose ? 0.5 : 1) + crime + (without ? 2 : 0) + standUp + press) * worn;
         const warm = ease === 'self' ? Math.min(4, ease_) : ease === 'slow' ? Math.min(2, ease_ / 2) : 0;
         // 4.11.1: time passing eases it. Hours of story time this reply covered (a night, a day, a week skipped), on a
         // curve: about 8 for six hours, 19 for a day, 39 for a week. Only coping mode halves it; By itself adds half again.
         const hrs = Math.max(0, Number(e.hours) || 0), timeEase = hrs >= 3 ? 8 * Math.log2(1 + hrs / 6) * (ease === 'cope' ? 0.5 : ease === 'self' ? 1.5 : 1) : 0;
+        const quiet = feel <= 0 && !crit && !pushed && !(Number(e.crime) || 0) && !exposed && !heatNow && !press && (Number(e.standing) || 0) <= 1;
         // Moodweaver 5: their coping picks are habits, not only reactions. Over a stretch of story time off the page
         // (six hours or more) they've done what they do: healthier ways make the time ease more, and an unhealthy one
         // counts as used (no going without, and its tolerance climbs) whether or not the story showed it.
@@ -422,8 +426,11 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
         for (let i = lets.length - 1; i >= 0; i--) if (lets[i].left <= 0) lets.splice(i, 1);
         // Conditions: cleared by the hidden line, by coping one of the matching ways, or by your tap; a hard hit adds one.
         for (const id of [...held.keys()]) if ((e.cleared ?? []).includes(id) || (used && COND_BY[id][3].includes(used.base)) || (cleared[id] ?? -1) >= e.pos) held.delete(id);
+        // 5.1.30: a condition with nothing feeding it wears off over about three quiet story days (or 150 quiet replies).
+        if (quiet) for (const [id, h] of held) { h.q = (h.q ?? 0) + Math.max(hrs, 0.5); if (h.q >= 72) held.delete(id); }
         if (up * rate * build >= COND_HIT) {
             const cond = COND_OF_PRESS[why[0]] ?? (topFeel && (COND_OF_FEEL[topFeel] ?? COND_OF_FAMILY[BY_ID[topFeel].category])) ?? (crime > 0 ? (guiltNow && crime - exposed - heatNow > 0 ? 'guilty' : exposed + heatNow > 0 ? 'afraid' : null) : null);
+            if (cond && held.has(cond)) held.get(cond).q = 0;
             if (cond && !held.has(cond) && (cleared[cond] ?? -1) < e.pos) held.set(cond, { at: e.pos, t });
         }
         const floor = Math.min(85, lets.reduce((a, l) => a + l.amt * rate * build * l.left / l.life, 0) + COND_HOLD * held.size);
@@ -441,10 +448,10 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
                 const need = Math.round(Math.min(100, 15 + 85 * (v - lo) / (100 - lo))), roll = Math.floor(opts.tip(e.pos) * 100);
                 const tipped = v >= 100 || roll < need;
                 tips.push({ pos: e.pos, at: t, roll, need, tipped });
-                if (tipped) { lastBreak = { at: t, how: breakOf(st, families, e.pos), pos: e.pos }; cooldown = BREAK_REST; if (opts.owed) owed = lastBreak; }
+                if (tipped) { lastBreak = { at: t, how: breakOf(st, families, e.pos), pos: e.pos }; cooldown = BREAK_REST; if (opts.owed) owed = lastBreak; if (held.size >= CONDITIONS.length) held.delete(held.keys().next().value); }
             }
             edgeNow = v >= lo;
-        } else if (v >= edge && !cooldown) { lastBreak = { at: t, how: breakOf(st, families, e.pos) }; cooldown = BREAK_REST; }
+        } else if (v >= edge && !cooldown) { lastBreak = { at: t, how: breakOf(st, families, e.pos) }; cooldown = BREAK_REST; if (held.size >= CONDITIONS.length) held.delete(held.keys().next().value); }
         trail.push(Math.round(v));
     }
     const end = trail.length - 1, since = lastBreak ? end - lastBreak.at : null, { ids } = copesOf(st), swap = {};
@@ -512,9 +519,9 @@ const MIND_PRESS = [
     [/autis|sensory_avoid|stimmer/, /\b(loud|noise|noisy|crowd\w*|bright|flashing|change of plans?|unexpected\w*|packed|music blaring|touch\w*|strangers?)\b/i, 1.5],
     [/ocd|obsessive|anal_ret|hypochond/, /\b(mess\w*|dirty|filth\w*|germs?|contamin\w*|out of place|spill\w*|stain\w*|sick|disease)\b/i, 1.5],
     [/ptsd|shell_shock|battle_fatigue|hypervig|traumatis|complex_ptsd|freezes/, /\b(gunshots?|bang|scream\w*|blood|explosion|sirens?|grabbed|pinned|dark|shout\w*|slam\w*)\b/i, 2],
-    [/anxious_attach|abandon|borderline|fearful_avoid|limerence/, /\b(leav\w*|left|ignor\w*|no answer|didn'?t (reply|call|answer)|late|someone else|flirt\w*|goodbye|walk(ed|s)? away)\b/i, 2],
+    [/anxious_attach|abandon|borderline|fearful_avoid|limerence/, /\b(leav(?:e|es|ing) (?:me|him|her|them|you|without)|left (?:me|him|her|them|you|without|alone)|ignor\w*|no answer|didn'?t (reply|call|answer)|(?:is|was|running|so|very) late|someone else|flirt\w*|goodbye|walk(ed|s)? away)\b/i, 2],
     [/paranoi|persecut/, /\b(watch\w*|follow\w*|whisper\w*|star(e|ed|ing)|police|cops?|cameras?|strangers?)\b/i, 1.5],
-    [/general_anx|panic_attack|anxiety_neurosis|catastroph|phobic/, /\b(deadlines?|late|exams?|tests?|money|bills?|doctor|news|phone (call|rang)|letter)\b/i, 1.5],
+    [/general_anx|panic_attack|anxiety_neurosis|catastroph|phobic/, /\b(deadlines?|(?:is|was|running|so|very) late|exams?|tests?|money|bills?|(?:the |a |see a |call the )doctor(?:'s)?(?! Easterman)|bad news|phone (call|rang)|a letter)\b/i, 1.5],
     [/claustrophob/, /\b(trapped|locked|small room|cramped|lift|elevator|closet|cupboard|cell|basement)\b/i, 2],
     [/dependent_personality|passive_dependent|fawns/, /\b(alone|decide|on your own|by (him|her|them)self|leav\w*|disappoint\w*)\b/i, 1.5],
     [/histrionic|hysteri/, /\b(ignor\w*|nobody (noticed|looked)|attention|someone else|bored)\b/i, 1.5],

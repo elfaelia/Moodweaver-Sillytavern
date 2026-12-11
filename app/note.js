@@ -144,7 +144,9 @@ let previewTimer = null;
 export const CONTINUE_LINE = 'This is a Continue: carry the last reply on from its last word with new story (what happens and what people say and do next), without repeating any of it. The hidden line goes after the new part, as usual.';
 export function syncPrompt(forGeneration = false, chat = null, type = '') {
     clearTimeout(previewTimer); previewTimer = null;
-    if (forGeneration) return buildNote(true, chat, type);
+    // 5.1.30: a continue's history has the started reply in it; its dice are seeded from where that reply began.
+    if (forGeneration) { run.diceBack = type === 'continue' ? 1 : 0; return buildNote(true, chat, type); }
+    run.diceBack = 0;
     previewTimer = setTimeout(() => { previewTimer = null; void buildNote(false); }, NOTE_SETTLE_MS);
     return Promise.resolve();
 }
@@ -294,13 +296,14 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 5: a check goes out only for a skill the player's message or the story plainly calls on (or the hidden line
         // says was used), never for one lit only by who someone is; the rest stay unrolled until it comes up.
         const diceFolk = V5 ? skillFolk.map(p => ({ ...p, lit: (p.lit ?? []).filter(x => x.why === 'scene' || x.why === 'used') })) : skillFolk;
-        const dice = settings().diceOn !== false ? checkLines(checkLevels(diceFolk), (history.length * 7919 + (run.diceSalt ?? 0)) | 0, hard) : { by: {}, rolls: [] };
+        const diceAt = Math.max(0, history.length - (forGeneration ? run.diceBack ?? 0 : 0));
+        const dice = settings().diceOn !== false ? checkLines(checkLevels(diceFolk), (diceAt * 7919 + (run.diceSalt ?? 0)) | 0, hard) : { by: {}, rolls: [] };
         // 3.5.2: physical and mental checks for what nobody has a skill for, from traits and state (Settings \u203a What is sent).
         if (settings().diceOn !== false && settings().abilityChecks !== false) {
             const chatNow = (history ?? []).filter(m => m && !m.is_system), mineSaid = stripWeave([...chatNow].reverse().find(m => m.is_user)?.mes ?? ''), replyNow = stripWeave([...chatNow].reverse().find(m => !m.is_user)?.mes ?? '');
             const sts = skillPeople(ch, state, mine), you = shortName(playerName());
             const ab = abilityLines(skillFolk.map((f, i) => ({ ...f, likes: `${sts[i]?.st?.interests ?? ''} ${sts[i]?.st?.hobbies ?? ''}`,
-                scene: f.name === you ? mineSaid : f.name === n ? replyNow : replyNow.split(/(?<=[.!?\n])\s+/).filter(x => x.includes(f.name)).join(' ') })).filter(f => herRolls || f.name !== you), (history.length * 7919 + (run.diceSalt ?? 0) + 3301) | 0, hard);
+                scene: f.name === you ? mineSaid : f.name === n ? replyNow : replyNow.split(/(?<=[.!?\n])\s+/).filter(x => x.includes(f.name)).join(' ') })).filter(f => herRolls || f.name !== you), (diceAt * 7919 + (run.diceSalt ?? 0) + 3301) | 0, hard);
             for (const [who, lines] of Object.entries(ab.by)) (dice.by[who] ??= []).push(...lines); dice.rolls.push(...ab.rolls); }
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
@@ -314,9 +317,9 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 5: the dice tray. Spare dice for anything uncertain the checks don't cover, kept on the reply when it's done
         // (app/v5/dicelog.js) so the hidden line's use of them can be checked and logged.
         if (V5 && settings().diceOn !== false && (ATTEMPT.test(sceneNew) || DANGER_SCENE.test(sceneNew))) {
-            const salt = (history.length * 7919 + (run.diceSalt ?? 0) + 5501) | 0, draws = spareDraws(salt), dcNow = fx.dc ?? 12;
+            const salt = (diceAt * 7919 + (run.diceSalt ?? 0) + 5501) | 0, draws = spareDraws(salt), dcNow = fx.dc ?? 12;
             fore.push(trayLine(draws, { dc: dcNow, her: u, herRolls, herShift: fx.tiltDc ?? 0 }));
-            if (forGeneration) run.trayGen = { s: `${run.diceSalt ?? 0}|${history.length}`, draws, dc: dcNow, rolls: (dice.rolls ?? []).map(r => ({ kind: r.kind, a: r.a, skill: r.skill, level: r.level, roll: r.roll, total: r.total, tier: r.tier ?? '', win: r.win ?? null })) };
+            if (forGeneration) run.trayGen = { s: `${run.diceSalt ?? 0}|${diceAt}`, draws, dc: dcNow, rolls: (dice.rolls ?? []).map(r => ({ kind: r.kind, a: r.a, skill: r.skill, level: r.level, roll: r.roll, total: r.total, tier: r.tier ?? '', win: r.win ?? null })) };
         }
         const skillsSet = skillFolk.some(p => p.all?.length);
         const skillExtra = Object.fromEntries(Object.entries(skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false)).map(([who, l]) => [who, l.filter(x => !/^(Skills the scene calls on|Bad at):/.test(x))]));
@@ -647,8 +650,8 @@ function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     const fl = feelLine(p, n, dial, { touched, live: W.stirred });
     const st = getState(ch), me = getUserState(), set = kinds => (st?.wants ?? []).filter(w => w?.text && !w.done && kinds.includes(w.kind));
     const sore = soreHits(st, said);
-    const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text)), wantsLine(p, n, dial, touched, set(['want', 'goal']), turn, (history?.length ?? 1) - 1), soreLine(sore, n),
-        herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to)))),
+    const lines = [fl.line, liveLine(W.stirred, fl.used, dial, n, (p.wants ?? []).map(w => w.text), u, W.pos), wantsLine(p, n, dial, touched, set(['want', 'goal']), turn, (history?.length ?? 1) - 1), soreLine(sore, n),
+        herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to))), W.pos),
         ...powerLines(W.power, { recentAt: history.length - 4 }, touched), profileLine(W.profile, touched), storyLine(W.stories, n, { touched, turn, now: history.length, same: (a, b) => sameName(a, b) || sameName(b, a) || sameName(a, ch.name) }),
         standLine5(ch, history, n, u),
         discoveryLine(discoveries5(ch, history), sendMode5(ch), W.moments),

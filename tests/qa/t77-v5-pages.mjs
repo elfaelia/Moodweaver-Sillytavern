@@ -49,7 +49,7 @@ ok(!(liveState('char', ch())?.moods?.[FACT] > 0), 'the story can take it off aga
   DL.recordTray(); rec();
   const pos = C.chat.length - 1, y = WY.whyOf(ch(), pos);
   ok(y.kept && y.known.length > 3, 'why: the note for this reply is kept', y.known.length);
-  ok(y.inferred.some(t => /meant: keep her calm/.test(t)) && y.inferred.some(t => /reading of Lamb: hurt.*never used as hers/.test(t)), 'why: inferred, with her reading marked', y.inferred);
+  ok(y.inferred.some(t => /meant: keep her calm/.test(t)) && y.inferred.some(t => /reading of Lamb: hurt.*read from your own message/.test(t)), 'why: inferred, with her reading marked', y.inferred);
   const html = SL.storyLogView(ch(), 'Easterman', 'Lamb');
   ok(/Why did Easterman do that\?/.test(html) && /What Claude was shown/.test(html), 'why: on the Story log'); }
 // Keep this moment: kept by the message, listed on the Story log, sent as memory when the scene touches it.

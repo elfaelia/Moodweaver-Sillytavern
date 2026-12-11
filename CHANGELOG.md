@@ -1,5 +1,61 @@
 # Changelog
 
+## 5.1.31
+
+- **Small feelings at a person fade now (your yes).** A feeling aimed at someone that never got past "clearly" (irritated over a question, a little nervous, a bit sulky) now fades slowly over a few story days. These still last at any size until the story changes them: love, attachment, closeness, coldness, cruelty and desire, plus hurt, betrayal, resentment, hate, revenge, guilt, shame, fear, jealousy and suspicion. Anything that landed strongly also lasts, and so does what you set yourself or what carried over from classic.
+- When a feeling lands again with a different word for it ("angry" after "irritated"), the note now uses the newer word.
+
+## 5.1.30
+
+A full sweep for hidden issues like the cold and backache ones, across every system.
+
+**Things that got stuck**
+- A feeling the note showed Claude, copied back in the hidden line each reply, was lifted back up every time, so it never faded. A copy no longer counts; only a stronger or new reason does.
+- "What experience has taught him" grew every time Claude said the same line back, until it was sent as deep. Now it only counts after a gap.
+- Feelings aimed at things that aren't people ("anxious about the exam", "angry with the traffic") lasted forever. They fade now. Quick reactions at someone (shocked, embarrassed, amused, impatient) fade slowly. Love, grudges, fear and hurt at a person still last.
+- Masks with nobody behind them (lying, forced cheer) lasted forever. They fade now unless they're a held act (poker face, a false persona, a brave face).
+- The last face he showed you stayed in the note for good. Now only faces from the last ten or so replies are sent.
+- "Still open" items Claude kept repeating stayed in the note forever. They're let go after a few replies.
+- Old plans and holdbacks went stale by when they were last mentioned, so a copied one never went stale. Small passing wants could also push a live plan off the list. Both fixed.
+- In quiet scenes, his job or the dynamic alone built stress up until he broke. Background strain now holds stress at a low level instead of adding forever.
+- Stress conditions never wore off, were hidden from Claude at low stress, and five of them pinned him at breaking point. They now show at any level, wear off over about three quiet story days, and a break lets one go.
+- A known crime or police evidence stayed "real heat" for good. It now cools slowly to a low level but never to nothing.
+- A secret restated each reply added stress each time. Only a real change counts now.
+- "Resolved" didn't close an unresolved feeling if the name was written shorter ("Lamb" vs "Lamb Smith"). Fixed.
+- Old expectations from before 5 couldn't be broken any more. They stop being sent after a while unless pinned.
+- A copied "back aching" on the board kept comfort and health low. A word-for-word copy of an ache or hurt no longer holds them down. Hunger and tiredness copies still count.
+
+**Words read wrong**
+- Your stress read everyday words as feelings ("sit down", "cross the room", "the safe", "still waiting", "I'm afraid I've burned the roast") and read his or other people's feelings as yours ("He looks furious"). Fixed.
+- Your needs read his body as yours ("He's starving") and picked up "kitchen" (itch), "sweater" (sweat) and "dying for a cup of tea" (critical health). Fixed. "Shattered" now means tired.
+- Feelings like "let down", "fed up", "at ease" and "sick with worry" were cut into nonsense or read as easing. Fixed.
+- "Controlled" was read as the cruel Controlling; it's now Stoic. "Comfortable" is now Calm, not In their element.
+- Not drunk, no longer bleeding, drunk on her, sick of it, a high collar and the smell of ether no longer turn on facts.
+- More skill dice from figures of speech are gone (catch sight of, drop by, a lift home, draws blood, checks her pulse).
+- The death music sting no longer fires on "the conversation dies" or "her heart stops for a moment".
+- "Seeing her hurting" no longer fires on "I'm not scared", lines in quotes, "You're hurt" (him), a crying baby or laughing until you cry.
+
+**Your character and safety**
+- Claude's guesses about you no longer go back into the note with a list of how they show (flinches, insists she's fine). Only the feeling's name goes, and Claude's guesses about what's open for you stay out.
+- A guide line said your fear and pain "show in your body as hard as they really would". It now says only injuries and exhaustion affect your body, and how you feel and react stays yours.
+- With "Roll for your character" off, a die Claude used for you now counts for nothing and leaves no fallout.
+- A 1 on a plus skill could still be graded a disaster when the skill was high. Now it's always poor.
+- Continue re-rolled the reply's dice partway through. Fixed.
+- Deleting messages could take back your own Moodweaver 5 edits. Fixed.
+- After a checkpoint, the next reply could be folded without your message before it (missing time skips and easing) until a reload. Fixed.
+- Group chats: one character's report no longer moves another character's feelings. "Lamb's mother" and "Mrs Easterman" are no longer merged into Lamb or him.
+- His own Stress switch is now respected on 5.
+- Two prompt lines reworded: "Once is weak; the code counts repeats" is gone, and a line about planning each reply now just says each person does what they really would.
+
+## 5.1.29
+
+- **Aches and pains wear off on 5.** On Moodweaver 5, a body fact the story put on (in pain, aching, a headache, sore, cold) stayed on until a hidden line said it was over, so his back could ache all night in bed. Now each one runs its course by story time, the same as classic did: an ache about 12 story hours, a headache 6, a chill 2, an injury 10 days (then sore). Wounds and illness heal at the Danger and Body dials' speed.
+- **Rest, warmth and a rub ease them faster.** When the reply or your message has him resting, in bed, under the duvet, being rubbed or massaged, by the fire or taking a painkiller, ordinary aches, soreness, headaches, cramps and chills ease in a handful of replies. Real injuries don't.
+- **A repeat doesn't renew it.** If Claude keeps copying "aching" forward, it still wears off on time, and a mention right after it wore off doesn't bring it back. A new hurt later does. Your character's story facts age the same way.
+- **The board lets aches go.** The guide used to say "a lasting ache or injury stays on the board", which kept Claude listing a backache every reply. It now says an injury stays until it heals, and an ache, a chill or tiredness leaves once rest, warmth or time has eased it. An ache being eased or massaged on the board now reads as easing, and health slowly mends once the board stops listing a hurt.
+- **More body words aren't feelings.** "Warm" from the duvet was read as the closeness feeling Warm (which never faded), "hot" from the room as desire, "hungry" for supper as craving, "winded" from the stairs as gutted, "numb" from cold hands as shut down. When the reason is the body, food, heat or the bed, these now go to the body. At someone, or for a person's reason, they stay feelings.
+- **Warm moods at nobody fade.** Closeness, love and attachment feelings at no one in particular (soft, cuddly, warm in bed) now fade slowly instead of lasting forever. Aimed at someone, set by you, or carried over from classic, they still last. A mask slip or a held-back laugh is a moment and fades; a held poker face still lasts.
+
 ## 5.1.28
 
 - **Being cold isn't a feeling any more.** When the report said he was cold (the room, his feet, the weather), Moodweaver read it as the mood "Cold (manner)", and the note then told Claude he felt cold, which it played as emotional coldness. Now temperature words go to his body, and only cold *at* someone (over something they did) counts as a feeling. This is read again from the whole chat, so it clears up an ongoing chat too.

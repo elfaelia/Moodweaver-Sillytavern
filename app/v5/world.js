@@ -10,15 +10,15 @@ import { REPLY_HOURS } from '../../engine/moodpace.js';
 import { chatStamp, sysMsg } from '../../engine/util.js';
 import { msgKey } from '../../engine/rewind.js';
 import { stripWeave } from '../../engine/weave.js';
-import { cloneWorld, feelMap, freshWorld, seedWorld, stepWorld, touches } from '../../engine/v5/fold.js';
-import { getState, getUserState } from '../chat.js';
+import { cloneWorld, EASING, feelMap, freshWorld, seedWorld, stepWorld, touches } from '../../engine/v5/fold.js';
+import { getCast, getState, getUserState } from '../chat.js';
 import { herFeelings } from '../../engine/v5/herfeel.js';
 import { sameName } from '../../engine/report.js';
 import { standingStrain } from '../../engine/stress.js';
 import { pressureFrom } from '../../engine/pressure.js';
 import { inStory } from '../../engine/ooc.js';
 import { feelingId } from '../../engine/board.js';
-import { settings } from '../settings.js';
+import { settings, settingsFor } from '../settings.js';
 import { getStoryState } from '../chat.js';
 import { dialEffects } from '../../engine/dials.js';
 import { rawState, rawUser, v5Meta } from './engine.js';
@@ -76,10 +76,10 @@ const fadeMul = ch => (FADE5[ctx().chatMetadata?.[KEY]?.bond?.[`char:${ch?.avata
 // The world for this chat as it stands for the next reply. ch: the focus character (whose base it starts from).
 export function worldFor(ch = target(), chat = liveChat()) {
     if (!ch || !ctx().chatId) return freshWorld();
-    const opp = settings().factOpposites !== false, tune = `${paceMul(ch)}|${fadeMul(ch)}|${opp}`, id = `${ctx().chatId}|${ch.avatar}`, stamp = `${chatStamp(chat)}|${editsStamp()}|${tune}|${chat.slice(-3).map(m => m?.extra?.[DICE_KEY]?.s ?? '').join(',')}`;
+    const opp = settings().factOpposites !== false, tune = `${paceMul(ch)}|${fadeMul(ch)}|${opp}|${dialEffects(getStoryState(ch), { v5: true }).heal ?? 1}|${settings().rollHer !== false}|${settingsFor(ch).stress !== false}|${settingsFor(ch).youStress !== false}`, id = `${ctx().chatId}|${ch.avatar}`, stamp = `${chatStamp(chat)}|${editsStamp()}|${tune}|${chat.slice(-3).map(m => m?.extra?.[DICE_KEY]?.s ?? '').join(',')}`;
     const hit = memo.get(id);
     if (hit?.stamp === stamp) return hit.world;
-    const base = baseFor(ch), names = { char: ch.name, player: playerName(), members: members().map(x => x.name) };
+    const base = baseFor(ch), names = { char: ch.name, player: playerName(), members: members().map(x => x.name), genders: { char: getState(ch)?.gender ?? '', player: getUserState()?.gender ?? '' } };
     const keys = chat.map(m => m ? `${msgKey(m)}|${hash(m.mes)}|${sysMsg(m) ? 's' : ''}|${m.extra?.[DICE_KEY]?.s ?? ''}` : '');
     // How far the cached fold still holds.
     let same = 0; if (hit) { const n = Math.min(hit.keys.length, keys.length); while (same < n && hit.keys[same] === keys[same]) same++; }
@@ -93,10 +93,12 @@ export function worldFor(ch = target(), chat = liveChat()) {
     const track = new Map(reuse ? [...(hit.track ?? [])].filter(([i]) => i <= start) : []);
     const saved = getState(ch), still = saved ? Object.fromEntries(Object.entries(saved.moods ?? {}).filter(([id, v]) => v > 0 && !FEELING(id))) : {};
     W = W ? cloneWorld(W) : seedWorld(freshWorld(), base.people, names);
-    const edits = editsByPos(), pace = () => paceMul(ch), fadeNow = fadeMul(ch);
+    const edits = editsByPos(), pace = () => paceMul(ch), fadeNow = fadeMul(ch), healNow = dialEffects(getStoryState(ch), { v5: true }).heal ?? 1;
     let prevBoard = null, prevUser = null;
     // The board before the first message folded (for hours) and the player's message before each reply.
     for (let i = start; i >= 0 && !prevBoard; i--) { const m = chat[i]; if (m && !m.is_user && !sysMsg(m)) prevBoard = parseBoard(m.mes); }
+    // 5.1.30: resuming from a checkpoint that sits on her message: the next reply still reads it (skips, easing, pressure).
+    for (let i = start; i >= 0; i--) { const m = chat[i]; if (!m || sysMsg(m)) continue; if (m.is_user) prevUser = m; break; }
     for (let i = start + 1; i < chat.length; i++) {
         const m = chat[i]; if (!m) continue;
         if (sysMsg(m)) { if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W)); continue; }
@@ -111,8 +113,9 @@ export function worldFor(ch = target(), chat = liveChat()) {
             const sore = own && report ? soreHits(saved, inStory(stripWeave(prevUser?.mes ?? ''))) : [];
             const paceNow = sore.length ? (who => (who && sameName(who, ch.name) ? 1.3 : 1) * pace()) : pace;
             const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
-            stepWorld(W, { pos: i, key: keys[i], user: false, who: m.name, hours, report, pace: paceNow, fade: fadeNow, opposites: opp, dice: m.extra?.[DICE_KEY] ?? null }, names, edits.get(i));
-            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
+            const ease = EASING.test(`${stripWeave(m.mes)} ${inStory(stripWeave(prevUser?.mes ?? ''))}`);
+            stepWorld(W, { pos: i, key: keys[i], user: false, who: m.name, hours, report, pace: paceNow, fade: fadeNow, heal: healNow, ease, herRolls: settings().rollHer !== false, opposites: opp, dice: m.extra?.[DICE_KEY] ?? null }, names, edits.get(i));
+            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours, ch), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
             prevBoard = board ?? prevBoard; prevUser = null;
         }
         if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W));
@@ -139,9 +142,9 @@ function dropped(before, after) {
     return Object.keys(out).length ? out : null;
 }
 // One reply's weight on them, from who they were right then (their saved traits and Mind with the feelings they had).
-function weighed(W, saved, still, m, prevUser, report, hours) {
+function weighed(W, saved, still, m, prevUser, report, hours, ch = target()) {
     const rec = { h: hours };
-    if (!saved || settings().stress === false) return rec;
+    if (!saved || settingsFor(ch).stress === false) return rec;
     const p = Object.values(W.people).find(x => x.role === 'char'), fm = feelMap(p);
     const st = { ...saved, moods: { ...still, ...fm.moods }, about: fm.about };
     for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(st.moods[id] > 0)) st.moods[id] = x.v;
@@ -152,7 +155,7 @@ function weighed(W, saved, still, m, prevUser, report, hours) {
     if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }
     // What he read in her, weighing on him too (seeing her hurt).
     const seen = (report?.herReadings ?? []).map(x => feelingId(x.feeling)).filter(Boolean);
-    const ps = pressureFrom(st, inStory(said), seen);
+    const ps = pressureFrom(st, inStory(said), seen, playerName());
     // Sore spots and fears she touched add their own strain (up to two, the strongest first).
     for (const w of soreHits(saved, inStory(said)).slice(0, 2)) { ps.v = Math.min(10, ps.v + 2 + 4 * Math.min(1, (w.value ?? 50) / 80)); ps.why.push(w.kind === 'fear' ? `a fear brushed (${w.text})` : `a sore spot (${w.text})`); }
     if (ps.v) { rec.ps = Math.round(ps.v * 10) / 10; rec.pw = ps.why; }
@@ -160,16 +163,18 @@ function weighed(W, saved, still, m, prevUser, report, hours) {
     // right then (pain and illness from her story facts, her Mind meeting the scene, pressing circumstances, feelings she
     // set) and the feelings her own words plainly name.
     const me = getUserState();
-    if (me?.enabled && settings().youStress !== false) {
+    if (me?.enabled && settingsFor(ch).youStress !== false) {
         const q = Object.values(W.people).find(x => x.role === 'user'), her = inStory(said);
         const ust = { ...me, moods: { ...herBase(me) } };
         for (const f of Object.values(q?.feel ?? {})) if ((f.src === 'you' || f.src === 'read') && f.id && f.v > 0) ust.moods[f.id] = Math.max(ust.moods[f.id] ?? 0, f.v);
         for (const id of q?.facts?.story?.ids ?? []) if (!(ust.moods[id] > 0)) ust.moods[id] = 60;
         const us = standingStrain(ust, { text: `${her} ${stripWeave(m.mes)}`, group: '', needs: [] });
-        rec.u = { ss: us.v, sw: us.why.slice(0, 4), rose: herFeelings(her) };
+        rec.u = { ss: us.v, sw: us.why.slice(0, 4), rose: herFeelings(her, { other: herOther(ch), self: playerName(), names: [ch?.name ?? '', ...getCast(ch).map(x => x?.name ?? '')] }) };
     }
     return rec;
 }
+// His pronoun when it differs from hers, so "he" in her message is him (5.1.30).
+const herOther = ch => { const hisG = getState(ch)?.gender, herG = getUserState()?.gender; return ['he', 'she'].includes(hisG) && hisG !== herG ? hisG : ''; };
 // Her saved values that aren't feelings, worked out once per save (the fold weighs every reply with them).
 const herBases = new WeakMap();
 function herBase(me) {

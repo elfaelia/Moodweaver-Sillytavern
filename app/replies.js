@@ -101,9 +101,10 @@ export function userNeedsFor(ch = target(), chat = liveChat()) {
     const mine = writes(ch), steps = [];
     // 5.1.28: his pronoun (only when hers is different), so her words about his body aren't read as her needs.
     const hisG = getState(ch)?.gender, herG = getUserState()?.gender, otherPro = ['he', 'she'].includes(hisG) && hisG !== herG ? hisG : '';
+    const otherNames = [ch?.name ?? '', ...getCast(ch).map(x => x?.name ?? '')];
     (chat ?? []).forEach((m, i) => {
         if (!m || sysMsg(m)) return;
-        if (m.is_user) { steps.push({ index: i, board: null, needs: needsInText(inStory(stripWeave(m.mes)), otherPro), deltas: {}, skip: skipIn(m.mes) }); return; }
+        if (m.is_user) { steps.push({ index: i, board: null, needs: needsInText(inStory(stripWeave(m.mes)), otherPro, otherNames), deltas: {}, skip: skipIn(m.mes) }); return; }
         if (!mine(m)) return;
         const b = hasBoard(m.mes) ? parseBoard(m.mes) : null;
         steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes) });
@@ -266,9 +267,11 @@ export function herBreakNotice(ch = target(), chat = liveChat()) {
 function secretSteps(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return [];
     const lists = [['n', secretList(st)], ['u', secretList(ust)]]; if (!lists[0][1].length && !lists[1][1].length) return [];
-    const mine = writes(ch), out = [];
+    const mine = writes(ch), out = [], last = new Map();
     (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m);
-        for (const step of w?.secrets ?? []) { const hit = matchSecret(step, lists); if (hit) out.push({ pos, who: hit.who, key: hit.key, state: step.state }); } });
+        // 5.1.30: a step that only restates where the secret already stands (the note's line said back) isn't a new
+        // slip: it doesn't count again for strain or control.
+        for (const step of w?.secrets ?? []) { const hit = matchSecret(step, lists); if (!hit) continue; const k = `${hit.who}:${hit.key}`; if (last.get(k) === step.state) continue; last.set(k, step.state); out.push({ pos, who: hit.who, key: hit.key, state: step.state }); } });
     // 3.13.15: a secret they share (it names the other one) can't be suspected or known by that other one: those
     // steps are dropped so they don't count as a hook, strain or a shift of control. Out and used still count.
     const shared = new Set(lists.flatMap(([who, list]) => list.filter(x => sharedSecret(x.text, who === 'n' ? playerName() : ch.name)).map(x => `${who}:${x.key}`)));
@@ -1308,7 +1311,7 @@ function applyReply(meta, writer, st, m, b, hold = null, asked = null, prev = nu
         // 4.11.1: story time this reply covers (a skip in words or the board clock), so stress can ease with time.
         if (skipH >= 3) rec.hr = Math.round(Math.min(skipH, 24 * 30));
         // 3.13.9: what in your message got to them (their fears) and seeing you hurt (you as their touchstone).
-        const ps = pressureFrom(st, inStory(stripWeave(asked?.mes ?? '')), (w?.seems ?? []).map(feelingId).filter(Boolean)); if (ps.v) { rec.ps = ps.v; rec.pw = ps.why; } }
+        const ps = pressureFrom(st, inStory(stripWeave(asked?.mes ?? '')), (w?.seems ?? []).map(feelingId).filter(Boolean), playerName()); if (ps.v) { rec.ps = ps.v; rec.pw = ps.why; } }
     return { rec, notes: [...new Set(notes)] };
 }
 // 3.14: an edited reply further back: its own moves come off by how much they moved, and the memory it saved goes.

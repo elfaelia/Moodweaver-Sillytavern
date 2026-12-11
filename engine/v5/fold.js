@@ -18,15 +18,33 @@
 // acts on another, { who, role, a, b, kind, when, misread, suppressed, n, first, at, counted }).
 import { feelingId } from '../board.js';
 import { BY_ID, OPPOSITE_OF } from '../../data/catalogue.js';
-import { sameName } from '../report.js';
+import { sameName, titleOf } from '../report.js';
 import { checkDraw, rollFallout, TIER_RESULT } from './dice.js';
+import { HURTS } from '../moodpace.js';
 
 // Feelings that are about a bond or a development rather than a passing mood. They never fade with time on their own:
 // only a report or the player changes them (her rule: accurate older feelings must not fade for not coming up).
 // 5.1.28: 'cold' left this list. Cold at someone (a grudge, contempt) still lasts because it has a target; a cold,
 // clinical or guarded mood with nobody behind it fades with story time like other moods (it stuck for good before).
 const LASTING_CATS = new Set(['love', 'attachment', 'closeness', 'masks']);
-export const isLasting = f => Boolean(f?.about) || LASTING_CATS.has(BY_ID[f?.id]?.category) || f?.src === 'you';
+// 5.1.29: a love, attachment or closeness feeling at no one ("warm", "soft", "cuddly" in bed) is a mood, not a bond: it
+// fades, at a third of the usual speed (BOND_MOOD). Masks held as a face last; a slip or a held-back laugh is a moment.
+const MOMENT_MASKS = new Set(['mask_slip', 'cant_hold_it_in', 'holding_back_laugh', 'confession_close', 'opening_up']);
+// 5.1.30: a feeling "about the exam" or "with the traffic" is not aimed at a person (f.aimed is set when the target is
+// someone in the story or reads as a name), so it fades like a mood. Quick reactions aimed at someone (shocked,
+// embarrassed, amused, impatient, bored...) fade too, slowly; grudges, fear, hurt, love and the rest at a person last.
+// Masks at no one fade slowly unless they're a set persona (poker face, false persona, a held act).
+const MOMENT_FEEL = new Set(['shocked', 'embarrassed', 'entertained', 'impatient', 'exasperated', 'confused', 'curious', 'bored', 'relieved', 'awkward']);
+const PERSONA_MASKS = new Set(['poker_face', 'false_persona', 'borrowed_normality', 'charm_as_armour', 'performative', 'innocent_act', 'seductive_act', 'stiff_upper_lip', 'putting_on_a_brave_face', 'acting_unaffected', 'holding_it_together_for_them', 'hiding_it_from_family', 'performing_obedience', 'faking_it', 'playing_nice']);
+const aimed = f => Boolean(f?.about) && f?.aimed !== false;
+// 5.1.31 (her yes): a small feeling at someone (it never landed above "clearly": irritated, nervous, a little sulky)
+// fades slowly too. What lasts at a person: anything that landed strongly, the bond families (love, attachment,
+// closeness, coldness, cruelty, desire), and grudges, fear, hurt, guilt and shame at any size.
+const KEEPS_CATS = new Set(['love', 'attachment', 'closeness', 'cold', 'cruel', 'desire']);
+const DEEP_FEEL = new Set(['hurt', 'betrayed', 'resentful', 'hateful', 'vengeful', 'guilty', 'ashamed', 'afraid', 'terrified', 'disgusted', 'humiliated', 'insulted', 'heartbroken', 'jealous', 'suspicious', 'guilt_sick']);
+const smallAimed = f => aimed(f) && f?.src !== 'old' && (f?.top ?? f?.v ?? 0) < 45 && !KEEPS_CATS.has(BY_ID[f?.id]?.category) && !DEEP_FEEL.has(f?.id);
+export const isLasting = f => f?.src === 'you' || (aimed(f) && !MOMENT_FEEL.has(f?.id) && !smallAimed(f)) || (f?.src === 'old' && LASTING_CATS.has(BY_ID[f?.id]?.category)) || (BY_ID[f?.id]?.category === 'masks' && PERSONA_MASKS.has(f?.id));
+const BOND_MOOD = f => (LASTING_CATS.has(BY_ID[f?.id]?.category) && !MOMENT_MASKS.has(f?.id)) || (aimed(f) && MOMENT_FEEL.has(f?.id)) || smallAimed(f);
 // A passing mood halves over this many story hours with nothing behind it; a lasting one only over a long skip.
 const MOOD_HALF_H = 8, LASTING_HALF_H = 24 * 90, LONG_SKIP_H = 72;
 const CAUSES_KEPT = 3, ECHO_WITHIN = 8;
@@ -47,9 +65,11 @@ export function freshWorld() {
 const NOT_A_NAME = /^(he|she|they|him|her|them|it|someone|everyone|nobody|both|all|the two of them|you|i|we)$/i;
 export function personOf(W, who, ctx, create = true) {
     const name = String(who ?? '').trim(); if (!name || NOT_A_NAME.test(name)) return null;
-    for (const [k, p] of Object.entries(W.people)) if (k === low(name) || sameName(name, p.name) || sameName(p.name, name)) return p;
+    // 5.1.30: "Mrs Easterman" isn't him when he's a man (ctx.genders: { char, player } as 'he' / 'she').
+    const t = titleOf(name), clash = p => { const g = p.role === 'char' ? ctx.genders?.char : p.role === 'user' ? ctx.genders?.player : ''; return t && g && ((t === 'f' && g === 'he') || (t === 'm' && g === 'she')); };
+    for (const [k, p] of Object.entries(W.people)) if ((k === low(name) || sameName(name, p.name) || sameName(p.name, name)) && !clash(p)) return p;
     if (!create) return null;
-    const role = sameName(name, ctx.char) ? 'char' : sameName(name, ctx.player) ? 'user' : 'cast';
+    const role = sameName(name, ctx.char) && !(t && ctx.genders?.char && ((t === 'f' && ctx.genders.char === 'he') || (t === 'm' && ctx.genders.char === 'she'))) ? 'char' : sameName(name, ctx.player) && !(t && ctx.genders?.player && ((t === 'f' && ctx.genders.player === 'he') || (t === 'm' && ctx.genders.player === 'she'))) ? 'user' : 'cast';
     const p = freshPerson(role === 'char' ? ctx.char : role === 'user' ? ctx.player : name.slice(0, 40), role);
     W.people[low(p.name)] = p; return p;
 }
@@ -58,17 +78,45 @@ export function personOf(W, who, ctx, create = true) {
 // "Cold (manner)" and played as emotional coldness. Only cold AT someone, with no weather or body cause, is a feeling.
 const TEMP_FEEL = /^(?:cold|chilly|chilled|freezing|frozen through|shivering|cold feet|cold hands|cold and \w+|\w+ and cold|frigid|icy cold)$/;
 const TEMP_CAUSE = /\b(?:room|air|weather|wind|rain|snow|winter|draught|draft|night|floor|tiles|feet|foot|toes|hands|fingers|skin|bath|water|outside|heating|fire|blanket|sheets|socks?|temperature|chill)\b/i;
-export const bodyNotFeeling = x => TEMP_FEEL.test(String(x?.feeling ?? '').trim()) && (!x.about || TEMP_CAUSE.test(`${x.about} ${x.cause ?? ''}`) || TEMP_CAUSE.test(String(x.cause ?? '')));
+const tempBody = x => TEMP_FEEL.test(String(x?.feeling ?? '').trim()) && (!x.about || TEMP_CAUSE.test(`${x.about} ${x.cause ?? ''}`) || TEMP_CAUSE.test(String(x.cause ?? '')));
+// 5.1.29: other words the catalogue reads as feelings but that are often only the body: "warm" (closeness, which never
+// fades) from the duvet, "hot" (desire) from the room, "hungry" (desire) for supper, "winded" (gutted) from the stairs,
+// "numb" (shut down) from cold hands, "flushed" (feverish) from a bath, "full" from dinner. Kept as feelings when they're
+// at someone or the reason is a person or an event; skipped when the reason is the body, food, heat or the bed.
+const BODY_FEEL = /^(?:warm|warmer|warmed|warmed up|warm and \w+|hot|too hot|overheated|sweltering|hungry|starving|famished|peckish|full|stuffed|winded|breathless|out of breath|numb|numbed|frozen|stiff|flushed|sweaty|clammy|sore|aching|achy|in pain|hurting|stiff and sore)$/;
+const BODY_CAUSE = /\b(?:duvet|covers|quilt|blankets?|sheets|bed|pillows?|radiator|heater|heating|fire(?:place)?|stove|sun|heat|hot water|bath|shower|tea|coffee|soup|cocoa|food|meal|dinner|supper|lunch|breakfast|ate|eating|eaten|hunger|stomach|belly|stairs|running|ran|run|climb\w*|exercise|exertion|work(?:ed|ing)?|shift|wine|whisk(?:e)?y|drink\w*|alcohol|fever|ill(?:ness)?|sick|injur\w*|wound|back|neck|shoulders?|spine|legs?|knees?|muscles?|body|joints?|cramp\w*|massage|rub\w*|room|air|weather|cold|chill|outside|wind|rain|snow)\b/i;
+const NO_CAUSE_BODY = /^(?:winded|breathless|out of breath|sweaty|clammy|sore|aching|achy|in pain|hurting|stiff and sore|overheated|sweltering|famished|peckish|stuffed)$/;
+const otherBody = x => { const f = String(x?.feeling ?? '').trim().toLowerCase(); if (!BODY_FEEL.test(f) || x.about) return false; const c = String(x.cause ?? '').trim(); return c ? BODY_CAUSE.test(c) : NO_CAUSE_BODY.test(f); };
+export const bodyNotFeeling = x => tempBody(x) || otherBody(x);
 export function feelKey(label, about = '') {
     const id = feelingId(label) ?? '';
     return { id, key: `${id || `x:${low(label).slice(0, 40)}`}${about ? `>${low(about).split(/\s+/).pop()}` : ''}` };
 }
 // Time passing: passing moods fade by story hours; lasting ones only across a long skip, and slowly.
-function passTime(W, hours, fade = 1) {
+// Aches and passing discomforts that rest, warmth, a rub or a painkiller ease: in a scene that does that they wear off
+// in a handful of replies, not a story night.
+export const EASED = new Set(['aching', 'sore', 'headache', 'migraine', 'cramps', 'sore_after_sex', 'exerted', 'cold', 'weak', 'limping', 'lightheaded', 'nauseous', 'hungover']);
+export const EASING = /\b(?:massag\w*|rub(?:s|bed|bing)?\b|knead\w*|in (?:the |her |his |their )?bed\b|under the (?:duvet|covers|blankets?|quilt|sheets)|lying (?:down|back)|lies (?:down|back)|rest(?:s|ed|ing)\b|(?:hot|warm) (?:bath|shower|water bottle|compress)|heating pad|ice pack|painkillers?|aspirin|tylenol|ibuprofen|by the fire|warm(?:s|ed|ing|er)? (?:him|her|them|up)\b)/i;
+function passTime(W, hours, fade = 1, heal = 1, pos = W.pos, ease = false) {
     if (!(hours > 0)) return;
     W.hours += hours;
+    // 5.1.29: facts that run a course (in pain 12 h, a headache 6, sweaty 2, injured 240) wear off by story hours, as on
+    // classic; on 5 they stayed on until a report said "off", so a backache lasted all night in bed. Wounds and illness
+    // heal at the Danger and Body dials' pace. A fact that ends can leave its after-state (injured -> sore).
+    for (const p of Object.values(W.people)) for (const [id, x] of Object.entries(p.facts?.on ?? {})) {
+        const lasts = BY_ID[id]?.lasts ?? 0; if (!(lasts > 0)) continue;
+        x.h = (x.h ?? 0) + hours * (HURTS.has(id) ? heal : 1) + (ease && EASED.has(id) ? 2 + hours * 2 : 0);
+        if (x.h < lasts) continue;
+        delete p.facts.on[id]; p.facts.off[id] = pos; (p.facts.ran ??= {})[id] = pos;
+        const then = BY_ID[id]?.then; if (then && BY_ID[then] && !p.facts.on[then]) { p.facts.on[then] = { v: Math.round((x.v ?? 60) * 0.8), at: pos, h: 0 }; delete p.facts.off[then]; }
+    }
+    // The player's story facts (the report's full "you" list) age the same way, so a list copied forward each reply
+    // still lets an ache go.
+    for (const p of Object.values(W.people)) { const st = p.facts?.story; if (!st?.age) continue;
+        for (const id of Object.keys(st.age)) st.age[id] += hours * (HURTS.has(id) ? heal : 1) + (ease && EASED.has(id) ? 2 + hours * 2 : 0);
+        st.ids = (st.ids ?? []).filter(id => !(BY_ID[id]?.lasts > 0 && (st.age[id] ?? 0) >= BY_ID[id].lasts)); }
     for (const p of Object.values(W.people)) for (const [k, f] of Object.entries(p.feel)) {
-        const half = isLasting(f) ? (hours >= LONG_SKIP_H ? LASTING_HALF_H : 0) : MOOD_HALF_H * (fade > 0 ? fade : 1);
+        const half = isLasting(f) ? (hours >= LONG_SKIP_H ? LASTING_HALF_H : 0) : MOOD_HALF_H * (fade > 0 ? fade : 1) * (BOND_MOOD(f) ? 3 : 1);
         if (!half) continue;
         const v = Math.round(f.v * 0.5 ** (hours / half));
         if (v < 3) delete p.feel[k]; else f.v = v;
@@ -90,12 +138,18 @@ export function landFeeling(p, x, pos, pace = 1, src = 'story', about = '') {
     // it) doesn't move it at all. Easing (a minus) takes off the full step.
     // 5.1.3: an echo only holds it where it is when the word is no stronger than where it stands; a reply whose own prose
     // shows it growing (clearly, then strongly) still lifts it, so a feeling can build through a scene.
-    const echo = raw > 0 && f && Math.min(95, raw) <= f.v && pos - f.at <= ECHO_WITHIN && (!x.cause || (f.causes ?? []).some(c => pos - c.at <= ECHO_WITHIN && overlap(c.text, x.cause) >= 0.5));
+    // 5.1.30: judged against the level it last landed at (top), not where it has faded to: a note line copied back each
+    // reply ("afraid strongly / found out") used to lift it straight back up, so it never faded. The same cause, any age,
+    // is an echo; with no cause, only within ECHO_WITHIN. An echo changes nothing, not even when it last landed.
+    const echo = raw > 0 && f && Math.min(95, raw) <= (f.top ?? f.v) && (x.cause ? (f.causes ?? []).some(c => overlap(c.text, x.cause) >= 0.5) : pos - f.at <= ECHO_WITHIN);
+    if (echo) return f;
     const target = Math.min(95, raw);
-    const next = f ?? { id, label: id ? BY_ID[id]?.label?.split('/')[0]?.trim().toLowerCase() ?? x.feeling : x.feeling, v: 0, about, causes: [], at: pos, src };
+    // The reporter's own word when it is one of the label's names ("irritated", not "angry").
+    const alts = id ? String(BY_ID[id]?.label ?? '').split('/').map(t => t.trim().toLowerCase()).filter(Boolean) : [];
+    const next = f ?? { id, label: id ? (alts.includes(low(x.feeling)) ? low(x.feeling) : alts[0] ?? x.feeling) : x.feeling, v: 0, about, causes: [], at: pos, src };
     const was = f ? next.v : 0;
     next.v = clamp(Math.round(raw <= 0 ? was + raw : !f ? target : echo ? was : was < target ? Math.max(target, was + 4) : Math.max(was, Math.min(target + 15, was + 4))), 0, 100);
-    next.at = pos; if (src === 'story' && next.src === 'old') next.src = 'story';
+    next.at = pos; next.top = next.v; if (f && alts.includes(low(x.feeling))) next.label = low(x.feeling); if (src === 'story' && next.src === 'old') next.src = 'story';
     if (x.cause) { next.causes = [{ text: x.cause, at: pos }, ...next.causes.filter(c => overlap(c.text, x.cause) < 0.6)].slice(0, CAUSES_KEPT); }
     if (next.v <= 0) { delete p.feel[key]; return null; }
     p.feel[key] = next; return next;
@@ -108,8 +162,13 @@ export function stepWant(p, x, pos, src = 'story') {
     if (!w) { w = { text: x.want, stage: x.stage, about: x.about ?? '', at: pos, since: pos, src }; p.wants.push(w); }
     else { if (w.stage !== x.stage) w.since = pos; w.stage = x.stage; w.at = pos; }
     // Done or dropped wants leave the ladder after a while; the album keeps the moment.
-    p.wants = p.wants.filter(y => !(['acted', 'dropped'].includes(y.stage) && pos - y.at > 40)).slice(-16);
+    p.wants = p.wants.filter(y => !(['acted', 'dropped'].includes(y.stage) && pos - y.at > 40));
+    // 5.1.30: over the cap, finished ones go first, then the oldest plain desires; live plans and holdbacks stay.
+    while (p.wants.length > 16) { const order = ['dropped', 'acted', 'desire', 'considering', 'restraining', 'planning'];
+        let drop = null; for (const st of order) { drop = p.wants.find(y => y.stage === st); if (drop) break; }
+        p.wants = p.wants.filter(y => y !== (drop ?? p.wants[0])); }
 }
+export const pruneWants = (p, pos) => { p.wants = p.wants.filter(y => !(['acted', 'dropped'].includes(y.stage) && pos - y.at > 40)); };
 // What experience leaves: the same kind and about-the-same thing grows; one report is weak, repetition makes it strong.
 export const IMPRINT_KINDS = ['conditioning', 'association', 'expectation', 'rationalisation', 'sensitivity', 'dependence', 'trust', 'fixation', 'habit', 'principle'];
 export function stepImprint(p, x, pos) {
@@ -117,6 +176,10 @@ export function stepImprint(p, x, pos) {
     let m = p.imprints.find(y => y.kind === kind && overlap(y.text, x.text) >= 0.5 && low(y.about) === low(x.about ?? ''));
     if (x.broken) { if (m) { m.n = Math.max(0, m.n - 2); m.at = pos; m.broken = pos; if (!m.n) p.imprints = p.imprints.filter(y => y !== m); } return; }
     if (!m) { m = { kind, text: x.text, about: x.about ?? '', n: 0, at: pos, first: pos, ev: [] }; p.imprints.push(m); }
+    // 5.1.30: reported again within LINK_REST (about three replies) of the last report is the note's line said back,
+    // not experience again: it only counts after a gap.
+    else { const said = pos - (m.seen ?? m.ev.at(-1) ?? -99) < LINK_REST; m.seen = pos; if (said) return; }
+    m.seen = pos;
     m.n += x.big ? 3 : 1; m.at = pos; m.ev = [...m.ev, pos].slice(-8);
     p.imprints = p.imprints.slice(-40);
 }
@@ -141,49 +204,65 @@ export const imprintStrength = m => m.n >= 6 ? 'deep' : m.n >= 3 ? 'settled' : m
 // edits: the player's own changes at this position { feel: [{ who, label, about, v }], wants: [...] }.
 export function stepWorld(W, input, ctx, edits = null) {
     W.pos = input.pos; W.steps++;
-    passTime(W, input.hours, input.fade);
+    passTime(W, input.hours, input.fade, input.heal ?? 1, input.pos, !!input.ease);
     const r = input.report;
     if (r && !input.user) {
         const writer = personOf(W, input.who || ctx.char, ctx);
         const capOf = p => (input.pace?.(p?.name) ?? 1);
+        // 5.1.30: in a group chat, one character's report doesn't move another member's state (each writes their own).
+        const otherMember = who => (ctx.members ?? []).some(m => sameName(who, m) && !sameName(who, writer?.name ?? '') && !sameName(who, ctx.player ?? ''));
+        const pOf = x => x.who ? (otherMember(x.who) ? null : personOf(W, x.who, ctx)) : writer;
         const moment = { pos: input.pos, key: input.key, text: r.moment ?? '', meant: r.meant ?? [], feelings: [], her: [], stirred: r.stirred ?? [], wants: r.wantSteps ?? [] };
         for (const x of r.landed ?? []) {
             if (bodyNotFeeling(x)) continue;
-            const p = x.who ? personOf(W, x.who, ctx) : writer; if (!p) continue;
+            const p = pOf(x); if (!p) continue;
             // 5.1.2: her character's feelings move from what the report reads in her own message (her words, thoughts and
             // actions), the same way as everyone's; marked 'read' so pages can say where they came from. The note never
             // asks Claude to write them (prompt.js keeps her side the player's to write). Still listed as readings for the log.
             const about = x.about && !sameName(x.about, p.name) ? x.about : '';
             if (p.role === 'user') { const rd = { feeling: x.feeling, about: x.about, cause: x.cause, at: input.pos }; p.readings = [...p.readings, rd].slice(-30); moment.her.push(rd); }
             const f = landFeeling(p, x, input.pos, capOf(p), p.role === 'user' ? 'read' : 'story', about);
+            // Aimed only when the target is a person: someone in the story, or a name ("the exam" and "traffic" aren't).
+            if (f && about) f.aimed = Boolean(personOf(W, about, ctx, false)) || /^(?:[A-Z]|her\b|him\b|them\b|his\b)/.test(about.trim());
             moment.feelings.push({ who: p.name, feeling: x.feeling, delta: x.delta, about, cause: x.cause, v: f?.v ?? 0 });
         }
-        for (const x of r.wantSteps ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepWant(p, x, input.pos, p.role === 'user' ? 'read' : 'story'); }
-        for (const x of r.imprints ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepImprint(p, x, input.pos); }
+        for (const x of r.wantSteps ?? []) { const p = pOf(x); if (p) stepWant(p, x, input.pos, p.role === 'user' ? 'read' : 'story'); }
+        for (const x of r.imprints ?? []) { const p = pOf(x); if (p) stepImprint(p, x, input.pos); }
         // Expectations from the old field are imprints of their own kind.
-        for (const x of r.expects ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepImprint(p, { kind: 'expectation', text: x.text ?? '', about: '', broken: x.broken }, input.pos); }
-        for (const x of r.faces ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) p.faces = [...p.faces, { to: x.to ?? '', shows: [].concat(x.shows ?? []).join(', '), at: input.pos }].slice(-20); }
-        for (const x of r.self ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) p.self = [...p.self, { text: x.text ?? '', at: input.pos }].slice(-12); }
+        for (const x of r.expects ?? []) { const p = pOf(x); if (p) stepImprint(p, { kind: 'expectation', text: x.text ?? '', about: '', broken: x.broken }, input.pos); }
+        for (const x of r.faces ?? []) { const p = pOf(x); if (p) p.faces = [...p.faces, { to: x.to ?? '', shows: [].concat(x.shows ?? []).join(', '), at: input.pos }].slice(-20); }
+        for (const x of r.self ?? []) { const p = pOf(x); if (p) p.self = [...p.self, { text: x.text ?? '', at: input.pos }].slice(-12); }
         // Facts the story put on or took off, for whoever they belong to (the character's own list, hers from "you").
         // A fact coming on takes its opposite off (Drunk takes off Tipsy), unless this report put both on. Only an
         // opposite the story put on: one she set by hand stays hers. input.opposites: Settings' "Opposite facts" switch.
         const onNow = new Set((r.facts ?? []).filter(x => x.id && !x.off).map(x => x.id));
-        for (const x of r.facts ?? []) { const id = x.id; if (!id) continue; if (x.off) { delete writer.facts.on[id]; writer.facts.off[id] = input.pos; } else { writer.facts.on[id] = { v: 60, at: input.pos }; delete writer.facts.off[id];
+        for (const x of r.facts ?? []) { const id = x.id; if (!id) continue; if (x.off) { delete writer.facts.on[id]; writer.facts.off[id] = input.pos; } else { const was = writer.facts.on[id];
+            // Just wore off by time: reports that keep repeating it are the old wording, not a new hurt. Once a report has
+            // left it out (and a couple of replies have passed), a new one counts again.
+            if (!was && writer.facts.ran?.[id] != null) continue;
+            writer.facts.on[id] = was ? { ...was } : { v: 60, at: input.pos, h: 0 }; delete writer.facts.off[id];
             if (input.opposites !== false) for (const o of OPPOSITE_OF[id] ?? []) if (!onNow.has(o) && writer.facts.on[o]) { delete writer.facts.on[o]; writer.facts.off[o] = input.pos; } } }
-        if (Array.isArray(r.youIds)) { const her = personOf(W, ctx.player, ctx); if (her) { her.facts.story = { ids: r.youIds, at: input.pos }; } }
-        for (const x of r.links ?? []) { const p = x.who ? personOf(W, x.who, ctx) : writer; if (p) stepLink(W, p, x, input.pos); }
+        for (const id of Object.keys(writer.facts.ran ?? {})) if (!onNow.has(id) && input.pos - writer.facts.ran[id] > 4) delete writer.facts.ran[id];
+        if (Array.isArray(r.youIds)) { const her = personOf(W, ctx.player, ctx); if (her) {
+            const age = Object.fromEntries(r.youIds.map(id => [id, her.facts.story?.age?.[id] ?? 0]));
+            her.facts.story = { ids: r.youIds.filter(id => !(BY_ID[id]?.lasts > 0 && age[id] >= BY_ID[id].lasts)), at: input.pos, age }; } }
+        for (const x of r.links ?? []) { const p = pOf(x); if (p) stepLink(W, p, x, input.pos); }
         for (const x of r.power5 ?? []) W.power.push({ ...x, at: input.pos });
         // 5.1.5: the same shared thing named again (supper at nine, every night) refreshes the entry instead of piling up copies.
         for (const x of r.us ?? []) { const same = W.profile.findIndex(e => e.kind === x.kind && String(e.text).toLowerCase() === String(x.text).toLowerCase()); const first = same >= 0 ? W.profile[same].first ?? W.profile[same].at : input.pos; if (same >= 0) W.profile.splice(same, 1); W.profile.push({ ...x, at: input.pos, first }); }
-        for (const x of r.stories ?? []) W.stories.push({ ...x, at: input.pos });
+        // 5.1.30: the same story said back (overlapping the last one for that person) isn't a new shift.
+        for (const x of r.stories ?? []) { const last = W.stories.filter(y => sameName(y.who ?? '', x.who ?? '')).at(-1); if (last && overlap(last.text, x.text) >= 0.6) continue; W.stories.push({ ...x, at: input.pos }); }
         for (const x of r.proposals ?? []) W.proposals.push({ ...x, at: input.pos });
         // The dice: each spare die the report says it used, checked against the dice offered for this reply (input.dice,
         // kept on the message), and the skill checks it says were used (r.used, "name: skill") matched to the checks
         // offered. A very bad or brilliant result rolls its fallout's shape now (engine/v5/dice.js), by the code's own result.
         const offered = input.dice ?? null, dc = offered?.dc ?? 12, results = [];
-        (r.draws ?? []).forEach((x, i) => { const c = checkDraw(x, offered?.draws, dc, i); W.dice.push({ ...x, at: input.pos, ok: c.ok, why: c.why, want: c.want }); results.push({ who: x.who, what: x.what, result: c.want }); });
+        // 5.1.30: with "Roll for your character" off, a die the report says it used for her counts for nothing (her
+        // own writing decides how her tries go), so it leaves no result and no fallout.
+        const herDie = x => input.herRolls === false && x?.who && sameName(x.who, ctx.player ?? '');
+        (r.draws ?? []).forEach((x, i) => { if (herDie(x)) return; const c = checkDraw(x, offered?.draws, dc, i); W.dice.push({ ...x, at: input.pos, ok: c.ok, why: c.why, want: c.want }); results.push({ who: x.who, what: x.what, result: c.want }); });
         for (const u of r.used ?? []) {
-            const [who, skill] = String(u).split(/:\s*/); if (!skill) continue;
+            const [who, skill] = String(u).split(/:\s*/); if (!skill) continue; if (herDie({ who })) continue;
             const hit = (offered?.rolls ?? []).find(k => sameName(who, k.a) && overlap(skill, k.skill) >= 0.5); if (!hit) continue;
             const result = hit.tier ? TIER_RESULT[hit.tier] : hit.win ? 'good' : 'poor';
             W.dice.push({ who: hit.a, what: hit.skill, roll: hit.roll, level: hit.level, total: hit.total, result, kind: hit.kind, at: input.pos, ok: true, used: true });
@@ -192,10 +271,13 @@ export function stepWorld(W, input, ctx, edits = null) {
         W.fallout ??= [];
         for (const x of results) { const f = rollFallout(input.key ?? String(input.pos), { ...x, pos: input.pos, hours: W.hours }); if (f) W.fallout.push(f); }
         W.fallout = W.fallout.slice(-20);
-        if (moment.text || moment.feelings.length || moment.meant.length) W.moments.push(moment);
-        W.stirred = (r.stirred ?? []).map((x, i) => ({ ...x, at: input.pos, i }));
+        if (moment.text || moment.feelings.length || moment.meant.length) { W.moments.push(moment); if (W.moments.length > 300) W.moments = W.moments.slice(-300); }
+        // 5.1.30: an open thing reported again keeps when it first came up (since), so the note can let an old one go.
+        const prevStirred = W.stirred ?? [];
+        W.stirred = (r.stirred ?? []).map((x, i) => { const old = prevStirred.find(y => sameName(y.who ?? '', x.who ?? '') && overlap(y.what ?? y.text ?? '', x.what ?? x.text ?? '') >= 0.6); return { ...x, at: input.pos, i, since: old?.since ?? old?.at ?? input.pos }; });
         W.power = W.power.slice(-60); W.profile = W.profile.slice(-80); W.stories = W.stories.slice(-20); W.proposals = W.proposals.slice(-20); W.dice = W.dice.slice(-200);
     }
+    if (!input.user) for (const p of Object.values(W.people)) pruneWants(p, input.pos);
     // The player's own changes, at the position she made them, land after the story's.
     for (const e of edits?.feel ?? []) {
         const p = personOf(W, e.who, ctx); if (!p) continue;

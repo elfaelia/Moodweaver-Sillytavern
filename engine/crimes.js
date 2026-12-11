@@ -145,6 +145,10 @@ export const HEAT_LEVELS = [[80, 3, 'red hot'], [55, 2, 'real heat'], [25, 1, 's
 // hard), several victims count as several, accomplices who might talk add risk, and past crimes weigh lightly.
 // Returns the parts too, so the Crime page can say where the heat comes from.
 export const isPast = (c, now = 0, half = 40) => c.when === 'past' || (c.when !== 'now' && c.state === 'hidden' && c.pos >= 0 && now - Math.max(c.pos, c.last ?? -1) > half * 4 && !(c.ev?.live));
+// 5.1.30: suspicion, knowledge and police evidence cool slowly with nothing new (three times the cover's half-life) down
+// to about a third: the law still knows and it stays a threat, but a known crime from long ago no longer reads as real
+// heat for good (and strains them every reply).
+const cooled = (c, now, half) => { const since = Math.max(0, now - Math.max(c.stateAt ?? c.pos ?? 0, c.last ?? -1, c.ev?.at ?? -1)); return Math.max(0.35, 0.5 ** (since / (half * 3))); };
 export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0, dial = 1) {
     const [, , mult, half] = COVERS.find(c => c[0] === coverId) ?? COVERS[0], cover = coverOf(st), seen = {}, parts = [];
     let heat = 0;
@@ -157,7 +161,7 @@ export function crimeHeat(crimes = [], st = {}, coverId = 'none', now = 0, dial 
         const age = c.pos < 0 ? half * 2 : Math.max(0, now - Math.max(c.pos, c.last ?? -1)), fade = 0.5 ** (age / half), past = isPast(c, now, half) ? 0.3 : 1;
         const risk = Object.values(c.acc ?? {}).reduce((t, l) => t + (l === 'flip' ? 10 : l === 'wavering' ? 4 : 0), 0);
         const v = (w * look * ends * Math.min(3, many * (1 + 0.25 * (k - (c.count ?? 1)))) * cover.factor * fade * dial + risk * dial) * mult * past
-            + ((c.state === 'suspected' ? 20 : c.state === 'known' ? 40 : 0) + 25 * police) * mult;
+            + ((c.state === 'suspected' ? 20 : c.state === 'known' ? 40 : 0) + 25 * police) * mult * cooled(c, now, half);
         heat += v; parts.push({ key: c.key, v: Math.round(v) });
     }
     const v = Math.round(Math.min(100, heat));

@@ -17,7 +17,7 @@ export function whyOf(ch, pos, chat = liveChat()) {
     const inferred = [
         ...(w.meant ?? []).map(x => `${x.who ? `${x.who} ` : ''}meant: ${x.aim}`),
         ...(w.landed ?? []).filter(x => !herRead(x)).map(x => `${x.who || 'it'} took it as ${x.feeling}${x.about ? ` at ${x.about}` : ''}${x.cause ? ` (${x.cause})` : ''}`),
-        ...(w.landed ?? []).filter(herRead).map(x => `reading of ${her}: ${x.feeling}${x.cause ? ` (${x.cause})` : ''}, never used as hers`),
+        ...(w.landed ?? []).filter(herRead).map(x => `reading of ${her}: ${x.feeling}${x.cause ? ` (${x.cause})` : ''}, read from your own message`),
         ...(w.stirred ?? []).map(x => `still live after: ${x.who ? `${x.who}: ` : ''}${x.what}`),
     ];
     return { known: sent ?? [], kept: Boolean(sent), dice, inferred };

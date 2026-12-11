@@ -106,7 +106,9 @@ export const BEATS = [
     { id: 'reveal', label: 'Reveal', re: /\b(?:the truth (?:is|was|comes out|came out)|it was (?:you|him|her) all along|unmask(?:s|ed)?|recogni[sz]es? (?:the|his|her) (?:face|voice)|finds? out (?:that|who|what)|found out (?:that|who|what)|the file (?:says|reads)|discovers? (?:the body|the truth|what (?:he|she) did)|isn't who (?:he|she) said|wasn't who (?:he|she) said|(?:has|had) been lying (?:to (?:her|him|me|you) )?(?:all along|the whole time))/i },
     { id: 'confession', label: 'Love confession', re: /\b(?:i love you|i'm in love with you|i am in love with you|i've fallen for you|i have feelings for you|i want you\. only you|marry me)\b/i },
     { id: 'kiss', label: 'First kiss', re: /\b(?:first kiss|kiss(?:es|ed)? (?:her|him|me|you) (?:for the first time|hard|fiercely|desperately)|crash(?:es)? (?:his|her|their) (?:lips|mouth)|lips crash|mouth (?:crashes|slams) (?:into|against|onto))/i },
-    { id: 'death', label: 'Death', re: /\b(?:dies\b|died\b|stops? breathing|stopped breathing|last breath|no pulse|flatlin\w*|heart (?:stops|stopped)|goes still forever|lifeless|is dead\b|was dead\b)/i },
+    // 5.1.30: a person dying, not "the conversation dies", "his smile dies on his lips", "the fire dies down", "the line
+    // is dead" or "her heart stops for a moment".
+    { id: 'death', label: 'Death', re: /\b(?:(?:he|she|they|[A-Z][a-z]+|[Tt]he (?:man|woman|boy|girl|patient|victim|baby|child|old man|old woman|guard|officer)) (?:dies|died|is dead|was dead)\b(?! (?:down|away|out|off|on (?:his|her|their) lips))|stops? breathing|stopped breathing|(?:his|her|their) last breath|no pulse|flatlin\w*|heart (?:stops|stopped)(?! for a (?:moment|second|beat|heartbeat))|goes still forever|lifeless (?:body|eyes|hand)|dead body)/ },
 ];
 export function beatsIn(text) { const t = plainStory(text); return BEATS.filter(b => b.re.test(t)).map(b => b.id); }
 

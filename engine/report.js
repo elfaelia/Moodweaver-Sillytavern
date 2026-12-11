@@ -30,10 +30,18 @@ export function meantOf(v) {
 
 // "Easterman: uneasy clearly at his wife / she asked where he'd been"; "off" ends a feeling; no strength word reads
 // as a little. The feeling's name is what is left once the strength, the target and the reason are taken off.
+const PHRASAL = /\b(ill at ease|at ease|let down|shut down|worn down|run down|broken down|fed up|wound up|keyed up|fired up|choked up|cut up|riled up|worked up|shook up|shaken up|messed up|hung up|sick with worry|sick with guilt|sick with fear|beside (?:himself|herself|themselves))\b/i;
 export function landedOf(v) {
     return items(v, 8).map(whoSplit).map(({ who, rest }) => {
         const [head, ...why] = rest.split('/'), cause = unquote(why.join('/')).slice(0, 120);
         let h = head.trim(), about = '';
+        // 5.1.30: feelings whose own name has down, up, at or with in it ("let down", "fed up", "at ease", "sick with
+        // worry") are taken whole first, so they aren't cut into "let" (eased) or "ill" aimed at "ease".
+        const ph = h.match(PHRASAL);
+        if (ph) { const name = ph[1].toLowerCase(); h = (h.slice(0, ph.index) + ' ' + h.slice(ph.index + ph[0].length)).trim(); const at2 = h.match(/^(.*?)\s*(?:\b(?:at|about|over|toward|towards|with|for)\s+(.+))?$/i);
+            const rest = at2?.[1] ?? h; about = unquote(at2?.[2] ?? '').slice(0, 40);
+            const off = /\b(?:off|gone|ended)\.?$/i.test(rest), step = off ? -100 : (strengthStep(rest) || 4) * (/\b(?:less|eases?|eased|fades?|faded|falls?|fell|drops?|dropped)\b/i.test(rest) ? -1 : 1);
+            return { who, feeling: name, delta: step, about, cause }; }
         const at = h.match(/\s+(?:at|about|over|toward|towards|with|for)\s+(.+)$/i);
         if (at) { about = unquote(at[1]).slice(0, 40); h = h.slice(0, at.index); }
         const off = /\b(?:off|gone|ended)\.?$/i.test(h);
@@ -74,7 +82,15 @@ export function sideWords(raw) {
 // Same person: any part of one name but a title matches a part of the other ("Doctor Easterman" = "Easterman").
 const TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'doctor', 'sir', 'lady', 'lord', 'father', 'mother', 'sister', 'brother', 'professor', 'prof', 'the', 'officer', 'detective', 'nurse']);
 const parts = s => String(s ?? '').toLowerCase().replace(/[^a-z\u00c0-\u024f' -]/g, ' ').split(/\s+/).map(w => w.replace(/'s$/, '')).filter(w => w.length >= 2 && !TITLES.has(w));
-export const sameName = (a, b) => { const x = parts(a), y = new Set(parts(b)); return x.length > 0 && x.some(w => y.has(w)); };
+// 5.1.30: "Lamb's mother" is someone else (a possessive followed by a word is a relation, not the person), and a
+// clashing title is another person ("Mrs Easterman" isn't "Doctor Easterman" or "Mr Easterman").
+const OWNED = /\b[\w\u00c0-\u024f]+(?:'s|\u2019s)\s+\w/i;
+const GENDERED = { mr: 'm', sir: 'm', lord: 'm', father: 'm', brother: 'm', mrs: 'f', miss: 'f', ms: 'f', lady: 'f', mother: 'f', sister: 'f' };
+export const titleOf = s => { for (const w of String(s ?? '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/)) if (GENDERED[w]) return GENDERED[w]; return ''; };
+export const sameName = (a, b) => {
+    if (OWNED.test(String(a ?? '')) !== OWNED.test(String(b ?? ''))) return false;
+    const ta = titleOf(a), tb = titleOf(b); if (ta && tb && ta !== tb) return false;
+    const x = parts(a), y = new Set(parts(b)); return x.length > 0 && x.some(w => y.has(w)); };
 // The writer's own feelings become ordinary mood changes (so meters, stress and the rest keep working); the player's
 // character's are kept as readings (on 5 also applied to her feelings, from her own message); side characters go to cast.
 // same(a, b): whether two names are the same person (first names, titles).

@@ -47,8 +47,12 @@ export function feelLine(p, n, dial = 'measured', opts = {}) {
 }
 // What is still live from the last reply, minus what a feeling line already carries.
 // n: the focus character (their own items go without a name); also: other text already in the note (wants).
-export function liveLine(stirred = [], used = [], dial = 'measured', n = '', also = []) {
+// 5.1.30: player = her character's name: what Claude guessed is open for her stays out (her feelings are hers to write).
+// now = this position: an item reported again and again for more than 8 messages (about 4 replies) is let go.
+export function liveLine(stirred = [], used = [], dial = 'measured', n = '', also = [], player = '', now = null) {
     const D = DIALS5[dial] ?? DIALS5.measured;
+    const hers = x => player && x.who && (first(x.who).toLowerCase() === first(player).toLowerCase() || overlap(x.who, player) >= 0.5);
+    stirred = stirred.filter(x => !hers(x) && !(now != null && x.since != null && now - x.since > 8));
     const said = [...used.map(f => [f.label, f.about, ...(f.causes ?? []).map(c => c.text)].join(' ')), ...also];
     const items = stirred.filter(x => !said.some(s => overlap(x.what, s) >= 0.6)).slice(0, D.items + 1);
     const mine = x => !x.who || (n && (overlap(x.who, n) >= 0.5 || first(n).toLowerCase() === first(x.who).toLowerCase()));
@@ -62,7 +66,7 @@ export function liveLine(stirred = [], used = [], dial = 'measured', n = '', als
 // (about 30 replies) goes only when the scene touches it, so an old plan doesn't push itself into every reply forever.
 export const WANT_STALE = 60;
 export function wantsLine(p, n, dial = 'measured', touched = () => false, set = [], turn = 1, now = null) {
-    const fresh = w => now == null || !(['planning', 'restraining'].includes(w.stage) && now - (w.at ?? now) > WANT_STALE) || touched(w.text);
+    const fresh = w => now == null || !(['planning', 'restraining'].includes(w.stage) && now - (w.since ?? w.at ?? now) > WANT_STALE) || touched(w.text);
     const live = (p?.wants ?? []).filter(w => !['acted', 'dropped'].includes(w.stage)).filter(fresh);
     const mine = set.filter(x => x?.text && !live.some(w => overlap(w.text, x.text) >= 0.5));
     const strongest = mine.slice().sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
@@ -118,9 +122,10 @@ export function keptLine(kept = [], { touched = () => false, turn = 1, now = 0 }
     return `A moment the player marked to keep, as memory, not something to repeat: ${short(hit.text, 160)} (reply ${hit.pos + 1}).`;
 }
 // The face shown to the people present, when the story has shown one, as circumstance.
-export function faceLine(p, n, present = []) {
+// 5.1.30: only a face the story showed in the last 20 messages (about 10 replies); an old one stayed in every note.
+export function faceLine(p, n, present = [], now = null) {
     const latest = new Map();
-    for (const f of p?.faces ?? []) latest.set(String(f.to).toLowerCase(), f);
+    for (const f of p?.faces ?? []) if (now == null || now - (f.at ?? now) <= 20) latest.set(String(f.to).toLowerCase(), f);
     const here = [...latest.values()].filter(f => present.some(x => String(x).toLowerCase().includes(first(f.to).toLowerCase()) || String(f.to).toLowerCase().includes(String(x).toLowerCase())));
     return here.length ? `With ${listJoin(here.map(f => first(f.to)))} here, ${n} has been showing ${listJoin(here.map(f => f.shows))}.` : '';
 }
@@ -169,7 +174,8 @@ export function stressLines5(s, n, opts = {}) {
     const conds = (s.conditions ?? []).map(c => `${c.label.toLowerCase()} (until ${n} ${c.clear})`);
     if (s.edge) out.push(`${n} is at the edge${because}: still holding it, and a real push could tip it${tends ? ` (${n} tends to break by ${tends})` : ''}.`);
     else if (s.level >= 1 && (dial !== 'subtle' || s.level >= 2)) out.push(`${n} is ${s.word}${because}.`);
-    if (conds.length && (s.level >= 1 || s.edge)) out.push(`${n} stays ${listJoin(conds)}.`);
+    // 5.1.30: at any level: below level 1 Claude never heard of them, so nothing in the story could clear them.
+    if (conds.length) out.push(`${n} stays ${listJoin(conds)}.`);
     if ((s.level >= 2 || s.edge) && (s.coping || opts.hobby)) out.push(`When strained, ${n} usually ${[s.coping ? `either ${s.coping}` : '', opts.hobby ? `${s.coping ? 'or ' : ''}turns to ${opts.hobby}` : ''].filter(Boolean).join(', ')}.`);
     const need = s.needs?.[0];
     if (need?.without) out.push(`${n} has gone a while without ${need.label} and feels it.`);

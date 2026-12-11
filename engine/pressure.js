@@ -31,18 +31,34 @@ const strengthOf = (st, ids) => Math.max(0, ...ids.map(id => (BY_ID[id] ? st?.mo
 // Feelings of hers that hurt to watch, and words for her being hurt.
 const HER_HURT = /\b(?:hurt|bleed(?:s|ing)?|bled|bruis\w*|crying|cries|cried|sobb?\w*|tears? (?:run|roll|stream)|scream\w*|shak(?:es|ing) (?:with|from)|panic\w*|terrified|scared|flinch\w*|winc\w*|in pain|faint\w*|collaps\w*|sick|throws? up)\b/i;
 const HER_FEEL = new Set(['scared', 'sad']);
+// 5.1.30: her being hurt, not "I'm not scared of you", "Did I hurt you?" (said aloud), "You're hurt" (him), "the baby
+// next door is crying", "sick with excitement" or "laughing until I'm crying".
+const NOT_HER = /\b(?:not|never|no|isn'?t|wasn'?t|don'?t|doesn'?t|didn'?t|won'?t|nothing)\s+(?:\w+\s+){0,2}$/i;
+function herHurt(text, her = '') {
+    const mine = String(her ?? '').trim().split(/\s+/)[0];
+    const t = String(text ?? '').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').replace(/\b(?:sick with (?:excitement|nerves|anticipation)|laugh\w*\s+(?:[\w'\u2019]+\s+){0,3}(?:crying|tears)|crying with laughter|tears of (?:joy|laughter))\b/gi, ' ');
+    for (const sentence of t.split(/(?<=[.!?\n])\s+/)) {
+        const m = HER_HURT.exec(sentence); if (!m) continue;
+        if (NOT_HER.test(sentence.slice(Math.max(0, m.index - 30), m.index))) continue;
+        const before = sentence.slice(0, m.index);
+        // Someone else is the subject of it (he, a name, the baby), and she isn't.
+        if ((/\b(?:he|him|his|they|their|you|you'?re|your|the (?:baby|child|dog|cat|boy|girl|man|woman)|someone|somebody)\b/i.test(before) || [...before.matchAll(/\b(?!She\b|I\b)([A-Z][a-z]+)\s+(?:is|was|looks|seems)\b/g)].some(x => x[1] !== mine)) && !/\b(?:i|me|my|she|her)\b/i.test(before)) continue;
+        return true;
+    }
+    return false;
+}
 const CARE = ['protective', 'protector_role', 'protective_fury', 'dirty_handed_protector', 'protective_rage', 'soft_hearted', 'empathetic', 'codependent', 'anxious_attachment'];
 const ENJOYS = ['sadistic_personality', 'soft_spoken_sadist', 'psychopathic', 'sociopathic', 'malignant_narcissism'];
 // st: the character. said: the player's message this reply answers. seems: feelings the hidden line read on her.
 // Returns { v (0 to 8), why: labels }.
-export function pressureFrom(st, said = '', seems = []) {
+export function pressureFrom(st, said = '', seems = [], her = '') {
     const t = String(said ?? ''), why = [];
     let v = 0;
     const hits = PRESSURE_POINTS.map(([label, ids, re]) => [label, strengthOf(st, ids), re]).filter(([, s, re]) => s >= 21 && re.test(t)).sort((a, b) => b[1] - a[1]).slice(0, 2);
     for (const [label, s] of hits) { v += 2 + 4 * Math.min(1, s / 80); why.push(label); }
     if (strengthOf(st, ENJOYS) < 41) {
         const felt = (seems ?? []).map(x => BY_ID[x]).filter(m => m && HER_FEEL.has(m.category)).length;
-        if (felt || HER_HURT.test(t)) { const care = strengthOf(st, CARE); v += (1.5 + Math.min(2, felt)) * (care >= 41 ? 1.6 : 1); why.push('seeing her hurting'); }
+        if (felt || herHurt(t, her)) { const care = strengthOf(st, CARE); v += (1.5 + Math.min(2, felt)) * (care >= 41 ? 1.6 : 1); why.push('seeing her hurting'); }
     }
     return { v: Math.round(Math.min(8, v) * 10) / 10, why };
 }

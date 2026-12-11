@@ -185,7 +185,7 @@ function unresolvedAll(ch, who, chat) {
             for (const x of r.w.resolved ?? []) {
                 const mine = who === 'char' ? !x.who || nameHit(x.who, ch.name) : who === 'user' ? nameHit(x.who, u) : nameHit(x.who, name);
                 const id = feelingId(x.feeling); if (!mine || !id) continue;
-                for (const k of [...open.keys()]) if (k.startsWith(`${id}|`) && (!x.at || k.endsWith(`|${x.at.toLowerCase()}`))) open.delete(k);
+                for (const [k, o] of [...open]) if (k.startsWith(`${id}|`) && (!x.at || !o.at || nameHit(o.at, x.at) || nameHit(x.at, o.at))) open.delete(k); // 5.1.30: "Lamb" closes "Lamb Smith"
             }
         }
         return [...open.values()];
@@ -682,8 +682,12 @@ export function noteLines(ch, chat = liveChat(), opts = {}) {
     const open = [];
     for (const [w, name] of who) for (const x of unresolvedOf(ch, w, chat).slice(-3)) open.push(`${shortName(name)}: ${lab(x.id).toLowerCase()}${x.at ? ` at ${x.at}` : ''}${x.why ? ` (${x.why})` : ''}`);
     if (open.length) sent('unresolved', `Unresolved (stays until something in the story deals with it; it can shape choices without showing): ${open.slice(-6).join('; ')}.`);
-    const exp = [];
+    const exp = [], V5x = isV5(ch);
     for (const w of ['char', 'user']) for (const e of expectations(ch, w, chat)) {
+        // 5.1.30: on 5 the old expects field is gone, so nothing can mark one broken any more: one that holds goes out
+        // for 40 messages after it was last reported, then only when pinned.
+        const v5old = V5x && e.state === 'holds' && (chat.length - e.pos) > 40 && !isPinned(e.forget);
+        if (v5old) { left('expects', e.text, 'not reported for a while'); continue; }
         if (e.state === 'holds' || (chat.length - e.pos) <= 12 || isPinned(e.forget)) exp.push(`${shortName(w === 'char' ? ch.name : playerName())}: ${e.text}${e.state === 'broken' ? ' (broken lately)' : ''}`);
         else left('expects', e.text, 'broken a while ago', e.forget);
     }

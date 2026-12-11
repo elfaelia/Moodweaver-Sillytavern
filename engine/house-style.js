@@ -91,7 +91,9 @@ export function houseStyleLines(rules = [], hits = new Map(), seed = 0, cueOf = 
     // At most six caught rows a reply, the most persistent first, so a messy stretch doesn't flood the note.
     // 3.13.8: rows with an edit in the last step quote their slips there instead, so they aren't quoted twice.
     const said = (m, h) => `${cueOf(m)}${h.quotes.length && !FIX[m.id] ? ` Seen here: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')}.` : ''}`;
-    const hit = rules.map(m => [m, hits.get(m.id)]).filter(([, h]) => h?.recent).sort((a, b) => b[1].n - a[1].n).slice(0, Math.max(1, cap));
+    // 5.1.39: a row the last step already edits (with its quotes) isn't also said here, so a caught habit is named once.
+    const edited = opts.v5 ? lastStepIds(rules, hits) : new Set();
+    const hit = rules.map(m => [m, hits.get(m.id)]).filter(([m, h]) => h?.recent && !edited.has(m.id)).sort((a, b) => b[1].n - a[1].n).slice(0, Math.max(1, cap));
     const again = hit.filter(([, h]) => h.n >= 3).map(([m, h]) => said(m, h)), caught = hit.filter(([, h]) => h.n < 3).map(([m, h]) => said(m, h));
     // Rows that can't be read from the text come up in full about one reply in four each, on their own beat.
     const blind = rules.filter(m => CRAFT_SHORT[m.id] && !CRAFT_CHECKS[m.id]);
@@ -138,9 +140,11 @@ const FIX = {
 // 4.0.4: country talk in the character's lines that their sample lines never use (engine/locale.js folksyIn).
 export const folksyFix = ({ name, words }) => `${name}'s lines in this chat slipped into country talk ${name}'s own sample lines never use (${words.map(q => `\u201c${q}\u201d`).join(', ')}); none of it in this reply, and ${name}'s lines keep the plain register of those samples`;
 // rules: the Cleaner writing rows on. hits: craftHits(). british: [[word, american]] under an American setting.
+const lastStepRows = (rules, hits) => rules.map(m => [m, hits.get(m.id)]).filter(([m, h]) => h?.lingering && FIX[m.id])
+    .sort((a, b) => b[1].n - a[1].n || b[1].recent - a[1].recent).slice(0, 5);
+export const lastStepIds = (rules = [], hits = new Map()) => new Set(lastStepRows(rules, hits).map(([m]) => m.id));
 export function draftCheck(rules = [], hits = new Map(), british = [], folksy = null) {
-    const rows = rules.map(m => [m, hits.get(m.id)]).filter(([m, h]) => h?.lingering && FIX[m.id])
-        .sort((a, b) => b[1].n - a[1].n || b[1].recent - a[1].recent).slice(0, 5);
+    const rows = lastStepRows(rules, hits);
     const steps = rows.map(([m, h]) => `${FIX[m.id]}${h.quotes.length ? ` (already in this chat: ${h.quotes.map(q => `\u201c${q.replace(/^"+|"+$/g, '')}\u201d`).join(', ')})` : ''}`);
     if (british.length) steps.push(`the story is in American English, so use ${british.map(([b, a]) => `${a} for \u201c${b}\u201d`).join(', ')}, and American words throughout`);
     if (folksy?.words?.length) steps.push(folksyFix(folksy));

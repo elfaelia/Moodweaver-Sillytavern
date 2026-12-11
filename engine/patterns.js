@@ -252,7 +252,7 @@ export function findPatterns(texts, { names = [], max = 8, exempt = new Set(), s
     const many = k => replies.length >= 3 && k >= Math.min(4, replies.length);
     const paras = replies.map(t => t.split(/\n\s*\n|\n/).map(x => x.trim()).filter(x => x.length > 20));
     const sims = replies.map(t => [...t.matchAll(/\b(?:like (?:a|an|the|some|his|her|their)|as if|as though)\b[^.,;!?"]{0,24}/gi)].map(m => tidy(m[0])));
-    if (many(sims.filter(x => x.length >= 2).length)) out.push({ label: 'comparisons in nearly every paragraph (like a\u2026, as if\u2026); use one at most this reply, or none', examples: [...new Set(sims.flat())].slice(0, 3), n: 6, quoted: false });
+    if (many(sims.filter(x => x.length >= 2).length)) out.push({ label: 'comparisons in nearly every paragraph (like a\u2026, as if\u2026); use one at most this reply, or none', examples: [...new Set(sims.flat())].slice(0, 3), n: 6, quoted: false, row: ['prose_no_similes', 'prose_unmannered'] });
     const shortEnds = paras.flat().filter(pg => { const last = sentences(pg).at(-1) ?? ''; return sentences(pg).length > 1 && words(last).length <= 6; }).length, allParas = paras.flat().filter(pg => sentences(pg).length > 1).length;
     if (allParas >= 8 && shortEnds / allParas >= 0.5) out.push({ label: 'paragraphs ending on a short punchy sentence; end them mid-flow this reply', examples: [], n: 5 });
     const endTalk = paras.filter(ps => /^"/.test(ps.at(-1) ?? '')).length, endAsk = replies.filter(t => /\?["\u201d]?\s*$/.test(t)).length;

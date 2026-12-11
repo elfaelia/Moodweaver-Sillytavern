@@ -13,7 +13,7 @@ user('Hi.'); rec(); bot('He locks the ward door behind her.' + w('moment: he loc
 user('Let me out.'); rec();
 let { note: n1 } = await note();
 ok(/as a name, not a script: The Locked Ward\.$/.test(line(n1)), 'named once: sent from the first time (5.1.4)', line(n1));
-ok(/that the notes don't already give/.test((await note()).guide + n1), 'propose ask: not a name the notes give');
+ok(/a pattern the notes don't name/.test((await note()).guide + n1), 'propose ask: not a name the notes give');
 bot('He keeps the key on him.' + w('moment: he pockets the key | propose: the locked ward')); rec();
 user('Please.'); rec();
 let { note: n2 } = await note();

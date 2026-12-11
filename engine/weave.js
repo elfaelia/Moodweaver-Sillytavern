@@ -472,6 +472,58 @@ export function weavePrompt(opts = {}) {
         ...(opts.bed ? [`bed: only when this reply plainly shows how someone is in an intimate or sensual moment (who leads or follows, what they like or want done, a role or kink they take to), as [name]: [its plain name where one fits, such as dominant, submissive, gentle dominant, switch, top, bottom, bratty, obedient, service top, vanilla, repressed, touch as trust or care as foreplay, else a few words]. ${u}'s only from the player's message.`] : []),
         ...(opts.lines ? [`line: only when someone crosses a small line they wouldn't cross in front of the person it is kept from (a touch past its excuse, a confidence, a lie to cover time, a gift, a closed door), as [name]: [the line, a few words].`] : []),
     ];
-    if (base.live || extra.length) out.live = [...(base.live ? live : []), ...extra];
+    const short = shortReport(out, n, u, opts);
+    if (base.live || extra.length) short.live = [...(base.live ? live : []), ...extra];
+    return short;
+}
+
+// 5.1.39: the same report request in fewer words (it sits in every request, so it was over a quarter of
+// Moodweaver's share of the context). One opening rule says what every field shares (only what this reply shows,
+// the player's character only from the player's message, the notes are old news), so each field keeps only its
+// shape and the choices it takes. Field names and shapes are unchanged, so reading the line back is the same.
+function shortReport(lines, n, u, opts = {}) {
+    const S = {
+        'moment:': `moment: what happened, in one plain line, with who was there.`,
+        'meant:': `meant: [name]: [what they were trying to do with what they did or said].`,
+        'landed:': `landed: [name]: [feeling] [a little, clearly, strongly or overwhelmingly, or off when it ended] at [name, if it's about someone] / [why]. ${n}'s own and side characters'. Body states (cold, tired, sore) go in needs or facts, not here. When this reply answers something a person was going without (bored, lonely, starved for touch, aroused, sleepy), give that feeling eased or off.`,
+        'stirred:': `stirred: [name]: [what is live going into the next reply: a worry, a want, a grudge, a plan, a question]. Leave out what has gone quiet.`,
+        'want:': `want: [name]: [the want] / [desire, considering, planning, restraining, acted or dropped]. Restraining only for a reason the story has shown.`,
+        'sides:': `sides: when this reply moved it, ${n}'s side toward ${u}${opts.sides === 'steer' ? '' : `, and ${u}'s toward ${n} only from what the player's message shows`}: [name] [desire, attach, regard, trust or fear] [up or down] [a little, clearly or strongly] (why).`,
+        'learned:': `learned: [name]: [what] ([expectation, conditioning, association, rationalisation, sensitivity, dependence, trust, fixation, habit or principle]); add (broken) when this reply went against it.`,
+        'power:': `power: [name] over [name]: [authority, physical, institutional, financial, emotional, knowledge or leverage] [held, used, gained or lost] (why). Kinds can sit side by side, held and never used.`,
+        'us:': `us: [kind]: [what] (shared, or [name]'s view), when the two of them make something their own: a ritual, a private joke, a place, a name, a habit, a promise.`,
+        'story:': `story: [name]: [how they now see the two of them]. The two can disagree.`,
+        'links:': `links: [name]: [one thing they carry] [feeds, strains, or feeds and strains] [another], such as guilt making them protective; add (when ...) if it only holds then, (pushed down) if they won't look at it, (takes it for ...) if they read it wrong.`,
+        'drew:': `drew: when a spare die was used, [die] + [skill level] ([name], [what they tried]) = [total] [result].`,
+        'propose:': `propose: rarely, [a short name specific to these two] ([who it is about]), when the story has plainly become a pattern the notes don't name.`,
+        'needs:': `needs: hunger, energy, bladder, hygiene, comfort, social, fun or health as critical, low, okay or fine, when this reply meets or neglects one (eats: hunger fine).`,
+        'facts:': `facts: what started or stopped being true of ${n}: lasting things, passing states (hungry, wet, cold, in pain, undressed, tied up, armed) and anything ${n} drank, smoked or took, by its plain name; the name then off when one ends (dried: wet off).`,
+        'secrets:': `secrets: new [whose]: [what], for a secret that starts this reply; or one that moved, named by a few of its own words, as suspected, known, out, used or over.`,
+        'stress:': `stress: ${n}'s, up a little for everyday friction, up clearly or strongly for real strain or for acting against what ${n} believes, wants or feels about someone; eased a little, clearly or strongly for release or comfort. Add cleared and the condition when ${n} does what clears a listed one; chose, for restraint ${n} chose for a reason ${n} believes in; coped and the way, for one of ${n}'s own ways through strain (not everyday habit); harmful, when it was turned on someone without their say, to control them or in anger; further, when it went further than before.`,
+        'you:': `you: everything now true of ${u} because of the story (body, clothes, substances, restraints, status), the full list each time minus what this reply or the player's message ended, or none.`,
+        'remember:': `remember: a turning point that changes what they are to each other (a confession, a betrayal, a first kiss, a line crossed), in one line; never a good turn, a permission or an everyday kindness.`,
+        'unresolved:': `unresolved: [name]: [feeling] at [name] / [why], for a feeling this reply left open until something deals with it; resolved: [name]: [feeling] at [name], for one an earlier reply left that this reply dealt with.`,
+        'face:': `face: [name] to [name]: [what they show, a word or two], when someone shows one face here and another elsewhere, or something other than what they feel.`,
+        'self:': `self: [name]: "[their words about who they are]". offscreen: [what this reply hints is happening away from the scene].`,
+        'knows:': `knows: [name] knows / suspects / believes / denies [what] ([saw, overheard, found, worked out, or told by [name]]); add (wrong) if it isn't true, and (against: [what]) when this reply gave them reason to doubt it. Someone who won't have it explains away [what]; someone talking themself into it tells themself [what]. Being in the room teaches nobody anything.`,
+        'All of these:': '',
+        'web:': `web: [name] [wants, scorns, trusts, fears, suspects, protects, threatens, is married to, sleeps with, leaves] [name] +1 to +3, for ties between other people (anyone but ${n} and ${u} toward each other).`,
+        'did:': `did: [name]: [what], when this reply escalated (a new rule, restriction, demand, threat or punishment) or explained again what was already explained; never routines, rituals, affection or ordinary talk.`,
+        'other:': `other: [name]: [what changed for good] that no field here holds.`,
+        'evidence:': `evidence: left, found, taken, moved, destroyed or police, and what it is / where, when evidence of a crime (photos, a weapon, a keepsake, remains, papers, traces) is left, moved or got rid of, or ${u} finds or takes some; add "${n} knows" when ${n} works out ${u} found it; visited when ${n} goes back to a keepsake.`,
+        'strings:': `strings: [name] holds [what], for a hold gained this reply (a secret learned, a debt, a rescue, a weakness seen); [name] spends [what], for one used.`,
+        'clock:': `clock: [its name] +1, or +2 for a big risk, when the reply moved a running clock; or a new one the story clearly started (something coming that can't be stopped for long), named the same way.`,
+        'things:': `things: [object]: [where it is now, or who has it] ([its new state]), when something that matters (a key, a letter, a weapon, a gift, a photo, money) changes hands, is moved, hidden, found, lost, broken or used up; not props, everyday handling, or where the notes already have it.`,
+        'planted:': `planted: [a detail this reply set up that could matter later]; paid: [one planted earlier that this reply resolved]. Both only record what the reply did.`,
+        'None of this asks': `None of this asks for anything to happen: it only records what already happened. Leave out any field with nothing.`,
+    };
+    const head = `Every field goes in only when this part of the story shows it (except you, which is the full list), in a few words, several split by ;. ${u}'s feelings, wants, learning, view and side come only from the player's message. The notes are background, not news, so nothing from them is repeated here.`;
+    const out = [];
+    for (const l of lines) {
+        const key = Object.keys(S).find(k => String(l).startsWith(k));
+        const t = key === undefined ? l : S[key];
+        if (t) out.push(t);
+        if (String(l).startsWith('<!-- weave:')) out.push(head);
+    }
     return out;
 }

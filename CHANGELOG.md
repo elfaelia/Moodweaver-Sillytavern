@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.39
+
+- **The note is lighter, with nothing taken away.**
+  - **The hidden-line instructions are about a third shorter.** They were the biggest single part of what Moodweaver sends, over a quarter of it. The rules every field shares are now said once at the top, so each field keeps only its shape and its choices. The fields, and how Moodweaver reads them back, are the same.
+  - **A caught writing habit is named once.** "No comparisons" could come up four times in one note: in the house style, in "these keep coming back", in the pattern breaker and in the last-step edits. Now it's the house style plus the last-step edit only.
+  - In a busy chat this saves roughly 700 tokens a reply. Moodweaver's whole share there is now about 9,000 tokens, which leaves plenty of room at 50,000 and still most of the room at 28,000.
+
 ## 5.1.38
 
 - **Loose ends from older work, finished.**

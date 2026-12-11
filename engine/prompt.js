@@ -877,7 +877,7 @@ function composePrompt(state, name, extras = {}) {
     // The two steam rules only go while the scene is intimate or someone's aroused, so they cost nothing otherwise.
     const rules = story.filter(m => m.category === 'craft' && m.id !== 'pattern_breaker' && (!STEAM_RULES.has(m.id) || gate.intimate)).sort((x, y) => storyState.moods[y.id] - storyState.moods[x.id]);
     const houseOn = extras.houseStyle !== false && rules.length > 0, rowOn = id => rules.some(m => m.id === id);
-    const patternsLeft = houseOn ? (extras.patterns ?? []).filter(p => !(p.row && rowOn(p.row))) : extras.patterns;
+    const patternsLeft = houseOn ? (extras.patterns ?? []).filter(p => !(p.row && [].concat(p.row).some(rowOn))) : extras.patterns;
     // 4.4.0: one correction budget a reply for the player's caught rows and the pattern breaker together (her own
     // rules first); whatever doesn't fit waits for a later reply.
     const budget = extras.habitBudget ?? 4, caughtN = houseOn ? Math.min(budget, rules.filter(m => (extras.craftHits ?? new Map()).get(m.id)?.recent).length) : 0;

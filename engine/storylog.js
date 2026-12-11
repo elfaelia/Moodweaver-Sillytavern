@@ -26,7 +26,7 @@ export function eventsOf(w, n = '', u = '') {
     if (w.dynamic) add('dynamic', 'major', `the dynamic became ${w.dynamic}`);
     if (w.arc) add('arc', w.arc === 'next' ? 'major' : 'notable', w.arc === 'next' ? 'the arc moved on a stage' : w.arc === 'away' ? 'the story turned away from the arc' : `an arc began: ${w.arc}`);
     for (const c of w.crimes ?? []) add('crime', 'major', `crime: ${c}`, n);
-    for (const s of w.secrets ?? []) add('secret', MAJOR_SECRET.has(s.state) ? 'major' : 'notable', `a secret (${(s.words ?? []).join(' ')}) is now ${s.state}`);
+    for (const s of w.secrets ?? []) add('secret', MAJOR_SECRET.has(s.state) ? 'major' : 'notable', s.state === 'new' ? `a new secret${s.owner ? ` (${s.owner}'s)` : ''}: ${s.text}` : `a secret (${(s.words ?? []).join(' ')}) is now ${s.state === 'over' ? 'no longer kept' : s.state}`);
     for (const e of w.evidence ?? []) add('evidence', 'notable', `evidence: ${e}`);
     for (const s of w.strings ?? []) add('hold', 'notable', `${s.who} ${s.act === 'hold' ? 'gained a hold' : 'spent a hold'}: ${s.text}`, s.who);
     for (const c of w.clock ?? []) add('clock', 'notable', `clock: ${c.name} ${signed(c.step)}`);

@@ -19,6 +19,7 @@ import { contentWords, shelfOf, turningPoints } from '../engine/milestones.js';
 import { webNow } from './web.js';
 import { loreMarks } from './lore.js';
 import { ctx, KEY } from './state.js';
+import { AFFAIR_CLOCK_WORDS, affairClockLabel } from '../engine/affair.js';
 
 // 4.0.7: what the player removed by hand (app/model.js forget): hidden unless a later reply brings it up again.
 const gone = (token, pos) => { const e = ctx().chatMetadata?.[KEY]?.model?.gone?.[token]; return Boolean(e) && (pos ?? -1) <= e.at; };
@@ -69,7 +70,9 @@ export function clocksNow(ch, chat = liveChat()) {
     const shapeAt = bond.shapeAt ?? {}, shapeOf = pos => { let best = ''; for (const [p, s] of Object.entries(shapeAt)) if (Number(p) <= pos) best = s; return best; };
     // 3.2: offscreen lives tick a clock at a time skip (by its kind, Found out and the rest).
     const away = new Map((webNow(ch, chat)?.away ?? []).map(a => [a.pos, a.items.filter(i => i.clock).map(i => ({ name: i.clock, step: 1 }))]));
-    const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? [])], shape: shapeOf(pos), words: wordsOf(m), present }));
+    // 5.1.33: a secret about the affair or the marriage that the story moves (suspected, known, out) ticks the affair's clock.
+    const affairClocks = all.filter(c => c.words === AFFAIR_CLOCK_WORDS), slip = w => (w.secrets ?? []).some(st => ['suspected', 'known', 'out'].includes(st.state) && /\b(affair|sleeping|seeing|lover|married|wife|husband|between)\b/.test((st.words ?? []).join(' ')));
+    const list = rows.map(({ pos, w, m }) => ({ pos, ticks: [...(w.clock ?? []), ...(away.get(pos) ?? []), ...(affairClocks.length && slip(w) ? affairClocks.map(c => ({ name: c.label, step: 1 })) : [])], shape: shapeOf(pos), words: wordsOf(m), present }));
     return computeClocks(all, list, { pace: bond.pace, now: (chat?.length ?? 1) - 1, wild: dialEffects(getStoryState(ch), { v5: isV5(ch) }).clocks });
 }
 // 3.14: a clock the notes added on their own goes again if the reply that brought its shape is swiped or deleted
@@ -94,6 +97,15 @@ export function webClockFor(bond, shape, pos, mk = '') {
     const names = shape.people.map(k => k.charAt(0).toUpperCase() + k.slice(1)), label = `${t[0]}: ${names.slice(0, 3).join(', ')}`.slice(0, 40), key = clockKey(label), clocks = cleanClocks(bond.clocks);
     if (clocks.some(c => c.key === key) || (bond.clocksGone ?? []).includes(key) || clocks.length >= 6) return false;
     bond.clocks = [...clocks, { label, size: t[1], mode: settings().clockMode ?? 'ask', made: pos, who: names.slice(0, 3), mk }];
+    return true;
+}
+// 5.1.33: an affair's own clock ("Margaret finds out"), added once when the note first sees the affair, unless you
+// let it go. Slow and wordy on purpose (engine/affair.js AFFAIR_CLOCK_WORDS), so near misses stay rare.
+export function affairClock(ch, spouse) {
+    if (!ch || settings().clocks === false || settings().affairs === false) return false;
+    const bond = bondData(ch), label = affairClockLabel(spouse), key = clockKey(label), clocks = cleanClocks(bond.clocks);
+    if (clocks.some(c => c.key === key) || (bond.clocksGone ?? []).includes(key) || clocks.length >= 6) return false;
+    bond.clocks = [...clocks, { label, size: 8, words: AFFAIR_CLOCK_WORDS, shape: '', mode: settings().clockMode ?? 'ask', made: Math.max(0, (liveChat()?.length ?? 1) - 1), who: [], mk: '' }];
     return true;
 }
 // Trauma bonds, both ways: the player bonded to the character, and the character to the player.

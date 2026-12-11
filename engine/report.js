@@ -30,7 +30,15 @@ export function meantOf(v) {
 
 // "Easterman: uneasy clearly at his wife / she asked where he'd been"; "off" ends a feeling; no strength word reads
 // as a little. The feeling's name is what is left once the strength, the target and the reason are taken off.
-const PHRASAL = /\b(ill at ease|at ease|let down|shut down|worn down|run down|broken down|fed up|wound up|keyed up|fired up|choked up|cut up|riled up|worked up|shook up|shaken up|messed up|hung up|sick with worry|sick with guilt|sick with fear|beside (?:himself|herself|themselves))\b/i;
+// 5.1.32: feelings with "for" or "of" in their own name ("desperate for it", "starved for touch") read whole, so they
+// aren't cut at "for" into "desperate" aimed at "it strongly".
+const PHRASAL = /\b(desperate for (?:it|this|more|release|approval|praise|attention|touch|affection|company|him|her|them)|starv(?:ed|ing) (?:for|of) (?:them|him|her|touch|attention|affection|company|contact|love)|hungry for (?:touch|attention|affection|company|contact|him|her|them)|aching for (?:touch|him|her|them)|longing for (?:him|her|them|home|company|touch)|at ease with (?:them|him|her)|safe with (?:them|him|her)|ill at ease|at ease|let down|shut down|worn down|run down|broken down|fed up|wound up|keyed up|fired up|choked up|cut up|riled up|worked up|shook up|shaken up|messed up|hung up|sick with worry|sick with guilt|sick with fear|beside (?:himself|herself|themselves))\b/i;
+// Their catalogue names: touch and company are needs at no one; a person is whom it's aimed at.
+const PHRASE_NAME = [[/^starv\w* (?:for|of) (?:touch|contact|affection)|^hungry for (?:touch|contact|affection)|^aching for touch|^desperate for (?:touch|affection)/, 'touch starved'],
+    [/^starv\w* (?:for|of) (?:attention|company|love)|^hungry for (?:attention|company)|^desperate for (?:attention|company)/, 'lonely'],
+    [/^desperate for (?:approval|praise)/, 'desperate for approval'],
+    [/^(?:starv\w* (?:for|of)|hungry for|aching for|desperate for) (?:him|her|them)$/, 'starved for them', n => n.split(' ').pop()],
+    [/^desperate for (?:it|this|more|release)/, 'desperate for it'], [/^at ease with/, 'at ease with them'], [/^safe with/, 'feels safe'], [/^longing for home/, 'homesick'], [/^longing for (?:him|her|them)/, 'yearning', n => n.split(' ').pop()], [/^longing for (?:company|touch)/, 'lonely']];
 export function landedOf(v) {
     return items(v, 8).map(whoSplit).map(({ who, rest }) => {
         const [head, ...why] = rest.split('/'), cause = unquote(why.join('/')).slice(0, 120);
@@ -38,8 +46,9 @@ export function landedOf(v) {
         // 5.1.30: feelings whose own name has down, up, at or with in it ("let down", "fed up", "at ease", "sick with
         // worry") are taken whole first, so they aren't cut into "let" (eased) or "ill" aimed at "ease".
         const ph = h.match(PHRASAL);
-        if (ph) { const name = ph[1].toLowerCase(); h = (h.slice(0, ph.index) + ' ' + h.slice(ph.index + ph[0].length)).trim(); const at2 = h.match(/^(.*?)\s*(?:\b(?:at|about|over|toward|towards|with|for)\s+(.+))?$/i);
+        if (ph) { let name = ph[1].toLowerCase(); h = (h.slice(0, ph.index) + ' ' + h.slice(ph.index + ph[0].length)).trim(); const at2 = h.match(/^(.*?)\s*(?:\b(?:at|about|over|toward|towards|with|for)\s+(.+))?$/i);
             const rest = at2?.[1] ?? h; about = unquote(at2?.[2] ?? '').slice(0, 40);
+            const canon = PHRASE_NAME.find(([rx]) => rx.test(name)); if (canon) { if (canon[2] && !about) about = canon[2](name); name = canon[1]; }
             const off = /\b(?:off|gone|ended)\.?$/i.test(rest), step = off ? -100 : (strengthStep(rest) || 4) * (/\b(?:less|eases?|eased|fades?|faded|falls?|fell|drops?|dropped)\b/i.test(rest) ? -1 : 1);
             return { who, feeling: name, delta: step, about, cause }; }
         const at = h.match(/\s+(?:at|about|over|toward|towards|with|for)\s+(.+)$/i);
@@ -56,7 +65,8 @@ export function stirredOf(v) {
 }
 
 export const WANT_STAGES = ['desire', 'considering', 'planning', 'restraining', 'acted', 'dropped'];
-const STAGE_RX = [[/\b(?:acted|did it|done|went through)\b/i, 'acted'], [/\b(?:dropped|let go|gave up|gone)\b/i, 'dropped'],
+// 5.1.32: also did, had, got, finally, slept with, ate, kissed it: natural ways of saying it happened.
+const STAGE_RX = [[/\b(?:dropped|let go|gave up|gone)\b/i, 'dropped'], [/\b(?:acted|did it|done|went through|did|had (?:it|one|her|him)|got (?:it|one|her|him|there)|finally|happened|managed|achieved|came true|fulfilled|ate|slept|kissed)\b/i, 'acted'],
     [/\b(?:restrain\w*|holding back|holds back|held back|resist\w*)\b/i, 'restraining'], [/\b(?:plan\w*|means to|intends?|going to)\b/i, 'planning'],
     [/\b(?:consider\w*|turning it over|thinking about|weighing)\b/i, 'considering'], [/\b(?:desire|wants?|longs?|pull|craves?)\b/i, 'desire']];
 export function wantStepsOf(v) {

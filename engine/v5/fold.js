@@ -21,6 +21,7 @@ import { BY_ID, OPPOSITE_OF } from '../../data/catalogue.js';
 import { sameName, titleOf } from '../report.js';
 import { checkDraw, rollFallout, TIER_RESULT } from './dice.js';
 import { HURTS } from '../moodpace.js';
+import { NEED_FEEL, RELIEVES, factsEnded, feelingsRelieved, arrivals } from '../resolve.js';
 
 // Feelings that are about a bond or a development rather than a passing mood. They never fade with time on their own:
 // only a report or the player changes them (her rule: accurate older feelings must not fade for not coming up).
@@ -43,8 +44,10 @@ const aimed = f => Boolean(f?.about) && f?.aimed !== false;
 const KEEPS_CATS = new Set(['love', 'attachment', 'closeness', 'cold', 'cruel', 'desire']);
 const DEEP_FEEL = new Set(['hurt', 'betrayed', 'resentful', 'hateful', 'vengeful', 'guilty', 'ashamed', 'afraid', 'terrified', 'disgusted', 'humiliated', 'insulted', 'heartbroken', 'jealous', 'suspicious', 'guilt_sick']);
 const smallAimed = f => aimed(f) && f?.src !== 'old' && (f?.top ?? f?.v ?? 0) < 45 && !KEEPS_CATS.has(BY_ID[f?.id]?.category) && !DEEP_FEEL.has(f?.id);
-export const isLasting = f => f?.src === 'you' || (aimed(f) && !MOMENT_FEEL.has(f?.id) && !smallAimed(f)) || (f?.src === 'old' && LASTING_CATS.has(BY_ID[f?.id]?.category)) || (BY_ID[f?.id]?.category === 'masks' && PERSONA_MASKS.has(f?.id));
-const BOND_MOOD = f => (LASTING_CATS.has(BY_ID[f?.id]?.category) && !MOMENT_MASKS.has(f?.id)) || (aimed(f) && MOMENT_FEEL.has(f?.id)) || smallAimed(f);
+// 5.1.32: need-like feelings at a person (horny, lonely, touch-starved, kiss-hungry at her) are wants something answers,
+// not a bond: they fade slowly instead of lasting, and what answers them ends them (engine/resolve.js).
+export const isLasting = f => f?.src === 'you' || (aimed(f) && !MOMENT_FEEL.has(f?.id) && !smallAimed(f) && !NEED_FEEL.has(f?.id)) || (f?.src === 'old' && LASTING_CATS.has(BY_ID[f?.id]?.category)) || (BY_ID[f?.id]?.category === 'masks' && PERSONA_MASKS.has(f?.id));
+const BOND_MOOD = f => (LASTING_CATS.has(BY_ID[f?.id]?.category) && !MOMENT_MASKS.has(f?.id)) || (aimed(f) && (MOMENT_FEEL.has(f?.id) || NEED_FEEL.has(f?.id))) || smallAimed(f);
 // A passing mood halves over this many story hours with nothing behind it; a lasting one only over a long skip.
 const MOOD_HALF_H = 8, LASTING_HALF_H = 24 * 90, LONG_SKIP_H = 72;
 const CAUSES_KEPT = 3, ECHO_WITHIN = 8;
@@ -54,6 +57,9 @@ const words = s => new Set(low(s).replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filt
 const STOP = new Set(['the', 'and', 'her', 'his', 'him', 'she', 'they', 'them', 'their', 'with', 'for', 'about', 'that', 'this', 'from', 'into', 'over', 'what', 'who', 'was', 'were', 'has', 'had', 'have', 'not', 'but', 'out', 'any', 'one', 'being', 'getting', 'gets', 'someone', 'something']);
 // Whether text touches a short phrase (a sore spot, a fear, a want): at least half its words, and at least one.
 export const touches = (phrase, text) => { const x = words(phrase); if (!x.size) return false; const y = words(text); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 1 && n / x.size >= 0.5; };
+// Shorter stems, so "kiss" and "kisses", "untie" and "untied" meet (for wants said again in other words).
+const stems = s => new Set(low(s).replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w) && !['finally', 'again', 'at', 'last'].includes(w)).map(w => w.slice(0, 4)));
+const stemOverlap = (a, b) => { const x = stems(a), y = stems(b); if (!x.size || !y.size) return 0; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size); };
 export const overlap = (a, b) => { const x = words(a), y = words(b); if (!x.size || !y.size) return 0; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size); };
 
 export const freshPerson = (name, role = 'cast') => ({ name, role, feel: {}, facts: { on: {}, off: {} }, wants: [], imprints: [], faces: [], self: [], readings: [] });
@@ -85,7 +91,7 @@ const tempBody = x => TEMP_FEEL.test(String(x?.feeling ?? '').trim()) && (!x.abo
 // at someone or the reason is a person or an event; skipped when the reason is the body, food, heat or the bed.
 const BODY_FEEL = /^(?:warm|warmer|warmed|warmed up|warm and \w+|hot|too hot|overheated|sweltering|hungry|starving|famished|peckish|full|stuffed|winded|breathless|out of breath|numb|numbed|frozen|stiff|flushed|sweaty|clammy|sore|aching|achy|in pain|hurting|stiff and sore)$/;
 const BODY_CAUSE = /\b(?:duvet|covers|quilt|blankets?|sheets|bed|pillows?|radiator|heater|heating|fire(?:place)?|stove|sun|heat|hot water|bath|shower|tea|coffee|soup|cocoa|food|meal|dinner|supper|lunch|breakfast|ate|eating|eaten|hunger|stomach|belly|stairs|running|ran|run|climb\w*|exercise|exertion|work(?:ed|ing)?|shift|wine|whisk(?:e)?y|drink\w*|alcohol|fever|ill(?:ness)?|sick|injur\w*|wound|back|neck|shoulders?|spine|legs?|knees?|muscles?|body|joints?|cramp\w*|massage|rub\w*|room|air|weather|cold|chill|outside|wind|rain|snow)\b/i;
-const NO_CAUSE_BODY = /^(?:winded|breathless|out of breath|sweaty|clammy|sore|aching|achy|in pain|hurting|stiff and sore|overheated|sweltering|famished|peckish|stuffed)$/;
+const NO_CAUSE_BODY = /^(?:hungry|starving|ravenous|winded|breathless|out of breath|sweaty|clammy|sore|aching|achy|in pain|hurting|stiff and sore|overheated|sweltering|famished|peckish|stuffed)$/;
 const otherBody = x => { const f = String(x?.feeling ?? '').trim().toLowerCase(); if (!BODY_FEEL.test(f) || x.about) return false; const c = String(x.cause ?? '').trim(); return c ? BODY_CAUSE.test(c) : NO_CAUSE_BODY.test(f); };
 export const bodyNotFeeling = x => tempBody(x) || otherBody(x);
 export function feelKey(label, about = '') {
@@ -97,15 +103,17 @@ export function feelKey(label, about = '') {
 // in a handful of replies, not a story night.
 export const EASED = new Set(['aching', 'sore', 'headache', 'migraine', 'cramps', 'sore_after_sex', 'exerted', 'cold', 'weak', 'limping', 'lightheaded', 'nauseous', 'hungover']);
 export const EASING = /\b(?:massag\w*|rub(?:s|bed|bing)?\b|knead\w*|in (?:the |her |his |their )?bed\b|under the (?:duvet|covers|blankets?|quilt|sheets)|lying (?:down|back)|lies (?:down|back)|rest(?:s|ed|ing)\b|(?:hot|warm) (?:bath|shower|water bottle|compress)|heating pad|ice pack|painkillers?|aspirin|tylenol|ibuprofen|by the fire|warm(?:s|ed|ing|er)? (?:him|her|them|up)\b)/i;
+// ease: true for everyone, or { char, user } (5.1.32: only whoever the rest, rub or warmth is for).
 function passTime(W, hours, fade = 1, heal = 1, pos = W.pos, ease = false) {
     if (!(hours > 0)) return;
+    const eases = p => ease === true || Boolean(ease && typeof ease === 'object' && ease[p.role]);
     W.hours += hours;
     // 5.1.29: facts that run a course (in pain 12 h, a headache 6, sweaty 2, injured 240) wear off by story hours, as on
     // classic; on 5 they stayed on until a report said "off", so a backache lasted all night in bed. Wounds and illness
     // heal at the Danger and Body dials' pace. A fact that ends can leave its after-state (injured -> sore).
     for (const p of Object.values(W.people)) for (const [id, x] of Object.entries(p.facts?.on ?? {})) {
         const lasts = BY_ID[id]?.lasts ?? 0; if (!(lasts > 0)) continue;
-        x.h = (x.h ?? 0) + hours * (HURTS.has(id) ? heal : 1) + (ease && EASED.has(id) ? 2 + hours * 2 : 0);
+        x.h = (x.h ?? 0) + hours * (HURTS.has(id) ? heal : 1) + (eases(p) && EASED.has(id) ? 2 + hours * 2 : 0);
         if (x.h < lasts) continue;
         delete p.facts.on[id]; p.facts.off[id] = pos; (p.facts.ran ??= {})[id] = pos;
         const then = BY_ID[id]?.then; if (then && BY_ID[then] && !p.facts.on[then]) { p.facts.on[then] = { v: Math.round((x.v ?? 60) * 0.8), at: pos, h: 0 }; delete p.facts.off[then]; }
@@ -113,7 +121,7 @@ function passTime(W, hours, fade = 1, heal = 1, pos = W.pos, ease = false) {
     // The player's story facts (the report's full "you" list) age the same way, so a list copied forward each reply
     // still lets an ache go.
     for (const p of Object.values(W.people)) { const st = p.facts?.story; if (!st?.age) continue;
-        for (const id of Object.keys(st.age)) st.age[id] += hours * (HURTS.has(id) ? heal : 1) + (ease && EASED.has(id) ? 2 + hours * 2 : 0);
+        for (const id of Object.keys(st.age)) st.age[id] += hours * (HURTS.has(id) ? heal : 1) + (eases(p) && EASED.has(id) ? 2 + hours * 2 : 0);
         st.ids = (st.ids ?? []).filter(id => !(BY_ID[id]?.lasts > 0 && (st.age[id] ?? 0) >= BY_ID[id].lasts)); }
     for (const p of Object.values(W.people)) for (const [k, f] of Object.entries(p.feel)) {
         const half = isLasting(f) ? (hours >= LONG_SKIP_H ? LASTING_HALF_H : 0) : MOOD_HALF_H * (fade > 0 ? fade : 1) * (BOND_MOOD(f) ? 3 : 1);
@@ -159,6 +167,9 @@ const STAGES = ['desire', 'considering', 'planning', 'restraining', 'acted', 'dr
 export function stepWant(p, x, pos, src = 'story') {
     if (!STAGES.includes(x.stage)) return;
     let w = p.wants.find(y => y.stage !== 'dropped' && overlap(y.text, x.want) >= 0.5);
+    // 5.1.32: done or dropped said in other words ("kiss Lamb" then "finally kisses her in the hall"): the closest live
+    // want it touches, so the first one doesn't stay held back and keep being sent.
+    if (!w && ['acted', 'dropped'].includes(x.stage)) { let best = 0; for (const y of p.wants) { if (['acted', 'dropped'].includes(y.stage)) continue; const o = Math.max(overlap(y.text, x.want), stemOverlap(y.text, x.want)); if (o >= 0.34 && o > best) { best = o; w = y; } } }
     if (!w) { w = { text: x.want, stage: x.stage, about: x.about ?? '', at: pos, since: pos, src }; p.wants.push(w); }
     else { if (w.stage !== x.stage) w.since = pos; w.stage = x.stage; w.at = pos; }
     // Done or dropped wants leave the ladder after a while; the album keeps the moment.
@@ -200,11 +211,73 @@ export function stepLink(W, p, x, pos) {
 export const linkStrength = m => m.n >= 4 ? 'settled' : m.n >= 2 ? 'forming' : 'new';
 export const imprintStrength = m => m.n >= 6 ? 'deep' : m.n >= 3 ? 'settled' : m.n >= 2 ? 'forming' : 'new';
 
+// ---- 5.1.32: needs, facts and need-like feelings the story resolves ----
+const AROUSAL_IDS = { horny: 1, heated: 1, desperate_for_it: 1, sexually_frustrated: 1, teased_to_breaking: 1, craving: 1, starved_for_them: 1, touchy: 1, pent_up: 1 };
+const NEED_FACTS = { hunger: ['hungry', 'starving'], bladder: ['needs_toilet'], hygiene: ['dirty', 'sweaty', 'smells_of_sex'], energy: ['up_all_night'] };
+const RELIEF_BY = (() => { const out = {}; for (const [need, x] of Object.entries(RELIEVES)) for (const id of x.by) (out[id] ??= []).push([need, x.k]); return out; })();
+// A fact ending: off the list (its after-state follows when it was on: drunk leaves hungover), and off for good for
+// whatever she or the card set by hand (the view reads facts.off), unless pinned. Blocked from coming straight back
+// while a report keeps copying it.
+export function endFact(p, id, pos, block = true) {
+    if (!p?.facts) return;
+    const was = p.facts.on?.[id];
+    if (was) { delete p.facts.on[id]; const then = BY_ID[id]?.then; if (then && BY_ID[then] && !p.facts.on[then]) { p.facts.on[then] = { v: Math.round((was.v ?? 60) * 0.8), at: pos, h: 0 }; delete p.facts.off[then]; } }
+    const st = p.facts.story; if (st?.ids?.includes(id)) st.ids = st.ids.filter(x => x !== id);
+    p.facts.off[id] = pos; if (block) (p.facts.ran ??= {})[id] = pos;
+    if (p.facts.eased) delete p.facts.eased[id];
+}
+// Eased (a rub, a painkiller for the soreness): half the time it had left goes the first time, the second time it ends.
+function easeFact(p, id, pos) {
+    const on = p.facts.on?.[id], st = p.facts.story, hers = st?.ids?.includes(id);
+    const n = ((p.facts.eased ??= {})[id] = (p.facts.eased[id] ?? 0) + 1);
+    if (n >= 2) { if (on || hers || p.role) endFact(p, id, pos); return; }
+    const lasts = BY_ID[id]?.lasts ?? 0;
+    if (on && lasts > 0) on.h = Math.max(on.h ?? 0, (on.h ?? 0) + (lasts - (on.h ?? 0)) * 0.5);
+    if (hers && lasts > 0) st.age[id] = Math.max(st.age?.[id] ?? 0, (st.age?.[id] ?? 0) + (lasts - (st.age?.[id] ?? 0)) * 0.5);
+}
+// Need-like feelings eased: k 1 or more ends one, less takes off about 40 x k. aim: only a need with no target, or one
+// aimed at whoever answered it (being hugged by her doesn't end missing his wife).
+function relieve(p, ids, pos, by, aim) {
+    for (const [key, f] of Object.entries(p.feel)) {
+        const k = ids[f.id]; if (!(k > 0)) continue;
+        if (f.about && aim !== null && !(aim && sameName(f.about, aim))) continue;
+        const v = k >= 1 ? 0 : Math.round(f.v - 40 * k);
+        if (v < 8) delete p.feel[key]; else { f.v = v; f.top = Math.min(f.top ?? v, v); }
+        (p.relieved ??= {})[key] = pos;
+        if (p.feel[key]) p.feel[key].eased = { by, at: pos };
+    }
+}
+// A landed feeling relieving the need-like ones it answers, by its own strength. Aimed relief answers needs aimed at
+// the same person; unaimed relief answers unaimed needs and needs aimed at the two main people (they're in the scene).
+function relieveLanded(p, rid, strength, about, pos, ctx) {
+    for (const [need, k] of RELIEF_BY[rid] ?? []) for (const [key, f] of Object.entries(p.feel)) {
+        if (f.id !== need) continue;
+        if (f.about && !(about ? sameName(f.about, about) : (sameName(f.about, ctx.char ?? '') || sameName(f.about, ctx.player ?? '')))) continue;
+        const v = Math.round(f.v - strength * k);
+        if (v < 8) delete p.feel[key]; else { f.v = v; f.top = Math.min(f.top ?? v, v); f.eased = { by: rid, at: pos }; }
+        (p.relieved ??= {})[key] = pos;
+    }
+}
+// What the story's prose did (engine/resolve.js actsIn, worked out in app/v5/world.js): acts.char and acts.user.
+function applyActs(W, acts, ctx, pos) {
+    const people = { char: Object.values(W.people).find(x => x.role === 'char') ?? personOf(W, ctx.char, ctx), user: personOf(W, ctx.player, ctx) };
+    for (const k of ['char', 'user']) {
+        const p = people[k], list = acts[k] ?? []; if (!p || !list.length) continue;
+        const { off, ease } = factsEnded(list);
+        for (const id of off) endFact(p, id, pos);
+        for (const id of ease) easeFact(p, id, pos);
+        const other = k === 'char' ? ctx.player : ctx.char;
+        relieve(p, feelingsRelieved(list), pos, list[0]?.text ?? 'the story', other ?? '');
+        // Someone coming back ends the other's missing them and waiting on them.
+        if (arrivals(list)) { const q = people[k === 'char' ? 'user' : 'char']; if (q) relieve(q, { missing_them: 1, waiting_on_them: 1, separation_anxiety: 0.6, left_behind: 1 }, pos, 'came back', p.name); }
+    }
+}
+
 // One step: a message. input = { pos, key, user, who, report, hours, cap(name) }. ctx = { char, player }.
 // edits: the player's own changes at this position { feel: [{ who, label, about, v }], wants: [...] }.
 export function stepWorld(W, input, ctx, edits = null) {
     W.pos = input.pos; W.steps++;
-    passTime(W, input.hours, input.fade, input.heal ?? 1, input.pos, !!input.ease);
+    passTime(W, input.hours, input.fade, input.heal ?? 1, input.pos, input.ease === true || (input.ease && typeof input.ease === 'object') ? input.ease : false);
     const r = input.report;
     if (r && !input.user) {
         const writer = personOf(W, input.who || ctx.char, ctx);
@@ -220,13 +293,22 @@ export function stepWorld(W, input, ctx, edits = null) {
             // actions), the same way as everyone's; marked 'read' so pages can say where they came from. The note never
             // asks Claude to write them (prompt.js keeps her side the player's to write). Still listed as readings for the log.
             const about = x.about && !sameName(x.about, p.name) ? x.about : '';
+            // 5.1.32: a need just relieved (he ate, they played) said back within a few replies is the old wording.
+            { const fk = feelKey(x.feeling, about); if (NEED_FEEL.has(fk.id) && p.relieved?.[fk.key] != null && input.pos - p.relieved[fk.key] <= 4 && x.delta > 0 && x.delta < 25 && !p.feel[fk.key]) continue; }
             if (p.role === 'user') { const rd = { feeling: x.feeling, about: x.about, cause: x.cause, at: input.pos }; p.readings = [...p.readings, rd].slice(-30); moment.her.push(rd); }
             const f = landFeeling(p, x, input.pos, capOf(p), p.role === 'user' ? 'read' : 'story', about);
             // Aimed only when the target is a person: someone in the story, or a name ("the exam" and "traffic" aren't).
             if (f && about) f.aimed = Boolean(personOf(W, about, ctx, false)) || /^(?:[A-Z]|her\b|him\b|them\b|his\b)/.test(about.trim());
             moment.feelings.push({ who: p.name, feeling: x.feeling, delta: x.delta, about, cause: x.cause, v: f?.v ?? 0 });
         }
-        for (const x of r.wantSteps ?? []) { const p = pOf(x); if (p) stepWant(p, x, input.pos, p.role === 'user' ? 'read' : 'story'); }
+        // 5.1.32: a feeling that answers a need-like one relieves it (entertained ends bored, cuddly ends lonely, sated
+        // ends horny). Ordinary opposites (angry and calm) are left alone: mixed feelings are wanted.
+        for (const x of r.landed ?? []) { if (!(x.delta > 0) || bodyNotFeeling(x)) continue; const p = pOf(x); if (!p) continue;
+            const rid = feelingId(x.feeling); if (rid) relieveLanded(p, rid, step5(x.delta), x.about && !sameName(x.about, p.name) ? x.about : '', input.pos, ctx); }
+        // Release (the desire field) ends his arousal.
+        if (r.desire?.release && writer) relieve(writer, AROUSAL_IDS, input.pos, 'release', '');
+        // The report's needs: a need it calls fine or okay ends the facts that went with it (he ate: not hungry).
+        for (const [need, v] of Object.entries(r.needs ?? {})) if (writer && Number(v) >= 60) for (const id of NEED_FACTS[need] ?? []) endFact(writer, id, input.pos, false);
         for (const x of r.imprints ?? []) { const p = pOf(x); if (p) stepImprint(p, x, input.pos); }
         // Expectations from the old field are imprints of their own kind.
         for (const x of r.expects ?? []) { const p = pOf(x); if (p) stepImprint(p, { kind: 'expectation', text: x.text ?? '', about: '', broken: x.broken }, input.pos); }
@@ -244,8 +326,13 @@ export function stepWorld(W, input, ctx, edits = null) {
             if (input.opposites !== false) for (const o of OPPOSITE_OF[id] ?? []) if (!onNow.has(o) && writer.facts.on[o]) { delete writer.facts.on[o]; writer.facts.off[o] = input.pos; } } }
         for (const id of Object.keys(writer.facts.ran ?? {})) if (!onNow.has(id) && input.pos - writer.facts.ran[id] > 4) delete writer.facts.ran[id];
         if (Array.isArray(r.youIds)) { const her = personOf(W, ctx.player, ctx); if (her) {
-            const age = Object.fromEntries(r.youIds.map(id => [id, her.facts.story?.age?.[id] ?? 0]));
-            her.facts.story = { ids: r.youIds.filter(id => !(BY_ID[id]?.lasts > 0 && age[id] >= BY_ID[id].lasts)), at: input.pos, age }; } }
+            // 5.1.32: a fact of hers the story ended (she ate, dried off, was untied) stays ended while the list keeps
+            // copying it; once a list leaves it out and a few replies pass, a new mention counts again.
+            const ran = her.facts.ran ??= {}, ids = r.youIds.filter(id => ran[id] == null);
+            for (const id of Object.keys(ran)) if (!r.youIds.includes(id) && input.pos - ran[id] > 4) delete ran[id];
+            const age = Object.fromEntries(ids.map(id => [id, her.facts.story?.age?.[id] ?? 0]));
+            her.facts.story = { ids: ids.filter(id => !(BY_ID[id]?.lasts > 0 && age[id] >= BY_ID[id].lasts)), at: input.pos, age }; } }
+        if (r.youOff?.length) { const her = personOf(W, ctx.player, ctx); if (her) for (const id of r.youOff) endFact(her, id, input.pos); }
         for (const x of r.links ?? []) { const p = pOf(x); if (p) stepLink(W, p, x, input.pos); }
         for (const x of r.power5 ?? []) W.power.push({ ...x, at: input.pos });
         // 5.1.5: the same shared thing named again (supper at nine, every night) refreshes the entry instead of piling up copies.
@@ -277,6 +364,7 @@ export function stepWorld(W, input, ctx, edits = null) {
         W.stirred = (r.stirred ?? []).map((x, i) => { const old = prevStirred.find(y => sameName(y.who ?? '', x.who ?? '') && overlap(y.what ?? y.text ?? '', x.what ?? x.text ?? '') >= 0.6); return { ...x, at: input.pos, i, since: old?.since ?? old?.at ?? input.pos }; });
         W.power = W.power.slice(-60); W.profile = W.profile.slice(-80); W.stories = W.stories.slice(-20); W.proposals = W.proposals.slice(-20); W.dice = W.dice.slice(-200);
     }
+    if (!input.user && input.acts) applyActs(W, input.acts, ctx, input.pos);
     if (!input.user) for (const p of Object.values(W.people)) pruneWants(p, input.pos);
     // The player's own changes, at the position she made them, land after the story's.
     for (const e of edits?.feel ?? []) {

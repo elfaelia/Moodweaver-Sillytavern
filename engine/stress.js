@@ -408,7 +408,10 @@ export function computeStress(entries = [], st = {}, from = -1, opts = {}) {
             habitEase = timeEase * 0.15 * Math.min(3, mine.filter(c => c.kind !== 'u').length);
             for (const c of mine.filter(c => c.kind === 'u')) { const r = way(c.base); r.last = t; if (escalate) r.tol = Math.min(100, r.tol + TOL.use / 2); }
         }
-        const down = warm + Math.max(0, -line) * (ease === 'cope' && !e.coped ? 0.5 : 1) + (e.release ? 8 : 0) + cope + (ease === 'self' ? REST : 0) + timeEase + habitEase;
+        // 5.1.32: real relief the scene shows (held, a good cry, a night's sleep, a bath, a rub, a game, release), read
+        // from the prose: eases it like healthy coping does, up to 8 a reply.
+        const relief = Math.min(8, 4 * Math.max(0, Number(e.relief) || 0));
+        const down = warm + relief + Math.max(0, -line) * (ease === 'cope' && !e.coped ? 0.5 : 1) + (e.release ? 8 : 0) + cope + (ease === 'self' ? REST : 0) + timeEase + habitEase;
         // What coping did this reply, for Mind's quiet "helping" line (2.0.25).
         if (e.coped && used) helped.push({ id: used.id, label: used.label, kind, eased: Math.round(cope), streak, at: t });
         // Moodlets: this reply's stressors join the ones still running; coping wears them down faster, release halves them.

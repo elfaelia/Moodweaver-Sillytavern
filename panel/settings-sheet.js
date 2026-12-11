@@ -107,6 +107,7 @@ function settingsViewFull(state) {
             ${sw('data-setting-bool="opinions"', on('opinions'), 'Feelings about side characters', 'Sent only when the scene names that person.')}
             ${choice('consequences', 'Effects on your character', [['off', 'Off'], ['body', 'Body only'], ['impulses', 'Body and urges']], 'Body only: flinches, shock, pain. Body and urges: adds small urges, like going back to them. Your words and choices stay yours.')}
             ${sw('data-setting-bool="secrets"', on('secrets'), 'Secrets and leverage', 'Hidden, suspected, known, out.')}
+            ${sw('data-setting-bool="affairs"', on('affairs'), 'Affairs', 'When someone is married to someone else: their spouse, the risk and who could see, now and then.')}
             ${sw('data-setting-bool="crimes"', on('crimes'), 'Crimes and heat', 'The story logs crimes on the character\u2019s profile; heat makes them careful. Nothing is sent while it\u2019s quiet. No dice, and nobody is caught unless the story writes it or you tap Caught.')}
             ${sw('data-setting-bool="evidence"', on('evidence'), 'Evidence', 'The things crimes leave behind, on the Crime page: found, taken, destroyed or with the police, and sent only when the scene comes near them.')}
             ${isV5(target()) ? '' : sw('data-setting-bool="crimeStress"', on('crimeStress'), 'Crimes add stress', 'Only for someone who\u2019d feel it. How they see their crimes (Crime page) can take most of it away.')}

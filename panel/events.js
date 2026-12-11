@@ -1025,6 +1025,14 @@ export async function onPanelClick(e) {
         return; }
     if (button.dataset.action === 'secret-add') { ui.secretDraft = true; render(); ui.panel.querySelector('[data-secret-line="new"]')?.focus(); return; }
     if (button.dataset.secretDel) { const i = Number(button.dataset.secretDel); await changeState(s => { const lines = secretList(s).map(x => x.text); lines.splice(i, 1); s.secrets = cleanSecrets(lines.join('\n')); }); return; }
+    // 5.1.33: story-added secrets: Keep copies one into your list, \u2715 removes it (kept out if the story names it again),
+    // Bring back returns a past one to hidden.
+    if (button.dataset.affairHold) { const v = button.dataset.affairHold; await changeState(s => { s.affairHold = v; }); return; }
+    if (button.dataset.affairStakes) { const v = button.dataset.affairStakes; await changeState(s => { s.affairStakes = v; }); return; }
+    if (button.dataset.affairTraces) { const v = button.dataset.affairTraces; await changeState(s => { s.affairTraces = v; }); return; }
+    if (button.dataset.secretKeep) { const t = button.dataset.text ?? ''; await changeState(s => { const lines = secretList(s).map(x => x.text); if (t && !lines.includes(t) && lines.length < 6) lines.push(t); s.secrets = cleanSecrets(lines.join('\n')); }); return; }
+    if (button.dataset.secretDrop) { const k = button.dataset.secretDrop; await changeState(s => { s.secretDrop = [...new Set([...(s.secretDrop ?? []), k])].slice(-40); }); return; }
+    if (button.dataset.secretBack) { const k = button.dataset.secretBack, at = Math.max(-1, (ctx().chat?.length ?? 0) - 1); await changeState(s => { s.secretSet = { ...(s.secretSet ?? {}), [k]: { state: 'hidden', pos: at } }; }); return; }
     if (button.dataset.secretWho) { const k = button.dataset.secretWho, nm = button.dataset.secretName;
         await changeState(s => { const list = s.secretWho?.[k] ?? [], next = list.includes(nm) ? list.filter(x => x !== nm) : [...list, nm].slice(0, 6); s.secretWho = { ...(s.secretWho ?? {}), [k]: next }; }); return; }
     if (button.dataset.f5Del !== undefined || button.dataset.f5Hold || button.dataset.f5Seen || button.dataset.action === 'f5-add') {

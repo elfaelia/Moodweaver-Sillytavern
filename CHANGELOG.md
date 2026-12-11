@@ -1,5 +1,41 @@
 # Changelog
 
+## 5.1.34
+
+- **Each character gets their own situation.** The affair line is built from that character's own card, roles and tags. A spouse is only "away" or "in Boston" when their card says so. A spouse at home is never called away.
+- **Ended marriages no longer count.** A late wife, one who passed away, a divorce or an ex-wife isn't a spouse now. Before, "his wife passed away" even read "away" as "lives far away".
+- **What it risks** (Profile › Affair): Marriage and name (the default), Job too, or Not much. His job is no longer assumed to be at risk. Easterman's Murkoff doesn't care about an affair, so the default is the marriage and how people see him (plus the 1960s divorce law). Job too adds his post, and his career if it's his own patient or student. Not much means people would judge and little else would come of it.
+
+## 5.1.33
+
+- **Affairs feel like affairs.** In a scene with only the two of them, Moodweaver used to tell Claude nothing about the affair. The affair line needed a third person in the room, and a shared secret was only sent when your own message used its words. Now, when the character is married to someone else and this is an affair, a short background line goes about one reply in ten, and whenever the newest messages bring up the marriage. It says who they're married to and where that person is, that this is an affair and a secret, and whether you know about the marriage. It says how they hold it. When the marriage comes up, it also says what they'd lose if it came out. It ends by telling Claude this sits underneath and needn't come up.
+  - **Where it reads from:** the card and first message ("his wife Irene", "married to"), the Family boxes, the cast, and the Married and Separated facts. Also Bonds › Dynamics roles ("married to someone else, and Lamb knows it", affair, kept, married to each other) and Bonds tags both ways (affair, secret relationship, lovers, puts them above their spouse, hides their life from them...). Also the Having an affair fact, Who knows what (does Lamb know he's married), and your secrets.
+  - **How he holds it** (Profile, under Secrets): Auto, Guilty, It doesn't count, No guilt, Loves the risk, Marriage is duty, or Won't think about it. Auto reads it from the story: guilt or shame about the wife reads Guilty; resentment reads Marriage is duty; "no remorse" on the card reads No guilt. The Bonds tag "Puts them above their spouse" reads Marriage is duty.
+  - **What's at stake** follows the era and who they are. Before 1970 that includes a divorce on grounds of adultery. A doctor, teacher or boss role with the other person adds that it would end their career.
+  - **Small traces of the spouse** (the ring, a photo, a letter he owes her) are offered about one reply in sixteen, only "if it fits the moment", and one that's been used rests. Calls and visits are offered only when the card has them, and never when the place is cut off (underground, hidden facility, captivity). Switch: Off / Now and then.
+  - **No one walks in for the sake of it.** The line only names people who are really in the scene and aren't in on it. Instead there's a slow clock, "Irene finds out" (8 segments, Ask me). It moves only when the story's own secrets field says someone suspects, or when a reply has two slip words (lipstick, perfume, suspicious, almost caught...). It never lands without your tap, and you can let it go.
+  - Everything is under Settings › Affairs (on by default).
+- **Secrets add and retire themselves.** When the story starts a secret ("keep this between us"), the hidden line can add it. It shows on Profile › Secrets marked "added by the story", with Keep (makes it yours to edit) and ✕. "Over" retires a secret: it stops being sent and moves to a Past secrets fold with Bring back. "Over, not kept now" is also a choice in each secret's dropdown. All of it is read from the chat, so swiping takes it back. A shared secret (his affair with you) can now be suspected by someone outside the two of you, and that counts as a slip.
+
+## 5.1.32
+
+- **Needs, body facts and need-like feelings now get resolved by what happens in the story.** Before, nothing in the writing itself ever met a need: he could eat and stay hungry, have his back rubbed and stay in pain, be tickled and stay bored. Moodweaver now reads what's done in each reply and in your message, and whom it's done to. It covers 30 kinds of act: eating, being fed, drinking, sleep, naps, resting, the toilet, baths, washing up, drying off, warming up, cooling down, getting dressed, being untied (ropes, cuffs, gag, blindfold, leash, collar), painkillers, massage, first aid, sobering up, smoking, putting a weapon down, catching a breath, company and long talks, hugs and kisses, games and tickling and laughing, comfort and a good cry, climax, someone coming home, and praise.
+  - **Who it happens to:** the doer for eating or sleeping ("he eats"), the one it's done to for care ("she rubs his back", "he unties her", "he feeds her"), both for shared things ("they talk for hours").
+  - **What doesn't count:** speech in quotes, questions, plans and wishes ("he's going to eat"), refusals ("he pushes the plate away", "she can't sleep") and figures of speech ("drinks her in", "eats her up", "dries her tears", "warms to her", "plays her like a fiddle").
+  - **Needs** fill up: a meal or a night's sleep sets the need high, and a snack, nap or hug adds some. A board that copies "hungry" word for word afterwards no longer drags it back down. Your own needs work the same way, from your messages and from what he does for you.
+  - **Body facts** end: hungry, thirsty, wet, cold, hot, dirty and sweaty, undressed, tied up, cuffed and gagged, drunk, bleeding, armed, and more. Aches and soreness ease (a rub or painkiller halves what's left, and a second one ends it). A rub only eases the person being rubbed. A fact the story ended can't come straight back just because the next list copied it.
+  - **Feelings** that are needs get answered. Bored ends with entertained, amused, playful or a game. Lonely or touch-starved ends with being held. Arousal ends with that person's own climax (yours isn't his release). Missing someone ends when they come home. Need-like feelings aimed at a person (horny, lonely or kiss-hungry at you) now fade slowly instead of lasting forever. Ordinary opposites, like angry and calm, still don't cancel, so mixed feelings stay.
+  - **Stress** eases with real relief in the scene: being held, a good cry, sleep, a bath, a rub, a game, release.
+- **Smaller misreads fixed.**
+  - "hunger sated", "pain easing", "bladder empty" and "not hungry" now read as met.
+  - "hungry for him", "starving for attention", "bursting to tell", "aching for his touch" and "bored of" aren't read as needs.
+  - Your cuts, fever and feeling sick now count for your health.
+  - "not wet", "no longer hungry" and "wet (off)" end the fact (before, "not wet" turned it on).
+  - "desperate for it" and "starved for touch" aren't cut in half at "for". "wants to be alone" isn't lonely.
+  - A want done in other words ("kiss Lamb", then "finally kisses her") moves the same want, and wants you set can be ticked off by the story.
+  - A dying patient no longer quietly recovers when the clock runs out: critical becomes "stable, not safe". Arrested becomes out on bail.
+- **Where talk starts (new, your ask).** Story dials > Talk > Fine-tune. Opens (the reply opens with his words), First paragraph, Normal (as before) or Varies (a different place each reply: the opening line, the first paragraph or the second). It never makes him speak when he has nothing to say.
+
 ## 5.1.31
 
 - **Small feelings at a person fade now (your yes).** A feeling aimed at someone that never got past "clearly" (irritated over a question, a little nervous, a bit sulky) now fades slowly over a few story days. These still last at any size until the story changes them: love, attachment, closeness, coldness, cruelty and desire, plus hurt, betrayal, resentment, hate, revenge, guilt, shame, fear, jealousy and suspicion. Anything that landed strongly also lasts, and so does what you set yourself or what carried over from classic.

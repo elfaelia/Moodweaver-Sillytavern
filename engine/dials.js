@@ -147,7 +147,24 @@ export const DIFFICULTY = { key: 'difficulty', title: 'Difficulty', steps: [
 // Which preset matches the dials now, or -1 (Custom).
 export function diffNow(story) { return DIFF_PRESETS.findIndex(p => p.every((v, i) => stepOf(story, DIFF_KEYS[i]) === v)); }
 const MIDDLE = 1;
-export const DIALS5 = [ROLLS, STRAIN, BODY, WORLD, TIME, FADE, VIVID, DIFFICULTY];
+// 5.1.32 (her ask, Dec 11): replies kept opening with two paragraphs before anyone spoke. Where the character's first
+// spoken line comes, under Talk; Varies picks one each reply (the opening line, the first paragraph or the second), so it
+// isn't always the same. Sent in the fresh part of the note, only when it's off Normal, and never makes anyone speak.
+export const SPEECH = { key: 'speech', title: 'Where talk starts', mid: 2, steps: [
+    ['\u275d', 'Opens', 'When they speak, the reply opens with their words.'],
+    ['\u00b6', 'First paragraph', 'When they speak, their first words come in the opening paragraph.'],
+    ['\u25d0', 'Normal', 'Nothing added.'],
+    ['\u2248', 'Varies', 'A different place each reply: the opening line, the first paragraph or the second.'],
+] };
+export function speechStartLine(story, n, seed = 0) {
+    if (!story?.enabled) return '';
+    let at = stepOf(story, 'speech'); if (at === 2) return '';
+    if (at === 3) { const r = Math.abs(Math.trunc(seed)) % 100; at = r < 25 ? 0 : r < 65 ? 1 : 4; }
+    return at === 0 ? `If ${n} speaks this reply, the reply opens with ${n}'s words, with no lead-in.`
+        : at === 1 ? `If ${n} speaks this reply, ${n}'s first words come in the opening paragraph.`
+        : `If ${n} speaks this reply, one short paragraph of action or setting comes first and ${n}'s first words come in the second paragraph.`;
+}
+export const DIALS5 = [ROLLS, STRAIN, BODY, WORLD, TIME, FADE, VIVID, DIFFICULTY, SPEECH];
 const ALL_EXTRA = () => DIALS5;
 const midOf = key => [...DIALS, ...ALL_EXTRA()].find(d => d.key === key)?.mid ?? MIDDLE;
 // How often a wildcard (picked by Moodweaver, so it's truly random) lands at each step of the first dial, out of 100.

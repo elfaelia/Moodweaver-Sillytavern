@@ -10,7 +10,9 @@ import { REPLY_HOURS } from '../../engine/moodpace.js';
 import { chatStamp, sysMsg } from '../../engine/util.js';
 import { msgKey } from '../../engine/rewind.js';
 import { stripWeave } from '../../engine/weave.js';
-import { cloneWorld, EASING, feelMap, freshWorld, seedWorld, stepWorld, touches } from '../../engine/v5/fold.js';
+import { cloneWorld, feelMap, freshWorld, seedWorld, stepWorld, touches } from '../../engine/v5/fold.js';
+import { actsIn, easesBody, calms } from '../../engine/resolve.js';
+import { factStep } from '../../engine/weave.js';
 import { getCast, getState, getUserState } from '../chat.js';
 import { herFeelings } from '../../engine/v5/herfeel.js';
 import { sameName } from '../../engine/report.js';
@@ -95,6 +97,8 @@ export function worldFor(ch = target(), chat = liveChat()) {
     W = W ? cloneWorld(W) : seedWorld(freshWorld(), base.people, names);
     const edits = editsByPos(), pace = () => paceMul(ch), fadeNow = fadeMul(ch), healNow = dialEffects(getStoryState(ch), { v5: true }).heal ?? 1;
     let prevBoard = null, prevUser = null;
+    const g = x => ['he', 'she'].includes(x) ? x : '';
+    const actCtx = { char: { names: [ch.name], pro: g(names.genders.char) }, user: { names: [names.player], pro: g(names.genders.player) }, cast: getCast(ch).map(x => x?.name ?? '').filter(Boolean) };
     // The board before the first message folded (for hours) and the player's message before each reply.
     for (let i = start; i >= 0 && !prevBoard; i--) { const m = chat[i]; if (m && !m.is_user && !sysMsg(m)) prevBoard = parseBoard(m.mes); }
     // 5.1.30: resuming from a checkpoint that sits on her message: the next reply still reads it (skips, easing, pressure).
@@ -113,9 +117,12 @@ export function worldFor(ch = target(), chat = liveChat()) {
             const sore = own && report ? soreHits(saved, inStory(stripWeave(prevUser?.mes ?? ''))) : [];
             const paceNow = sore.length ? (who => (who && sameName(who, ch.name) ? 1.3 : 1) * pace()) : pace;
             const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
-            const ease = EASING.test(`${stripWeave(m.mes)} ${inStory(stripWeave(prevUser?.mes ?? ''))}`);
-            stepWorld(W, { pos: i, key: keys[i], user: false, who: m.name, hours, report, pace: paceNow, fade: fadeNow, heal: healNow, ease, herRolls: settings().rollHer !== false, opposites: opp, dice: m.extra?.[DICE_KEY] ?? null }, names, edits.get(i));
-            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours, ch), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
+            // 5.1.32: what the prose did about needs and the body (engine/resolve.js), for whoever it was done to: eating,
+            // sleep, a bath, a rub, untying, a game. Rest, a rub or warmth eases only that person's aches.
+            const acts = mine || members().length < 2 ? storyActs(stripWeave(m.mes), inStory(stripWeave(prevUser?.mes ?? '')), actCtx) : null;
+            const ease = acts ? { char: easesBody(acts.char), user: easesBody(acts.user) } : false;
+            stepWorld(W, { pos: i, key: keys[i], user: false, who: m.name, hours, report, acts, pace: paceNow, fade: fadeNow, heal: healNow, ease, herRolls: settings().rollHer !== false, opposites: opp, dice: m.extra?.[DICE_KEY] ?? null }, names, edits.get(i));
+            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours, ch, acts), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
             prevBoard = board ?? prevBoard; prevUser = null;
         }
         if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W));
@@ -142,8 +149,11 @@ function dropped(before, after) {
     return Object.keys(out).length ? out : null;
 }
 // One reply's weight on them, from who they were right then (their saved traits and Mind with the feelings they had).
-function weighed(W, saved, still, m, prevUser, report, hours, ch = target()) {
+function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), acts = null) {
     const rec = { h: hours };
+    // 5.1.32: real relief in the scene (held, a good cry, a night's sleep, a bath, a rub, a game, release) eases stress.
+    const rc = acts ? calms(acts.char) : 0, ru = acts ? calms(acts.user) : 0;
+    if (rc) rec.relief = rc; if (ru) rec.urelief = ru;
     if (!saved || settingsFor(ch).stress === false) return rec;
     const p = Object.values(W.people).find(x => x.role === 'char'), fm = feelMap(p);
     const st = { ...saved, moods: { ...still, ...fm.moods }, about: fm.about };
@@ -169,7 +179,7 @@ function weighed(W, saved, still, m, prevUser, report, hours, ch = target()) {
         for (const f of Object.values(q?.feel ?? {})) if ((f.src === 'you' || f.src === 'read') && f.id && f.v > 0) ust.moods[f.id] = Math.max(ust.moods[f.id] ?? 0, f.v);
         for (const id of q?.facts?.story?.ids ?? []) if (!(ust.moods[id] > 0)) ust.moods[id] = 60;
         const us = standingStrain(ust, { text: `${her} ${stripWeave(m.mes)}`, group: '', needs: [] });
-        rec.u = { ss: us.v, sw: us.why.slice(0, 4), rose: herFeelings(her, { other: herOther(ch), self: playerName(), names: [ch?.name ?? '', ...getCast(ch).map(x => x?.name ?? '')] }) };
+        rec.u = { ss: us.v, sw: us.why.slice(0, 4), ...(rec.urelief ? { relief: rec.urelief } : {}), rose: herFeelings(her, { other: herOther(ch), self: playerName(), names: [ch?.name ?? '', ...getCast(ch).map(x => x?.name ?? '')] }) };
     }
     return rec;
 }
@@ -187,11 +197,29 @@ export function soreHits(st, text) {
     if (!text) return [];
     return (st?.wants ?? []).filter(w => w?.text && !w.done && (w.kind === 'button' || w.kind === 'fear') && touches(w.text, text)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 }
+// The story's acts in a reply and the player's message before it, for the focus character and her character.
+function storyActs(reply, said, c) {
+    const a = actsIn(reply, c), b = said ? actsIn(said, { ...c, first: true }) : { char: [], user: [] };
+    return { char: [...a.char, ...b.char], user: [...a.user, ...b.user] };
+}
+// 5.1.32: words that end facts rather than name them: "dry" ends wet, "dressed" ends undressed, "fed" ends hungry.
+const ANTONYM = {
+    dry: ['wet', 'soaked', 'wet_hair'], dried: ['wet', 'soaked', 'wet_hair'], 'dried off': ['wet', 'soaked', 'wet_hair'], 'towelled off': ['wet', 'soaked', 'wet_hair'], dressed: ['undressed', 'half_dressed', 'in_a_towel'], clothed: ['undressed', 'half_dressed'],
+    sober: ['tipsy', 'drunk', 'high', 'stoned'], fed: ['hungry', 'starving'], full: ['hungry', 'starving'], 'well fed': ['hungry', 'starving'], ate: ['hungry', 'starving'],
+    clean: ['dirty', 'sweaty', 'smells_of_sex', 'sticky_with_come', 'blood_spattered'], washed: ['dirty', 'sweaty', 'smells_of_sex', 'sticky_with_come', 'blood_spattered'], bathed: ['dirty', 'sweaty', 'smells_of_sex', 'sticky_with_come', 'blood_spattered'],
+    warm: ['cold'], 'warmed up': ['cold'], cool: ['hot'], untied: ['restrained', 'tied_to_the_bed', 'handcuffed', 'pinned'], free: ['restrained', 'tied_to_the_bed', 'handcuffed'], unbound: ['restrained', 'tied_to_the_bed'],
+    uncuffed: ['handcuffed'], ungagged: ['gagged'], unarmed: ['armed_now'], rested: ['up_all_night'], 'slept': ['up_all_night'], 'not bleeding': ['bleeding'], hydrated: ['thirsty', 'dehydrated'],
+};
+const antonymOf = name => ANTONYM[String(name ?? '').toLowerCase().replace(/[.!]+$/, '').trim()] ?? null;
 // The parts of a report the fold reads, with facts matched to the catalogue.
 function prepared(w) {
     if (!w) return null;
-    return { ...w, facts: (w.facts ?? []).map(x => ({ id: factId(x.name, false, true), off: x.off })).filter(x => x.id),
-        youIds: Array.isArray(w.you) ? w.you.map(x => factId(x, false, true)).filter(Boolean) : null };
+    const facts = [];
+    for (const x of w.facts ?? []) { const anti = antonymOf(x.name); if (anti) { for (const id of anti) facts.push({ id, off: true }); continue; } const id = factId(x.name, false, true); if (id) facts.push({ id, off: x.off }); }
+    let youIds = null, youOff = [];
+    if (Array.isArray(w.you)) { youIds = [];
+        for (const raw of w.you) { const x = factStep(raw), anti = antonymOf(x.name); if (anti) { youOff.push(...anti); continue; } const id = factId(x.name, false, true); if (!id) continue; if (x.off) youOff.push(id); else youIds.push(id); } }
+    return { ...w, facts, youIds, youOff };
 }
 // The player's own edits, by the position she made them at (stored with the chat's version 5 data).
 function editsByPos() {

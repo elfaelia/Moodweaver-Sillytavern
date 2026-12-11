@@ -24,6 +24,8 @@ import { worldFor } from '../app/v5/world.js';
 import { CLASSES, SCHOOLING, ageNow, cleanProfile5, dayOfDate } from '../engine/v5/profile.js';
 import { escapeHtml as esc, shortName } from '../engine/util.js';
 import { secretList } from '../engine/secrets.js';
+import { HOLDS, STAKES } from '../engine/affair.js';
+import { affairInfo } from '../app/note.js';
 import { VOICE_MAX, cleanVoice } from '../engine/voice.js';
 import MOOD_GROUPS from '../data/catalogue/mood.js';
 import { typePairsAll } from '../engine/typepairs.js';
@@ -210,6 +212,7 @@ export function profileCard(state, ch) {
             <button type="button" class="mw-pf mw-pf-wide mw-past-go" data-past-go><span>Memories <small>${memoriesOf(state).length ? `${memoriesOf(state).length} on their own page` : 'things from their past that can come up, never forced: on their own page'} \u203a</small></span></button>` : ''}</div>
         ${familyBlock(state)}
         ${secretBlock(state, ch, vs[1])}
+        ${affairBlock(state, ch)}
         ${isV5(ch) && ui.who !== 'cast' && maskOn() ? faces5Block(state, ch) : ''}
         ${['char', 'user'].includes(ui.who) && settings().crimes !== false ? '<button type="button" class="mw-fam-add" data-tab="crime">\u2696 Crimes, heat and evidence are on the Crime page</button>' : ''}
         ${ui.who === 'char' ? opinionRow(ch) : ''}
@@ -313,7 +316,7 @@ export function dialBlock5(state, ch) {
         ${row5(by('time'))}${fold('time', `<div class="mw-fine">Quiet scenes stay quiet unless Time is Fast or Skips ahead. When recent replies keep repeating the same moment, or you ask to move on, it moves on.</div>`)}
         ${speedRow}${fold('pace', row5(by('fade')))}
         ${row5(by('vivid'))}
-        ${['drive', 'heart', 'ending', 'talk'].map(k => row5(by(k))).join('')}
+        ${['drive', 'heart', 'ending', 'talk'].map(k => row5(by(k))).join('')}${fold('talk', row5(by('speech')))}
     </div></details>`;
 }
 // 3.13.5 (her ask): a search box under Specific moods finds several moods at once; each tap adds one and the
@@ -358,25 +361,49 @@ function familyBlock(state) {
 // adds your own. Each crime folds open to where it stands: who'd look, loose ends, what you know, hidden to caught.
 // 2.4.0: one box per secret with \uff0b for another, a dropdown for whether the other one knows, and a fold for who else
 // knows it (cast members, or any name typed in). Whoever's in the scene and isn't listed is who it's kept from.
-const SECRET_PICKS = [['hidden', 'No'], ['suspected', 'Suspects'], ['known', 'Knows'], ['out', 'Everyone']];
+const SECRET_PICKS = [['hidden', 'No'], ['suspected', 'Suspects'], ['known', 'Knows'], ['out', 'Everyone'], ['over', 'Over, not kept now']];
 function secretBlock(state, ch, other) {
     if (!['char', 'user'].includes(ui.who) || settings().secrets === false) return '';
     const sec = secretsNow(ch, effectiveChat(ctx().chat ?? [])), list = (sec ? ui.who === 'char' ? sec.mine : sec.yours : null) ?? secretList(state).map(x => ({ ...x, state: 'hidden', by: '', knows: state.secretWho?.[x.key] ?? [] }));
     const cast = getCast(ch).map(p => p.name).filter(Boolean), them = shortName(other);
-    const row = (x, i) => {
-        const names = [...new Set([...cast, ...x.knows])];
+    const typedKeys = secretList(state).map(x => x.key);
+    const row = x => {
+        const i = typedKeys.indexOf(x.key), names = [...new Set([...cast, ...x.knows])];
         const whoChips = names.map(nm => `<button type="button" class="mw-chip-btn" data-secret-who="${x.key}" data-secret-name="${esc(nm)}" aria-pressed="${x.knows.includes(nm)}">${esc(nm)}</button>`).join('');
+        // 5.1.33: a secret the story added shows as text with where it came from; Keep makes it yours to edit.
+        const top = x.added
+            ? `<div class="mw-secret-top"><p class="mw-secret-added">${esc(x.text)} <small>added by the story</small></p><button type="button" class="mw-chip-btn" data-secret-keep="${x.key}" data-text="${esc(x.text)}">Keep</button><button type="button" class="mw-fam-del" data-secret-drop="${x.key}" aria-label="Remove this secret">\u2715</button></div>`
+            : `<div class="mw-secret-top"><textarea data-secret-line="${i}" rows="2" maxlength="160" aria-label="Secret ${i + 1}">${esc(x.text)}</textarea><button type="button" class="mw-fam-del" data-secret-del="${i}" aria-label="Remove this secret">\u2715</button></div>`;
         return `<div class="mw-secret">
-            <div class="mw-secret-top"><textarea data-secret-line="${i}" rows="2" maxlength="160" aria-label="Secret ${i + 1}">${esc(x.text)}</textarea><button type="button" class="mw-fam-del" data-secret-del="${i}" aria-label="Remove this secret">\u2715</button></div>
-            <label class="mw-secret-pick"><span>Does ${esc(them)} know?</span><select data-secret-pick="${x.key}">${SECRET_PICKS.map(([k, label]) => `<option value="${k}"${x.state === k || (k === 'known' && x.state === 'used') ? ' selected' : ''}>${label}${k === 'known' && x.state === 'used' ? ' (used)' : ''}</option>`).join('')}</select>${x.by === 'story' ? '<small>moved by the story</small>' : ''}</label>
+            ${top}
+            <label class="mw-secret-pick"><span>Does ${esc(them)} know?</span><select data-secret-pick="${x.key}">${SECRET_PICKS.map(([k, label]) => `<option value="${k}"${x.state === k || (k === 'known' && x.state === 'used') ? ' selected' : ''}>${label}${k === 'known' && x.state === 'used' ? ' (used)' : ''}</option>`).join('')}</select></label>
             <details class="mw-secret-who"><summary>Who else knows <b>${x.knows.length ? esc(x.knows.join(', ')) : 'nobody'}</b></summary>
                 <div class="mw-secret-chips" role="group" aria-label="Who else knows">${whoChips}</div>
                 <input type="text" data-secret-who-new="${x.key}" maxlength="40" enterkeyhint="done" placeholder="Add someone by name" aria-label="Add someone who knows"></details>
         </div>`;
     };
-    const draft = ui.secretDraft || !list.length ? `<div class="mw-secret"><div class="mw-secret-top"><textarea data-secret-line="new" rows="2" maxlength="160" placeholder="${list.length ? 'Another secret' : 'Having an affair with his secretary'}" aria-label="New secret"></textarea></div></div>` : '';
-    return `<div class="mw-profile-voice mw-secrets"><span class="mw-profile-sub">Secrets <small>${esc(them)} knowing gives them a hook; anyone in the scene who isn\u2019t listed is who it\u2019s kept from</small></span>
-        ${list.map(row).join('')}${draft}${list.length && list.length < 6 && !ui.secretDraft ? '<button type="button" class="mw-fam-add" data-action="secret-add">\uff0b Add a secret</button>' : ''}</div>`;
+    const now = list.filter(x => x.state !== 'over'), past = list.filter(x => x.state === 'over');
+    const draft = ui.secretDraft || !now.length ? `<div class="mw-secret"><div class="mw-secret-top"><textarea data-secret-line="new" rows="2" maxlength="160" placeholder="${now.length ? 'Another secret' : 'Having an affair with his secretary'}" aria-label="New secret"></textarea></div></div>` : '';
+    const pastBlock = past.length ? `<details class="mw-secret-who mw-secret-past"><summary>Past secrets <b>${past.length}</b> <small>no longer kept, not sent</small></summary>
+        ${past.map(x => `<div class="mw-secret-top"><p class="mw-secret-added">${esc(x.text)}</p><button type="button" class="mw-chip-btn" data-secret-back="${x.key}">Bring back</button>${x.added ? `<button type="button" class="mw-fam-del" data-secret-drop="${x.key}" aria-label="Remove this secret">\u2715</button>` : `<button type="button" class="mw-fam-del" data-secret-del="${typedKeys.indexOf(x.key)}" aria-label="Remove this secret">\u2715</button>`}</div>`).join('')}</details>` : '';
+    return `<div class="mw-profile-voice mw-secrets"><span class="mw-profile-sub">Secrets <small>the story adds new ones and retires old ones; each is sent only when the scene comes near it. ${esc(them)} knowing gives them a hook</small></span>
+        ${now.map(row).join('')}${draft}${list.length && list.length < 6 && !ui.secretDraft ? '<button type="button" class="mw-fam-add" data-action="secret-add">\uff0b Add a secret</button>' : ''}${pastBlock}</div>`;
+}
+// 5.1.33 affairs: shown when the character is married to someone else and this looks like an affair. How they
+// hold it (Auto reads it from the story) and whether small traces of the spouse can turn up.
+function affairBlock(state, ch) {
+    if (ui.who !== 'char' || settings().affairs === false) return '';
+    const info = affairInfo(ch, effectiveChat(ctx().chat ?? [])); if (!info) return '';
+    const sp = info.spouse, who = sp.name || `their ${sp.role}`, hold = state.affairHold ?? 'auto', label = id => HOLDS.find(([k]) => k === id)?.[1] ?? '';
+    const chip = (attr, id, text, on) => `<button type="button" class="mw-size-chip" ${attr}="${id}" aria-pressed="${on}">${esc(text)}</button>`;
+    return `<div class="mw-profile-size mw-affair"><span class="mw-profile-sub">Affair <small>married to ${esc(who)}${sp.where ? ` (${esc(sp.where)})` : sp.away ? ' (away)' : ''}; sent now and then, also when it\u2019s just the two of them</small></span>
+        ${info.herKnows ? `<span class="mw-profile-sub"><small>${esc(shortName(playerName()))} ${{ knows: 'knows', suspects: 'suspects', no: 'doesn\u2019t know' }[info.herKnows]} about the marriage (from Who knows what, secrets, tags or the card)</small></span>` : ''}
+        <span class="mw-profile-sub"><small>How ${esc(shortName(subjectName()))} holds it${hold === 'auto' ? `: Auto reads ${esc(info.auto === 'auto' ? 'nothing yet' : label(info.auto))}` : ''}</small></span>
+        <div class="mw-size-row" role="group" aria-label="How they hold it">${HOLDS.map(([id, text]) => chip('data-affair-hold', id, text, hold === id)).join('')}</div>
+        <span class="mw-profile-sub"><small>What it risks if it comes out</small></span>
+        <div class="mw-size-row" role="group" aria-label="What it risks">${STAKES.map(([id, text]) => chip('data-affair-stakes', id, text, (state.affairStakes ?? 'auto') === id)).join('')}</div>
+        <span class="mw-profile-sub"><small>Small traces of ${esc(who)} (the ring, a photo, a letter), rare, and only what fits the story</small></span>
+        <div class="mw-size-row" role="group" aria-label="Traces of the spouse">${chip('data-affair-traces', 'off', 'Off', state.affairTraces === 'off')}${chip('data-affair-traces', 'some', 'Now and then', state.affairTraces !== 'off')}</div></div>`;
 }
 // How they've come to feel about the people the story keeps bringing up (1.79, engine/opinions.js). Tap someone to
 // correct it (2.0.26): pick the real feeling, Not at all to drop them, or Story decides to hand it back.

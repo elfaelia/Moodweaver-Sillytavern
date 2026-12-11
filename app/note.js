@@ -22,7 +22,7 @@ import { boardPromptLines, cleanBoardMeta, feelingId, latestBoard } from '../eng
 import { SLOW_ONLY, noteBeen, bondBetween, bondStanding, cleanDesire, computeBond, dynamicRows, paceOf, rolesOf, underPlan } from '../engine/bond.js';
 import { BY_ID, MOODS, analysed, sectionOf } from '../data/catalogue.js';
 import { CYCLE_DEFAULT, ROTATE_KINDS, budgetPrompt, rotating, wildcardNow } from '../engine/prompt.js';
-import { callName, shortName, sysMsg, turnOf } from '../engine/util.js';
+import { callName, keyName, shortName, sysMsg, turnOf } from '../engine/util.js';
 import { drawnTo, hiddenToward, isRomance, orientLine } from '../engine/orientation.js';
 import { knowledgeEntry } from '../engine/state.js';
 import { fill as fillDynamic } from '../engine/dynamics.js';
@@ -38,7 +38,13 @@ import { renderPreview, renderStatus } from '../panel/render.js';
 import { TIC_RES, craftHits, findContrasts, findPatterns } from '../engine/patterns.js';
 import { britishIn, folksyIn } from '../engine/locale.js';
 import { cleanVoice, voiceText } from '../engine/voice.js';
-import { petNames, sayings } from '../engine/turns.js';
+import { familyMembers, petNames, sayings } from '../engine/turns.js';
+import { AFFAIR_WORDS, affairLines, autoHold, isAffair, jobOf, knowsMarried, spouseOf, stakesLine, underOf, watchersOf } from '../engine/affair.js';
+import { sharedSecret } from '../engine/secrets.js';
+import { ROLE_BY_ID } from '../data/catalogue/roles.js';
+import { knowsOf } from './model.js';
+import { liveState } from './v5/view.js';
+import { publicScene } from '../engine/scene-words.js';
 import { storyLog } from './storylog.js';
 import { offstage, offstageLine } from '../engine/offstage.js';
 import { setPlaceContext } from '../engine/inventory.js';
@@ -55,7 +61,7 @@ import { compulsionLine, outsideLine, outsidePressure } from '../engine/pressure
 import { pronounize } from '../engine/pronouns.js';
 import { insightLines, litSkills, skillLines, skillPairs5, skillsOf, usedBy } from '../engine/skills.js';
 import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks.js';
-import { dialEffects, stepOf, stuckAt } from '../engine/dials.js';
+import { dialEffects, speechStartLine, stepOf, stuckAt } from '../engine/dials.js';
 import { hasWeave, stripWeave, weavePrompt } from '../engine/weave.js';
 import { inStory, oocOf } from '../engine/ooc.js';
 import { computeSides, sideWords, undertows, dialWord, DIALS } from '../engine/sides.js';
@@ -94,7 +100,7 @@ const START_LABEL = id => START_BY_ID[id]?.label ?? 'Where they stand';
 const THING_RX = /\b(?:keys?|letters?|notes?|pass(?:es)?|passports?|guns?|pistols?|revolvers?|knife|knives|blades?|photos?|photographs?|pictures?|rings?|necklaces?|lockets?|watch|wallets?|purses?|money|cash|envelopes?|files?|folders?|papers?|documents?|diary|journal|tapes?|camera|phone|bottles?|pills?|vials?|syringes?|badges?|cards?|maps?|gifts?|boxes?|bags?)\b/i;
 import { rejectedTakes, swipeLine } from '../engine/swipes.js';
 import { readScene } from '../engine/scene.js';
-import { clocksNow, cyclesNow, movesNow, pointsNow, dropOrphanClocks, shapeClockFor, shelfNow, stringsNow, webClockFor } from './story-threads.js';
+import { affairClock, clocksNow, cyclesNow, movesNow, pointsNow, dropOrphanClocks, shapeClockFor, shelfNow, stringsNow, webClockFor } from './story-threads.js';
 import { msgKey } from '../engine/rewind.js';
 import { webNow } from './web.js';
 import { awayLine, webLines } from '../engine/web.js';
@@ -239,6 +245,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         setPlaceContext(lorePlaces(), latestBoard(history)?.board?.location ?? '');
         const crimeNow = crimesNow(ch, history);
         const sec = secretsNow(ch, history);
+        const affairLines5 = affairNow(ch, history, state, mine, bond, n, u, turn, story, sec);
         // Arcs (engine/arcs.js): while one runs the hidden line says when a stage is reached; otherwise, unless turned
         // off, it can name one the story has clearly begun, offered on Scene as a chip.
         const arc = story?.enabled !== false ? settleArc(ch, history) : null, arcOn = arc && !arc.landed && !arc.fizzled;
@@ -258,8 +265,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // Chloe Price...) every time a fight or a knife came up kept her in mind through a dance and a blanket scene.
         // 3.6.8: the secrets ask names only the secrets the player's message touches, for the same reason as crimes;
         // with none touched it still asks, by a few of the secret's own words.
-        const secNear = l => l.filter(x => secretNear(x, saidStory)), secTitles = sec && (sec.mine.length || sec.yours.length)
-            ? ([[n, secNear(sec.mine)], [u, secNear(sec.yours)]].some(([, l]) => l.length) ? `Secrets: ${[[n, secNear(sec.mine)], [u, secNear(sec.yours)]].filter(([, l]) => l.length).map(([who, l]) => `${who}'s: ${l.map(x => x.title).join('; ')}`).join('. ')}.` : 'Name it by a few of its own words.') : null;
+        const secNear = l => l.filter(x => secretNear(x, saidStory)), secTitles = sec ? !(sec.mine.length || sec.yours.length) ? 'Name it by a few of its own words.'
+            : ([[n, secNear(sec.mine)], [u, secNear(sec.yours)]].some(([, l]) => l.length) ? `Secrets: ${[[n, secNear(sec.mine)], [u, secNear(sec.yours)]].filter(([, l]) => l.length).map(([who, l]) => `${who}'s: ${l.map(x => x.title).join('; ')}`).join('. ')}.` : 'Name it by a few of its own words.') : null;
         const crimeListed = (crimeNow?.crimes ?? []).filter(c => c.state !== 'caught' && crimeNear(c, saidStory));
         const askNow = settings().weaveOnDemand === false ? null : {
             crimes: DANGER_SCENE.test(sceneNow) || CRIME_RX.test(sceneNew) || (crimeNow?.evidence ?? []).some(e => evidenceNear(e, sceneNew)),
@@ -392,9 +399,10 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         if (NEW) { fore.push(...[snapAt, heldAt, stressCur && !stressCur.breaking ? outsideLine(iv.send?.kind === 'outside' ? iv.send.text : '', n) : ''].filter(Boolean));
             for (const x of tagged) if (['freedom', 'beliefs', 'things', 'side'].includes(x.kind)) settledNew.push(x.line); }
         const echoes = NEW ? [...(settings().aftermath !== false ? (V5 ? aftermathLines([...trackFor(ch, history).values()], state, n, AFTER5) : aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n)) : []),
-            ...(offNow.on ? [offstageLine(offNow, n, (state?.mask?.ids ?? []).length > 0)] : []), ...(V5 ? stressLines5(stressCur, n, { dial: vividOf(story), breakLabels: ids => ids.map(id => BREAKS.find(b => b[0] === id)?.[1] ?? id), hobby: state.profile5?.hobbyCopes && String(state.hobbies ?? '').trim() ? String(state.hobbies).trim() : '' }) : stressLines(stressCur, n)), ...(stressCur && !stressCur.breaking && !V5 ? [compulsionLine(state, stressCur.level, n, u)].filter(Boolean) : []), ...(gate.hold ? [`The player has asked for ordinary life for now: nothing new comes in from outside (no calls, visitors, discoveries, threats, accidents or bad news) unless the player brings it in. Whatever is already between them can still run under the everyday.`] : []), ...opinionLines(opinionsNow(ch, history), n, touchNow),
+            ...(offNow.on ? [offstageLine(offNow, n, (state?.mask?.ids ?? []).length > 0)] : []), ...(V5 ? [speechStartLine(story, n, seedOf(`${c.chatId ?? ''}|${turnOf(history)}`))] : []), ...(V5 ? stressLines5(stressCur, n, { dial: vividOf(story), breakLabels: ids => ids.map(id => BREAKS.find(b => b[0] === id)?.[1] ?? id), hobby: state.profile5?.hobbyCopes && String(state.hobbies ?? '').trim() ? String(state.hobbies).trim() : '' }) : stressLines(stressCur, n)), ...(stressCur && !stressCur.breaking && !V5 ? [compulsionLine(state, stressCur.level, n, u)].filter(Boolean) : []), ...(gate.hold ? [`The player has asked for ordinary life for now: nothing new comes in from outside (no calls, visitors, discoveries, threats, accidents or bad news) unless the player brings it in. Whatever is already between them can still run under the everyday.`] : []), ...opinionLines(opinionsNow(ch, history), n, touchNow),
             ...tagged.filter(x => !['freedom', 'beliefs', 'things', 'side'].includes(x.kind)).map(x => x.line),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidStory, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
+            ...affairLines5,
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidStory, pressure: settings().crimePressure === 'story' || V5 ? fx.pressure : settings().crimePressure, st: state }) : []),
             ...(crimeNow?.evidence?.length ? evidenceLines({ items: crimeNow.evidence, crimes: crimeNow.crimes, n, u, said: saidStory, scene: sceneNew, now: crimeNow.now, stressLevel: stressCur?.level ?? 0, keeper: keepsTrophies(state, state.trophyPick) }) : [])].filter(Boolean) : [snapAt, heldAt, ...(settings().aftermath !== false ? aftermathLines(c.chatMetadata?.[KEY]?.applied?.[`char:${ch.avatar}`] ?? [], state, n) : []),
             contagionLine({ seems: seemsIds, st: state, close, n, u, seed: turn, mode: settings().contagion }),
@@ -402,6 +410,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             ...(offNow.on ? [offstageLine(offNow, n, (state?.mask?.ids ?? []).length > 0)] : []), ...stressLines(stressCur, n), ...(stressCur && !stressCur.breaking ? [compulsionLine(state, stressCur.level, n, u), outsideLine(iv.send?.kind === 'outside' ? iv.send.text : '', n)].filter(Boolean) : []), ...(gate.hold ? [`The player has asked for ordinary life for now: nothing new comes in from outside (no calls, visitors, discoveries, threats, accidents or bad news) unless the player brings it in. Whatever is already between them can still run under the everyday.`] : []), ...youStressLines(userStressNow(ch, history), u), ...opinionLines(opinionsNow(ch, history), n, touchNow),
             ...noteLines(ch, history),
             ...(sec ? secretLines({ ...sec, n, u, scene: saidStory, present: getCast(ch).filter(p => p.inScene && p.name).map(p => p.name) }) : []),
+            ...affairLines5,
             ...(crimeNow ? crimeLines({ ...crimeNow, n, u, scene: skillScene0.scene, said: saidStory, pressure: settings().crimePressure === 'story' || V5 ? fx.pressure : settings().crimePressure, st: state }) : []),
             ...(crimeNow?.evidence?.length ? evidenceLines({ items: crimeNow.evidence, crimes: crimeNow.crimes, n, u, said: saidStory, scene: sceneNew, now: crimeNow.now, stressLevel: stressCur?.level ?? 0, keeper: keepsTrophies(state, state.trophyPick) }) : [])].filter(Boolean);
         // 3.0: swipe memory, only while a swipe is being written.
@@ -560,6 +569,72 @@ function yourRelation(ch, mine) {
 // asks for the scene's dynamic to decide something in this reply.
 // 3.1: strings (they go with Between them), trauma bonds, clocks, turning points, an echo and a payoff (their own
 // lines), and the standing rules for them, which go in the cached guide.
+// 5.1.32: a steady number from text (Where talk starts > Varies picks by it, so a rebuild of the same reply agrees).
+const seedOf = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+// 5.1.33 affairs (engine/affair.js). One read shared by the note and the Profile page: the spouse (card, first
+// message, Family boxes, cast, the Married/Separated facts), whether it's an affair (start, card words, Bonds tags
+// both ways and shared, the Having an affair fact, secrets, warmth), what the player's character knows of the
+// marriage (Who knows what, secrets, Bonds tags, card and persona), and where the affair's secret stands.
+const INVOLVED_TAGS = ['affair', 'secret_relationship', 'lovers', 'situationship', 'friends_with_benefits', 'casual', 'one_night_stand', 'dating', 'on_off', 'above_spouse', 'hides_life_from', 'in_deeper', 'wants_ruined_by'];
+function affairRead(ch, history, sec) {
+    const state = getState(ch), mine = getUserState(); if (!ch || !state) return null;
+    const u = playerName(), card = cardText(ch), first = stripWeave((history ?? []).find(m => m && !m.is_user && !sysMsg(m))?.mes ?? '').slice(0, 3000), persona = personaText();
+    const pair = getPair(`char:${ch.avatar}`, 'user')?.moods ?? {}, relN = userRelation(state)?.moods ?? {};
+    const relU = ((mine?.relationships ?? []).find(r => sameName(resolveRelationName(r.target), ch.name) || r.target === '{{char}}')?.moods) ?? {};
+    // Roles on Bonds \u203a Dynamics (who they are to each other): "married to someone else, and Lamb knows it", affair, kept,
+    // married to each other; and the roles' own ties (doctor of, teacher of...) for what's at stake.
+    const bondR = bondData(ch), picks = bondR?.roles ?? [], roleOn = (id, dir = '') => picks.some(x => x.id === id && (!dir || x.dir === dir));
+    const roleTies = new Set(picks.filter(x => x.dir === 'n').flatMap(x => ROLE_BY_ID[x.id]?.[5] ?? []));
+    const tagOn = id => [pair, relN, relU].some(m => (m?.[id] ?? 0) > 0) || roleTies.has(id);
+    if (tagOn('married') || roleOn('married')) return null; // married to each other
+    const live = liveState('char', ch, history) ?? state, fact = id => (live?.moods?.[id] ?? state.moods?.[id] ?? 0) > 0;
+    const cast = getCast(ch), castLite = cast.map(x => ({ name: x.name, role: x.role ?? '', rel: x.rel ?? x.relation ?? '', about: String(x.about ?? x.info ?? '').slice(0, 200) }));
+    let sp = spouseOf({ text: `${card}\n${first}`, family: familyMembers(state), cast: castLite, u });
+    if (!sp && (roleOn('married_away', 'n') || fact('married_status') || fact('separated_spouse'))) sp = { name: '', role: 'spouse', where: '', away: fact('separated_spouse') };
+    if (!sp) return null;
+    const secs = [...(sec?.mine ?? []), ...(sec?.yours ?? [])], secretText = secs.map(x => x.text);
+    const W = isV5(ch) ? worldFor(ch, history) : null, p = W ? person5(W, 'char') : null, uk = keyName(u);
+    const warm = Math.max(0, ...Object.entries(p?.feel ?? {}).filter(([k]) => /^(desire|aroused|love|in_love|infatuated|attached|longing|obsessed|tender)\b/.test(k) && k.endsWith(`>${uk}`)).map(([, f]) => f?.v ?? 0));
+    const on = INVOLVED_TAGS.some(tagOn) || roleOn('married_away', 'n') || roleOn('affair') || roleOn('kept', 'n') || fact('having_an_affair') || isAffair({ spouse: sp, start: bondData(ch)?.start?.id ?? '', text: `${card}\n${first}`, secrets: secretText, warm });
+    if (!on) return null;
+    // The affair's own secret (one that names the affair or the other one) and any secret about the marriage itself.
+    const affairSecret = secs.find(x => AFFAIR_WORDS.test(x.text) || sharedSecret(x.text, u) || /\bbetween (?:us|them)\b/i.test(x.text));
+    const marriageSecret = secs.find(x => /\b(married|wife|husband|marriage)\b/i.test(x.text) && x !== affairSecret);
+    const knows = secs.filter(x => x === affairSecret).flatMap(x => x.knows ?? []);
+    let herKnows = knowsMarried({ claims: isV5(ch) ? knowsOf(ch, u, history) : [], secretState: marriageSecret?.state ?? '', text: `${card}\n${first}\n${persona}`, u, n: ch.name });
+    if (!herKnows && (roleOn('married_away', 'n') || ['affair', 'above_spouse'].some(tagOn))) herKnows = 'knows';
+    const UNDER_TIE = { doctor_of: 'patient', teacher_of: 'student', boss_of: 'employee', employs_in_house: 'servant', guardian_of: 'ward', captor_of: 'captive' };
+    const roleUnder = Object.entries(UNDER_TIE).find(([t]) => tagOn(t))?.[1] ?? '', cut = tagOn('captor_of') || tagOn('captive_of');
+    const hold = relN.above_spouse > 0 ? 'duty' : autoHold({ feel: p?.feel ?? {}, spouse: sp, cardText: card });
+    return { sp, card, first, persona, p, knows, herKnows, secretState: affairSecret?.state ?? '', auto: hold, mine, state, roleUnder, cut, herMarriedAway: roleOn('married_away', 'u') };
+}
+// For the Profile page: the character's spouse and what Auto reads, when this looks like an affair.
+export function affairInfo(ch, history = liveChat()) {
+    const r = affairRead(ch, history, secretsNow(ch, history));
+    return r ? { spouse: r.sp, auto: r.auto, herKnows: r.herKnows } : null;
+}
+function affairNow(ch, history, state, mine, bond, n, u, turn, story, sec) {
+    if (!ch || state?.enabled === false || settings().affairs === false) return [];
+    const story5 = (history ?? []).filter(m => m && !sysMsg(m)), recent = story5.slice(-30).map(m => stripWeave(m.mes)).join('\n'), newest = story5.slice(-2).map(m => inStory(stripWeave(m.mes))).join('\n');
+    const g = pronounsFor(ch, bond), climax = CLIMAX.test(newest), seed = seedOf(`${ctx().chatId ?? ''}|aff|${turn}`);
+    const inScene = getCast(ch).filter(x => x.inScene && x.name).map(x => x.name), out = [];
+    const r = affairRead(ch, history, sec);
+    if (r) {
+        const { sp, card, first, persona, knows } = r;
+        const spouseHere = !!sp.name && inScene.some(x => keyName(x) === keyName(sp.name));
+        const watchers = watchersOf({ present: inScene.filter(x => !(sp.name && keyName(x) === keyName(sp.name))), knows, isPublic: publicScene(newest) });
+        const era = story?.enabled ? MOODS.filter(m => m.category === 'era' && (story.moods?.[m.id] ?? 0) > 0).sort((a, b) => story.moods[b.id] - story.moods[a.id])[0]?.id ?? '' : '';
+        const year = Number(yearOfStory()) || 0, decade = year ? Math.floor(year / 10) * 10 : Number(String(era).match(/(1[89]\d0|20\d0)s/)?.[1] ?? 0) || Number((`${card}\n${first}`).match(/\b(19[0-6]\d)\b/)?.[1] ?? 0);
+        const stakes = stakesLine({ spouse: sp, decade, job: jobOf(card), under: r.roleUnder || underOf(`${card}\n${persona}\n${first}`, u), level: state.affairStakes ?? 'auto' });
+        out.push(...affairLines({ n, u, spouse: sp, hold: state.affairHold ?? 'auto', autoPick: r.auto, g: g.n, stakes, watchers, turn, recent, newest, traces: state.affairTraces ?? 'some', climax, seed, spouseHere,
+            spouseKnows: !!sp.name && knows.some(k => keyName(k) === keyName(sp.name)), card: `${card}\n${first}`, cut: r.cut, herKnows: r.herKnows, secretState: r.secretState }));
+        affairClock(ch, sp);
+    }
+    // Her character married to someone else: only the fact, on the same turns.
+    const hers = mine?.enabled !== false ? spouseOf({ text: personaText(), family: familyMembers(mine), cast: [], u: n }) ?? ((bondData(ch)?.roles ?? []).some(x => x.id === 'married_away' && x.dir === 'u') ? { name: '', role: 'spouse', where: '' } : null) : null;
+    if (hers && (turn % 10 === 0 || /\b(wife|husband|married|ring|affair)\b/i.test(newest))) out.push(`${pt(u)} is married to ${pt(hers.name || 'someone else')}${hers.where ? `, who is in ${pt(hers.where)}` : ''}; on ${pt(u)}\u2019s side this is an affair too. What ${pt(u)} feels and does about it is the player\u2019s to write.`);
+    return out.slice(0, 3);
+}
 function storyThreads(ch, history, n, u, state, mine, turn = turnOf(history), v5 = false) {
     const now = history.length, between = [], lines = [], rules = [];
     const strings = stringsNow(ch, history);

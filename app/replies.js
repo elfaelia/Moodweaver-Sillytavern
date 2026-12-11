@@ -10,6 +10,7 @@ import { knowledgeEntry, listAuto, pruneAuto, trimFeelings } from '../engine/sta
 import { NO_BOARD, hornyFromBoard, boardKeyOf, cleanBoardMeta, factId, factsIn, feedValues, placesIn, feelingId, feelingsFromBoard, fixActive, hasBoard, isNone, latestBoard, liveBoard, namedIn, needBias, needWord, parseBoard, relationId, relationsFromBoard, replyHours, needsInText, skipIn, simulateNeeds, NEED_LIST } from '../engine/board.js';
 import { METERS, cleanBond, computeBond, computeDesire, dynamicLean, paceOf, roleText, setMeter, sliderAxes, sparkTarget, storedSteps } from '../engine/bond.js';
 import { LIGHT_DESIRE } from '../data/catalogue/music.js';
+import { actsIn, needsMet } from '../engine/resolve.js';
 import { EXPLICIT_WORDS, PUBLIC_FACTS, publicScene, sexHappened } from '../engine/scene-words.js';
 import { BY_ID, INTIMACY_CATEGORIES, MOODS, OPPOSITE_OF, analysed, sectionOf } from '../data/catalogue.js';
 import { callName, chatStamp, clamp, escapeHtml as esc, shortName, sysMsg } from '../engine/util.js';
@@ -38,7 +39,7 @@ import { whoOf } from '../engine/strings.js';
 import { TURN_BY_ID, ageInText, cleanAge, cleanInterests, signsPull, turnSigns } from '../engine/turns.js';
 import { hasWeave, parseWeave, powerChange, stripWeave } from '../engine/weave.js';
 import { inStory } from '../engine/ooc.js';
-import { landedSplit } from '../engine/report.js';
+import { landedSplit, sameName } from '../engine/report.js';
 import { isV5 } from './v5/engine.js';
 import { view5 } from './v5/view.js';
 import { trackFor } from './v5/world.js';
@@ -50,7 +51,7 @@ import { BREAKS, COPE_BY, breaksOf, computeStress, copesOf, crimeStrain, easyFor
 import { computeOpinions } from '../engine/opinions.js';
 import { autoWants } from '../engine/auto-wants.js';
 import { skipFade, skipWords } from '../engine/skips.js';
-import { matchSecret, near as secretNear, secretList, secretNudges, secretStates, secretStrain, sharedSecret } from '../engine/secrets.js';
+import { matchSecret, near as secretNear, secretList, secretListAll, secretNudges, secretStates, secretStrain, sharedSecret } from '../engine/secrets.js';
 import { dialEffects } from '../engine/dials.js';
 import { CRIME_KINDS, cleanCrimeSet, coverOf, crimeHeat, crimeLabel, crimeList, crimeView, kindsOf, parseCrime } from '../engine/crimes.js';
 import { TYPE_BY, keepsTrophies, cleanEvidence, cleanEvidenceSet, evidenceList, isLive, raiseHer } from '../engine/evidence.js';
@@ -94,6 +95,12 @@ export function liveFor(ch = target(), chat = liveChat()) {
     const off = getState(ch)?.profile5?.needsOff ?? [];
     return off.length && live?.needs ? { ...live, needs: live.needs.filter(nd => !off.includes(nd.id)) } : live;
 }
+// 5.1.32: who's who for reading acts in the story (engine/resolve.js): his and her names and pronouns, and side
+// characters (whose acts are theirs). first: the player's own message, where I / me / my is her character.
+export function actCtx(ch, first = false) {
+    const g = x => ['he', 'she'].includes(x) ? x : '';
+    return { char: { names: [ch?.name ?? ''], pro: g(getState(ch)?.gender) }, user: { names: [playerName()], pro: g(getUserState()?.gender) }, cast: getCast(ch).map(x => x?.name ?? '').filter(Boolean), first };
+}
 // 5: her character's needs, only from what she writes: her messages' own words, with the story's clock between them.
 // Looked after off-screen as soon as she stops mentioning one, so nothing is guessed for her.
 export function userNeedsFor(ch = target(), chat = liveChat()) {
@@ -102,12 +109,15 @@ export function userNeedsFor(ch = target(), chat = liveChat()) {
     // 5.1.28: his pronoun (only when hers is different), so her words about his body aren't read as her needs.
     const hisG = getState(ch)?.gender, herG = getUserState()?.gender, otherPro = ['he', 'she'].includes(hisG) && hisG !== herG ? hisG : '';
     const otherNames = [ch?.name ?? '', ...getCast(ch).map(x => x?.name ?? '')];
+    // 5.1.32: what she does about a need in her own message (I eat, I take a bath) and what's done for her in his reply
+    // (he feeds her, unties her, wraps her in a blanket) fills it. Her own feelings and choices stay hers to write.
+    const cu = actCtx(ch, true), cr = actCtx(ch, false);
     (chat ?? []).forEach((m, i) => {
         if (!m || sysMsg(m)) return;
-        if (m.is_user) { steps.push({ index: i, board: null, needs: needsInText(inStory(stripWeave(m.mes)), otherPro, otherNames), deltas: {}, skip: skipIn(m.mes) }); return; }
+        if (m.is_user) { const said = inStory(stripWeave(m.mes)); steps.push({ index: i, board: null, needs: needsInText(said, otherPro, otherNames), deltas: {}, skip: skipIn(m.mes), met: needsMet(actsIn(said, cu).user) }); return; }
         if (!mine(m)) return;
         const b = hasBoard(m.mes) ? parseBoard(m.mes) : null;
-        steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes) });
+        steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes), met: needsMet(actsIn(stripWeave(m.mes), cr).user) });
     });
     const sim = simulateNeeds(steps, { ...needOpts(ch), self: true }), off = getUserState()?.profile5?.needsOff ?? [];
     return NEED_LIST.filter(([id]) => !off.includes(id)).map(([id, label]) => ({ id, label, value: sim.values[id], known: Boolean(sim.known[id]) }));
@@ -117,11 +127,15 @@ export function userNeedsFor(ch = target(), chat = liveChat()) {
 function needTimeline(ch, chat = liveChat()) {
     if (!ch) return [];
     const mine = writes(ch), feed = cleanBoardMeta(boardMeta()).feed && bondData(ch).on, out = [];
+    // 5.1.32: what the reply shows him doing about a need (eats, sleeps, washes, is rubbed, played with, untied) and what
+    // her message shows her doing for him (I feed him, I rub his back) fills it (engine/resolve.js).
+    const cu = actCtx(ch, true), cr = actCtx(ch, false);
+    let said = '';
     (chat ?? []).forEach((m, i) => {
         if (sysMsg(m)) return;
         // Your message can skip time too ("a day and a half later"): the reply that follows already starts after it,
         // with only the needs your words say went unmet still low.
-        if (m?.is_user) { const skip = skipIn(m.mes); if (skip) out.push({ index: i, board: null, needs: needsInText(m.mes), deltas: {}, skip }); return; }
+        if (m?.is_user) { said = inStory(stripWeave(m.mes)); const skip = skipIn(m.mes); if (skip) out.push({ index: i, board: null, needs: needsInText(m.mes), deltas: {}, skip }); return; }
         if (!mine(m)) return;
         const board = hasBoard(m.mes) ? parseBoard(m.mes) : null, w = feed ? weaveOf(m) : null, skip = skipIn(m.mes);
         // Enjoying themselves fills Fun even when the line didn't score it: a reply that raised a happy or desire
@@ -129,8 +143,9 @@ function needTimeline(ch, chat = liveChat()) {
         const deltas = { ...(w?.needDeltas ?? {}) };
         if (w && w.needs?.fun === undefined && deltas.fun === undefined) { const cats = w.moods.filter(x => x.delta > 0).map(x => BY_ID[feelingId(x.name)]?.category);
             if (cats.includes('desire')) deltas.fun = 8; else if (cats.includes('happy')) deltas.fun = 5; }
+        const met = needsMet([...actsIn(stripWeave(m.mes), cr).char, ...(said ? actsIn(said, cu).char : [])]); said = '';
         // Every reply counts as a step, so a need the story stops mentioning can be seen to off-screen.
-        if (board || w || skip) out.push({ index: i, board, needs: w?.needs ?? {}, deltas, skip });
+        if (board || w || skip || Object.keys(met).length) out.push({ index: i, board, needs: w?.needs ?? {}, deltas, skip, met });
     });
     return out.slice(-40);
 }
@@ -164,7 +179,7 @@ export function stressNow(ch, chat = liveChat()) {
     (chat ?? []).forEach((m, i) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m); if (!w) return;
         const tr = track?.get(i);
         entries.push({ pos: i, standing: tr ? tr.ss ?? 0 : standing.get(readOf(m).wkey) ?? 0, press: tr ? (tr.ps ? { v: tr.ps, why: tr.pw ?? [] } : undefined) : pressed.get(readOf(m).wkey), hours: tr ? tr.h ?? 0 : passed.get(readOf(m).wkey) ?? 0, cleared: w.cleared ?? [], coped: w.coped || '', chose: Boolean(w.chose), sparks: w.coped ? (w.sparked ?? []).map(sp => { const t = sparkTarget(sp.text, st.prefs ?? {}, bed); return t.id ?? t.trait ?? String(sp.text).toLowerCase(); }) : [], stress: (w.stress ?? 0) + calmAt(i) + (w.stress > 0 ? 0 : secretStrain(secret.filter(x => x.pos === i), easySecrets)), rose: w.moods.map(aimed).filter(x => x.delta > 0 && !x.about).map(x => [feelingId(x.name), x.delta]).filter(([id]) => id),
-            needs: w.needs ?? {}, release: Boolean(w.desire?.release), harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, guilt: crimes.length ? guiltAt(i) : false, exposed: evAt(i) + (spentOn(w, ch.name) ? 6 : 0), heat: crimes.length ? heatAt(i) : 0 }); });
+            needs: w.needs ?? {}, release: Boolean(w.desire?.release), relief: tr?.relief ?? 0, harm: Boolean(w.harm), further: Boolean(w.further), crime: crimes.length ? crimeAt(i) : 0, guilt: crimes.length ? guiltAt(i) : false, exposed: evAt(i) + (spentOn(w, ch.name) ? 6 : 0), heat: crimes.length ? heatAt(i) : 0 }); });
     const fx = dialEffects(getStoryState(ch), { v5: V5 });
     const out = computeStress(entries, st, Number.isFinite(st.stressFrom) ? st.stressFrom : -1, { slip: settings().copeSlip !== false, escalate: settings().copeEscalate !== false, recover: settings().copeRecover !== false, build: fx.stressBuild, rest: fx.stressRest, ease: settings().stressEase, cleared: st.condCleared ?? {},
         ...(V5 ? { tip: pos => tipDraw(chat[pos]), habits: settings().copeHabits !== false, tipShift: fx.tipShift, slipRate: fx.slipRate } : {}) });
@@ -240,7 +255,7 @@ export function userStressNow(ch, chat = liveChat()) {
         if (!mine(m)) return; const w = weaveOf(m); if (!w) return;
         const tr = V5 ? track.get(i)?.u : null;
         entries.push({ pos: i, coped: copedIn(said), ...(V5 ? { broke: brokeIn(said) } : {}), stress: secretStrain(secret.filter(x => x.pos === i), easy.secrets), crime: crimeAt(i), guilt: crimeView(st) === 'guilty',
-            ...(V5 ? { standing: tr?.ss ?? 0, hours: track.get(i)?.h ?? 0, rose: (tr?.rose ?? []).filter(([id]) => !easy.feelings.has(id)) }
+            ...(V5 ? { standing: tr?.ss ?? 0, relief: tr?.relief ?? 0, hours: track.get(i)?.h ?? 0, rose: (tr?.rose ?? []).filter(([id]) => !easy.feelings.has(id)) }
                 : { rose: (w.seems ?? []).map(x => [feelingId(x), 5]).filter(([id]) => id && !easy.feelings.has(id)) }) });
         said = ''; });
     const fx = dialEffects(getStoryState(ch));
@@ -264,18 +279,30 @@ export function herBreakNotice(ch = target(), chat = liveChat()) {
 }
 // Secrets and leverage (1.79, engine/secrets.js): each secret's state, from the story's steps in the chat and
 // your taps. Steps are read back from the chat, so a swipe takes them with it.
+// 5.1.33: secrets the story made ("new Easterman: ..."), read from the chat so a swipe takes one with it. Whose:
+// the name given, else the character. { n: [{ text, pos }], u: [...] }.
+export function storySecrets(ch, chat = liveChat()) {
+    const out = { n: [], u: [] }; if (!ch || settings().secrets === false) return out;
+    const mine = writes(ch);
+    (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return;
+        for (const step of weaveOf(m)?.secrets ?? []) if (step.state === 'new') {
+            const who = step.owner && sameName(step.owner, playerName()) && !sameName(step.owner, ch.name) ? 'u' : 'n';
+            out[who].push({ text: step.text, pos }); } });
+    return out;
+}
 function secretSteps(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return [];
-    const lists = [['n', secretList(st)], ['u', secretList(ust)]]; if (!lists[0][1].length && !lists[1][1].length) return [];
+    const add = storySecrets(ch, chat), lists = [['n', secretListAll(st, add.n)], ['u', secretListAll(ust, add.u)]]; if (!lists[0][1].length && !lists[1][1].length) return [];
     const mine = writes(ch), out = [], last = new Map();
     (chat ?? []).forEach((m, pos) => { if (!mine(m) || sysMsg(m)) return; const w = weaveOf(m);
         // 5.1.30: a step that only restates where the secret already stands (the note's line said back) isn't a new
         // slip: it doesn't count again for strain or control.
-        for (const step of w?.secrets ?? []) { const hit = matchSecret(step, lists); if (!hit) continue; const k = `${hit.who}:${hit.key}`; if (last.get(k) === step.state) continue; last.set(k, step.state); out.push({ pos, who: hit.who, key: hit.key, state: step.state }); } });
+        for (const step of w?.secrets ?? []) { if (step.state === 'new') continue; const hit = matchSecret(step, lists); if (!hit) continue; const k = `${hit.who}:${hit.key}`; if (last.get(k) === step.state) continue; last.set(k, step.state); out.push({ pos, who: hit.who, key: hit.key, state: step.state }); } });
     // 3.13.15: a secret they share (it names the other one) can't be suspected or known by that other one: those
     // steps are dropped so they don't count as a hook, strain or a shift of control. Out and used still count.
     const shared = new Set(lists.flatMap(([who, list]) => list.filter(x => sharedSecret(x.text, who === 'n' ? playerName() : ch.name)).map(x => `${who}:${x.key}`)));
-    return out.filter(x => !(shared.has(`${x.who}:${x.key}`) && ['suspected', 'known'].includes(x.state)));
+    // 5.1.33: suspected still counts for a shared one: someone outside the two of them suspects (a close call).
+    return out.filter(x => !(shared.has(`${x.who}:${x.key}`) && x.state === 'known'));
 }
 // Crimes and heat (2.0.64, engine/crimes.js): what the character has done, from the story's hidden lines and what you
 // typed, with your taps on top, and how much heat is on them now. Read from the chat, so a swipe takes a crime with it.
@@ -303,8 +330,8 @@ export function crimesNow(ch, chat = liveChat()) {
 }
 export function secretsNow(ch, chat = liveChat()) {
     const st = getState(ch), ust = getUserState(); if (!st?.enabled || !ch || settings().secrets === false) return null;
-    const steps = secretSteps(ch, chat);
-    let mine = secretStates(secretList(st), steps, st.secretSet, 'n', st.secretWho);
+    const steps = secretSteps(ch, chat), add = storySecrets(ch, chat);
+    let mine = secretStates(secretListAll(st, add.n), steps, st.secretSet, 'n', st.secretWho);
     // 3.11.0: evidence the player's character found moves a matching secret of his up (never down): ambiguous finds
     // to Suspected, damning ones to Known. A secret matches by the crime's or the item's own words.
     const found = (crimesNow(ch, chat)?.evidence ?? []).filter(e => ['found', 'taken', 'police'].includes(e.state));
@@ -313,7 +340,7 @@ export function secretsNow(ch, chat = liveChat()) {
             for (const e of found) { const c = crimes.find(k => k.key === e.crime), to = TYPE_BY[e.type]?.[2] === 'knows' ? 'known' : 'suspected';
                 if ((rank[to] > (rank[y.state] ?? 0)) && (secretNear(y, `${e.t} ${c?.what ?? ''} ${c ? crimeLabel(c.kind) : ''}`))) y = { ...y, state: to, at: e.at, by: 'story' }; }
             return y; }); }
-    return { mine, yours: secretStates(secretList(ust), steps, ust?.secretSet, 'u', ust?.secretWho), now: Math.max(0, (chat?.length ?? 1) - 1) };
+    return { mine, yours: secretStates(secretListAll(ust, add.u), steps, ust?.secretSet, 'u', ust?.secretWho), now: Math.max(0, (chat?.length ?? 1) - 1) };
 }
 export function opinionsNow(ch, chat = liveChat()) {
     const st = getState(ch); if (!st?.enabled || !ch || !bondData(ch).on || settings().opinions === false) return [];
@@ -363,6 +390,12 @@ export function reactions(ch, chat = liveChat(), live = null) {
     for (const [i, w] of replies) for (const x of w.wants ?? []) {
         if (x.status !== 'done') continue;
         const hit = wantMatch(x.text, kind('want', 'goal')); if (hit && i > (hit.after ?? -1)) { out.done.add(hit.id); out.doneAt.set(hit.id, i); }
+    }
+    // 5.1.32: on 5 the report's want ladder says when one was done ("kiss Lamb / acted"): a want she set that it matches
+    // is done too (the old wants field isn't asked for on 5, so set wants could only be ticked by hand).
+    if (V5) for (const [i, w] of replies) for (const x of w.wantSteps ?? []) {
+        if (x.stage !== 'acted' || (x.who && !sameName(x.who, ch.name))) continue;
+        const hit = wantMatch(x.want, kind('want', 'goal')); if (hit && i > (hit.after ?? -1)) { out.done.add(hit.id); out.doneAt.set(hit.id, i); }
     }
     const newest = replies.at(-1)?.[1];
     if (newest) {

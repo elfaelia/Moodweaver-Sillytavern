@@ -794,7 +794,7 @@ function composePrompt(state, name, extras = {}) {
             ...personalityLines(player.state, player.knowledge ?? {}, n), ...(V5 ? faceLines5(player.state, u, { present: [N, ...(FACE5?.present ?? [])], player: true, observer: n }) : maskLines(player.state, u, n)),
             ...personaLines(player.state, theirBlock, V5 ? n : N, player.knowledge, U, { ...people, subject: U }, V5), ...theirsExtra,
             ...skillsFor(U),
-            ...(condition.length ? [`${u}'s body right now, from earlier replies: ${condition.map(pt).join(', ')}. It stays until the story heals or changes it.`] : []),
+            ...(condition.length ? [`${u}'s body right now, from earlier replies: ${condition.map(pt).join(', ')}. It stays until the story heals or changes it; what ${u} has since eaten, washed, dried, dressed, slept off or been freed from is over.`] : []),
             ...(split ? [] : ['', playerRule]),
             ...(prefs ? [turnOnsLine(n, u, { v5: V5, known: prefKnown('known'), suspected: prefKnown('suspected'), unknown: sentPrefs(player.state, signs?.user, null, 'player').some(([id]) => !['known', 'suspected'].includes(knowledgeEntry(player.knowledge?.[`turn:${id}`]).mode)) })] : []),
             ...(wants ? [`Now and then, give ${u} openings toward their wants and goals and let the scene brush up against their fears. ${n} doesn't know them unless ${u} has shown them.`] : []),

@@ -1,3 +1,4 @@
+import { blend } from './v5/meters5.js';
 import { clamp } from './util.js';
 import { pronounize } from './pronouns.js';
 // More Bonds meters, all off until you switch them on, and the dynamics they unlock. Each meter is
@@ -155,7 +156,9 @@ export function cleanMore(raw) {
 const EASE = { vo: 2, je: 1, hu: 1, fe: 1 };
 // Meters that can give way at once when the moment breaks through (2.0.18): the largest drop one reply can make.
 const BREAKS = { rt: 50 };
-export function computeMore(raw, list = [], cap = 10) {
+// lift (5.1.36, Moodweaver 5): { key: { up, down } } from his feelings toward her; the bar shows the stronger of where it
+// stood and what the feelings say. A pinned bar holds.
+export function computeMore(raw, list = [], cap = 10, lift = null) {
     const d = cleanMore(raw), v = Object.fromEntries(MORE_KEYS.map(k => [k, DEF[k][3]]));
     let start = 0;
     if (d.anchor) {
@@ -169,6 +172,7 @@ export function computeMore(raw, list = [], cap = 10) {
         if (!step) { if (EASE[k] && v[k] > 0) v[k] = Math.max(0, v[k] - Math.max(1, Math.round(EASE[k] * cap / 10))); continue; }
         v[k] = clamp(v[k] + clamp(step, -Math.max(cap, BREAKS[k] ?? 0), cap), DEF[k][2] ? -100 : 0, 100);
     }
+    if (lift) for (const k of MORE_KEYS) if (lift[k]) v[k] = blend(v[k], lift[k], Boolean(DEF[k][2]));
     for (const k of MORE_KEYS) if (d.pins[k] !== null) v[k] = d.pins[k];
     return { values: Object.fromEntries(d.on.map(k => [k, v[k]])), on: d.on, pins: d.pins };
 }

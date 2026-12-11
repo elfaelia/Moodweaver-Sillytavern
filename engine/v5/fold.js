@@ -281,7 +281,7 @@ export function stepWorld(W, input, ctx, edits = null) {
     const r = input.report;
     if (r && !input.user) {
         const writer = personOf(W, input.who || ctx.char, ctx);
-        const capOf = p => (input.pace?.(p?.name) ?? 1);
+        const capOf = (p, x) => (input.pace?.(p?.name, x?.feeling) ?? 1);
         // 5.1.30: in a group chat, one character's report doesn't move another member's state (each writes their own).
         const otherMember = who => (ctx.members ?? []).some(m => sameName(who, m) && !sameName(who, writer?.name ?? '') && !sameName(who, ctx.player ?? ''));
         const pOf = x => x.who ? (otherMember(x.who) ? null : personOf(W, x.who, ctx)) : writer;
@@ -296,7 +296,7 @@ export function stepWorld(W, input, ctx, edits = null) {
             // 5.1.32: a need just relieved (he ate, they played) said back within a few replies is the old wording.
             { const fk = feelKey(x.feeling, about); if (NEED_FEEL.has(fk.id) && p.relieved?.[fk.key] != null && input.pos - p.relieved[fk.key] <= 4 && x.delta > 0 && x.delta < 25 && !p.feel[fk.key]) continue; }
             if (p.role === 'user') { const rd = { feeling: x.feeling, about: x.about, cause: x.cause, at: input.pos }; p.readings = [...p.readings, rd].slice(-30); moment.her.push(rd); }
-            const f = landFeeling(p, x, input.pos, capOf(p), p.role === 'user' ? 'read' : 'story', about);
+            const f = landFeeling(p, x, input.pos, capOf(p, x), p.role === 'user' ? 'read' : 'story', about);
             // Aimed only when the target is a person: someone in the story, or a name ("the exam" and "traffic" aren't).
             if (f && about) f.aimed = Boolean(personOf(W, about, ctx, false)) || /^(?:[A-Z]|her\b|him\b|them\b|his\b)/.test(about.trim());
             moment.feelings.push({ who: p.name, feeling: x.feeling, delta: x.delta, about, cause: x.cause, v: f?.v ?? 0 });

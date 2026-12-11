@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.1.36
+
+- **The Bonds bars move again on Moodweaver 5.** Friendship, Romance, Trust, Control, Pull and the extra meters (Obsession, Jealousy, Lust and the rest) had stopped moving, because 5 tracks his feelings toward you instead. They now follow those feelings: obsessed at Lamb fills Obsession, affectionate lifts Friendship, suspicious lowers Trust, his being hooked tips Pull his way. A bar shows the stronger of where it stood and what his feelings say.
+  - **Your taps count.** Dragging or pinning a bar sets the matching feeling on Now (Obsession to strong sets "obsessed at Lamb, strongly"), so the story knows and the two never disagree. A pinned bar holds.
+  - **Everything that read the bars now gets the live values:** wants from the meters, turn-on combos, restraint snaps, music, Discoveries, who leads (in bed too), period lines, skills, and how close they are (which decides whether feelings rub off).
+  - "Thinks Lamb is..." chips and Recent changes are hidden on 5. They never update there.
+- **Affairs and secret relationships reach further.**
+  - A craving (a strong turn-on gone unmet) leans the next small step toward its kind (touch for in-bed ones, gifts for being spoiled, words for praise) and adds to desire.
+  - Keeping a secret now adds stress when the scene comes near it (more once someone suspects). A secretive person or a good liar barely feels it.
+  - Crossing a line weighs on someone who holds the affair with guilt, is torn, or tells himself nothing has happened.
+  - Who knows what counts: someone in the scene who knows or believes it isn't kept in the dark, and someone who suspects it is watched more carefully.
+- **Weak links fixed.**
+  - Bonds roles (his boss, her doctor, married to someone else) now count in the cast web and the period lines, like the tags they stand for.
+  - A sore spot she touches makes only hurt land harder, not happy feelings too.
+  - Needs stay known between reports, so stress from hunger or no sleep doesn't vanish on replies that don't list them.
+
 ## 5.1.35
 
 - **Squashed buttons fixed on every page.** The Affair choices (and other rows of long choices) squeezed into thin slivers on an iPhone. They now wrap onto two lines. Every page was checked at iPhone 17 size.

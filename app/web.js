@@ -1,6 +1,7 @@
 import { chatStamp, sysMsg } from '../engine/util.js';
 // 3.2: the web, gathered from the chat (engine/web.js does the work). Read back each time, so a swipe or a rewind
 // takes its share with it: hidden-line "web" steps, offscreen lives at each time skip, and the sliders as they are.
+import { ROLE_BY_ID } from '../data/catalogue/roles.js';
 import { bondData, liveChat, opinionsNow, weaveOf, writes } from './replies.js';
 import { getCast, getState, getUserState, playerName, resolveRelationName } from './chat.js';
 import { settingsFor as settings } from './settings.js';
@@ -27,6 +28,14 @@ function sliderLinks(ch) {
         for (const [id, v] of Object.entries(r.moods ?? {})) if (v > 0 && TAG_WEB[id]) out.push({ a: owner, b: other, marks: TAG_WEB[id], size: v / 100, pos: -1 }); } };
     fromList(n, getState(ch)?.relationships); fromList(u, getUserState()?.relationships);
     const cast = getCast(ch); for (const p of cast) fromList(p.name, p.state?.relationships);
+    // 5.1.36: the Bonds roles between the two of them (his boss, married to someone else) count like the tags they stand
+    // for, each side its own half; a shared role both ways.
+    for (const x of bondData(ch)?.roles ?? []) {
+        const r = ROLE_BY_ID[x.id], t = r?.[5] ?? []; if (!t.length) continue;
+        const [A, B] = x.dir === 'u' ? [u, n] : [n, u], add = (a, b, id) => { if (id && TAG_WEB[id]) out.push({ a, b, marks: TAG_WEB[id], size: 0.61, pos: -1 }); };
+        if (r[3]) { for (const id of t) { add(A, B, id); add(B, A, id); } continue; }
+        add(A, B, t[0]); add(B, A, t[1]); for (const id of t.slice(2)) { add(A, B, id); add(B, A, id); }
+    }
     const nameOf = id => id === 'user' ? u : id === `char:${ch.avatar}` ? n : id.startsWith('cast:') ? cast.find(p => `cast:${p.id}` === id)?.name : (ctx().characters ?? []).find(c => `char:${c.avatar}` === id)?.name;
     for (const pair of Object.values(ctx().chatMetadata?.[KEY]?.pairs ?? {})) {
         const [a, b] = (pair.members ?? []).map(nameOf); if (!a || !b || pair.enabled === false) continue;
@@ -69,7 +78,7 @@ export function webNow(ch, chat = liveChat()) {
     const cast = getCast(ch), bond = bondData(ch);
     // 5: Who leads and Time speed up or slow down offscreen lives (the story dials' drift).
     const drift = isV5(ch) ? dialEffects(getStoryState(ch), { v5: true }).drift ?? 1 : 1;
-    const key = [ch.avatar, chatStamp(chat), JSON.stringify(bond.sides ?? {}), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies()), drift, isV5(ch) ? `${v5Meta(false)?.rev ?? 0}|${v5Meta(false)?.edits?.length ?? 0}` : ''].join('|');
+    const key = [ch.avatar, chatStamp(chat), JSON.stringify(bond.sides ?? {}), JSON.stringify(bond.roles ?? []), JSON.stringify(cast.map(p => [p.name, p.inScene, p.state?.relationships])), JSON.stringify(getState(ch)?.relationships ?? []), JSON.stringify(getUserState()?.relationships ?? []), JSON.stringify(ctx().chatMetadata?.[KEY]?.pairs ?? {}), settings().offscreen, JSON.stringify(settings().webShapesOff ?? {}), settings().webQuiet, JSON.stringify(loreTies()), drift, isV5(ch) ? `${v5Meta(false)?.rev ?? 0}|${v5Meta(false)?.edits?.length ?? 0}` : ''].join('|');
     if (memo.key === key) return memo.val;
     const n = ch.name, u = playerName(), now = Math.max(0, (chat?.length ?? 1) - 1), quiet = Number(settings().webQuiet) || 30;
     const shown = s => nodeKey(s).replace(/^./, c => c.toUpperCase());

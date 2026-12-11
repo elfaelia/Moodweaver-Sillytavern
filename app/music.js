@@ -1,6 +1,7 @@
 // Music: your Spotify songs, picked for the scene by plain code (engine/music.js) and played on your Spotify.
 // Runs after each reply (afterReply), at the end of each song (a timer) and when you tap in the Music tab.
 // Nothing here is sent to Claude unless Settings \u203a "Let the story feel the music" is on.
+import { withLift } from './v5/meters5.js';
 import { liveState } from './v5/view.js';
 import { PUBLIC_PLACES as CAT_PUBLIC } from '../data/catalogue/music.js';
 import { getCast, getState, getUserState, playerName, target } from './chat.js';
@@ -129,7 +130,7 @@ export function sceneNow(deep = false) {
     for (const p of getCast(ch).filter(p => p.inScene)) Object.assign(facts, Object.fromEntries(Object.entries(factsOf(p.state)).filter(([id]) => BY_ID[id]?.category === 'setting')));
     const live = liveFor(ch), bond = bondData(ch);
     let dyn = '', under = '', meters = {};
-    if (bond.on) { try { const bd = computeBond(bond, Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch), isV5(ch)); dyn = bd.dynamic?.group ?? ''; under = bd.under?.group ?? ''; meters = bd.more ?? {}; } catch { /* bonds off or new chat */ } }
+    if (bond.on) { try { const bd = computeBond(withLift(ch, bond), Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch), isV5(ch)); dyn = bd.dynamic?.group ?? ''; under = bd.under?.group ?? ''; meters = bd.more ?? {}; } catch { /* bonds off or new chat */ } }
     const chat = ctx().chat ?? [], replies = chat.filter(x => x && !x.is_user && !x.is_system).length;
     const present = String(live?.present ?? ''), before = mus.present; mus.present = present;
     const appear = [...new Set(characterNames().filter(n => present.toLowerCase().includes(n.toLowerCase()) && !before.toLowerCase().includes(n.toLowerCase())))];

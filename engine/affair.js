@@ -157,10 +157,12 @@ const DIM_WORDS = { hidden: /\b(lie|lied|cover|hide|hid|letter|door|quiet|lower)
 export const dimOf = text => Object.entries(DIM_WORDS).find(([, rx]) => rx.test(String(text ?? '')))?.[0] ?? 'words';
 // The next step, paced: in one kind (desire leans it toward touch), at most one weight above what that kind has
 // already crossed. guilt: sometimes it is a step back instead.
-export function nextLine({ crossed = [], seed = 1, desire = 0, guilt = 0 } = {}) {
+// 5.1.36: crave = the kind a craving pulls toward ('touch' for in-bed wants, 'words' or 'heart' for how they're treated):
+// two times in three the next step comes from that kind. It still moves one rung at a time.
+export function nextLine({ crossed = [], seed = 1, desire = 0, guilt = 0, crave = '' } = {}) {
     const r = Math.abs(Math.trunc(seed));
     if (guilt >= 25 && r % 4 === 0) return 'one of them pulling back from a line already crossed, and what that costs';
-    const dims = [...new Set(LADDER.map(x => x[0]))], dim = desire >= 25 && r % 3 !== 0 ? 'touch' : dims[r % dims.length];
+    const dims = [...new Set(LADDER.map(x => x[0]))], dim = crave && dims.includes(crave) && r % 3 !== 0 ? crave : desire >= 25 && r % 3 !== 0 ? 'touch' : dims[r % dims.length];
     // A crossed line counts at the weight of the rung it is most like (its own words against the rung's).
     const words = t => new Set(String(t).toLowerCase().match(/[a-z]{4,}/g) ?? []), like = (a, b) => { const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.max(1, Math.min(A.size, B.size)); };
     const weightOf = c => LADDER.filter(x => x[0] === dimOf(c)).map(x => [like(c, x[2]), x[1]]).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0]?.[0] >= 0.34 ? LADDER.filter(x => x[0] === dimOf(c)).map(x => [like(c, x[2]), x[1]]).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0][1] : 1;
@@ -254,7 +256,7 @@ export function watchersOf({ present = [], knows = [], isPublic = false } = {}) 
 const MARRIAGE_WORDS = /\b(wife|husband|married|marriage|wedding ring|ring finger|divorce|affair|cheat\w*|mistress|letter from home|anniversary)\b/i;
 // 5.1.33 her answer: scenes run 6 to 30+ replies, so the line goes one reply in ten (or when the marriage comes up
 // in the newest messages); traces one reply in sixteen at most, and only ones that fit.
-export function affairLines({ n, u, spouse, hold = 'auto', autoPick = 'auto', g = 'he', stakes = '', watchers = [], turn = 0, recent = '', newest = '', traces = 'some', climax = false, seed = 1, spouseHere = false, spouseKnows = false, card = '', cut = false, herKnows = '', secretState = '', stage = 'edge', talk = 'subtle', size = 'quiet', crossed = [], desire = 0, guilt = 0 } = {}) {
+export function affairLines({ n, u, spouse, hold = 'auto', autoPick = 'auto', g = 'he', stakes = '', watchers = [], turn = 0, recent = '', newest = '', traces = 'some', climax = false, seed = 1, spouseHere = false, spouseKnows = false, card = '', cut = false, herKnows = '', secretState = '', stage = 'edge', talk = 'subtle', size = 'quiet', crossed = [], desire = 0, guilt = 0, crave = '', suspects = [] } = {}) {
     if (!spouse) return [];
     const s = pt(spouse.name || `{his} ${spouse.role}`);
     const near = MARRIAGE_WORDS.test(newest) || (spouse.name && new RegExp(`\\b${spouse.name.split(' ')[0]}\\b`).test(newest));
@@ -265,19 +267,21 @@ export function affairLines({ n, u, spouse, hold = 'auto', autoPick = 'auto', g 
         const secret = spouseKnows ? `; ${s} knows about it.` : secretState === 'out' ? '; it has come out.' : secretState === 'suspected' ? ', and a secret someone has begun to suspect.' : ', and a secret.';
         const her = herKnows === 'knows' ? ` ${pt(u)} knows {he} is married.` : herKnows === 'suspects' ? ` ${pt(u)} suspects {he} is married.` : herKnows === 'no' ? ` ${pt(u)} doesn\u2019t know {he} is married, and {he} keeps that from ${pt(u)} too.` : '';
         const kept = risky && !spouseKnows ? ` ${cap(watchers.map(pt).join(', '))} ${watchers.length > 1 || watchers[0] === 'people around' ? 'are' : 'is'} about, and {he} keeps it from them.` : '';
+        // 5.1.36: someone in the scene who suspects (from Who knows what) is watched more carefully than someone who doesn't.
+        const wary = suspects.length && !spouseKnows ? ` ${cap(suspects.slice(0, 2).map(pt).join(' and '))} ${suspects.length > 1 ? 'suspect' : 'suspects'} something, and {he} is more careful around ${suspects.length > 1 ? 'them' : 'that person'}.` : '';
         const how = (HOLD_LINE[hold === 'auto' ? autoPick : hold] ?? HOLD_LINE.auto)(s);
         // 5.1.35: how far it has gone, how the spouse comes up between them, and how big it plays.
         const what = stage === 'edge' ? `what is growing between {him} and ${pt(u)} would be an affair` : `what {he} has with ${pt(u)} is an affair`;
         const lines = stage === 'edge' && crossed.length ? ` Lines already crossed: ${crossed.slice(-4).map(pt).join('; ')}; each makes the next easier to excuse.` : '';
         const st = `${(STAGE_LINE[stage] ?? STAGE_LINE.started)(s, pt(u))}${lines}`, tk = spouseHere ? '' : ` ${(TALK_LINE[talk] ?? TALK_LINE.subtle)(s, pt(u))}`;
         const tail = size === 'dramatic' ? ` ${SIZE_LINE.dramatic()} Most of the time it sits underneath, in the care {he} takes, what {he} notices and what {he} won\u2019t say.` : ' This sits underneath: it shapes the care {he} takes, what {he} notices and what {he} won\u2019t say, and it needn\u2019t come up.';
-        out.push(forG(`${pt(n)} is married to ${s}${where}; ${what}${secret}${her}${kept} ${st} ${how}${tk}${near && stakes ? ` ${stakes}` : ''}${tail}`, g));
+        out.push(forG(`${pt(n)} is married to ${s}${where}; ${what}${secret}${her}${kept}${wary} ${st} ${how}${tk}${near && stakes ? ` ${stakes}` : ''}${tail}`, g));
     }
     const tr = traces !== 'off' && !spouseHere && !climax && !near && turn % 16 === 7 ? traceOf({ spouse, seed, recent, g, card, cut }) : '';
     if (tr) out.push(`If it fits the moment, ${forG(s, g)} can come into it: ${pt(tr)}. If it doesn\u2019t fit, leave it out.`);
     // 5.1.35: on the edge, one small line-crossing now and then (about one reply in twelve), only if it fits.
     else if (traces !== 'off' && stage === 'edge' && !spouseHere && !climax && !near && turn % 12 === 5) {
-        const m = nextLine({ crossed, seed, desire, guilt });
+        const m = nextLine({ crossed, seed, desire, guilt, crave });
         out.push(forG(`A small thing between ${pt(n)} and ${pt(u)} that could come into it, if it fits the moment: ${m}. If it doesn\u2019t fit, leave it out.`, g));
     }
     return out;
@@ -315,7 +319,7 @@ const KIND_STAKES = {
 };
 // The line for a kept-secret relationship (no spouse). Same picks as an affair: how it is held, how far it has gone,
 // how big it plays, lines crossed. Rare like the affair line: one reply in ten, or when her message touches it.
-export function hiddenLines({ n, u, kind, hold = 'auto', g = 'he', turn = 0, newest = '', stage = 'edge', size = 'quiet', crossed = [], desire = 0, guilt = 0, seed = 1, traces = 'some', climax = false, stakes = 'auto' } = {}) {
+export function hiddenLines({ n, u, kind, hold = 'auto', g = 'he', turn = 0, newest = '', stage = 'edge', size = 'quiet', crossed = [], desire = 0, guilt = 0, seed = 1, traces = 'some', climax = false, stakes = 'auto', crave = '' } = {}) {
     if (!kind) return [];
     const near = /\b(secret|hide|hiding|hidden|caught|find out|found out|tell (?:anyone|them)|what (?:is|are) we|what this is|forbidden|families|your (?:father|mother|brother|sister)|my (?:father|mother|brother|sister))\b/i.test(newest);
     const out = [];
@@ -327,7 +331,22 @@ export function hiddenLines({ n, u, kind, hold = 'auto', g = 'he', turn = 0, new
         const tail = size === 'dramatic' ? ` ${SIZE_LINE.dramatic()} Most of the time it sits underneath.` : ' This sits underneath: it shapes the care {he} takes and what {he} won\u2019t say, and it needn\u2019t come up.';
         out.push(forG(`${cap(what)}. ${st}${how}${risk}${tail}`, g));
     } else if (traces !== 'off' && stage === 'edge' && !climax && turn % 12 === 5) {
-        out.push(forG(`A small thing between ${pt(n)} and ${pt(u)} that could come into it, if it fits the moment: ${nextLine({ crossed, seed, desire, guilt })}. If it doesn\u2019t fit, leave it out.`, g));
+        out.push(forG(`A small thing between ${pt(n)} and ${pt(u)} that could come into it, if it fits the moment: ${nextLine({ crossed, seed, desire, guilt, crave })}. If it doesn\u2019t fit, leave it out.`, g));
     }
     return out;
+}
+
+// 5.1.36: which ladder kind a craving pulls toward, from the turn-on (In bed / Kinks / Fetishes -> touch; How they're
+// treated -> words for praise and being spoken to, touch for being held, otherwise heart). '' when nothing is craved.
+export function craveKind(list = []) {
+    const t = list.find(x => x && x.group) ?? {}, g = String(t.group ?? ''), what = `${t.label ?? ''} ${t.id ?? ''}`;
+    if (/^(?:In bed|Kinks|Fetishes)/.test(g)) return 'touch';
+    if (!/^How they're treated/.test(g)) return '';
+    if (/held|holding|carri|lap|kiss|hair|rub|bathed|dress|hand-fed|warm|dancing/i.test(what)) return 'touch';
+    if (/spoil|cooked|taken out|courted|kept\b|keeping/i.test(what)) return 'gifts';
+    if (/prais|pet name|renamed|title|sung|teased|dared|told what|orders|scold|correct/i.test(what)) return 'words';
+    if (/secret|other one|cheated|lied|caught in a lie|blackmail|running away/i.test(what)) return 'hidden';
+    if (/missed|walked home|checked on|chased|followed|remembered/i.test(what)) return 'time';
+    if (/stared|studied|compared|seen through|understood|exception|chosen/i.test(what)) return 'mind';
+    return 'heart';
 }

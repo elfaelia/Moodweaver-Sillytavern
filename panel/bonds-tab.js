@@ -3,6 +3,7 @@ import { isV5 } from '../app/v5/engine.js';
 import { target } from '../app/chat.js';
 import { computeSides, DIALS, DIAL_LABELS, dialLevels, dialWord, cleanSides } from '../engine/sides.js';
 import { SHAPE_BY_ID } from '../data/catalogue/shapes.js';
+import { withLift } from '../app/v5/meters5.js';
 import { computeBond, computeDesire, DESIRE_CAPS, DESIRE_SCALES, scaleWord, frustrationWord, paceOf } from '../engine/bond.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,14 +18,16 @@ function meter(key, label, value, level, pinned, ends = ['-100', '100']) {
 }
 // Two thin bars under the player's row in the Bonds list.
 export function bondMini(bond, chatLength, axes = null, list = null) {
-    const d = computeBond(bond, chatLength, 'one', 'the other', axes, list);
+    const d = computeBond(withLift(target(), bond), chatLength, 'one', 'the other', axes, list);
     const bar = (cls, v) => `<i class="mw-mini ${cls}" style="--mw-at:${Math.abs(v) / 2}%;--mw-side:${v < 0 ? 'right' : 'left'}"></i>`;
     return `<span class="mw-mini-bars" aria-hidden="true">${bar('is-f', d.f)}${bar('is-r', d.r)}</span>${bond.extra && !isV5(target()) ? `<span class="mw-mini-dyn">${esc(d.dynamic.name)}</span>` : ''}`;
 }
 // opts: canRead (a scene reader is set up), pending (it's reading now), savedPool (picks saved for this character).
 export function bondView({ page = '', bond, charName, userName, chatLength, axes = null, list = null, tally = null, canRead = false, pending = false, savedPool = null, overlaps = [], drivers = null }) {
+    // 5.1.36: on 5 the bars follow his feelings toward her (a pinned bar holds).
+    const v5 = isV5(target()); if (v5) bond = withLift(target(), bond);
     const d = computeBond(bond, chatLength, charName, userName, axes, list);
-    const changes = d.recent.filter(s => s.f || s.r || s.t || s.p || s.l);
+    const changes = v5 ? [] : d.recent.filter(s => s.f || s.r || s.t || s.p || s.l);
     const pin = k => bond.pins[k] !== null;
     if (!bond.on) return `<section class="mw-bond is-off">
         <label class="mw-toggle"><input type="checkbox" data-bond-on> Hidden weave line for ${esc(charName)} in this chat</label>
@@ -53,9 +56,9 @@ export function bondView({ page = '', bond, charName, userName, chatLength, axes
         ${d.sparks.length ? `<div class="mw-bond-block" data-anchor="bond-lit"><h4>Lit lately <small>turn-ons and bedroom traits the last replies set off</small></h4><div class="mw-sparks">${d.sparks.map(x => `<span class="mw-spark ${x.off ? 'is-off' : ''} ${x.fresh ? 'is-fresh' : ''}" title="Message ${x.index + 1}">${x.off ? '\u2715' : '\u2727'} ${esc(x.text)}</span>`).join('')}</div></div>` : ''}
         ${tally?.sparks?.length ? `<div class="mw-bond-block" data-anchor="bond-tally"><h4>What gets to ${esc(charName)} <small>over this chat</small></h4><div class="mw-sparks">${tally.sparks.map(x => `<span class="mw-spark ${x.off ? 'is-off' : ''}">${x.off ? '\u2715' : '\u2727'} ${esc(x.text)} <b>\u00d7${x.count}</b></span>`).join('')}</div></div>` : ''}
         ${tally?.pressed?.length ? `<div class="mw-bond-block" data-anchor="bond-pressed"><h4>Hot buttons pressed</h4><div class="mw-sparks">${tally.pressed.map(x => `<span class="mw-spark is-off">\u26a1 ${esc(x.text)} <b>\u00d7${x.count}</b></span>`).join('')}</div></div>` : ''}
-        <div class="mw-bond-block" data-anchor="bond-thinks"><h4>${esc(charName)} thinks ${esc(userName)} is\u2026</h4>
+        ${v5 ? "" : `<div class="mw-bond-block" data-anchor="bond-thinks"><h4>${esc(charName)} thinks ${esc(userName)} is\u2026</h4>
             <div class="mw-bond-thinks">${d.thinks.length ? d.thinks.map(t => `<span class="mw-bond-chip${t.own ? ' is-own' : ''}" title="${t.own ? 'Added by you' : `Strength ${Math.min(100, t.value)}`}">${esc(t.text)}<button type="button" data-bond-mute="${esc(t.text)}" aria-label="Remove ${esc(t.text)}">\u00d7</button></span>`).join('') : `<i class="mw-fine">Nothing yet.</i>`}</div>
-            <div class="mw-bond-add"><input type="text" maxlength="40" data-bond-new placeholder="Add one (e.g. reckless)" aria-label="Add an opinion"><button type="button" data-action="bond-add">Add</button></div></div>
+            <div class="mw-bond-add"><input type="text" maxlength="40" data-bond-new placeholder="Add one (e.g. reckless)" aria-label="Add an opinion"><button type="button" data-action="bond-add">Add</button></div></div>`}
         ${page === 'us' ? '' : tail}
     </section>`;
 }
@@ -132,7 +135,7 @@ function desireCard(bond, list, charName, userName, sparks = []) {
 // The extra meters. Only the ones you switch on get a bar; quick picks switch on a set that suits
 // a character. They shape the named dynamic and reach Claude only when they're saying something.
 function moreBlock(bond, list, userName) {
-    const d = computeMore(bond.more, list, paceOf(bond).cap), on = d.on;
+    const d = computeMore(bond.more, list, paceOf(bond).cap, bond.lift?.more), on = d.on;
     const bars = on.map(k => {
         const [, label, two] = MORE_METERS.find(m => m[0] === k), v = d.values[k], pinned = d.pins[k] !== null;
         return `<div class="mw-bond-meter mw-more-meter" data-anchor="more-${k}" data-tone="${k}"><div class="mw-bond-head"><b>${label}</b><span data-more-word="${k}">${esc(moreWord(k, v).replace(/\bthem\b/, userName))}</span>

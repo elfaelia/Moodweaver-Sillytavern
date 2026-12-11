@@ -7,6 +7,8 @@ import { freeDial, stepDial, toggleDial } from './v2/dyn.js';
 import { answerReading, confirmPossible } from '../app/model.js';
 import { cleanVoice } from '../engine/voice.js';
 import { currentPeer, ensureRelation, getCast, getKnowledge, getPair, getState, getStoryState, getUserState, keyForTarget, loadCastDefault, members, pairId, peers, persist, personKeyOfSubject, playerName, relationshipList, resolveRelationName, saveCastDefault, selectedCast, selectedRelation, subjectName, swapTarget, target, validRelationName, viewState } from '../app/chat.js';
+import { isV5 } from '../app/v5/engine.js';
+import { tapBar5 } from '../app/v5/meters5.js';
 import { setLaunch } from '../app/launcher.js';
 import { switchWriter } from '../app/writer.js';
 import { syncPrompt } from '../app/note.js';
@@ -279,7 +281,7 @@ export async function onPanelChange(e) {
     if (input.dataset.need) { const id = input.dataset.need, v = Number(input.value); await editBoard(b => { b.needs[id] = v; }); return; }
     if (input.hasAttribute('data-board-send')) { await editBoard(b => { b.send = input.checked; }); return; }
     if (input.hasAttribute('data-board-horny')) { await editBoard(b => { b.includeHorny = input.checked; }); return; }
-    if (input.dataset.bondMeter) { const key = input.dataset.bondMeter, v = Number(input.value); await editBond((b, list) => setMeter(b, key, v, list)); return; }
+    if (input.dataset.bondMeter) { const key = input.dataset.bondMeter, v = Number(input.value); await editBond((b, list) => setMeter(b, key, v, list)); if (isV5(target())) await tapBar5(target(), key, v); return; }
     if (input.hasAttribute('data-bond-on')) { await editBond(b => { b.on = input.checked; }); return; }
     // The desire card.
     if (input.hasAttribute('data-mood-auto')) { await changeState(s => { s.moodAuto = input.checked; }); return; }
@@ -296,7 +298,7 @@ export async function onPanelChange(e) {
     if (input.hasAttribute('data-desire-on')) { await editBond(b => { b.desire = { ...cleanDesire(b.desire), on: input.checked }; }); return; }
     if (input.hasAttribute('data-desire-cap')) { await editBond(b => { b.desire = { ...cleanDesire(b.desire), cap: Number(input.value) }; }); return; }
     if (input.dataset.moreOn) { const key = input.dataset.moreOn; await editBond(b => { const d = cleanMore(b.more); d.on = input.checked ? [...d.on, key] : d.on.filter(k => k !== key); b.more = d; }); return; }
-    if (input.dataset.moreMeter) { const key = input.dataset.moreMeter, v = Number(input.value); await editBond((b, list) => setMore(b, key, v, list)); return; }
+    if (input.dataset.moreMeter) { const key = input.dataset.moreMeter, v = Number(input.value); await editBond((b, list) => setMore(b, key, v, list)); if (isV5(target())) await tapBar5(target(), key, v, true); return; }
     if (input.dataset.desireScale) { const key = input.dataset.desireScale; await editBond(b => { const d = cleanDesire(b.desire); d.scales[key] = input.checked; b.desire = d; }); return; }
     if (input.dataset.desireBar) { const key = input.dataset.desireBar, v = Number(input.value); await editBond((b, list) => setDesire(b, key, v, list)); return; }
     if (input.hasAttribute('data-bond-extra')) { await editBond(b => { b.extra = input.checked; }); return; }
@@ -692,6 +694,7 @@ export async function onPanelClick(e) {
             if (d.pins[key] === null) d.pins[key] = Number(ui.panel.querySelector(`[data-more-meter="${key}"]`)?.value ?? 0);
             else { const v = d.pins[key]; d.pins[key] = null; setMore(b, key, v, list); }
         });
+        if (isV5(target())) await tapBar5(target(), key, Number(ui.panel.querySelector(`[data-more-meter="${key}"]`)?.value ?? 0), true);
         return;
     }
     if (button.dataset.comboRemove) { const id = button.dataset.comboRemove; await changeState(s => { s.combos = cleanCombos(s.combos).filter(c => c.id !== id); }); return; }
@@ -710,7 +713,9 @@ export async function onPanelClick(e) {
         await editBond((b, list) => {
             if (b.pins[key] === null) b.pins[key] = Number(ui.panel.querySelector(`[data-bond-meter="${key}"]`)?.value ?? 0);
             else { const v = b.pins[key]; b.pins[key] = null; setMeter(b, key, v, list); }
-        }); return;
+        });
+        if (isV5(target())) await tapBar5(target(), key, Number(ui.panel.querySelector(`[data-bond-meter="${key}"]`)?.value ?? 0));
+        return;
     }
     if (button.dataset.invEdit !== undefined) { ui.invEdit = ui.invEdit === button.dataset.invEdit ? '' : button.dataset.invEdit; render(); return; }
     if (button.dataset.invSet !== undefined) { const [id, field, v] = button.dataset.invSet.split(':');

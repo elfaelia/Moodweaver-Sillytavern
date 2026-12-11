@@ -8,7 +8,9 @@ import { BY_ID, sectionOf } from '../data/catalogue.js';
 import { computeBond, paceOf } from '../engine/bond.js';
 import { computeSides, DIALS, DIAL_LABELS, dialWord, LIFE_HALF, stepWeight, defaultLife, reasonWords, overlap, closingsOf, AGAIN } from '../engine/sides.js';
 import { feelingId } from '../engine/board.js';
-import { callName, chatStamp, clamp, samePerson, shortName, sysMsg, turnOf } from '../engine/util.js';
+import { callName, chatStamp, clamp, keyName, samePerson, shortName, sysMsg, turnOf } from '../engine/util.js';
+// 5.1.36: on 5 the bars follow his feelings toward her.
+import { withLift } from './v5/meters5.js';
 import { pointDiff } from '../engine/storylog.js';
 import { RELATIONSHIP_BY_ID, SHARED_BY_ID } from '../engine/relationships.js';
 import { ctx, KEY, run } from './state.js';
@@ -284,7 +286,7 @@ function bondNow(ch, chat) {
         const list = bondList(ch, chat);
         // 5.1.1: on 5 the classic dynamic is only a backdrop (frame, power lean, roles), so it is read once (raw), without the
         // no-flicker and underneath windows that re-read the whole bond a dozen times on every new message.
-        let bd = null; try { if (bond.extra) bd = computeBond(bond, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), list, isV5(ch)); } catch { bd = null; }
+        let bd = null; try { if (bond.extra) bd = computeBond(withLift(ch, bond, chat), chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), list, isV5(ch)); } catch { bd = null; }
         return { bond, list, bd };
     });
 }

@@ -1,4 +1,5 @@
 // The Wants tab and the You tab (your persona's condition).
+import { withLift } from '../app/v5/meters5.js';
 import { getState, playerName, subjectName } from '../app/chat.js';
 import { autoWantsNow, boardSend, bondAxes, bondData, bondList, knowledgeNow, liveChat, liveFor, reactions } from '../app/replies.js';
 import { MORE_METERS } from '../engine/meters.js';
@@ -94,7 +95,7 @@ export function youView(state, ch, live, people = []) {
     const me = playerName(), them = shortName(ch.name), track = settings().youTrack;
     const react = track ? reactions(ch) : null, tone = moodTone(state.moods);
     const moods = activeMoods(state).filter(m => sectionOf(m) === 'mood'), lead = moods[0];
-    const bond = bondData(ch), d = bond.on ? computeBond(bond, liveChat().length, them, shortName(me), bondAxes(ch), bondList(ch)) : null;
+    const bond = bondData(ch), d = bond.on ? computeBond(withLift(ch, bond), liveChat().length, them, shortName(me), bondAxes(ch), bondList(ch)) : null;
     // What the character has to go on: tags they know or suspect, out of everything set on you.
     const tags = [...activeMoods(state).map(m => m.id), ...Object.keys(state.prefs ?? {}).filter(id => state.prefs[id]).map(id => `turn:${id}`)];
     const knowledge = knowledgeNow(ch), aware = tags.filter(k => ['known', 'suspected'].includes(knowledgeEntry(knowledge[k]).mode)).length;

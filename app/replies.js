@@ -1,5 +1,6 @@
 // Reading the chat's replies: the needs board, hidden weave lines, bond meters, and keeping
 // everything in line when replies are swiped, edited or deleted.
+import { lift5 } from './v5/meters5.js';
 import { checkpoint, msgKey, rewind } from '../engine/rewind.js';
 import { cleanProfile5, dayOfDate } from '../engine/v5/profile.js';
 import { getCast, getKnowledge, getPair, getState, getStoryState, getUserState, members, pairId, persist, playerName, resolveRelationName, target } from './chat.js';
@@ -17,6 +18,7 @@ import { callName, chatStamp, clamp, escapeHtml as esc, keyName, shortName, sysM
 import { person5 } from './v5/view.js';
 import { knowsOf } from './model.js';
 import { worldFor } from './v5/world.js';
+import { liftFrom } from '../engine/v5/meters5.js';
 import { leftOut, recordPoint } from './storylog.js';
 import { ROLE_HOMES, fill as fillDynamic } from '../engine/dynamics.js';
 import { diff, effectiveChat, ledgerKey, settle, track, untrack, untrackBy, weaveKey } from '../engine/ledger.js';
@@ -385,21 +387,10 @@ function wantMatch(text, wants) {
 }
 // Wants from the meters (1.79, engine/auto-wants.js): character only, at most two, gone once the story marks one
 // done. bd: the bond already worked out for this reply, when the caller has it.
-const FEEL_METER = {
-    ob: ['obsessed', 'fixated_watching', 'limerent', 'keeping_tabs', 'cant_let_go', 'hooked'], po: ['possessive', 'possessive_lust', 'staking_a_claim', 'possessive_tenderness'],
-    je: ['jealous', 'jealous_lust', 'retroactive_jealousy', 'competing_for_them'], pr: ['protective', 'protective_rage', 'watching_over'],
-    lu: ['horny', 'heated', 'kiss_hungry', 'starved_for_them', 'forbidden_want', 'desperate_for_it', 'craving', 'guilty_lust', 'conflicted_attraction', 'dominant_hunger', 'wants_to_take'],
-    gu: ['guilty', 'remorseful'], fa: ['suspicious'], dv: ['devoted', 'worshipful', 'indulgent'], fe: ['afraid'], rs: ['resentful'], ca: ['caring', 'caretaker'], os: ['lovesick', 'yearning', 'butterflies_kiss'],
-};
+// 5.1.36: the meters' wants on 5 read his feelings toward her through the same table the bars used (engine/v5/meters5.js).
 function feelMeters5(ch, chat) {
     let p = null; try { p = person5(worldFor(ch, chat), 'char'); } catch { return {}; }
-    const uk = `>${keyName(playerName())}`, out = {};
-    for (const [key, f] of Object.entries(p?.feel ?? {})) {
-        if (!key.endsWith(uk)) continue;
-        const id = key.split('>')[0], m = Object.entries(FEEL_METER).find(([, ids]) => ids.includes(id))?.[0]; if (!m) continue;
-        out[m] = Math.max(out[m] ?? 0, Math.min(100, Math.round((f?.v ?? 0) * 61 / 45)));
-    }
-    return out;
+    return Object.fromEntries(Object.entries(liftFrom(p?.feel ?? {}, keyName(playerName())).more).map(([k, x]) => [k, x.up]).filter(([, v]) => v > 0));
 }
 export function autoWantsNow(ch, chat = liveChat(), bd = null) {
     const st = getState(ch), bond = ch ? bondData(ch) : null; if (!st?.enabled || !bond || (!bond.on && !isV5(ch)) || settings().autoWants !== true) return { live: [], done: [] };
@@ -470,7 +461,7 @@ export function reactions(ch, chat = liveChat(), live = null) {
     if (settings().combosOn && newest) {
         const list = V5 ? [] : bondList(ch, chat), bond = V5 ? { more: {} } : bondData(ch), statuses = [...out.wants.values()];
         out.combos = findCombos({ lit: litPer.at(-1) ?? new Set(), litTraits: out.traits, moods: st.moods, pressed: statuses.includes('pressed'), blocked: statuses.includes('-'),
-            desire: V5 ? { a: Math.max(0, ...Object.entries(st.moods ?? {}).filter(([id]) => BY_ID[id]?.category === 'desire').map(([, v]) => v)) } : bond.desire?.on ? computeDesire(bond, list) : null, more: V5 ? {} : computeMore(bond.more, list, paceOf(bond).cap).values, cravingMet: out.cravingMet,
+            desire: V5 ? { a: Math.max(0, ...Object.entries(st.moods ?? {}).filter(([id]) => BY_ID[id]?.category === 'desire').map(([, v]) => v)) } : bond.desire?.on ? computeDesire(bond, list) : null, more: V5 ? computeMore({ ...bondData(ch).more, on: MORE_METERS.map(([k]) => k) }, [], 10, lift5(ch, chat).more).values : computeMore(bond.more, list, paceOf(bond).cap).values, cravingMet: out.cravingMet,
             needsLow: new Set((live?.needs ?? []).filter(nd => nd.known && nd.value <= 35).map(nd => nd.id)) }, cleanCombos(st.combos), V5 ? callName(ch.name, st) : shortName(ch.name), V5 ? callName(playerName(), getUserState()) : shortName(playerName())).slice(0, V5 ? 3 : Number(settings().turnComboCap) || 2);
     }
     return out;
@@ -788,7 +779,7 @@ export function bondAxes(ch, bond = null) {
     const clash = clashOf({ n: hisNow, u: myMoods }, { n: shortName(ch.name), u: shortName(playerName()) }, id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase());
     const recent = liveChat().slice(-4).filter(m => m && !sysMsg(m)).slice(-2).map(m => m.mes ?? '').join(' ');
     // 1.86: feelings that became meters still lift the dynamics that fit them, read from the side meters.
-    const b = bond ?? bondData(ch), fromMeters = b?.on ? meterTies({ more: computeMore(b.more, bondList(ch), paceOf(b).cap).values }) : {};
+    const b = bond ?? bondData(ch), fromMeters = b?.on ? meterTies({ more: computeMore(b.more, bondList(ch), paceOf(b).cap, isV5(ch) ? lift5(ch).more : null).values }) : {};
     // 2.0.51: who they are to each other counts like a tie set at clear, and leans toward its kind of dynamic.
     const roles = (b?.roles ?? []).map(x => ROLE_BY_ID[x.id]).filter(Boolean), roleTies = Object.fromEntries(roles.flatMap(r => r[5]).map(id => [id, 61]));
     const lean = dynamicLean([hisNow, myMoods], { ...fromMeters, ...roleTies, ...shared, ...his, ...yours }, clash?.group ?? '', stripWeave(recent));

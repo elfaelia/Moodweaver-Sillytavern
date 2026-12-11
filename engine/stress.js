@@ -562,7 +562,9 @@ export function painStrain(st, text = '') {
     if (TOUGH.some(id => (m[id] ?? 0) >= 61)) v /= 2;
     return Math.min(2.5, Math.round(v * 10) / 10);
 }
-export function standingStrain(st, { text = '', group = '', needs = [], easy = easyFor(st) } = {}) {
+// secrets (5.1.36): [{ state }] the person keeps that this reply's text touches. Hidden ones weigh a little, suspected
+// ones more; a secretive person or a good liar barely feels it.
+export function standingStrain(st, { text = '', group = '', needs = [], easy = easyFor(st), secrets = [] } = {}) {
     const m = st?.moods ?? {}, why = [];
     const pain = st ? painStrain(st, text) : 0;
     if (!st || TOUGH.some(id => (m[id] ?? 0) >= 61)) { if (pain) why.push('pain'); return { v: pain, why }; }
@@ -586,6 +588,8 @@ export function standingStrain(st, { text = '', group = '', needs = [], easy = e
         const id = strong.find(k => re.test(k)); if (!id || !press.test(text)) continue;
         mind += amt * Math.min(1, m[id] / 70); why.push(BY_ID[id].label.split('/')[0].trim().toLowerCase());
     }
-    const v = Math.min(6, Math.min(3, held) + lowNeeds + pressing + work + dyn + Math.min(3, mind) + pain);
+    let kept = Math.min(1.5, (secrets ?? []).reduce((t, x) => t + (x?.state === 'suspected' ? 1 : x?.state === 'hidden' ? 0.5 : 0), 0)) * (easy.secrets ? 0.3 : 1);
+    kept = Math.round(kept * 10) / 10; if (kept) why.push('keeping a secret');
+    const v = Math.min(6, Math.min(3, held) + lowNeeds + pressing + work + dyn + Math.min(3, mind) + pain + kept);
     return { v: Math.round(v * 10) / 10, why };
 }

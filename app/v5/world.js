@@ -28,6 +28,16 @@ import { dialEffects } from '../../engine/dials.js';
 import { rawState, rawUser, v5Meta } from './engine.js';
 import { DICE_KEY } from '../../engine/v5/dice.js';
 import { BY_ID, analysed } from '../../data/catalogue.js';
+import { secretList } from '../../engine/secrets.js';
+const HURT_CAT = new Set(['sad', 'scared', 'angry', 'cold', 'cruel']);
+// Whether a reply comes near a secret: two of its longer words (one for a short secret), or marriage words for an affair.
+const STOP5 = new Set(['about', 'their', 'there', 'which', 'while', 'would', 'never', 'other', 'after', 'being', 'knows', 'secret']);
+function nearSecret(secret, text) {
+    const ws = [...new Set((String(secret).toLowerCase().match(/[a-z]{5,}/g) ?? []).filter(w => !STOP5.has(w)))], t = String(text).toLowerCase();
+    if (/\b(affair|married|wife|husband|cheat)/.test(secret.toLowerCase()) && /\b(wife|husband|married|marriage|wedding ring|affair)\b/.test(t)) return true;
+    const hit = ws.filter(w => new RegExp(`\\b${w}`).test(t)).length;
+    return ws.length ? hit >= Math.min(2, ws.length) : false;
+}
 
 const CHECK_EVERY = 25;
 // 5.1.1: copying the whole world is most of a cold fold on a long chat, and swipes and edits are nearly always near the
@@ -105,6 +115,9 @@ export function worldFor(ch = target(), chat = liveChat()) {
     for (let i = start; i >= 0 && !prevBoard; i--) { const m = chat[i]; if (m && !m.is_user && !sysMsg(m)) prevBoard = parseBoard(m.mes); }
     // 5.1.30: resuming from a checkpoint that sits on her message: the next reply still reads it (skips, easing, pressure).
     for (let i = start; i >= 0; i--) { const m = chat[i]; if (!m || sysMsg(m)) continue; if (m.is_user) prevUser = m; break; }
+    const needsKnown = {};
+    // Resuming from a checkpoint: the last needs reported before it (up to 40 messages back).
+    for (let i = start; i >= 0 && i > start - 40; i--) { const m = chat[i]; if (!m || m.is_user || sysMsg(m) || !writes(ch)(m)) continue; for (const [id, v] of Object.entries(weaveOf(m)?.needs ?? {})) if (Number.isFinite(v) && !(id in needsKnown)) needsKnown[id] = { v, at: i }; }
     for (let i = start + 1; i < chat.length; i++) {
         const m = chat[i]; if (!m) continue;
         if (sysMsg(m)) { if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W)); continue; }
@@ -117,14 +130,19 @@ export function worldFor(ch = target(), chat = liveChat()) {
             const report = own && i >= base.at ? prepared(weaveOf(m)) : null;
             // A sore spot or fear of his that her message touched: what lands on him this reply lands harder.
             const sore = own && report ? soreHits(saved, inStory(stripWeave(prevUser?.mes ?? ''))) : [];
-            const paceNow = sore.length ? (who => (who && sameName(who, ch.name) ? 1.3 : 1) * pace()) : pace;
+            // 5.1.36: only hurt lands harder (sad, scared, angry, cold, cruel feelings); a sore spot doesn't make him happier too.
+            const paceNow = sore.length ? ((who, feel) => (who && sameName(who, ch.name) && HURT_CAT.has(BY_ID[feelingId(feel ?? '') ?? '']?.category) ? 1.3 : 1) * pace()) : pace;
             const mine = writes(ch)(m), before = mine ? charMoods(W) : null;
             // 5.1.32: what the prose did about needs and the body (engine/resolve.js), for whoever it was done to: eating,
             // sleep, a bath, a rub, untying, a game. Rest, a rub or warmth eases only that person's aches.
             const acts = mine || members().length < 2 ? storyActs(stripWeave(m.mes), inStory(stripWeave(prevUser?.mes ?? '')), actCtx) : null;
             const ease = acts ? { char: easesBody(acts.char), user: easesBody(acts.user) } : false;
             stepWorld(W, { pos: i, key: keys[i], user: false, who: m.name, hours, report, acts, pace: paceNow, fade: fadeNow, heal: healNow, ease, herRolls: settings().rollHer !== false, opposites: opp, dice: m.extra?.[DICE_KEY] ?? null }, names, edits.get(i));
-            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours, ch, acts), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
+            // 5.1.36: needs last reported stay known for a while (a reply that doesn't list them isn't "all fine").
+            if (mine && report?.needs) for (const [id, v] of Object.entries(report.needs)) if (Number.isFinite(v)) needsKnown[id] = { v, at: i };
+            // Twenty messages on, an old report is too stale to count.
+            const needsNow = Object.fromEntries(Object.entries(needsKnown).filter(([, x]) => i - x.at <= 20).map(([id, x]) => [id, x.v]));
+            if (mine) { const rec = weighed(W, saved, still, m, prevUser, report, hours, ch, acts, needsNow), drop = dropped(before, charMoods(W)); if (drop) rec.m = drop; track.set(i, rec); }
             prevBoard = board ?? prevBoard; prevUser = null;
         }
         if (checkAt(i, chat.length)) checks.set(i, cloneWorld(W));
@@ -151,7 +169,7 @@ function dropped(before, after) {
     return Object.keys(out).length ? out : null;
 }
 // One reply's weight on them, from who they were right then (their saved traits and Mind with the feelings they had).
-function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), acts = null) {
+function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), acts = null, needsKnown = null) {
     const rec = { h: hours };
     // 5.1.32: real relief in the scene (held, a good cry, a night's sleep, a bath, a rub, a game, release) eases stress.
     const rc = acts ? calms(acts.char) : 0, ru = acts ? calms(acts.user) : 0;
@@ -163,9 +181,16 @@ function weighed(W, saved, still, m, prevUser, report, hours, ch = target(), act
     let group = ''; try { group = heaviestGroup((bondData(ch)?.roles ?? []).map(r => ROLE_BY_ID[r.id]?.[4])); } catch { group = ''; }
     for (const [id, x] of Object.entries(p?.facts?.on ?? {})) if (!(st.moods[id] > 0)) st.moods[id] = x.v;
     for (const id of Object.keys(p?.facts?.off ?? {})) if (!saved.pins?.[id]) st.moods[id] = 0;
-    const needs = Object.entries(report?.needs ?? {}).filter(([, v]) => Number.isFinite(v)).map(([id, value]) => ({ id, value }));
+    const needs = Object.entries(needsKnown ?? report?.needs ?? {}).filter(([, v]) => Number.isFinite(v)).map(([id, value]) => ({ id, value }));
     const said = stripWeave(prevUser?.mes ?? '');
-    const ss = standingStrain(st, { text: `${stripWeave(m.mes)} ${said}`, group, needs });
+    // 5.1.36: a secret he keeps (an affair too) weighs when the reply comes near it.
+    const sayAll = `${stripWeave(m.mes)} ${said}`, kept = secretList(saved).map(x => ({ ...x, state: saved.secretSet?.[x.key]?.state ?? 'hidden' })).filter(x => nearSecret(x.text, sayAll));
+    const ss = standingStrain(st, { text: sayAll, group, needs, secrets: kept });
+    // 5.1.36: crossing a line (toeing the line) weighs on someone who holds it with guilt, or tells himself nothing happened.
+    if (['guilty', 'torn', 'nothing', 'auto'].includes(saved.affairHold ?? 'auto') && (report?.lines ?? []).some(x => !x.who || sameName(x.who, ch.name))) {
+        const guilty = (saved.affairHold ?? 'auto') !== 'auto' || Object.keys(fm.moods ?? {}).some(id => /^(guilty|guilt_sick|ashamed|remorseful|contrite)$/.test(id));
+        if (guilty) { ss.v = Math.min(6, Math.round((ss.v + 0.5) * 10) / 10); ss.why.push('crossing a line'); }
+    }
     if (ss.v) { rec.ss = ss.v; rec.sw = ss.why.slice(0, 4); }
     // What he read in her, weighing on him too (seeing her hurt).
     const seen = (report?.herReadings ?? []).map(x => feelingId(x.feeling)).filter(Boolean);

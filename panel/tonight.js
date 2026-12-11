@@ -2,6 +2,7 @@
 // true feeling and a cooler ring around it is what they let show, so a mask can be seen. The line between the two
 // main stars is their dynamic. Low needs and stress circle the character as small moons, side characters sit
 // below, and the song turns at the top. Every part is one big tap that opens the page it stands for.
+import { withLift } from '../app/v5/meters5.js';
 import { getCast, getState, getUserState, playerName } from '../app/chat.js';
 import { mus } from '../app/music.js';
 import { boardPeople, bondAxes, bondData, bondList, liveChat, liveFor, pronounsFor, reactions, stressNow } from '../app/replies.js';
@@ -99,7 +100,7 @@ export function tonightView(ch, charState, live = liveFor(ch)) {
     const body = live?.state?.length ? live.state.slice(0, 3).map(t => t.text) : [];
     const you = settings().youTrack !== false ? (reactions(ch).condition ?? []).slice(0, 3) : [];
     // The dynamic between them.
-    const bond = bondData(ch), d = bond.on ? computeBond(bond, Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch)) : null;
+    const bond = bondData(ch), d = bond.on ? computeBond(withLift(ch, bond), Infinity, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch)) : null;
     const dyn = d?.dynamic?.name ?? '', under = d?.under?.name ?? '';
     const a = feelingsOf(charState), b = feelingsOf(userState), ca = a.top ? tint(a.top) : '#d9d2ea', cb = b.top ? tint(b.top) : '#d9d2ea';
     const heat = Math.max(...['heated', 'aroused', 'horny', 'lustful'].map(id => Math.max(charState?.moods?.[id] ?? 0, userState?.moods?.[id] ?? 0)));

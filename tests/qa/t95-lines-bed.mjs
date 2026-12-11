@@ -1,8 +1,11 @@
 // 5.1.35: toeing the line (lines crossed, paced), kept-secret relationships that aren't affairs, and the Intimacy tab
 // filling from the story's bed: reports (one a reply, few in all).
-import { LADDER, dimOf, nextLine, hiddenKind, hiddenLines, spouseNameIn } from '../../engine/affair.js';
+import { LADDER, craveKind, dimOf, nextLine, hiddenKind, hiddenLines, spouseNameIn } from '../../engine/affair.js';
 import { bedId, storyBed, SENSUAL_SCENE } from '../../engine/v5/bed.js';
 import { linesOf, bedOf } from '../../engine/report.js';
+import { liftFrom, blend, blendDir, tapFeelings } from '../../engine/v5/meters5.js';
+import { standingStrain } from '../../engine/stress.js';
+import { computeMore } from '../../engine/meters.js';
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
 ok(LADDER.length >= 25 && new Set(LADDER.map(x => x[0])).size === 7, 'lines in seven kinds');
 ok(dimOf('let her rub his temples') === 'touch' && dimOf('a small lie to cover the time') === 'hidden' && dimOf('a gift for no occasion') === 'gifts', 'a crossed line is read by kind');
@@ -23,4 +26,13 @@ ok(storyBed(R, x => x === 'Easterman', { drop: new Set(['dominant']) })[0].id ==
 ok(SENSUAL_SCENE.test('She massages his temples') && !SENSUAL_SCENE.test('She reads the report'), 'a massage is a sensual scene');
 ok(spouseNameIn('"Never mind Irene," he said, turning the wedding ring. Irene was two thousand miles away, and the ring weighed nothing.', { role: 'wife', u: 'Lamb', n: 'Easterman' }) === 'Irene', 'the wife’s name is found in the story');
 ok(spouseNameIn('Saturday, October 13. He turned his wedding ring. October was cold; the ring was cold.', { role: 'wife', u: 'Lamb', n: 'Easterman' }) === '', 'a month or a tracker date is never the wife');
+ok([...Array(12).keys()].map(s => nextLine({ crossed: [], seed: s, crave: 'gifts' })).filter(t => LADDER.find(x => x[2] === t)?.[0] === 'gifts').length >= 6, 'a craving leans the next step toward its kind');
+ok(craveKind([{ group: 'Kinks', label: 'x' }]) === 'touch' && craveKind([{ group: "How they're treated", label: 'Being spoiled' }]) === 'gifts' && craveKind([{ group: "How they're treated", label: 'Specific praise' }]) === 'words' && craveKind([]) === '', 'a craving maps to a kind');
+const F = { 'obsessed>lamb': { v: 45 }, 'affectionate>lamb': { v: 30 }, 'suspicious>lamb': { v: 15 }, 'jealous>irene': { v: 60 } }, LF = liftFrom(F, 'lamb');
+ok(LF.more.ob.up === 61 && !LF.more.je && LF.main.f.up === 41 && LF.main.t.down === 20, 'bars read feelings aimed at her only');
+ok(blend(0, LF.main.f) === 41 && blend(70, LF.main.f) === 70 && blendDir(0, LF.main.l) === -61, 'a bar shows the stronger of where it stood and the feelings; his hook pulls Pull his way');
+ok(computeMore({ on: ['ob'], pins: { ob: 20 } }, [], 10, LF.more).values.ob === 20 && computeMore({ on: ['ob'] }, [], 10, LF.more).values.ob === 61, 'a pinned extra meter holds, an unpinned one follows');
+const T = tapFeelings('f', -40, F, 'lamb');
+ok(T.some(x => x.id === 'affectionate' && x.v === 0) && T.some(x => x.id === 'contemptuous' && x.v === 30), 'dragging Friendship down sets the feelings to match');
+ok(standingStrain({ moods: {} }, { secrets: [{ state: 'suspected' }] }).why.includes('keeping a secret') && standingStrain({ moods: {} }, {}).v === 0, 'a secret the scene comes near weighs');
 console.log(bad ? `${bad} failing` : 'all ok'); process.exit(bad ? 1 : 0);

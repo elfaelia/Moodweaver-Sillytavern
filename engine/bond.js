@@ -2,6 +2,7 @@
 // Power, a named dynamic and sparked turn-ons). The numbers arrive on the reply's hidden weave line
 // (weave.js). 1.36.0: the steps are read straight from the chat every time, one per reply that still
 // exists, so swipes, edits and deletions can't leave anything behind. No extra request is ever made.
+import { blend as liftBlend, blendDir as liftDir } from './v5/meters5.js';
 import { clamp, pt } from './util.js';
 import { stripWeave, traitKey } from './weave.js';
 import { TURN_BY_ID } from './turns.js';
@@ -361,6 +362,9 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     const all = Array.isArray(list) ? list : storedSteps(bond, chatLength);
     const steps = all.map(x => [x.pos, x.s]);
     const v = Object.fromEntries(METERS.map(k => [k, meterValue(bond, k, all)]));
+    // 5.1.36: on Moodweaver 5 the caller passes bond.lift (engine/v5/meters5.js liftFrom): the bars follow his feelings
+    // toward her. A pinned bar holds.
+    if (bond.lift?.main) { for (const k of ['f', 'r', 't']) if ((bond.pins?.[k] ?? null) === null) v[k] = liftBlend(v[k], bond.lift.main[k]); for (const k of ['p', 'l']) if ((bond.pins?.[k] ?? null) === null) v[k] = liftDir(v[k], bond.lift.main[k]); }
     // Opinions strengthen when repeated and fade when they stop coming up.
     const seen = new Map();
     for (const [, s] of steps) {
@@ -377,7 +381,7 @@ export function computeBond(bond, chatLength = Infinity, n = 'one', u = 'the oth
     // The upper hand keeps changing hands: control or pull flipped direction twice or more in the last eight replies.
     const flips = key => steps.slice(-8).map(([, s]) => Math.sign(s[key] ?? 0)).filter(Boolean).reduce((n, sign, i, all) => n + (i && sign !== all[i - 1] ? 1 : 0), 0);
     const swing = Math.max(flips('p'), flips('l')) >= 2;
-    const pace = paceOf(bond), more = computeMore(bond.more, all, pace.cap).values;
+    const pace = paceOf(bond), more = computeMore(bond.more, all, pace.cap, bond.lift?.more).values;
     // Shared past never reads as "no history" when you've tied them as childhood friends, family or best friends (1.91.6).
     const pastTies = axes?.lean?.ties, pastFloor = !pastTies ? 0 : ['childhood_friends', 'siblings', 'step_siblings', 'family', 'sees_as_family', 'chosen_family', 'estranged_friends', 'estranged_family'].some(id => pastTies.has(id)) ? 61 : pastTies.has('best_friends') ? 41 : 0;
     if (more.hi !== undefined && pastFloor && cleanMore(bond.more).pins.hi === null) more.hi = Math.max(more.hi, pastFloor);

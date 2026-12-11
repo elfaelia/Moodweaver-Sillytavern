@@ -1,4 +1,5 @@
 // Building the hidden note sent with each reply, and holding it steady while a reply is written.
+import { lift5, withLift } from './v5/meters5.js';
 import { fillPoint } from './storylog.js';
 import { historyLine as ownHistoryLine, reasonLine, isPinned, ledgerAdd, noteLedger, noteLines, resetLedger, seedGate, tension, things as trackedThings } from './model.js';
 import { pickIntervention } from '../engine/interventions.js';
@@ -30,7 +31,7 @@ import { DOM_TRAITS, DOM_TURNS, MEDICINE_PAIRS, MEDICINE_ROLES, POWER_PAIRS, POW
 import { effectiveChat } from '../engine/ledger.js';
 import { clashOf, coreLinks, moodClash, moodLink, roleLink, tieLink } from '../engine/links.js';
 import { natureLine, oppositesLine, oppositesOf } from '../engine/nature.js';
-import { cleanAge, heightCm } from '../engine/turns.js';
+import { TURN_BY_ID, cleanAge, heightCm } from '../engine/turns.js';
 import { cleanMore, computeMore, meterWeaveNames } from '../engine/meters.js';
 import { MOOD_PACE, RESTRAINT_BREAK, SHORT_FUSE, SNAP_COOL, restraintLine, restraintOdds, snapLine, snapOdds, snapRoll, snapped, temperPace } from '../engine/moodpace.js';
 import { droppedIds } from '../engine/overlap.js';
@@ -39,7 +40,7 @@ import { TIC_RES, craftHits, findContrasts, findPatterns } from '../engine/patte
 import { britishIn, folksyIn } from '../engine/locale.js';
 import { cleanVoice, voiceText } from '../engine/voice.js';
 import { familyMembers, petNames, sayings } from '../engine/turns.js';
-import { AFFAIR_WORDS, affairLines, autoHold, autoStage, hiddenKind, hiddenLines, isAffair, jobOf, knowsMarried, spouseNameIn, spouseOf, stakesLine, underOf, watchersOf } from '../engine/affair.js';
+import { AFFAIR_WORDS, affairLines, autoHold, autoStage, craveKind, hiddenKind, hiddenLines, isAffair, jobOf, knowsMarried, spouseNameIn, spouseOf, stakesLine, underOf, watchersOf } from '../engine/affair.js';
 import { sharedSecret } from '../engine/secrets.js';
 import { ROLE_BY_ID } from '../data/catalogue/roles.js';
 import { knowsOf } from './model.js';
@@ -204,6 +205,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // The current dynamic, worked out once. The story is asked to rename it when it shifts, and
         // both-ways or story lines it already says are left out of this note.
         const bondList0 = bond.on && !V5 ? bondList(ch, history) : [], bd = bond.on && bond.extra && !V5 ? computeBond(bond, history.length, n, u, bondAxes(ch), bondList0) : null;
+        // 5.1.36: on 5 the bars follow his feelings toward her, so closeness, who leads and romance read them too (bd5).
+        let bd5 = bd; if (V5 && bond.on) { try { bd5 = computeBond(withLift(ch, bond, history), history.length, n, u, bondAxes(ch), bondList(ch, history), true); } catch { bd5 = null; } }
         lastDynamic.set(ch.avatar, bd?.dynamic.group ?? '');
         if (bd) fillPoint(ch, history, bd);
         // 2.5.1: counts toward later chapters (AFTERMATH) opening up; once per reply, so a rebuild doesn't count twice.
@@ -247,7 +250,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         setPlaceContext(lorePlaces(), latestBoard(history)?.board?.location ?? '');
         const crimeNow = crimesNow(ch, history);
         const sec = secretsNow(ch, history);
-        const affairLines5 = affairNow(ch, history, state, mine, bond, n, u, turn, story, sec);
+        const affairLines5 = affairNow(ch, history, state, mine, bond, n, u, turn, story, sec, react);
         // Arcs (engine/arcs.js): while one runs the hidden line says when a stage is reached; otherwise, unless turned
         // off, it can name one the story has clearly begun, offered on Scene as a chip.
         const arc = story?.enabled !== false ? settleArc(ch, history) : null, arcOn = arc && !arc.landed && !arc.fizzled;
@@ -301,7 +304,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // 3.6.8: skills and insight light from what the player just wrote and who is here (plus what the hidden line says
         // was used), not from the character's own replies, which kept one skill lit because he'd just used it.
         const touchNow = [saidStory, ...getCast(ch).filter(p => p.inScene && p.name).map(p => p.name)].join('\n');
-        const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd);
+        const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd5);
         const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, touchNow, usedBy(skillScene0.usedList, p.name), 5, skillCtx), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
@@ -357,7 +360,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const count = async text => { try { const n = await c.getTokenCountAsync(text); return Number.isFinite(n) ? n : Math.ceil(text.length / 3.6); } catch { return Math.ceil(text.length / 3.6); } };
         const pairs = pairExtras(ch).map(p => pairDrop.size && p.names[0] === name && p.names[1] === player ? { ...p, moods: zero(p.moods, pairDrop) } : p);
         const storyNote = story && [...storyDrop].some(id => story.moods?.[id] > 0) ? { ...story, moods: zero(story.moods, storyDrop) } : story;
-        const links = sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn, noDyn: NEW, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
+        const links = sceneLinks({ ch, state, mine, story, bond, bd: bd5, n, u, turn, noDyn: NEW, hideDyn: ((firstRead && !/^the intro/.test(bond.start?.why ?? '')) || fallback) && !bond.fixed });
         // 2.3.1: every combo line going out this reply, by kind and whose, for the Scene page's "Combos now".
         run.combosNow = { avatar: ch.avatar, items: [
             ...(bd && settings().layerCombos !== false && settings().dynamicNames === 'all' ? (bd.combos ?? []).slice(0, Number(settings().layerCap) || 2).map(c => ({ kind: 'Dynamic layers', text: `${c.name}: ${c.line}` })) : []),
@@ -369,7 +372,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             ...links.lenses.map(text => ({ kind: 'Period line', text }))] };
         // Aftermath of a strong feeling that just ended, and the player's feeling rubbing off (Settings \u203a What is sent).
         const newestW = [...history].reverse().find(m => !sysMsg(m) && writes(ch)(m)), seemsIds = (newestW ? weaveOf(newestW)?.seems ?? [] : []).map(feelingId).filter(Boolean);
-        const close = Boolean(bd && (bd.f >= 41 || bd.r >= 41));
+        const close = Boolean(bd5 && (bd5.f >= 41 || bd5.r >= 41));
         // Snaps (2.0.11): a strong hot or hard feeling gets one roll this reply for breaking at once if the moment is a shock.
         const snap = V5 ? null : snapNow(ch, state, bd, bond.pace), snapAt = snap ? snapLine(snap, snapRoll((history.length * 7919 + (run.diceSalt ?? 0) + 4099) | 0), n) : '';
         // Restraint giving way (2.0.18): one roll while the Restraint meter is strong.
@@ -530,7 +533,7 @@ export function forgetLastChat() {
 export function restraintNow(ch, st = getState(ch), bond = bondData(ch), list = bondList(ch)) {
     if (settings().snaps === false || !bond?.on || !st?.enabled) return null;
     const more = cleanMore(bond.more); if (!more.on.includes('rt')) return null;
-    const v = computeMore(bond.more, list, paceOf(bond).cap).values;
+    const v = computeMore(bond.more, list, paceOf(bond).cap, isV5(ch) ? lift5(ch).more : null).values;
     const back = list.slice(-SNAP_COOL).reverse().findIndex(x => (x.s?.m?.rt ?? 0) <= -RESTRAINT_BREAK);
     const odds = restraintOdds(st, { pace: bond.pace, rt: v.rt ?? 0, lust: v.lu ?? 0, guilt: v.gu ?? 0, recent: back < 0 ? Infinity : back });
     lastRestraint.set(ch?.avatar, odds);
@@ -673,7 +676,9 @@ export function affairInfo(ch, history = liveChat()) {
     const r = affairRead(ch, history, secretsNow(ch, history));
     return r ? { spouse: r.sp, auto: r.auto, herKnows: r.herKnows, stage: r.stage } : null;
 }
-function affairNow(ch, history, state, mine, bond, n, u, turn, story, sec) {
+function affairNow(ch, history, state, mine, bond, n, u, turn, story, sec, react = null) {
+    // 5.1.36: a craving (a strong turn-on gone unmet) leans the next small step toward its kind and adds to desire.
+    const crave = craveKind([...(react?.craving?.keys?.() ?? [])].map(id => TURN_BY_ID[id])), lift = crave ? 15 : 0;
     if (!ch || state?.enabled === false || settings().affairs === false) return [];
     const story5 = (history ?? []).filter(m => m && !sysMsg(m)), recent = story5.slice(-30).map(m => stripWeave(m.mes)).join('\n'), newest = story5.filter(m => m.is_user).slice(-1).map(m => inStory(stripWeave(m.mes))).join('\n');
     // 5.1.35: "near" is read from her newest message only; his own last reply naming the ring kept it coming back.
@@ -682,19 +687,25 @@ function affairNow(ch, history, state, mine, bond, n, u, turn, story, sec) {
     const r = affairRead(ch, history, sec);
     // 5.1.35: no spouse, but a relationship kept secret (family, work or school, sides, everyone) or one with no name yet.
     if (!r) { const hk = hiddenRead(ch, history); if (hk) out.push(...hiddenLines({ n, u, kind: hk.kind, hold: state.affairHold ?? 'auto', g: g.n, turn, newest, stage: (state.affairStage ?? 'auto') === 'auto' ? stageFromStory(ch, history) : state.affairStage,
-        size: state.affairSize ?? 'quiet', crossed: linesCrossed(ch, history).map(x => x.text), desire: hk.desire, guilt: 0, seed, traces: state.affairTraces ?? 'some', climax, stakes: state.affairStakes ?? 'auto' })); }
+        size: state.affairSize ?? 'quiet', crossed: linesCrossed(ch, history).map(x => x.text), desire: hk.desire + lift, guilt: 0, crave, seed, traces: state.affairTraces ?? 'some', climax, stakes: state.affairStakes ?? 'auto' })); }
     if (r) {
         const { sp, card, first, persona, knows } = r;
         const spouseHere = !!sp.name && inScene.some(x => keyName(x) === keyName(sp.name));
-        const watchers = watchersOf({ present: inScene.filter(x => !(sp.name && keyName(x) === keyName(sp.name))), knows, isPublic: publicScene(newest) });
+        // 5.1.36: Who knows what counts too: someone who knows or believes the affair isn't kept in the dark, and someone
+        // who suspects it is watched more carefully.
+        const aboutIt = c => AFFAIR_WORDS.test(c) || new RegExp(`\\b${keyName(u)}\\b`, 'i').test(c) && /\b(sleep|slept|sleeping|seeing|together|lovers?|close|involved|kiss|between)\b/i.test(c);
+        const heard = name => { try { return isV5(ch) ? knowsOf(ch, name, history).filter(c => aboutIt(c.claim ?? '')) : []; } catch { return []; } };
+        const others = inScene.filter(x => !(sp.name && keyName(x) === keyName(sp.name)) && keyName(x) !== keyName(u) && keyName(x) !== keyName(n));
+        const inOnIt = others.filter(x => heard(x).some(c => ['knows', 'believes'].includes(c.stance))), suspects = others.filter(x => !inOnIt.includes(x) && heard(x).some(c => c.stance === 'suspects'));
+        const watchers = watchersOf({ present: others.filter(x => !suspects.includes(x)), knows: [...knows, ...inOnIt], isPublic: publicScene(newest) });
         const era = story?.enabled ? MOODS.filter(m => m.category === 'era' && (story.moods?.[m.id] ?? 0) > 0).sort((a, b) => story.moods[b.id] - story.moods[a.id])[0]?.id ?? '' : '';
         const year = Number(yearOfStory()) || 0, decade = year ? Math.floor(year / 10) * 10 : Number(String(era).match(/(1[89]\d0|20\d0)s/)?.[1] ?? 0) || Number((`${card}\n${first}`).match(/\b(19[0-6]\d)\b/)?.[1] ?? 0);
         const stakes = stakesLine({ spouse: sp, decade, job: jobOf(card), under: r.roleUnder || underOf(`${card}\n${persona}\n${first}`, u), level: state.affairStakes ?? 'auto' });
         out.push(...affairLines({ n, u, spouse: sp, hold: state.affairHold ?? 'auto', autoPick: r.auto, g: g.n, stakes, watchers, turn, recent, newest, traces: state.affairTraces ?? 'some', climax, seed, spouseHere,
             spouseKnows: !!sp.name && knows.some(k => keyName(k) === keyName(sp.name)), card: `${card}\n${first}`, cut: r.cut, herKnows: r.herKnows, secretState: r.secretState,
             stage: (state.affairStage ?? 'auto') === 'auto' ? r.stage : state.affairStage, talk: state.affairTalk ?? 'subtle', size: state.affairSize ?? 'quiet',
-            crossed: linesCrossed(ch, history).map(x => x.text), desire: feelAt(r.p, u, /^(horny|heated|kiss_hungry|starved_for_them|forbidden_want|desperate_for_it|craving|guilty_lust|conflicted_attraction|dominant_hunger|wants_to_take|sensual|flirty|seductive|touchy|yearning|lovesick)$/),
-            guilt: feelAt(r.p, sp.name || sp.role, /^(guilty|ashamed|remorseful|guilt_sick)$/) }));
+            crossed: linesCrossed(ch, history).map(x => x.text), desire: feelAt(r.p, u, /^(horny|heated|kiss_hungry|starved_for_them|forbidden_want|desperate_for_it|craving|guilty_lust|conflicted_attraction|dominant_hunger|wants_to_take|sensual|flirty|seductive|touchy|yearning|lovesick)$/) + lift,
+            crave, suspects, guilt: feelAt(r.p, sp.name || sp.role, /^(guilty|ashamed|remorseful|guilt_sick)$/) }));
         affairClock(ch, sp);
     }
     // Her character married to someone else: only the fact, on the same turns.
@@ -893,7 +904,10 @@ const YIELDING_MOODS = ['submissive_longing', 'fawning', 'performing_obedience',
 // Feelings of the desire family, for telling whether a scene is sexual right now.
 const DESIRE = MOODS.filter(m => m.category === 'desire').map(m => m.id);
 function sceneLinks({ ch, state, mine, story, bond, bd, n, u, turn = 1, hideDyn = false, noDyn = false }) {
-    const g = pronounsFor(ch, bond), rel = userRelation(state), relMoods = { ...(bd ? meterTies(bd) : {}), ...(rel && rel.enabled !== false ? rel.moods ?? {} : {}) };
+    // 5.1.36: the Bonds roles count like the tags they stand for (his boss, her doctor, married to someone else), seen from
+    // his side: his half of a two-sided role, both halves of a shared one.
+    const roleTies = Object.fromEntries((bond?.roles ?? []).flatMap(x => { const r = ROLE_BY_ID[x.id], t = r?.[5] ?? []; if (!t.length) return []; return r[3] ? t : x.dir === 'u' ? [t[1] ?? t[0], ...t.slice(2)] : [t[0], ...t.slice(2)]; }).map(id => [id, 61]));
+    const g = pronounsFor(ch, bond), rel = userRelation(state), relMoods = { ...(bd ? meterTies(bd) : {}), ...roleTies, ...(rel && rel.enabled !== false ? rel.moods ?? {} : {}) };
     // 1.86: feelings that became meters (possessive, trusts) are read back from the meters above, so the links still fire.
     const pair = ctx().chatMetadata?.[KEY]?.pairs?.[pairId(`char:${ch.avatar}`, 'user')], pairMoods = pair && pair.enabled !== false ? pair.moods ?? {} : {};
     const cname = String(ch?.name ?? '').toLowerCase(), side = (mine?.relationships ?? []).find(r => r.target === '{{char}}' || resolveRelationName(r.target).toLowerCase() === cname);

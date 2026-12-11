@@ -3,6 +3,7 @@
 //   setDiscovery(ch, key, c)    her say: { state: 'kept' | 'dismissed' | '' (back to proposed), name, pinned, lean }.
 //   sendMode5(ch) / setSendMode5(ch, mode)   labels (default), substance, both or off, per character.
 // Stored in the chat's version 5 meta (disc, discSend); nothing here changes a reply or the world.
+import { withLift } from './meters5.js';
 import { computeBond } from '../../engine/bond.js';
 import { discoveriesOf, discKey, SEND_MODES } from '../../engine/v5/discover.js';
 import { shortName } from '../../engine/util.js';
@@ -15,7 +16,7 @@ import { worldFor } from './world.js';
 function libraryFit(ch, chat) {
     try {
         const bond = bondData(ch); if (!bond) return null;
-        const bd = computeBond({ ...bond, on: true, extra: true }, chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch, chat), true);
+        const bd = computeBond(withLift(ch, { ...bond, on: true, extra: true }, chat), chat.length, shortName(ch.name), shortName(playerName()), bondAxes(ch), bondList(ch, chat), true);
         const d = bd?.dynamic; return d?.name && d.key !== 'Strangers' ? { name: d.name, about: '' } : null;
     } catch { return null; }
 }

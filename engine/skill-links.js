@@ -32,7 +32,7 @@ const FITS = [
     ['topping', 'bottoming', '{a} tops and {b} knows how to take it, so they find a rhythm fast'],
     ['brat_taming', 'bratting', '{b} pushes and {a} knows exactly how to answer it, which is half the fun for both'],
     ['disciplining', 'submission', '{a} sets the rules and {b} is good at keeping them, or at being caught not keeping them'],
-    ['praising', 'submission', '{a}\u2019s praise lands hard on {b}'],
+    ['praising', 'submission', '{a} knows how to give praise, and {b} knows how to earn it'],
     ['aftercare', 'submission', '{a} knows how to bring {b} back down after'],
     ['reading_limits', 'bratting', '{a} can tell {b}\u2019s real limit from the play-fighting'],
     ['teaching', '', '{a} can teach {b} what {b} is bad at, and may enjoy it'],
@@ -46,8 +46,11 @@ const label = (m) => String(m).replace(/_/g, ' ').replace(/^sim /, '');
 // How a contest comes out, from the gap between attacker and defender.
 const odds = (atk, def) => { const d = atk - def; return d >= 5 ? 'easily' : d >= 2 ? 'most of the time' : d >= -1 ? 'evenly matched, so it could go either way' : d >= -4 ? 'with difficulty' : 'hardly at all'; };
 
-function contest(a, b, x) {
+function contest(a, b, x, opts = {}) {
     const id = x.id, g = GROUP[id] ?? '', bm = b.moods ?? {}, A = a.name, B = b.name;
+    // 5.1.26: on 5, whether charm, a lie, an argument or a threat works on the player's character is hers to write (the
+    // dice contests say only how well it's done), so no standing odds line decides it.
+    if (opts.v5 && opts.player && B === opts.player && (CHARM.includes(id) || CON.includes(id) || ARGUE.includes(id) || SCARE.includes(id))) return '';
     const easy = has(bm, EASY), hard = has(bm, HARD);
     const traitNote = easy.length ? `, and ${B} is ${label(easy[0])}` : hard.length ? `, but ${B} is ${label(hard[0])}` : '';
     const traitShift = easy.length ? 2 : hard.length ? -2 : 0;
@@ -136,14 +139,14 @@ const FAMILY = id => [...(CON.includes(id) ? ['deceiving', 'persuading'] : []), 
     ...(SCARE.includes(id) ? ['pressuring'] : []), ...(HOLD.includes(id) ? ['holding'] : []), ...(FIGHT.includes(id) ? ['attacking'] : []),
     ...(SNEAK.includes(id) ? ['sneaking past'] : []), ...(['reading_people', 'intuition'].includes(id) ? ['deceiving', 'sneaking past', 'persuading'] : [])];
 const rolledOver = (rolled, a, b, id) => rolled.some(r => r?.kind === 'contest' && ((r.a === a && r.d === b) || (r.a === b && r.d === a)) && FAMILY(id).includes(r.what));
-export function skillLinkLines(people = [], seed = 0, cap = 1, rolled = []) {
+export function skillLinkLines(people = [], seed = 0, cap = 1, rolled = [], opts = {}) {
     const by = {};
     people.forEach((a, i) => {
         const lines = [];
         for (const b of people) {
             if (b === a) continue;
             for (const x of (a.lit ?? []).filter(k => k.level > 0)) {
-                lines.push(...[mindLink(a, b, x, seed + i), rolledOver(rolled, a.name, b.name, x.id) ? '' : contest(a, b, x), fit(a, b, x), shared(a, b, x)].filter(Boolean));
+                lines.push(...[mindLink(a, b, x, seed + i), rolledOver(rolled, a.name, b.name, x.id) ? '' : contest(a, b, x, opts), fit(a, b, x), shared(a, b, x)].filter(Boolean));
             }
         }
         // 2.3.1: up to cap different lines (Settings \u203a Combos), taking turns from reply to reply.

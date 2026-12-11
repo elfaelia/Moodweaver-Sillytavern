@@ -99,9 +99,11 @@ export function liveFor(ch = target(), chat = liveChat()) {
 export function userNeedsFor(ch = target(), chat = liveChat()) {
     if (!ch) return [];
     const mine = writes(ch), steps = [];
+    // 5.1.28: his pronoun (only when hers is different), so her words about his body aren't read as her needs.
+    const hisG = getState(ch)?.gender, herG = getUserState()?.gender, otherPro = ['he', 'she'].includes(hisG) && hisG !== herG ? hisG : '';
     (chat ?? []).forEach((m, i) => {
         if (!m || sysMsg(m)) return;
-        if (m.is_user) { steps.push({ index: i, board: null, needs: needsInText(inStory(stripWeave(m.mes))), deltas: {}, skip: skipIn(m.mes) }); return; }
+        if (m.is_user) { steps.push({ index: i, board: null, needs: needsInText(inStory(stripWeave(m.mes)), otherPro), deltas: {}, skip: skipIn(m.mes) }); return; }
         if (!mine(m)) return;
         const b = hasBoard(m.mes) ? parseBoard(m.mes) : null;
         steps.push({ index: i, board: b ? { time: b.time, date: b.date } : null, needs: {}, deltas: {}, skip: skipIn(m.mes) });

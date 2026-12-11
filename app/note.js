@@ -304,7 +304,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             for (const [who, lines] of Object.entries(ab.by)) (dice.by[who] ??= []).push(...lines); dice.rolls.push(...ab.rolls); }
         run.rolls = { avatar: ch.avatar, list: dice.rolls };
         // Each person's skills, insight and dice results, by name, for their own paragraph.
-        const insight = insightLines(skillFolk, touchNow, history.length), skillLinks = settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1, dice.rolls ?? []) : {};
+        const insight = insightLines(skillFolk, touchNow, history.length), skillLinks = settings().skillCombos !== false ? skillLinkLines(skillFolk, history.length, Number(settings().skillCap) || 1, dice.rolls ?? [], { v5: V5, player: shortName(playerName()) }) : {};
         // 5: at most one line of reading someone (insight or a skill combo) a reply, and none when a check already says it.
         const oneRead = parts => { if (!V5) return parts; let left = Object.values(dice.by).some(l => l.length) ? 0 : 1; return parts.map(part => Object.fromEntries(Object.entries(part).map(([who, l]) => { const keep = l.slice(0, left); left -= keep.length; return [who, keep]; }))); };
         const [insight1, links1] = oneRead([insight, skillLinks]);

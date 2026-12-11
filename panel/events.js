@@ -739,8 +739,8 @@ export async function onPanelClick(e) {
     if (button.dataset.skillTo) {
         // The sheet sets a level exactly (0 takes the skill off them). A level set by hand starts fresh progress toward the next.
         const id = button.dataset.skillTo, v = Math.max(-10, Math.min(10, Number(button.dataset.v) || 0));
-        await changeState(s => { s.skills = cleanSkills(s.skills); s.skillXp = { ...s.skillXp }; delete s.skillXp[id];
-            if (v) s.skills[id] = v; else { delete s.skills[id]; s.skillPins = { ...s.skillPins }; delete s.skillPins[id]; } }); return;
+        await changeState(s => { s.skills = cleanSkills(s.skills); s.skillXp = { ...s.skillXp }; delete s.skillXp[id]; s.skillFloor = { ...s.skillFloor };
+            if (v) { s.skills[id] = v; s.skillFloor[id] = v; } else { delete s.skills[id]; delete s.skillFloor[id]; s.skillPins = { ...s.skillPins }; delete s.skillPins[id]; } }); return;
     }
     if (button.dataset.skillPin) { const id = button.dataset.skillPin; await changeState(s => { const p = cleanPins(s.skillPins); if (p[id]) delete p[id]; else p[id] = true; s.skillPins = p; }); return; }
     if (button.dataset.skillOpen) { ui.skillSheetFresh = ui.skillSheet !== button.dataset.skillOpen; ui.skillSheet = button.dataset.skillOpen; render(); return; }

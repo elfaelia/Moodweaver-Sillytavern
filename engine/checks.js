@@ -69,8 +69,10 @@ const DC = 12;
 // 5.1.26 (her rule): a plus skill leans good. Someone with a skill above 0 can still slip, but never into disaster:
 // their worst roll (a 1) goes clearly wrong, and any other miss only comes out a little wrong, whatever the dials say.
 // Untrained (0) and minus skills keep the full range.
-const tier = (roll, total, dc, swing = 0, worse = 0, cost = false) => {
-    const level = total - roll;
+const tier = (roll, total, dc, swing = 0, worse = 0, cost = false, sheet = null) => {
+    // sheet: the level on the skill sheet; feelings and state can push the level a check rolls with below it, but a plus
+    // skill on the sheet keeps its floor (a tipsy good dancer still only slips).
+    const level = sheet ?? total - roll;
     if (level > 0 && total < dc && roll < 20 - swing) return roll <= 1 ? 'bad' : 'fail';
     return roll <= 1 + swing && level <= 0 ? 'botch' : roll >= 20 - swing ? 'crit' : total >= dc + 8 ? 'great' : total >= dc ? (cost ? 'paid' : 'pass') : total <= dc - 8 + 4 * worse ? 'bad' : 'fail';
 };
@@ -109,10 +111,6 @@ const openContest = (seed, name, sk, c, side, edge = 1) => {
     return { win: m > 0, roll: ra, total: ra + sk.level, olevel: lv, oroll: rd,
         text: `If ${(side === 'a' ? c.oa : c.od).replaceAll('{a}', name)} anyone else, ${OPEN[t][ra % OPEN[t].length].replaceAll('{a}', name)}.` };
 };
-// 5.1.26: a miss comes from what someone lacks (skill, strength, care) and from their body as it is: a weak person
-// fumbles or can't manage it, they don't break or tear things. Sized to what was being tried.
-const MISS = new Set(['botch', 'bad', 'fail']);
-const MISS_WHY = 'A miss comes from what they lack and their body as it is, never from strength or skill they don\u2019t have, and it is sized to what they were doing.';
 const contestOf = id => CONTESTS.find(c => c.oa && c.att.includes(id)) ?? CONTESTS.find(c => c.oa && c.def.includes(id));
 const best = (all, ids) => all.filter(x => ids.includes(x.id)).sort((a, b) => b.level - a.level)[0];
 // people: [{ name, all: skillsOf(), lit: litSkills(), moods }]; two people at most are compared (the first two).
@@ -153,9 +151,9 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
             rolls.push({ kind: 'open', a: person.name, skill: sk.prompt, level: sk.level, roll: o.roll, total: o.total, olevel: o.olevel, oroll: o.oroll, win: o.win, text: o.text });
             continue;
         }
-        const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing, worse, cost);
+        const r = roll(seed, `${person.name}:${sk.id}`, sk.level), total = r + sk.level, t = tier(r, total, bar(person.name), swing, worse, cost, sk.base ?? sk.level);
         rolls.push({ kind: 'check', a: person.name, skill: sk.prompt, level: sk.level, roll: r, total, tier: t,
-            text: `If ${person.name} tries ${String(sk.prompt).replace(/\s*\([^)]*\)\s*$/, '')}, it ${PLAIN[t][r % PLAIN[t].length]}.${MISS.has(t) ? ` ${MISS_WHY}` : ''}` });
+            text: `If ${person.name} tries ${String(sk.prompt).replace(/\s*\([^)]*\)\s*$/, '')}, it ${PLAIN[t][r % PLAIN[t].length]}.` });
     }
     // Contests first (they're the ones between the two of you), then the plain checks, worst and best rolls first.
     const order = rolls.sort((x, y) => (x.kind === 'contest' ? 0 : 1) - (y.kind === 'contest' ? 0 : 1) || Math.abs(y.total - bar(y.a)) - Math.abs(x.total - bar(x.a))).slice(0, max);
@@ -179,7 +177,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
 const ABILITY = {
     physical: { label: 'tries anything physical',
         covered: ['dexterity', 'sleight_of_hand', 'strength', 'endurance', 'fitness', 'parkour', 'swimming', 'skateboarding', 'climbing', 'yoga', 'dancing', 'boxing', 'martial_arts', 'self_defence', 'bowling', 'golf', 'horse_riding', 'striptease', 'riding'],
-        words: /\b(danc\w*|waltz\w*|tango|foxtrot|twirl\w*|spins?|spun|dips? (?:her|him|me)|dipped|climb\w*|balanc\w*|catch\w*|caught|throws?|threw|jump\w*|leap\w*|sprint\w*|trip\w*|stumbl\w*|lift\w*|swim\w*|skat\w*|kick\w*|stairs|ladder|dodg\w*|heels|steps? on|stepped on|pours?|poured|juggl\w*|tightrope|ledge|fumbl\w*|drops?|dropped)\b/i,
+        words: /\b(danc\w*|waltz\w*|tango|foxtrot|twirl\w*|spins?|spun|dips? (?:her|him|me)|dipped|climb\w*|balanc\w*|catch\w*|caught|throws?|threw|jump\w*|leap\w*|sprint\w*|trips? (?:over|on)|tripped|tripping|stumbl\w*|lift\w*|swim\w*|skat\w*|kick\w*|ladder|dodg\w*|steps? on|stepped on|pours?|poured|juggl\w*|tightrope|ledge|fumbl\w*|drops?|dropped)\b/i,
         mods: { clumsy: -5, ditsy: -2, careless: -1, reckless: -1, sim_couch_potato: -2, sim_unlucky: -1, sim_active: 2, sim_lucky: 1, athletic: 3, elegant: 2, composed: 1, disciplined: 1,
             adrenaline_high: 2, focused: 1, distracted: -2, tipsy: -2, drunk: -4, hazy_drunk: -3, blackout_drunk: -7, weepy_drunk: -3, punch_drunk: -2, high: -2, stoned: -2, tweaking: -1, hungover: -2,
             sleepy: -1, tired: -2, exhausted_to_the_bone: -4, grief_tired: -2, sickly: -2, sick: -2, feverish: -3, weak: -3, injured: -3, bruised: -1, sprained_ankle: -4, limping: -4, broken_bone: -5, concussed: -4, morning_sickness: -1 },
@@ -187,18 +185,20 @@ const ABILITY = {
         only: [[/danc|waltz|tango|foxtrot|twirl|spin|spun|dip/i, { sim_dance_machine: 4 }], [/swim/i, { sim_loves_swim: 3, sim_hydrophobic: -4 }], [/pour/i, { sim_natural_cook: 2 }]] },
     mental: { label: 'has to think clearly',
         covered: ['intelligence', 'mathematics', 'research', 'card_games', 'gambling', 'reading_people', 'intuition', 'surveillance', 'bookkeeping', 'record_keeping', 'history', 'literacy'],
-        words: /\b(remember\w*|recall\w*|memori[sz]\w*|count\w*|calculat\w*|figur\w* (?:it )?out|work\w* (?:it )?out|puzzl\w*|riddle\w*|quiz\w*|exam|chess|concentrat\w*|recogni[sz]\w*|maths?|sums?|directions|keeps? track|lost track|crossword|trivia)\b/i,
+        words: /\b(tr(?:y|ies|ying) to (?:remember|recall|work out|figure out)|can(?:'|\u2019)?t (?:remember|recall)|cannot (?:remember|recall)|memori[sz]\w*|count(?:s|ed|ing)?|calculat\w*|figur\w* (?:it )?out|work\w* (?:it )?out|puzzles?|jigsaw|riddle\w*|quiz\w*|exam|chess|concentrat\w*|maths?|sums?|directions|keeps? track|lost track|crossword|trivia)\b/i,
         mods: { genius: 5, logical: 3, bookish: 2, methodical: 2, intuitive: 1, street_smart: 2, observant: 3, focused: 3, sim_bookworm: 2, ditsy: -3, slow: -4, oblivious: -4, sim_absent_minded: -4, careless: -2, distracted: -3,
             tipsy: -1, drunk: -3, hazy_drunk: -3, blackout_drunk: -7, weepy_drunk: -2, high: -3, stoned: -3, euphoric_high: -2, tweaking: -2, hungover: -2, sleepy: -2, tired: -2, exhausted_to_the_bone: -3, feverish: -3, concussed: -5, broken_mind: -4, drinking_to_forget: -2 },
         only: [[/computer|code|phone|laptop/i, { sim_computer_whiz: 3, sim_technophobe: -4 }]] },
     social: { label: 'has to stay smooth with people',
         covered: ['charisma', 'charm', 'seduction', 'small_talk', 'wit', 'comedy', 'showmanship', 'public_speaking', 'etiquette', 'deportment', 'masking_emotions', 'courtship', 'lady_manners', 'gentleman_manners', 'acting'],
-        words: /\b(toast|speech|introduc\w*|meet the|small talk|compliment\w*|straight face|keeps? (?:a |her |his |their )?(?:cool|composure)|stammer\w*|stutter\w*|blush\w*|flustere?d?|tongue-tied|awkward\w*|make conversation|smooth it over)\b/i,
+        words: /\b(toast|speech|introduc\w*|meet the|small talk|compliment\w*|straight face|keeps? (?:a |her |his |their )?(?:cool|composure)|make conversation|smooth it over)\b/i,
         mods: { charismatic: 3, suave: 3, eloquent: 2, composed: 3, even_tempered: 1, extroverted: 2, life_of_party: 2, sim_schmoozer: 3, sim_star_quality: 2, sim_irresistible: 2, social_chameleon: 2, classy: 1,
             introverted: -1, self_conscious: -3, self_doubting: -2, worrier: -2, cant_say_it: -2, dorky: -2, nerdy: -1, wallflower: -2, overexplainer: -1, sim_neurotic: -2,
             embarrassed: -2, anxious: -2, shy: -2, flustered: -2, tipsy: 1, drunk: -2, blackout_drunk: -5, high: -1 },
         only: [] },
 };
+// 5.1.26: phrases that use an ability word without anyone trying anything, taken out before the words are matched.
+const IDIOMS = /\b(?:(?:catch\w*|caught) (?:her|his|my|their|its|your) (?:breath|eye|eyes|gaze|glance|reflection|attention)|breath (?:catch\w*|caught)|(?:drop\w*|lift\w*|rais\w*|throw\w*|threw|toss\w*) (?:her|his|my|their|your) (?:gaze|eyes|voice|head|chin|brow|eyebrows?)|lift\w* an eyebrow|(?:throw\w*|threw) (?:her|him|them|me|you) a (?:look|glance|smile|wink)|(?:head|room|world) (?:spin\w*|spun)|(?:catch\w*|caught) (?:up|on)|drops? (?:the subject|it)|dropped (?:the subject|it)|count\w* on|jumps? to conclusions)\b/gi;
 // A feeling or trait counts more the stronger it is; a body fact (on or off) counts in full.
 const weightOf = v => v >= 81 ? 1.25 : v >= 61 ? 1 : v >= 41 ? 0.75 : v > 0 ? 0.5 : 0;
 const ABILITY_WORDS = {
@@ -216,7 +216,8 @@ const stems = text => String(text ?? '').toLowerCase().split(/[^a-z]+/).filter(w
 export function abilityLines(people = [], seed = 0, { dc = DC, swing = 0, tiltDc = 0, player = '', char = '', worse = 0, cost = false } = {}) {
     const by = {}, rolls = [];
     for (const person of people.slice(0, 3)) for (const [kind, a] of Object.entries(ABILITY)) {
-        const text = String(person.scene ?? ''), hit = text.match(a.words); if (!hit) continue;
+        // 5.1.26: figures of speech and feelings aren't attempts (her breath catches, he drops his gaze, a country).
+        const text = String(person.scene ?? '').replace(IDIOMS, ' '), hit = text.match(a.words); if (!hit) continue;
         // A skill already rolling for this person covers it (Dancing for a dance, Fitness for a climb).
         // 3.5.4: a lit skill that covers it rolls instead (its check now carries the same traits), so no second roll.
         if ((person.lit ?? []).some(sk => a.covered.includes(sk.id))) continue;

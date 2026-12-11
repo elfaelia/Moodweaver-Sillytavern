@@ -138,6 +138,7 @@ const RULES = [
     ['comfort', 30, 'p', /\btied\b|bound|restrained|shackled|cuffed|cramped|chafing|chafed|uncomfortable|kneeling for|hard floor|stiff neck/],
     ['comfort', 35, 'p', /(needs?|craving|dying for) (a |another )?(smoke|cigarette|drink|fix|hit|line)|jonesing|itching for (a )?(smoke|fix|hit|drink)/],
     ['comfort', 92, 'p', /comfortable|cos[yi]|cozy|relaxed|warm and/],
+    ['comfort', 80, 'p', /warming|warmed|warmer|thaw\w*|massag\w*|being rubbed|soothed|eased|snug|tucked in|under the (?:covers|blankets?|duvet|sheets)/],
     ['social', 22, 'ps', /lonely|isolated|starved for (company|touch|attention)|desperate for company|abandoned|left alone for/],
     ['social', 40, 'ps', /craving (company|attention|touch)|wants company|touch[- ]starved|missing (him|her|them)|ignored/],
     ['social', 92, 'ps', /socially drained|peopled out|wants? to be left alone/],
@@ -154,6 +155,7 @@ const HORNY = [
     [42, /interested|simmering|warm|curious|stirring|flicker|tempted|teasing|low hum|idle|smoulder|smolder|hint/],
     [8, /\bspent\b|sated|satisfied|drained|nothing|none|not in the mood|dead below|numb|repulsed|zero|\bcold\b/],
 ];
+const COLDISH = /freezing|shiver|chilled|\bcold\b|numb/, WARMING = /\b(?:warm(?:ing|ed|er|s)?|thaw\w*|massag\w*|rubb(?:ed|ing)|soothed|eased|snug|tucked|under the (?:covers|blankets?|duvet|sheets))\b/;
 const negated = (text, index) => /\b(not|no longer|isn'?t|wasn'?t|without|no)\s+(\w+\s+){0,2}$/.test(String(text).replace(/[\u2019\u2018]/g, "'").slice(Math.max(0, index - 24), index));
 // Reads needs from the State and Physical State lines. Returns { id: { value, source } } for needs the words touch.
 // The worst reading wins, so "wired but exhausted" still counts as exhausted.
@@ -165,15 +167,19 @@ function needsFromBoard(board) {
         for (const [id, value, scope, re] of RULES) {
             if (!scope.includes(where)) continue;
             const m = re.exec(text); if (!m || negated(text, m.index)) continue;
+            // 5.1.28: "cold feet warming in her lap", "chilled, thawing under the blanket": being warmed beats the cold.
+            if (id === 'comfort' && value <= 35 && COLDISH.test(m[0]) && WARMING.test(text)) continue;
             if (!out[id] || value < out[id].value) out[id] = { value, source: phrase };
         }
     }
     return out;
 }
 // Needs a stretch of story says are going unmet ("he hasn't eaten", "starving"): the low readings only.
-export function needsInText(text) {
+// 5.1.28: other: the other person's pronoun ('he' or 'she'), so "his cold foot" in her message isn't read as hers.
+export function needsInText(text, other = '') {
     const t = String(text ?? '').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ').toLowerCase().replace(/[\u2019\u2018]/g, "'"), out = {};
-    for (const [id, value, , re] of RULES) { if (value > 35) continue; const m = re.exec(t); if (m && !negated(t, m.index) && !(out[id] <= value)) out[id] = value; }
+    const theirs = other === 'he' ? /\b(?:his|him)\s+(?:\w+\s+){0,2}$/ : other === 'she' ? /\b(?:her)\s+(?:\w+\s+){0,2}$/ : null;
+    for (const [id, value, , re] of RULES) { if (value > 35) continue; const m = re.exec(t); if (m && !negated(t, m.index) && !(theirs && theirs.test(t.slice(Math.max(0, m.index - 30), m.index))) && !(out[id] <= value)) out[id] = value; }
     return out;
 }
 export function hornyFromBoard(board) {
@@ -294,7 +300,8 @@ export function simulateNeeds(timeline = [], options = {}) {
         const read = step.board ? needsFromBoard(step.board) : {};
         // An everyday need the story set low stays low only while the story keeps saying so. Two replies (or two
         // in-world hours) without a word about it, and it was seen to off-screen: it comes back up a step each reply.
-        if (o.self) for (const id of ROUTINE) {
+        // 5.1.28: comfort comes back the same way (it stayed low for good once a board said "cold").
+        if (o.self) for (const id of [...ROUTINE, 'comfort']) {
             const told = id in read || id in (step.needs ?? {}) || id in (step.deltas ?? {});
             unsaid[id] = told ? 0 : (unsaid[id] ?? 0) + 1;
             if (!told && values[id] < 75 && (unsaid[id] >= 2 || (ticked ?? 0) >= 2)) { values[id] = Math.min(75, values[id] + 25); source[id] = 'seen to off-screen'; }

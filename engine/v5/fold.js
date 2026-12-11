@@ -23,7 +23,9 @@ import { checkDraw, rollFallout, TIER_RESULT } from './dice.js';
 
 // Feelings that are about a bond or a development rather than a passing mood. They never fade with time on their own:
 // only a report or the player changes them (her rule: accurate older feelings must not fade for not coming up).
-const LASTING_CATS = new Set(['love', 'attachment', 'closeness', 'cold', 'masks']);
+// 5.1.28: 'cold' left this list. Cold at someone (a grudge, contempt) still lasts because it has a target; a cold,
+// clinical or guarded mood with nobody behind it fades with story time like other moods (it stuck for good before).
+const LASTING_CATS = new Set(['love', 'attachment', 'closeness', 'masks']);
 export const isLasting = f => Boolean(f?.about) || LASTING_CATS.has(BY_ID[f?.id]?.category) || f?.src === 'you';
 // A passing mood halves over this many story hours with nothing behind it; a lasting one only over a long skip.
 const MOOD_HALF_H = 8, LASTING_HALF_H = 24 * 90, LONG_SKIP_H = 72;
@@ -52,6 +54,11 @@ export function personOf(W, who, ctx, create = true) {
     W.people[low(p.name)] = p; return p;
 }
 // A feeling's key: its catalogue id (or its own words when it has none) and whom it's aimed at.
+// 5.1.28: being cold (the room, his feet, the weather) is the body, not a feeling: read as one it became the mood
+// "Cold (manner)" and played as emotional coldness. Only cold AT someone, with no weather or body cause, is a feeling.
+const TEMP_FEEL = /^(?:cold|chilly|chilled|freezing|frozen through|shivering|cold feet|cold hands|cold and \w+|\w+ and cold|frigid|icy cold)$/;
+const TEMP_CAUSE = /\b(?:room|air|weather|wind|rain|snow|winter|draught|draft|night|floor|tiles|feet|foot|toes|hands|fingers|skin|bath|water|outside|heating|fire|blanket|sheets|socks?|temperature|chill)\b/i;
+export const bodyNotFeeling = x => TEMP_FEEL.test(String(x?.feeling ?? '').trim()) && (!x.about || TEMP_CAUSE.test(`${x.about} ${x.cause ?? ''}`) || TEMP_CAUSE.test(String(x.cause ?? '')));
 export function feelKey(label, about = '') {
     const id = feelingId(label) ?? '';
     return { id, key: `${id || `x:${low(label).slice(0, 40)}`}${about ? `>${low(about).split(/\s+/).pop()}` : ''}` };
@@ -141,6 +148,7 @@ export function stepWorld(W, input, ctx, edits = null) {
         const capOf = p => (input.pace?.(p?.name) ?? 1);
         const moment = { pos: input.pos, key: input.key, text: r.moment ?? '', meant: r.meant ?? [], feelings: [], her: [], stirred: r.stirred ?? [], wants: r.wantSteps ?? [] };
         for (const x of r.landed ?? []) {
+            if (bodyNotFeeling(x)) continue;
             const p = x.who ? personOf(W, x.who, ctx) : writer; if (!p) continue;
             // 5.1.2: her character's feelings move from what the report reads in her own message (her words, thoughts and
             // actions), the same way as everyone's; marked 'read' so pages can say where they came from. The note never

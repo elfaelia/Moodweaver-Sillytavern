@@ -33,6 +33,9 @@ export function cleanSkills(obj = {}) {
     for (const [id, v] of Object.entries(obj && typeof obj === 'object' ? obj : {})) { const to = known(id); if (to && level(v) !== 0) out[to] = out[to] === undefined ? level(v) : Math.max(out[to], level(v)); }
     return out;
 }
+// 5.1.26: the level set by hand for each skill. Skills grow above it with use and can rust back down to it, never
+// below: rust only takes back what practice gave.
+export const cleanFloors = obj => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([id, v]) => known(id) && Number.isFinite(Number(v))).map(([id, v]) => [known(id), level(v)]));
 export const cleanPins = obj => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([id, v]) => v && known(id)).map(([id]) => [known(id), true]));
 // Progress per skill: [uses toward the next level, replies since it was last used].
 export const cleanXp = obj => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([id, v]) => SKILL_BY_ID[id] && Array.isArray(v))
@@ -152,7 +155,10 @@ export function litSkills(state, scene = '', used = '', cap = 5, context = null)
 export function growSkills(state, text = '', used = '') {
     const pace = SKILL_PACE[cleanSkillPace(state?.skillPace)], set = cleanSkills(state?.skills);
     if (!pace.per || !Object.keys(set).length) return null;
-    const s = norm(text), u = norm(used), pins = cleanPins(state.skillPins), xp = cleanXp(state.skillXp), levels = {};
+    const s = norm(text), u = norm(used), pins = cleanPins(state.skillPins), xp = cleanXp(state.skillXp), levels = {}, floor = cleanFloors(state.skillFloor);
+    // A skill with no hand-set level yet (set before 5.1.26, or added by a fact) takes where it stands now.
+    for (const [id, lv] of Object.entries(set)) if (floor[id] === undefined) floor[id] = lv;
+    state.skillFloor = floor;
     const before = structuredClone(xp);
     for (const [id, lv] of Object.entries(set)) {
         if (pins[id]) continue;
@@ -164,7 +170,7 @@ export function growSkills(state, text = '', used = '') {
             xp[id] = [up ? 0 : next, 0];
             if (up) levels[id] = [lv, lv === -1 ? 1 : lv + 1];
         } else {
-            const down = lv > 1 && idle + 1 >= pace.rust;
+            const down = lv > 1 && lv - 1 >= floor[id] && idle + 1 >= pace.rust;
             xp[id] = [down ? 0 : uses, down ? 0 : idle + 1];
             if (down) levels[id] = [lv, lv - 1];
         }
@@ -225,7 +231,7 @@ function colourOf(p, seed) {
 }
 // 2.0 brief: each person's skills go inside that person's paragraph (by name), as what they're good or bad at, with
 // no numbers; the scale and the rules sit once in the cached guide (SKILL_RULE). Only skills the scene calls on go.
-export const SKILL_RULE = 'Skills run from hopeless through novice and competent to master and decide how attempts go, the player\u2019s character\u2019s included: nobody does better than their skill because the scene needs it, and someone good at something reaches for it unasked. Below novice they\u2019re genuinely bad at it, and how it goes wrong is yours to invent each time, fitting who they are. Skills belong only to the people listed. Each dice result belongs to the person it names and plays out as theirs: one person\u2019s slip stays their own, never turned into the other person\u2019s mistake. Anyone else is as able as their size, strength, age, work and history make them: a strong or seasoned opponent resists, counters and can win, and a fight costs even the winner.';
+export const SKILL_RULE = 'Skills run from hopeless through novice and competent to master and decide how attempts go, the player\u2019s character\u2019s included: nobody does better than their skill because the scene needs it, and someone good at something reaches for it unasked. Below novice they\u2019re genuinely bad at it, and how it goes wrong is yours to invent each time, fitting who they are. A miss comes from what someone lacks and their body as it is, never from strength or skill they don\u2019t have, and it\u2019s sized to what they were doing. For the player\u2019s character, a roll only covers what the player\u2019s message leaves open: what it already shows happening stands as written. Skills belong only to the people listed. Each dice result belongs to the person it names and plays out as theirs: one person\u2019s slip stays their own, never turned into the other person\u2019s mistake. Anyone else is as able as their size, strength, age, work and history make them: a strong or seasoned opponent resists, counters and can win, and a fight costs even the winner.';
 export function skillLines(people = [], u = 'the player\u2019s character', seed = 0, n = '', combos = true) {
     const by = {};
     people.filter(p => p.lit?.length).forEach((p, i) => {

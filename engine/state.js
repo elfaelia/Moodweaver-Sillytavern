@@ -8,7 +8,7 @@ import { BY_ID, MERGED_MOODS, MOODS, OPPOSITE_OF, REMOVED_MOODS, analysed, isAut
 import { clamp, text } from './util.js';
 import { cleanEnneagram, cleanPersonality } from './personality.js';
 import { MOVED_TARGET, MOVED_TO_RELATIONSHIPS, cloneRelationships, relationshipKey } from './relationships.js';
-import { SKILL_SCALE, cleanPins, cleanSkillPace, cleanSkills, cleanXp, widenSkills } from './skills.js';
+import { SKILL_SCALE, cleanFloors, cleanPins, cleanSkillPace, cleanSkills, cleanXp, widenSkills } from './skills.js';
 import { cleanVoice } from './voice.js';
 import { cleanPlaces } from './inventory.js';
 import { cleanSecretSet, cleanSecretWho, cleanSecrets } from './secrets.js';
@@ -197,7 +197,7 @@ export function extendCatalogue(state) {
     // Retired: own options (1.50); "always send" skills and a separate feelings pace (1.53: skills go only when
     // the scene calls for them, and one pace per chat is kept with the bond).
     delete state.custom; delete state.ownSkills; delete state.skillAlways; delete state.moodPace;
-    state.skills = cleanSkills(widenSkills(state.skills, state.skillScale)); state.skillScale = SKILL_SCALE; state.skillPins = cleanPins(state.skillPins); state.skillXp = cleanXp(state.skillXp); state.skillPace = cleanSkillPace(state.skillPace);
+    state.skills = cleanSkills(widenSkills(state.skills, state.skillScale)); state.skillScale = SKILL_SCALE; state.skillPins = cleanPins(state.skillPins); state.skillFloor = cleanFloors(state.skillFloor); state.skillXp = cleanXp(state.skillXp); state.skillPace = cleanSkillPace(state.skillPace);
     state.inventory = cleanInventory(state.inventory); state.places = cleanPlaces(state.places); state.itemCycle = ['off', 'rare', 'some'].includes(state.itemCycle) ? state.itemCycle : 'rare'; state.age = cleanAge(state.age); state.height = cleanHeight(state.height); state.eyes = String(state.eyes ?? '').replace(/[<>]/g, '').trim().slice(0, 30); state.orient = cleanOrient(state); state.closeted = isCloseted(state); state.gender = ['he', 'she'].includes(state.gender) ? state.gender : ''; state.religion = cleanReligion(state.religion); state.interests = cleanInterests(state.interests); state.hobbies = cleanInterests(state.hobbies); state.favs = cleanFavs(state.favs); state.petNames = cleanWords(state.petNames); state.sayings = cleanWords(state.sayings); state.memoryList = cleanMemories(state.memoryList, state.memories); delete state.memories; state.memoryChance = ['rare', 'some', 'often'].includes(state.memoryChance) ? state.memoryChance : 'some'; state.speech = cleanWords(state.speech, 1200); state.speechLines = cleanWords(state.speechLines, 800); state.voice = cleanVoice(state.voice, state.speechLines); state.family = cleanWords(state.family, 1600); state.stressFrom = Number.isFinite(state.stressFrom) ? state.stressFrom : -1; state.secrets = cleanSecrets(state.secrets); state.secretSet = cleanSecretSet(state.secretSet); state.secretWho = cleanSecretWho(state.secretWho);
     state.psyLean = cleanLean(state.psyLean); state.authorRole = cleanAuthorRole(state.authorRole); state.prose = cleanProse(state.prose); state.profile5 = cleanProfile5(state.profile5);
     if (!Array.isArray(state.beliefs)) state.beliefs = (Array.isArray(state.core) ? state.core : []).filter(id => isBelief(BY_ID[id]));

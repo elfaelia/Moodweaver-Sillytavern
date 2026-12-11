@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.1.28
+
+- **Being cold isn't a feeling any more.** When the report said he was cold (the room, his feet, the weather), Moodweaver read it as the mood "Cold (manner)", and the note then told Claude he felt cold, which it played as emotional coldness. Now temperature words go to his body, and only cold *at* someone (over something they did) counts as a feeling. This is read again from the whole chat, so it clears up an ongoing chat too.
+- **A cold mood fades.** Cold, guarded, detached and similar moods with nobody behind them used to last like love or attachment and never wore off. Now they fade with story time like other moods. Cold aimed at someone still lasts.
+- **Comfort comes back.** Comfort only changed when the story said so, so once the board said "cold" it stayed low for good. Now it recovers when the story stops saying it's low, the same way hunger and tiredness do, and being warmed (warming up, massaged, tucked in, under the blankets) beats "cold" when both are said.
+- **Her words about his body stay his.** "His cold foot" in your message no longer lowers your character's comfort.
+- The hidden line now says a landed feeling is never a body state like cold, tired or sore.
+
+## 5.1.27
+
+Skills review.
+- **Your message stands.** A roll for your character only covers what your message leaves open; what it already shows happening stays as you wrote it (a foot rub you wrote goes as you wrote it).
+- **Figures of speech no longer roll dice.** "Her breath catches", "drops her gaze", "lifts her chin", "throws him a look", "her head spins", blushing, being flustered or awkward, "remembers", and words like "country" (which matched "count") used to set off a physical, thinking or social check, usually a clumsy or shy one that then went wrong. Now only real attempts roll (catching a glass, counting money, giving a toast, trying to remember).
+- **Plus skills keep their floor when tired or tipsy.** Feelings and state can still lower a check, but a plus skill on the sheet never turns into a disaster because of them.
+- **Your skills don't wear down.** A skill never rusts below the level you set by hand; rust only takes back what practice added.
+- **Nothing decides whether his charm, lies, arguments or threats work on your character.** The standing "it works on Lamb easily" lines are gone on 5 (the dice already say only how well he does it). "His praise lands hard on her" is now "he knows how to give praise, and she knows how to earn it".
+- The rule that a miss comes from what someone lacks, sized to what they were doing, now sits once in the cached guide instead of on each check line.
+
 ## 5.1.26
 
 - **Plus skills lean good.** A skill above 0, even +1, can still slip, but never into a disaster: a roll of 1 goes clearly wrong, and any other miss only comes out a little wrong, whatever the Difficulty or Dice dials say. Untrained and minus skills keep the full range, disasters included. The same goes for the spare dice (a plus skill's worst is poor on a 1, mixed otherwise).

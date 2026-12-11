@@ -43,6 +43,10 @@ async function readStream(res, out) {
             // Anthropic's own stream shape, if the request went straight to Claude.
             if (d.type === 'content_block_delta') { if (d.delta?.type === 'text_delta') out.text += String(d.delta.text ?? '').length; if (d.delta?.type === 'thinking_delta') out.thinking += String(d.delta.thinking ?? '').length; }
             if (d.type === 'message_delta' && d.delta?.stop_reason) out.finish = String(d.delta.stop_reason);
+            // 5.1.23: why a refusal happened, where the route passes it on (Anthropic's stop_details, OpenAI-style refusal).
+            const det = d.delta?.stop_details ?? d.stop_details ?? ch?.stop_details ?? ch?.delta?.stop_details;
+            if (det) out.why = String([det.category, det.explanation].filter(Boolean).join(': ') || JSON.stringify(det)).slice(0, 300);
+            if (ch?.delta?.refusal) out.why = String(ch.delta.refusal).slice(0, 300);
             if (d.usage?.completion_tokens != null) out.outTokens = d.usage.completion_tokens;
         }
     }
@@ -64,10 +68,10 @@ async function inspect(res, req) {
 export function describeProblem(r) {
     if (r.error) return `Error from the provider${r.status && r.status !== 200 ? ` (${r.status})` : ''}: ${r.error}`;
     if (r.finish === 'stopped') return '';
+    if (/content_filter|refusal|safety/i.test(r.finish)) return `${r.text ? 'The reply was cut off partway' : `${r.kind === 'continue' ? 'Continue' : 'The reply'} was stopped before it started`} by the provider's safety filter (${r.finish}${r.why ? `: ${r.why}` : ''}). A reply it stopped can't be continued: the same request gets stopped again. Swipe for a new reply, or edit out the last part first.`;
     if (!r.text && r.thinking) return `${r.kind === 'continue' ? 'Continue' : 'The reply'} came back with thinking only (${r.thinking} characters of thinking, no reply text). Finish: ${r.finish || 'not given'}.`;
     if (!r.text) return `${r.kind === 'continue' ? 'Continue' : 'The reply'} came back empty after ${(r.ms / 1000).toFixed(1)} s. Finish: ${r.finish || 'not given'}.`;
     if (/length|max_tokens/i.test(r.finish)) return `The reply was cut off at the output limit (${r.outTokens ?? '?'} tokens).`;
-    if (/content_filter|refusal|safety/i.test(r.finish)) return `The provider stopped the reply (${r.finish}).`;
     return '';
 }
 export function wireRequestLog() {

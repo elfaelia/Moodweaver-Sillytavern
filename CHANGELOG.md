@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.24
+
+- **Fewer safety-filter stops.** With Moodweaver off, Opus 5.5 finished replies the filter had cut off; with it on, they were cut off again. The likeliest trigger is the skill descriptions sent every reply for a doctor character: Medicine, Pharmacology, Sedation, Drugging, Poisoning, Cooking drugs, Chemistry and Herbalism read like how-to lists (doses, mixtures, chloroform, "how to make someone sleep, talk, forget or obey"). They now say what the skill is, not how to do it. Two skill pairings were reworded the same way. The skills, their levels, the dynamics and the darkness are unchanged.
+
+## 5.1.23
+
+- **Request log names safety-filter stops.** When the provider's safety filter stops a reply ("refusal"), the notice now says whether it was cut off partway or stopped before it started, gives the filter's reason when the route passes one on, and says what to do: a stopped reply can't be continued (the same request is stopped again), so swipe, or edit out the last part first.
+
 ## 5.1.22
 
 - **Request log.** Story › Note › Last requests lists the last 15 reply requests: what kind (reply, swipe, Continue), the model, how many characters of reply and of thinking came back, the finish reason, how long it took, what the request ended on, and any error from the provider. When a reply comes back empty, with thinking only, cut off at the output limit or with an error, a notice says so. Moodweaver only reads a copy of SillyTavern's own request; nothing is changed or sent anywhere.

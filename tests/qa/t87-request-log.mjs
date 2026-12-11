@@ -15,4 +15,6 @@ r = await ask('normal', sse([{ choices: [{ delta: { content: 'He looks at her.' 
 ok(r.text === 16 && !L.describeProblem(r), 'a normal reply is fine, no notice');
 r = await ask('normal', new Response(JSON.stringify({ error: { message: 'This model does not support assistant message prefill.' } }), { status: 400 }));
 ok(/prefill/.test(r.error) && /Error from the provider \(400\)/.test(L.describeProblem(r)), 'provider errors are kept', r);
+r = await ask('continue', sse([{ choices: [{ delta: {}, finish_reason: 'stop', native_finish_reason: 'refusal' }] }]));
+ok(/safety filter \(refusal\)/.test(L.describeProblem(r)) && /Swipe/.test(L.describeProblem(r)), 'refusal is named, with what to do', L.describeProblem(r));
 console.log(bad ? `${bad} failing` : 'all ok'); process.exit(bad ? 1 : 0);

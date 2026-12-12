@@ -139,9 +139,18 @@ export function skillsOf(state) {
 // skillContext), matched against each skill's `when` tokens. At most `cap` (and three from context): used first, then words, then context,
 // the highest level first within each.
 const RANK = { used: 0, scene: 1, context: 2 };
+// 5.1.55 (her report: Easterman kept conditioning Lamb in a soft bedroom scene, "Skills the scene calls on:
+// conditioning"): skills for working on another person (conditioning, manipulation, control and the like) light only
+// when the scene itself calls for them, never from the dynamic, power or role around them, and never just because the
+// last reply used them, which fed itself (the note said he conditions her, he did, the report said so, the note again).
+// Her follow-up: harder conditioning when it's needed. When she has truly defied him (engine/v5/twosides.js), the
+// context lights them again.
+export const COERCIVE = new Set(['manipulation', 'gaslighting', 'hypnosis', 'conditioning', 'brainwashing', 'intimidation', 'interrogation', 'mental_torture',
+    'isolating', 'love_bombing', 'guilt_tripping', 'jealousy_games', 'silent_treatment', 'playing_victim', 'hot_and_cold', 'terrorising', 'control',
+    'disciplining', 'degradation', 'experimentation', 'drugging', 'captivity', 'blackmail']);
 export function litSkills(state, scene = '', used = '', cap = 5, context = null) {
     const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && ((GROUP_OF[x.id] !== 'bed' && x.id !== 'seduction') || context.has('heat')) ? x.when.split(/\s+/).filter(t => t && context.has(t)).length : 0;
-    return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) ? 'used' : pull >= CALLED ? 'scene' : fits(x) ? 'context' : '', fit: fits(x), hits: pull >= CALLED ? wordsHit(x.words, s) : x.when.split(/\s+/).filter(t => t && context?.has(t)) }; })
+    return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) && !COERCIVE.has(x.id) ? 'used' : pull >= CALLED ? 'scene' : fits(x) && (!COERCIVE.has(x.id) || context?.has('defied')) ? 'context' : '', fit: fits(x), hits: pull >= CALLED ? wordsHit(x.words, s) : x.when.split(/\s+/).filter(t => t && context?.has(t)) }; })
         // Within the scene's calls, the strongest call first; then how far from untrained (a hopeless \u22128 is as
         // worth sending as an expert 8), so a skill they are bad at isn't always the one left out.
         .filter(x => x.why).sort((a, b) => RANK[a.why] - RANK[b.why] || (a.why === 'scene' ? b.pull - a.pull : 0) || (a.why === 'context' ? b.fit - a.fit : 0) || Math.abs(b.level) - Math.abs(a.level))
@@ -241,7 +250,11 @@ export function skillLines(people = [], u = 'the player\u2019s character', seed 
         const good = p.lit.filter(x => x.level > 0), bad = p.lit.filter(x => x.level < 0), out = [];
         // 3.6.8: a skill whose name already carries its description in brackets isn't described twice.
         const said = x => /\(/.test(x.prompt) ? `${pt(x.prompt)}, ${skillWord(x.level)}` : `${pt(x.prompt)}, ${skillWord(x.level)} (${pt(x.cue)})`;
-        if (good.length) out.push(`Skills the scene calls on: ${good.map(said).join('; ')}.`);
+        // 5.1.55: a skill lit only by what's around them (the dynamic, a role, a mood) is to hand, not called on; said
+        // as "called on" it read as something to do this reply.
+        const called = good.filter(x => x.why !== 'context'), near = good.filter(x => x.why === 'context');
+        if (called.length) out.push(`Skills the scene calls on: ${called.map(said).join('; ')}.`);
+        if (near.length) out.push(`Skills to hand, if the moment ever calls for them: ${near.map(said).join('; ')}.`);
         if (bad.length) out.push(`Bad at: ${bad.map(said).join('; ')}.`);
         // One extra line at most: how a feeling or trait colours a skill, or two skills together, taking turns.
         const combo = combos ? comboOf(p, p.name === u ? (n || u) : u, seed + i) : '', colour = colourOf(p, seed + i);

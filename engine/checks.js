@@ -15,6 +15,7 @@ export const d20 = (seed, key) => {
 // Skill steadies the dice (1.96.3): from level 4 a person rolls twice and keeps the better, from 8 three times; from
 // -4 they keep the worse of two, from -8 the worst of three. So the better someone is, the more often they succeed
 // and the less luck matters (a natural 1 almost never comes up for an expert); the worse, the more it goes wrong.
+import { COERCIVE } from './skills.js';
 const DICE = level => level >= 8 ? 3 : level >= 4 ? 2 : level <= -8 ? -3 : level <= -4 ? -2 : 1;
 const roll = (seed, key, level) => {
     const n = DICE(level), all = Array.from({ length: Math.abs(n) }, (_, i) => d20(seed, i ? `${key}#${i}` : key));
@@ -123,7 +124,7 @@ export const dcFor = (name, { dc = DC, tiltDc = 0, player = '', char = '' } = {}
 // 5: v5 (her rule): when the player's character is on the receiving end of a social contest, the roll says how well the
 // attempt goes (c.her), never what she believes, feels or does. noDo: a name whose own attempts aren't rolled (her
 // "Roll for your character" switch off); she can still be on the receiving end.
-export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0, worse = 0, cost = false, v5 = false, noDo = '' } = {}) {
+export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0, worse = 0, cost = false, v5 = false, noDo = '', moodWake = true } = {}) {
     const rolls = [], used = new Set(), bar = name => dcFor(name, { dc, tiltDc, player, char });
     const lean = (a, d) => (a === char && d === player ? tilt : a === player && d === char ? -tilt : 0);
     const [p, q] = people;
@@ -131,8 +132,12 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
     for (const c of CONTESTS) for (const [a, d] of pairs) {
         if (noDo && a.name === noDo) continue;
         const litA = best(a.lit ?? [], c.att), hasA = best(a.all ?? [], c.att);
-        const moody = c.moods && c.moods.some(id => (a.moods?.[id] ?? 0) >= 41);
-        const sk = litA ?? (moody ? hasA ?? { id: c.att[0], prompt: c.att[0].replace(/_/g, ' '), level: 0 } : null);
+        // 5.1.55: a standing mood (secretive, guarded, a mask) alone rolled "If he deceives her (manipulation...)" every
+        // reply on 5. Now on 5 it only rolls when the moment touches lying or hiding (moodWake), and the fallback skill
+        // is a plain one, never a skill for working on someone (those need the moment to call them).
+        const moody = moodWake && c.moods && c.moods.some(id => (a.moods?.[id] ?? 0) >= 41);
+        const hasPlain = v5 ? best((a.all ?? []).filter(x => !COERCIVE.has(x.id)), c.att) : hasA;
+        const sk = litA ?? (moody ? hasPlain ?? { id: c.att[0], prompt: c.att[0].replace(/_/g, ' '), level: 0 } : null);
         if (!sk) continue;
         const dk = best(d.all ?? [], c.def) ?? { id: c.def[0], prompt: c.def[0].replace(/_/g, ' '), level: 0 };
         if (!(sk.level || dk.level)) continue;

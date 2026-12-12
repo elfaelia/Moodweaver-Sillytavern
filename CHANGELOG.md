@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.1.56
+
+- No more "If he deceives her" every reply. A standing mood on his card (secretive, guarded, a mask) was enough to roll a lie against Lamb in every reply, using his strongest skill for it, so the note kept saying "If Easterman deceives Lamb (manipulation against reading people)...". That read as an invitation to manipulate her all the time, even in a tender scene. On version 5 this roll now only comes when the moment is about lying, hiding, secrets or trust, and it uses a plain skill such as lying, never manipulation, gaslighting or love bombing. Those still roll when the scene itself calls for them.
+
+## 5.1.55
+
+Skills for working on someone come when they are needed, not every reply.
+
+- Conditioning, hypnosis, brainwashing, manipulation, gaslighting, intimidation, isolating, love bombing, hot and cold, discipline, degradation and the other skills for working on or over someone (23 in all) are no longer "called on" just because the place or dynamic fits (a clinic, power, captor) or because the story used them once before. They come when her message or the scene itself calls for them. In a soft bedroom scene, conditioning stays in the background, and Claude is free to keep it subtle.
+- Harder conditioning still comes when it is needed: when she truly defies him (the same moment the two sides part turns to his controlling side), these skills are lit by the situation again.
+- Everyday words no longer wake conditioning. "Again", "cue", "tone", "bell", "good girl", "every time she", "shock" and "train" used to count as conditioning words, so an ordinary tender line could call it up. It now needs words such as reward, punish, obedience, programmed, reinforce, trigger word or "trained her".
+- Skills only lit by the background now go under their own heading, "Skills to hand, if the moment ever calls for them", so they read as tools he has, not things the scene wants. "Skills the scene calls on" is only for skills the moment really calls on.
+- Other skills (medicine, cooking, fighting and the rest) work as before: they show when the scene uses them, and the colour lines only come with skills in play (5.1.51).
+
 ## 5.1.54
 
 - His warmth is sincere, not calculated. The "How he fits together" line from a Mind setting (for him, a high-functioning narcissist after admiration and the upper hand) ended "Feelings change how this comes out in the moment, never what he is after", which read as every warm feeling being a move. Claude's thinking said "the warmth calculated rather than sincere". It now says what he feels is real, not a move in this, and a strong feeling can pull against it.

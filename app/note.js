@@ -144,6 +144,8 @@ export function sceneLead(ch, history) {
     return { seed: scene, fresh };
 }
 import { sidesOf, sideNow, twoSidesLine } from '../engine/v5/twosides.js';
+// 5.1.55: words that wake a deceive roll from a standing mood on 5 (lying, hiding, secrets, trust).
+const LIE_WAKE = /\b(lie|lies|lying|lied|liar|pretend\w*|secret\w*|hid(?:e|es|ing|den)|truth\w*|honest\w*|believ\w*|trust\w*|cover(?:ing)? (?:for|up)|alibi|fool(?:ed|ing)?|deceiv\w*|suspic\w*)\b/i;
 import { feelLine, liveLine, wantsLine, soreLine, herAimsLine, imprintLine, faceLine, powerLines, profileLine, storyLine, stressLines5, cravingLine5, mannerLine, weaveLine, keptLine } from '../engine/v5/lines.js';
 // 3.4.0: words that mean a crime, a hold over someone or a planted detail could come up this reply.
 const CRIME_RX = /\b(?:kill\w*|murder\w*|dead|corpse|body|steal\w*|stole|rob\w*|theft|thief|drugs?|dealer|dealing|bribe\w*|blackmail\w*|kidnap\w*|hostage|poison\w*|arson|smuggl\w*|break(?:s|ing)? in|broke in|police|cops?|detective|evidence|alibi|crime|illegal|fraud|forg\w*|launder\w*|bury|buried|hide the|cover(?:ed)? up|witness\w*|confess\w*)\b/i;
@@ -320,12 +322,13 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const skillScene0 = skillScene(ch, history), skillCtx = skillContext(ch, history, [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], bd5);
         // 5.1.51: someone's own Mind settings never light their own skills from context (a psychiatrist's own narcissism
         // kept psychology and psychiatry "called on" in every reply); someone else's still do.
+        if (V5) { try { if (twoSidesNow(ch, history)?.now?.side === 'power') skillCtx.add('defied'); } catch { /* two sides is optional */ } }
         const ctxStates = [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], ctxFor = st => skillCtx.has('mind') && !skillContext(ch, history, ctxStates.filter(x => x !== st), bd5).has('mind') ? new Set([...skillCtx].filter(t => t !== 'mind')) : skillCtx;
         const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, touchNow, usedBy(skillScene0.usedList, p.name), 5, ctxFor(p.st)), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
         // 3.5.5/3.5.6: the story's dials set how hard checks are and whose side the odds are on (engine/dials.js).
-        const fx = dialEffects(story, { v5: V5 }), herRolls = !V5 || settings().rollHer !== false, hard = { ...fx, player: shortName(playerName()), char: n, v5: V5, noDo: herRolls ? '' : shortName(playerName()) };
+        const fx = dialEffects(story, { v5: V5 }), herRolls = !V5 || settings().rollHer !== false, hard = { ...fx, player: shortName(playerName()), char: n, v5: V5, noDo: herRolls ? '' : shortName(playerName()), moodWake: !V5 || LIE_WAKE.test(touchNow) };
         // 5: a check goes out only for a skill the player's message or the story plainly calls on (or the hidden line
         // says was used), never for one lit only by who someone is; the rest stay unrolled until it comes up.
         const diceFolk = V5 ? skillFolk.map(p => ({ ...p, lit: (p.lit ?? []).filter(x => x.why === 'scene' || x.why === 'used') })) : skillFolk;
@@ -356,7 +359,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
             if (forGeneration) run.trayGen = { s: `${run.diceSalt ?? 0}|${diceAt}`, draws, dc: dcNow, rolls: (dice.rolls ?? []).map(r => ({ kind: r.kind, a: r.a, skill: r.skill, level: r.level, roll: r.roll, total: r.total, tier: r.tier ?? '', win: r.win ?? null })) };
         }
         const skillsSet = skillFolk.some(p => p.all?.length);
-        const skillExtra = Object.fromEntries(Object.entries(skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false)).map(([who, l]) => [who, l.filter(x => !/^(Skills the scene calls on|Bad at):/.test(x))]));
+        const skillExtra = Object.fromEntries(Object.entries(skillLines(skillFolk, u, history.length, n, settings().skillCombos !== false)).map(([who, l]) => [who, l.filter(x => !/^(Skills the scene calls on|Skills to hand|Bad at):?/.test(x))]));
         // Pattern breaker: the character's last five replies, read here, no extra request.
         const scene = readScene(history, writes(ch), ch.avatar);
         const tics = story?.enabled && (story.moods?.prose_no_signposts ?? 0) > 0 ? findContrasts(scene.own, 3, TIC_RES) : [];

@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.1.54
+
+- His warmth is sincere, not calculated. The "How he fits together" line from a Mind setting (for him, a high-functioning narcissist after admiration and the upper hand) ended "Feelings change how this comes out in the moment, never what he is after", which read as every warm feeling being a move. Claude's thinking said "the warmth calculated rather than sincere". It now says what he feels is real, not a move in this, and a strong feeling can pull against it.
+- The two sides line now says the craving and the tenderness are sincere, not tactics.
+
+## 5.1.53
+
+- Old thinking never goes back to Claude. Opus 5.5 refuses a request ("reverse engineering or duplicating model outputs") when earlier replies carry Claude's own thinking as plain text. SillyTavern can send it that way: through Reasoning > "Add to Prompts", or on Continue, where a cut-off reply's thinking is passed back with it. Moodweaver now takes thinking out of every earlier reply in the outgoing request (tags, thinking parts and reasoning fields). The story text is never touched. The short copy of a stopped request says if it took any out.
+- New habit catch: zooming in step by step in one sentence, each comma narrowing the last ("Top drawer, the left side, under the blotter, where nobody has a key but me"; "the bitten nails, the pink half-moon..., the blue vein..."). When it shows in most of the last replies, the note asks for the one detail that matters instead.
+
+## 5.1.52
+
+Two sides of him with her.
+
+- On version 5 the dynamic Claude is told about only changed when Claude named a new pattern, which it does rarely, so it hardly moved from scene to scene. This adds a part that moves with each moment.
+- When a character both craves someone (devoted, obsessed, lovesick and the like) and holds power over them (possessive, controlling, a control freak, power the story gave him), the note now says both are real. By default he craves her, would beg for scraps of her, indulges her, gives her things and lets her have her way, while quietly guiding her toward who he wants her to be. The harder, controlling side comes out only when she truly defies him: refusing him, leaving, sneaking off, lying to him, another man. It holds for her next message and eases once she comes round.
+- Brattiness is never defiance. A refusal with a grin, a pout or a tongue out reads as bratty. Per character you pick how he takes it: eggs it on (default), puts it in its place, or neither.
+- When she ignores him or pulls away, the note says that is the thing he can least stand.
+- The standing part goes every third reply or when the moment touches it, so it doesn't turn into the same gift every reply.
+- Dynamics > Us has a "Two sides" card showing how strong each side is and which one the moment is on, with an On/Off switch and the brattiness pick. Saved per character.
+
 ## 5.1.51
 
 A sweep after 5.1.50 for anything else that kept pushing Easterman toward control in soft moments.

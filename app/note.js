@@ -143,6 +143,7 @@ export function sceneLead(ch, history) {
     for (const [, e] of trackFor(ch, history) ?? []) { if ((e?.h ?? 0) >= SCENE_HOURS) { scene++; since = 0; fresh = true; } else { since++; fresh = false; if (since % SCENE_LONG === 0) { scene++; fresh = true; } } }
     return { seed: scene, fresh };
 }
+import { sidesOf, sideNow, twoSidesLine } from '../engine/v5/twosides.js';
 import { feelLine, liveLine, wantsLine, soreLine, herAimsLine, imprintLine, faceLine, powerLines, profileLine, storyLine, stressLines5, cravingLine5, mannerLine, weaveLine, keptLine } from '../engine/v5/lines.js';
 // 3.4.0: words that mean a crime, a hold over someone or a planted detail could come up this reply.
 const CRIME_RX = /\b(?:kill\w*|murder\w*|dead|corpse|body|steal\w*|stole|rob\w*|theft|thief|drugs?|dealer|dealing|bribe\w*|blackmail\w*|kidnap\w*|hostage|poison\w*|arson|smuggl\w*|break(?:s|ing)? in|broke in|police|cops?|detective|evidence|alibi|crime|illegal|fraud|forg\w*|launder\w*|bury|buried|hide the|cover(?:ed)? up|witness\w*|confess\w*)\b/i;
@@ -872,6 +873,22 @@ function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u
     if (!forGeneration) run.combosNow = { avatar: ch.avatar, level, items: picks.map(p => ({ key: p.key, kind: p.kind, text: p.text, why: p.why })), woke: cands.map(c => ({ key: c.key, kind: c.kind, text: c.text })) };
     return meetPara5(picks);
 }
+// 5.1.52: two sides of him with her (craving and power), when both run strong: which one the moment presses on.
+// The standing part goes every third reply or when the moment touches it, so it never becomes the same gesture.
+export function twoSidesNow(ch, history = liveChat(), W = null, p = null) {
+    if (!ch || settings().twoSides?.[`char:${ch.avatar}`] === 'off') return null;
+    W ??= worldFor(ch, history); p ??= person5(W, 'char'); if (!p) return null;
+    const st = getState(ch), me = getUserState(), u = playerName(), same = (a, b) => sameName(a, b) || sameName(b, a);
+    const s = sidesOf({ feel: p.feel, traits: st?.moods ?? {}, power: W.power, n: ch.name, u, same });
+    if (!s.on) return { ...s, now: null };
+    const hers = (history ?? []).filter(m => m && !sysMsg(m) && m.is_user).slice(-4).map(m => inStory(stripWeave(m.mes ?? '')));
+    return { ...s, now: sideNow({ hers, feel: p.feel, u, now: W.pos, herBratty: me?.moods?.bratty_defiance ?? 0, same }) };
+}
+function twoSides5(ch, history, W, p, n, u, turn, touched) {
+    const t = twoSidesNow(ch, history, W, p); if (!t?.now) return '';
+    if (t.now.side === 'want' && turn % 3 !== 1 && !touched('gift present gives things rules wants his way guides')) return '';
+    return twoSidesLine(t, t.now, { n, u, herPro: getUserState()?.gender ?? 'she', hisPro: getState(ch)?.gender ?? 'he', brat: settings().twoSidesBrat?.[`char:${ch.avatar}`] ?? 'encourage' });
+}
 function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
     const W = worldFor(ch, history), p = person5(W, 'char'); if (!p) return [];
     const dial = vividOf(getStoryState(ch)), turn = turnOf(history);
@@ -887,6 +904,7 @@ function v5Under(ch, history, n, u, said, react = null, forGeneration = false) {
         herAimsLine((me?.wants ?? []).filter(w => w?.text && !w.done && ['want', 'goal'].includes(w.kind)), u, touched), cravingLine5(react, n, touched, turn), imprintLine(p, n, touched, turn), mannerLine(p, n, touched), faceLine(p, n, present.filter(x => !(st?.profile5?.faces ?? []).some(f => sameName(f.to, x) || sameName(x, f.to))), W.pos),
         ...powerLines(W.power, { recentAt: history.length - 4 }, touched), profileLine(W.profile, touched), storyLine(W.stories, n, { touched, turn, now: history.length, same: (a, b) => sameName(a, b) || sameName(b, a) || sameName(a, ch.name) }),
         standLine5(ch, history, n, u),
+        twoSides5(ch, history, W, p, n, u, turn, touched),
         discoveryLine(discoveries5(ch, history), sendMode5(ch), W.moments),
         keptLine(keptList(history), { touched, turn, now: history.length }),
         weaveLine(liveLinks(W.links), [ch.name, ...present.slice(1)], { touched, stirred: W.stirred, same: (a, b) => sameName(a, b) || sameName(b, a), call: x => sameName(x, ch.name) || sameName(ch.name, x) ? n : shortName(x) })];

@@ -166,6 +166,8 @@ const famOf = l => /pet name|fragments|ending every reply on a line of dialogue/
     : /body parts|ache|pain/.test(l) ? 'body' : /phrases repeated|distinctive words|in one ___|adjectives|stock/i.test(l) ? 'phrases' : /abstract|hedg/.test(l) ? 'tells' : 'sentences';
 // Things acting on their own in place of people (the silence stretched, something shifted, the words hung).
 const ABSTRACT_AGENT = /\b(?:the|a)\s+(?:silence|quiet|air|tension|moment|room|words?|question|truth|weight|realization|realisation|feeling|darkness|space|stillness|pause)\s+(?:stretch(?:es|ed)?|settle[sd]?|hang(?:s)?|hung|thicken(?:s|ed)?|shift(?:s|ed)?|crackle[sd]?|press(?:es|ed)?|curl(?:s|ed)?|swell(?:s|ed)?|hover(?:s|ed)?|linger(?:s|ed)?|sit(?:s)?|sat|bloom(?:s|ed)?|spread(?:s)?)\b|\bsomething\s+(?:shift(?:s|ed)?|crack(?:s|ed)?|break(?:s)?|broke|loosen(?:s|ed)?|tighten(?:s|ed)?|flicker(?:s|ed)?|settle[sd]?|twist(?:s|ed)?)\b/gi;
+// A head, then two or more comma pieces that each narrow it: a noun phrase, a place, or a where/which clause.
+const ZOOM = /,\s+(?:the|a|an|his|her|their|my|your|its|under|in|on|at|behind|inside|beside|below|above|where|which|whose|each|every|one|two|three)\b[^,.;:!?"]{2,70},\s+(?:the|a|an|his|her|their|my|your|its|under|in|on|at|behind|inside|beside|below|above|where|which|whose|each|every|one|two|three)\b[^,.;:!?"]{2,70}(?:[,.;!?"]|$)/i;
 const HEDGE = /\b(?:something like|almost(?! as)|a little|slightly|seem(?:s|ed)? to|sort of|kind of|a kind of|somehow|perhaps|maybe)\b/gi;
 export function findPatterns(texts, { names = [], max = 8, exempt = new Set(), sensitivity = 'normal', off = {} } = {}) {
     const replies = (texts ?? []).map(proseOf).filter(t => t.length > 40).slice(-5);
@@ -269,6 +271,11 @@ export function findPatterns(texts, { names = [], max = 8, exempt = new Set(), s
     const frag = said.map(ss => ss.filter(x => { const w = words(x); return w.length >= 2 && w.length <= 6 && !SUBJ.test(x); }));
     const allSaid = said.flat().length, allFrag = frag.flat().length;
     if (allSaid >= 10 && allFrag / allSaid >= 0.35 && many(frag.filter(x => x.length >= 2).length)) out.push({ label: 'speech clipped into bare fragments with the small words dropped; let them talk in loose, full everyday sentences this reply', examples: frag.flat().slice(-3), n: 5 });
+    // 5.1.53 (her screenshot): zooming in step by step inside one sentence, each comma narrowing the last ("in my
+    // desk. Top drawer, the left side, under the blotter, where nobody has a key but me"; "the bitten nails, the pink
+    // half-moon where..., the blue vein running up..."). Counted in speech and narration alike.
+    const zoom = replies.map(t => sentences(t.replace(/[\u201c\u201d]/g, '"')).filter(x => ZOOM.test(x)).map(x => clip(x, 110, ZOOM)));
+    if (many(zoom.filter(x => x.length >= 1).length) && zoom.flat().length >= 4) out.push({ label: 'zooming in step by step in one sentence, each comma narrowing the last (the drawer, the left side, under the blotter, where\u2026); name the one detail that matters and move on', examples: zoom.flat().slice(-3), n: 5 });
     const ingOpen = replies.map(t => sentences(t).filter(x => /^[A-Z][a-z]+ing\b[^,.]{0,40},/.test(x)).length);
     if (many(ingOpen.filter(k => k >= 2).length)) out.push({ label: 'sentences opening on an -ing clause (Leaning in, he\u2026); open sentences on the subject or the action this reply', examples: [], n: 4 });
     const pro = replies.flatMap(t => sentences(t).filter(x => !x.startsWith('"'))), proStart = pro.filter(x => /^(he|she|they|his|her|their)\b/i.test(x) || ignore.has(words(x)[0] ?? '')).length;

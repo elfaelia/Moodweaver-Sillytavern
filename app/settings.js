@@ -62,6 +62,9 @@ export function settings() {
         periodKeep: saved.periodKeep && typeof saved.periodKeep === 'object' ? saved.periodKeep : {},
         // 5.1.49: specific 1960s lines per character: 'combo' (only as combos, the default) or 'every' (one every reply too).
         periodEvery: Object.fromEntries(Object.entries(saved.periodEvery && typeof saved.periodEvery === 'object' ? saved.periodEvery : {}).filter(([, v]) => ['combo', 'every'].includes(v))),
+        // 5.1.52: two sides (craving and power) per character: 'on' (default) or 'off'; and how he takes brattiness.
+        twoSides: Object.fromEntries(Object.entries(saved.twoSides && typeof saved.twoSides === 'object' ? saved.twoSides : {}).filter(([, v]) => ['on', 'off'].includes(v))),
+        twoSidesBrat: Object.fromEntries(Object.entries(saved.twoSidesBrat && typeof saved.twoSidesBrat === 'object' ? saved.twoSidesBrat : {}).filter(([, v]) => ['encourage', 'tame', 'off'].includes(v))),
         boardSend: saved.boardSend !== false, boardPresent: saved.boardPresent !== false, castAuto: saved.castAuto !== false, blendPlan: saved.blendPlan === true, bondTrack: saved.bondTrack !== false, boardStrip: saved.boardStrip !== false,
         // Board memories and board pins are opt-in; board words count alongside the hidden line.
         boardMemories: saved.boardMemories === true, boardPins: saved.boardPins === true, boardWithWeave: saved.boardWithWeave !== false,

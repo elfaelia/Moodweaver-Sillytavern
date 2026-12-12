@@ -1,0 +1,26 @@
+// 5.1.52: two sides of him with her (craving and power). True defiance brings out the hard side; brattiness never does;
+// her ignoring him is the side he can least stand; the default is wanting her, indulging and quietly shaping her.
+import { sidesOf, sideNow, twoSidesLine } from '../../engine/v5/twosides.js';
+let bad = 0; const ok = (c, m, got) => { if (!c) { bad++; console.log('FAIL', m, got === undefined ? '' : JSON.stringify(got)); } else console.log('ok  ', m); };
+const old = (id, v) => ({ id, v, about: '', src: 'old', at: -1, causes: [] });
+const feel = { devoted: old('devoted', 60), obsessed: old('obsessed', 62), possessive: old('possessive', 65) };
+const s = sidesOf({ feel, traits: { control_freak: 65 }, power: [{ who: 'Easterman', over: 'Lamb', kind: 'institutional', act: 'held' }], n: 'Easterman', u: 'Lamb' });
+ok(s.on && s.crave >= 60 && s.hold >= 60, 'both sides strong for a devoted, possessive, controlling man', s);
+ok(!sidesOf({ feel: { devoted: old('devoted', 60) }, n: 'Easterman', u: 'Lamb' }).on, 'craving alone is not two sides');
+const side = hers => sideNow({ hers, feel, u: 'Lamb', now: 10 }).side;
+ok(side(['Lamb grins and sticks her tongue out. "I won\'t," she says.']) === 'brat', 'a playful refusal is brattiness, not defiance');
+ok(side(['"I won\'t stay down here. I\'m leaving, and you can\'t stop me."']) === 'power', 'a real refusal is defiance');
+ok(side(['"I\'m leaving."', 'Lamb says she is sorry and sits back down.']) === 'want', 'the hard side eases once she comes round');
+ok(side(['"I\'m leaving."', 'Lamb stares at the wall.']) === 'power', 'the hard side holds for her next message if she has not come round');
+ok(side(['"I\'m leaving."', 'a', 'b']) === 'want', 'and not beyond it');
+ok(side(['Lamb turns away and doesn\'t answer him.']) === 'withheld', 'ignoring him is holding back');
+ok(side(['Lamb hands him a cup of tea.']) === 'want', 'an ordinary moment is the default');
+ok(side(['"No," she says, "not that one, the blue one."']) === 'want', 'a plain no is not defiance');
+const angry = { ...feel, 'angry>lamb': { id: 'angry', v: 40, about: 'Lamb', src: 'story', at: 9, causes: [{ text: 'she left the ward', at: 9 }] } };
+ok(sideNow({ hers: ['Lamb comes back, holding a flower.'], feel: angry, u: 'Lamb', now: 10 }).side === 'power', 'his anger at her leaving counts as defiance');
+ok(sideNow({ hers: ['Lamb smiles and says sorry.'], feel: angry, u: 'Lamb', now: 10 }).side === 'want', 'unless she has come round');
+const line = (k, brat) => twoSidesLine(s, sideNow({ hers: [k], feel, u: 'Lamb', now: 10 }), { n: 'Easterman', u: 'Lamb', brat });
+ok(/craves Lamb, would beg for scraps of her/.test(line('Lamb reads.')) && /quietly guides her/.test(line('Lamb reads.')), 'the standing line says what she asked for', line('Lamb reads.'));
+ok(/eggs it on/.test(line('x', 'encourage')) && /back in its place/.test(line('x', 'tame')) && !/Brattiness/.test(line('x', 'off')), 'brattiness follows her pick');
+ok(!/\bhe\b.*\bhe\b.*\bhe\b/.test(line('Lamb reads.')), 'no pronoun pile-up');
+if (bad) { console.log(`${bad} failed`); process.exit(1); } else console.log('all ok');

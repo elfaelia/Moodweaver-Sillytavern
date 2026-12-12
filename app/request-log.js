@@ -3,7 +3,8 @@
 // own call to /api/backends/chat-completions/generate (a copy of the response; nothing is changed, nothing is sent
 // anywhere else) and keeps the last 15 in this browser. When a reply comes back empty, cut off or with an error, a
 // small notice says so in plain words.
-import { run } from './state.js';
+import { ctx, run } from './state.js';
+import { dropOldThinking } from '../engine/reasoning-guard.js';
 
 const KEY = 'moodweaver_requests_v1', MAX = 15, URL_PART = '/api/backends/chat-completions/generate';
 let pending = null, wrapped = false;
@@ -18,8 +19,10 @@ export const onRequestLogged = fn => { listeners.add(fn); return () => listeners
 export function noteRequest(data) {
     if (!data || typeof data !== 'object') return;
     const msgs = Array.isArray(data.messages) ? data.messages : [];
+    // 5.1.53: old thinking never goes back to the model inside earlier replies (engine/reasoning-guard.js).
+    let dropped = 0; try { const rs = ctx()?.powerUserSettings?.reasoning ?? {}; dropped = dropOldThinking(msgs, { prefix: rs.prefix, suffix: rs.suffix }); } catch { dropped = 0; }
     pending = { kind: run.lastGenType || data.type || 'normal', model: String(data.model ?? '').slice(0, 80), source: String(data.chat_completion_source ?? ''),
-        messages: msgs.length, lastRole: msgs.at(-1)?.role ?? '', stream: data.stream !== false, maxOut: Number(data.max_tokens) || 0, reasoning: String(data.reasoning_effort ?? ''), t0: Date.now() };
+        messages: msgs.length, lastRole: msgs.at(-1)?.role ?? '', stream: data.stream !== false, maxOut: Number(data.max_tokens) || 0, reasoning: String(data.reasoning_effort ?? ''), dropped, t0: Date.now() };
     pendingMsgs = msgs.map(m => ({ role: String(m?.role ?? ''), content: typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content ?? '') }));
 }
 // 5.1.25: the whole text of the last request the provider's filter stopped, kept in this browser only, so the player
@@ -38,7 +41,7 @@ export function stoppedRequestText() {
 // four messages in full, and the reply that was cut off (partial), so the line that set the filter off can be found.
 export function stoppedRequestShort(partial = '') {
     const x = stoppedRequest(); if (!x) return '';
-    const head = `Moodweaver: stopped request (short), ${new Date(x.at).toISOString()} | ${x.kind} | ${x.model} | finish: ${x.finish}${x.why ? ` | ${x.why}` : ''} | ${x.messages.length} messages`;
+    const head = `Moodweaver: stopped request (short), ${new Date(x.at).toISOString()} | ${x.kind} | ${x.model} | finish: ${x.finish}${x.why ? ` | ${x.why}` : ''} | ${x.messages.length} messages${x.dropped ? ` | old thinking taken out of ${x.dropped}` : ''}`;
     const ours = c => /<!--\s*weave|Moodweaver|hidden line/i.test(c), cut = (c, n) => c.length <= n * 2 ? c : `${c.slice(0, n)}\n[... ${c.length - n * 2} characters left out ...]\n${c.slice(-n)}`;
     const last = x.messages.length - 4;
     const parts = x.messages.map((m, i) => {
@@ -89,7 +92,7 @@ async function inspect(res, req) {
     } catch (err) { if (err?.name !== 'AbortError') out.error = out.error || errText(err); else out.finish = out.finish || 'stopped'; }
     out.ms = Date.now() - (req.t0 || out.at); delete out.t0;
     const msgs = req.msgs; delete out.msgs;
-    if (msgs && /content_filter|refusal|safety/i.test(out.finish)) { try { localStorage.setItem(STOP_KEY, JSON.stringify({ at: out.at, kind: out.kind, model: out.model, finish: out.finish, why: out.why ?? '', messages: msgs })); } catch { /* too big or blocked */ } }
+    if (msgs && /content_filter|refusal|safety/i.test(out.finish)) { try { localStorage.setItem(STOP_KEY, JSON.stringify({ at: out.at, kind: out.kind, model: out.model, finish: out.finish, why: out.why ?? '', dropped: out.dropped ?? 0, messages: msgs })); } catch { /* too big or blocked */ } }
     const list = load(); list.push(out); save(list);
     for (const fn of listeners) { try { fn(out); } catch { /* a listener failing never stops anything */ } }
     const problem = describeProblem(out);

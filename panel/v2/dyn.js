@@ -24,6 +24,8 @@ import { isV5 } from '../../app/v5/engine.js';
 import { discoveries5, sendMode5 } from '../../app/v5/discover.js';
 import { sendable } from '../../engine/v5/discover.js';
 import { us5Parts } from './us5.js';
+import { twoSidesNow } from '../../app/note.js';
+import { settings } from '../../app/settings.js';
 
 const safe = (f, d = []) => { try { return f() ?? d; } catch { return d; } };
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -120,12 +122,26 @@ function usParts(ch, n, u) {
     const dialBox = dialRows(safe(() => dials(ch)), n, u, { c: safe(() => reasons(ch, 'c')), u: safe(() => reasons(ch, 'u')) });
     return { wantsRow, dialBox, power, recBox, keepBox, expBox, repBox };
 }
+// 5.1.52: two sides of him with her (craving and power), what the moment presses on, and her switches for this character.
+const BAND2 = v => v >= 80 ? 'very strong' : v >= 60 ? 'strong' : v >= 45 ? 'clear' : v >= 20 ? 'faint' : 'none yet';
+function twoSidesPart(ch, n, u) {
+    const key = `char:${ch.avatar}`, on = settings().twoSides?.[key] !== 'off', brat = settings().twoSidesBrat?.[key] ?? 'encourage';
+    const t = on ? safe(() => twoSidesNow(ch), null) : null;
+    const NOW = { want: `wanting ${u}, indulging and quietly shaping`, brat: `${u} is being bratty, not defying`, withheld: `${u} is holding back from ${n}`, power: `${u} defied ${n}: the harder side is out` };
+    const pills = (attr, cur, opts) => `<div class="mw-pills" role="group">${opts.map(([v, l]) => `<button type="button" class="${cur === v ? 'is-on' : ''}" data-${attr}="${v}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
+    const body = !on ? '<p class="v2-src">Off for this character.</p>'
+        : !t ? '' : `<p class="v2-src">Craving ${esc(u)}: <b>${BAND2(t.crave)}</b> &middot; Power over ${esc(u)}: <b>${BAND2(t.hold)}</b></p>
+            <p class="v2-src">${t.now ? `Right now: <b>${esc(NOW[t.now.side] ?? '')}</b>${t.now.why ? ` (${esc(t.now.why)})` : ''}` : `Goes to Claude once both are at least clear.`}</p>`;
+    return `<section class="v2-dash v2-exp v2-rep"><span class="v2-tab is-o">Two sides of ${esc(n)}</span>${body}
+        ${pills('two-sides', on ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}
+        ${on ? `<p class="v2-src">When ${esc(u)} is bratty:</p>${pills('two-brat', brat, [['encourage', 'Eggs it on'], ['tame', 'Puts it in its place'], ['off', 'Neither']])}` : ''}</section>`;
+}
 function usView(ch, n, u) {
     const p = usParts(ch, n, u);
     if (!isV5(ch)) return p.wantsRow + p.dialBox + p.power + p.recBox + p.keepBox + p.expBox + p.repBox;
     // 5: only how things stand now; the slow cards are on History and the weave has its own view.
     const f = safe(() => us5Parts(ch, n, u, playerName()), {});
-    return p.wantsRow + p.dialBox + (f.stories ?? '') + p.power + (f.power ?? '') + (f.have ?? '');
+    return p.wantsRow + safe(() => twoSidesPart(ch, n, u), '') + p.dialBox + (f.stories ?? '') + p.power + (f.power ?? '') + (f.have ?? '');
 }
 function weaveView(ch, n, u) {
     const f = safe(() => us5Parts(ch, n, u, playerName()), {});

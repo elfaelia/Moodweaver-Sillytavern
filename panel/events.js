@@ -965,6 +965,13 @@ export async function onPanelClick(e) {
         else if (settings().combosRetired) delete settings().combosRetired[key];
         render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
     }
+    // 5.1.52: two sides (craving and power) for this character, and how he takes her brattiness.
+    if (button.dataset.twoSides || button.dataset.twoBrat) {
+        const ch = target(); if (!ch) return;
+        if (button.dataset.twoSides) (settings().twoSides ??= {})[`char:${ch.avatar}`] = button.dataset.twoSides === 'off' ? 'off' : 'on';
+        else (settings().twoSidesBrat ??= {})[`char:${ch.avatar}`] = ['encourage', 'tame', 'off'].includes(button.dataset.twoBrat) ? button.dataset.twoBrat : 'encourage';
+        render(); ctx().saveSettingsDebounced(); await syncPrompt(); return;
+    }
     // 5.1.49: specific 1960s lines for this character: every reply too, or only as combos.
     if (button.dataset.periodEvery) {
         const ch = target(); if (!ch) return;

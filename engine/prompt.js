@@ -819,6 +819,7 @@ function composePrompt(state, name, extras = {}) {
     // Anyone whose skills came up without a paragraph of their own gets one line each.
     for (const [who, lines] of Object.entries(skillBy)) if (!skillDone.has(who) && lines.length) under.push('', `${who}: ${lines.map(pt).join(' ')}`);
     if (split ? extras.skillsSet : Object.keys(skillBy).length) guide('', V5 ? SKILL_RULE.replace('someone good at something reaches for it unasked', SKILL_USE5) : SKILL_RULE);
+    if (V5 && extras.skillList5) guide('', extras.skillList5);
     if (split ? extras.wantsOn === true || [state, ...castAll].some(st => st?.enabled && liveWants(st).length) : [state, ...cast.map(p => p.state)].some(st => st?.enabled && liveWants(st).length)) guide('',
         V5 ? WANTS5 : `Wants are what they're working on: given room, they step toward the strongest and react when it's helped or blocked. When the scene offers a choice that bears on a want or fear, they choose by it, in their own manner, even when the polite or expected move points the other way; a fear counts from the first sign of it coming, not only once it has happened. Fears show as dodging, stalling or overreacting, and a hot button fires whenever the scene does that thing. None are named.`);
     if (relationships.length || pairs.length || standing.length || betweenUs.length) {
@@ -933,7 +934,7 @@ function composePrompt(state, name, extras = {}) {
         `${deadDoveStrength ? 'Dead dove: every dark tag is meant literally. ' : ''}When the scene heads somewhere dark, it goes there, without ${DODGES}. A reply that ends mid-act picks up there next time.${story.some(m => m.id === 'fade_to_black') ? ' Fade to black still covers sex.' : ''}${followPeak === 100 ? ' The darkest active tag sets how far things go, and nothing pulls back from it.' : ''}`);
     // The story dials (engine/dials.js): one paragraph for how wild it runs, what can go wrong, who drives it and how
     // it ends, and the first dial's chance of a wildcard (picked here, so it's actually random) out of 100 replies.
-    const runs = storyState?.enabled ? dialParagraph(storyState, n, u, { v5: V5 }) : '';
+    const runs = storyState?.enabled ? dialParagraph(storyState, n, u, { v5: V5, atOdds: extras.atOdds !== false }) : '';
     if (runs) out.push('', runs);
     // Arcs (engine/arcs.js): where the running arc stands, and lines left by arcs that landed; built in app/note.js.
     if (extras.arcLines?.length) out.push('', ...extras.arcLines);

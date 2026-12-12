@@ -207,10 +207,14 @@ export const talkLine = (story, n) => { const s = DIALS.find(d => d.key === 'tal
 export function dialParagraph(story, n, u, opts = {}) {
     // 5: Body and World add their sentences; Time goes where the scene-pace line goes (timeLine).
     const list = [...DIALS.filter(d => d.key !== 'talk'), ...(opts.v5 ? [BODY, WORLD] : [])];
-    const led = stepOf(story, 'drive') >= 2, lines = list.map(d => d.steps[stepOf(story, d.key)]?.[3]?.(n, u, led)).filter(Boolean);
+    // 5.1.57: on 5 the Odds sentence goes only while the two are set against each other (opts.atOdds); every reply it
+    // framed him as a schemer working against her ("the threat shows in what he has already arranged") in tender scenes.
+    const led = stepOf(story, 'drive') >= 2, lines = list.filter(d => !(opts.v5 && d.key === 'odds' && opts.atOdds === false)).map(d => d.steps[stepOf(story, d.key)]?.[3]?.(n, u, led)).filter(Boolean);
     // 2.0.10: the dials set the weather, and each person meets it as who they are (her protective Kenny had turned
-    // Angst into insults every reply).
-    return lines.length ? `Story dials: ${lines.join(' ')} Each person meets this in their own way, through who they are and what is between them.` : '';
+    // Angst into insults every reply). 5.1.57 (her words: hard dials "shouldn't mean actually ruining my relationship for
+    // literally no reason, or being an asshole for no reason"): they set what happens and how hard things are, never how
+    // these people feel about each other.
+    return lines.length ? `Story dials: ${lines.join(' ')} These set what happens and how hard things are, not how anyone feels about anyone: each person meets it in their own way, through who they are and what is between them, and nobody turns cold, cruel or against someone they care about without a cause in the story itself.` : '';
 }
 
 // 3.5.6: what the dials do beyond the note's paragraph, in numbers. Checks: the bar a plain check has to beat (danger,

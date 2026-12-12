@@ -1,5 +1,25 @@
 # Changelog
 
+## 5.1.58
+
+Claude's own reading of the scene now leads, instead of word lists. This was her pick: word lists only catch a scene when someone names the thing ("winning smile"). Subtle writing rarely does, and the lists also fired on everyday words.
+
+- **His skills are no longer "called on" by words.** On version 5 the skills in play for Easterman, and anyone else Claude writes, now come from Claude's own report of the last reply ("used:", judged by what he did and said). If he was coaxing, examining or lying in the last reply, that carries on and gets its roll. Otherwise nothing is announced in advance, so there is no "If he tries to persuade her" planting the idea. Skills for working on someone still come only after true defiance (5.1.55).
+- **Lamb's attempts still roll from your message.** What you write her trying is the right signal.
+- **The spare dice go every reply.** Three dice are rolled in advance. Whenever anyone tries something uncertain, Claude uses the next die plus their skill level, and the number decides. Claude says which die it used, and the Dice page checks the sum. Before, the dice only came when attempt words showed up.
+- **Everyone's skills are in the guide, with their levels** (for example "psychiatry expert (+9)"). That way the dice work for any skill someone reaches for, and Claude knows what each person is good and bad at. This part is cached, so it costs little. Skills for working on someone (conditioning, torture and so on) stay out of it.
+- **Trait pairs and 1960s lines can wake on what Claude's report says happened.** That includes what the moment was, what it meant, and which feelings landed and why. Your message still counts too. The report names what subtle writing leaves unsaid, such as "she pushed him away" or "jealous of the orderly".
+- The lie and persuade rolls read Claude's report as well as your message.
+
+## 5.1.57
+
+Easterman is no longer pushed into working on Lamb or turning on her for no reason.
+
+- **No more "If he tries to win over or persuade Lamb… at his most persuasive" in quiet moments.** Charm was being "called on" by everyday words like "sweet" (the butterscotch tin), "smooth", "grin" and "tease". That rolled a persuasion contest against Lamb, and Claude's thinking planned "calculated warmth to make her want to give more". Charm now needs real charm words (flattery, a winning smile, sweet-talk). A roll to persuade her now only comes when the moment is about getting her to agree to something (she refuses, he coaxes, someone pleads or bargains), or when he used charm on her last reply.
+- **Physical torture is no longer "to hand" in every reply** just because she is held in a facility. Like the other skills for working on someone (5.1.55), it comes only when the moment calls for it, or after she truly defies him.
+- **The Odds dial ("he's usually a step ahead… the threat shows in what he has already arranged") goes only when the two of them are actually set against each other.** That means a contest between them this reply, or she defied him. Before, Hard difficulty sent it every reply and cast him as a schemer against her even in tender scenes.
+- **The story dials now say what they are for.** They set what happens and how hard things are, not how anyone feels about anyone. Nobody turns cold, cruel or against someone they care about without a cause in the story itself. Hard and Brutal still mean real harm, sharper people and harder rolls.
+
 ## 5.1.56
 
 - No more "If he deceives her" every reply. A standing mood on his card (secretive, guarded, a mask) was enough to roll a lie against Lamb in every reply, using his strongest skill for it, so the note kept saying "If Easterman deceives Lamb (manipulation against reading people)...". That read as an invitation to manipulate her all the time, even in a tender scene. On version 5 this roll now only comes when the moment is about lying, hiding, secrets or trust, and it uses a plain skill such as lying, never manipulation, gaslighting or love bombing. Those still roll when the scene itself calls for them.

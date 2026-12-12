@@ -147,7 +147,7 @@ const RANK = { used: 0, scene: 1, context: 2 };
 // context lights them again.
 export const COERCIVE = new Set(['manipulation', 'gaslighting', 'hypnosis', 'conditioning', 'brainwashing', 'intimidation', 'interrogation', 'mental_torture',
     'isolating', 'love_bombing', 'guilt_tripping', 'jealousy_games', 'silent_treatment', 'playing_victim', 'hot_and_cold', 'terrorising', 'control',
-    'disciplining', 'degradation', 'experimentation', 'drugging', 'captivity', 'blackmail']);
+    'disciplining', 'degradation', 'experimentation', 'drugging', 'captivity', 'blackmail', 'torture']);
 export function litSkills(state, scene = '', used = '', cap = 5, context = null) {
     const s = norm(scene), u = norm(used), fits = x => Boolean(context?.size) && ((GROUP_OF[x.id] !== 'bed' && x.id !== 'seduction') || context.has('heat')) ? x.when.split(/\s+/).filter(t => t && context.has(t)).length : 0;
     return skillsOf(state).map(x => { const pull = callStrength(x.words, s); return { ...x, pull, why: x.needs && !calledFor(x.needs, s) ? '' : u && named(x, u) && !COERCIVE.has(x.id) ? 'used' : pull >= CALLED ? 'scene' : fits(x) && (!COERCIVE.has(x.id) || context?.has('defied')) ? 'context' : '', fit: fits(x), hits: pull >= CALLED ? wordsHit(x.words, s) : x.when.split(/\s+/).filter(t => t && context?.has(t)) }; })
@@ -335,4 +335,14 @@ export function insightMeetings(people = [], scene = '', seed = 0) {
         });
     });
     return out;
+}
+
+// 5.1.58 (her pick: Claude's reading leads): everyone's skills in the cached guide, so the spare dice work for anything
+// someone reaches for, not only what a word list picked out. Skills for working on someone (COERCIVE) stay out: they come
+// only when the moment or true defiance calls them (5.1.55). people: [{ name, st }].
+export function skillListLine(people = []) {
+    const each = people.map(p => { const list = skillsOf(p.st).filter(x => x.level !== 0 && !COERCIVE.has(x.id)).sort((a, b) => b.level - a.level)
+        .map(x => `${String(x.prompt ?? x.id).replace(/\s*\(.*$/, '').replace(/_/g, ' ')} ${skillWord(x.level)} (${x.level > 0 ? '+' : '-'}${Math.abs(x.level)})`);
+        return list.length ? `${p.name}: ${list.join(', ')}` : ''; }).filter(Boolean);
+    return each.length ? `What each person is good and bad at (die plus the level, for anything they try): ${each.join('. ')}.` : '';
 }

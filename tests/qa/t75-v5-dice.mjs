@@ -31,9 +31,10 @@ const tray = n1.match(/Spare dice[^\n]*/)?.[0] ?? '';
 ok(/Spare dice, only if someone tries something uncertain/.test(tray), 'tray line in the note', tray);
 ok(/For Lamb, a die decides how an attempt the player's message leaves open turns out, and the reply shows that outcome .*what Lamb feels or chooses about it stays the player's/.test(tray), 'her part of the tray (switch on): the reply may show her fumble');
 ok(/drew: when a spare die was used/.test(g1 + n1), 'the hidden line asks for drew');
-const draws = ST.run.trayGen?.draws ?? [];
+let draws = ST.run.trayGen?.draws ?? [];
 { user('Lovely weather today.'); rec(); bot('It is.' + w('moment: weather')); rec(); user('The sun is out.'); rec(); await N.syncPrompt(true);
-  ok(!/Spare dice/.test(C.prompts['moodweaver-state'] ?? ''), 'a quiet scene gets no tray'); C.chat.splice(-3); }
+  // 5.1.58: the tray goes every reply, so any attempt Claude writes has a die waiting (it was only when attempt words showed).
+  ok(/Spare dice/.test(C.prompts['moodweaver-state'] ?? ''), 'a quiet scene gets the tray too'); C.chat.splice(-3); await N.syncPrompt(true); draws = ST.run.trayGen?.draws ?? []; }
 ok(draws.length === 3, 'tray kept for this generation', ST.run.trayGen);
 const d0 = draws[0], tot = d0 - 1;
 bot('He tries the lock with a hairpin and it jams.' + w(`moment: he tries the lock | drew: ${d0} - 1 (Doctor Easterman, picking the lock) = ${tot} ${resultOf(d0, tot)}; 99 + 1 (Doctor Easterman, again) = 7 good`));

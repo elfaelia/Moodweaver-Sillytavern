@@ -61,7 +61,7 @@ function yearOfStory() {
 }
 import { compulsionLine, outsideLine, outsidePressure } from '../engine/pressure.js';
 import { pronounize } from '../engine/pronouns.js';
-import { insightLines, insightMeetings, litSkills, skillLines, skillsOf, touchedMind, usedBy } from '../engine/skills.js';
+import { COERCIVE, insightLines, insightMeetings, litSkills, skillLines, skillListLine, skillsOf, touchedMind, usedBy } from '../engine/skills.js';
 import { abilityLines, checkLevels, checkLines, sideLit } from '../engine/checks.js';
 import { dialEffects, speechStartLine, stepOf, stuckAt } from '../engine/dials.js';
 import { hasWeave, stripWeave, weavePrompt } from '../engine/weave.js';
@@ -145,6 +145,14 @@ export function sceneLead(ch, history) {
 }
 import { sidesOf, sideNow, twoSidesLine } from '../engine/v5/twosides.js';
 // 5.1.55: words that wake a deceive roll from a standing mood on 5 (lying, hiding, secrets, trust).
+// 5.1.57: the moment is about getting someone to agree to something (her message or his last reply).
+// 5.1.58 (her ask: Claude's reading leads, not word lists): what Claude's own report said about the last moment (what
+// happened, what it meant, the feelings that landed and why), in plain words. Subtle writing rarely names a thing; the
+// report does ("she pushed him away", "jealous at the orderly").
+const reportText = moment => [moment?.text, ...(moment?.meant ?? []), ...[...(moment?.feelings ?? []), ...(moment?.her ?? [])].map(f => `${f.feeling ?? ''} ${f.about ?? ''} ${f.cause ?? ''}`)]
+    .map(x => typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).join(' ') : '').filter(Boolean).join('. ');
+const lastReplyText = (ch, history) => stripWeave([...(history ?? [])].reverse().find(m => m && !sysMsg(m) && writes(ch)(m))?.mes ?? '');
+const PERSUADE_WAKE = /\b(persuad\w*|convinc\w*|talk(?:s|ed|ing)? (?:her|him|me|you) into|chang\w* (?:her|his|my|your) mind|coax\w*|wheedl\w*|cajol\w*|plead\w*|beg(?:s|ged|ging)?|bargain\w*|make a deal|win (?:her|him|me|you) over|won'?t you|say yes|agree(?:s|d)? to|go along with|give(?:s)? in|reluctan\w*|refus\w*|insist\w*|don'?t want to|i won'?t|sweet-?talk\w*)\b/i;
 const LIE_WAKE = /\b(lie|lies|lying|lied|liar|pretend\w*|secret\w*|hid(?:e|es|ing|den)|truth\w*|honest\w*|believ\w*|trust\w*|cover(?:ing)? (?:for|up)|alibi|fool(?:ed|ing)?|deceiv\w*|suspic\w*)\b/i;
 import { feelLine, liveLine, wantsLine, soreLine, herAimsLine, imprintLine, faceLine, powerLines, profileLine, storyLine, stressLines5, cravingLine5, mannerLine, weaveLine, keptLine } from '../engine/v5/lines.js';
 // 3.4.0: words that mean a crime, a hold over someone or a planted detail could come up this reply.
@@ -324,16 +332,26 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         // kept psychology and psychiatry "called on" in every reply); someone else's still do.
         if (V5) { try { if (twoSidesNow(ch, history)?.now?.side === 'power') skillCtx.add('defied'); } catch { /* two sides is optional */ } }
         const ctxStates = [state, mine, story, ...getCast(ch).filter(p => p.inScene).map(p => p.state)], ctxFor = st => skillCtx.has('mind') && !skillContext(ch, history, ctxStates.filter(x => x !== st), bd5).has('mind') ? new Set([...skillCtx].filter(t => t !== 'mind')) : skillCtx;
-        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litSkills(p.st, touchNow, usedBy(skillScene0.usedList, p.name), 5, ctxFor(p.st)), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
+        // 5.1.58 (her pick: Claude's reading leads): on 5 the skills in play for him and anyone else Claude writes come from
+        // Claude's own report of the last reply (used:), plus a darker one after true defiance; no word list calls them,
+        // and none is only "to hand" (their whole lists are in the guide, with the spare dice for any new attempt).
+        // Hers still come from her message: what she writes she tries.
+        const youName = shortName(playerName()), litFor = p => { const all = litSkills(p.st, V5 && p.name !== youName ? '' : touchNow, usedBy(skillScene0.usedList, p.name), 5, ctxFor(p.st));
+            return !V5 ? all : all.filter(x => p.name === youName ? x.why === 'scene' || x.why === 'used' : x.why === 'used' || (x.why === 'context' && COERCIVE.has(x.id))); };
+        const skillFolk = skillPeople(ch, state, mine).map(p => ({ name: p.name, all: skillsOf(p.st), lit: litFor(p), mind: mindOf(p.st), moods: p.st.moods ?? {}, core: p.st.core ?? [], masked: Boolean(p.st.mask?.ids?.length), prefs: p.st.prefs ?? {} }));
         // Dice for the skills in play (Settings \u203a What is sent \u203a Dice checks): rolled once per reply, swipes keep them.
         sideLit(skillFolk);
         // 3.5.5/3.5.6: the story's dials set how hard checks are and whose side the odds are on (engine/dials.js).
-        const fx = dialEffects(story, { v5: V5 }), herRolls = !V5 || settings().rollHer !== false, hard = { ...fx, player: shortName(playerName()), char: n, v5: V5, noDo: herRolls ? '' : shortName(playerName()), moodWake: !V5 || LIE_WAKE.test(touchNow) };
+        const rep5 = V5 ? reportText(worldFor(ch, history)?.moments?.at(-1)) : '';
+        const fx = dialEffects(story, { v5: V5 }), herRolls = !V5 || settings().rollHer !== false, hard = { ...fx, player: shortName(playerName()), char: n, v5: V5, noDo: herRolls ? '' : shortName(playerName()), moodWake: !V5 || LIE_WAKE.test(`${touchNow}\n${rep5}`), persuadeWake: !V5 || PERSUADE_WAKE.test(`${touchNow}\n${lastReplyText(ch, history)}\n${rep5}`) };
         // 5: a check goes out only for a skill the player's message or the story plainly calls on (or the hidden line
         // says was used), never for one lit only by who someone is; the rest stay unrolled until it comes up.
         const diceFolk = V5 ? skillFolk.map(p => ({ ...p, lit: (p.lit ?? []).filter(x => x.why === 'scene' || x.why === 'used') })) : skillFolk;
         const diceAt = Math.max(0, history.length - (forGeneration ? run.diceBack ?? 0 : 0));
         const dice = settings().diceOn !== false ? checkLines(checkLevels(diceFolk), (diceAt * 7919 + (run.diceSalt ?? 0)) | 0, hard) : { by: {}, rolls: [] };
+        // 5.1.57: the Odds dial (Theirs / Stacked: "he's a step ahead, the threat shows in what he's arranged") goes only when
+        // the two of them are actually set against each other this reply: a contest between them, or she defied him.
+        const atOdds = !V5 || skillCtx.has('defied') || dice.rolls.some(r => r.kind === 'contest' && [r.a, r.d].includes(n) && [r.a, r.d].includes(shortName(playerName())));
         // 3.5.2: physical and mental checks for what nobody has a skill for, from traits and state (Settings \u203a What is sent).
         if (settings().diceOn !== false && settings().abilityChecks !== false) {
             const chatNow = (history ?? []).filter(m => m && !m.is_system), mineSaid = stripWeave([...chatNow].reverse().find(m => m.is_user)?.mes ?? ''), replyNow = stripWeave([...chatNow].reverse().find(m => !m.is_user)?.mes ?? '');
@@ -353,7 +371,8 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const fore = NEW ? Object.entries(dice.by).flatMap(([who, lines]) => lines.map(l => `${who}: ${l}`)) : [];
         // 5: the dice tray. Spare dice for anything uncertain the checks don't cover, kept on the reply when it's done
         // (app/v5/dicelog.js) so the hidden line's use of them can be checked and logged.
-        if (V5 && settings().diceOn !== false && (ATTEMPT.test(sceneNew) || DANGER_SCENE.test(sceneNew))) {
+        // 5.1.58: every reply, so any attempt Claude writes has a real die waiting (it was only when attempt words showed).
+        if (V5 && settings().diceOn !== false) {
             const salt = (diceAt * 7919 + (run.diceSalt ?? 0) + 5501) | 0, draws = spareDraws(salt), dcNow = fx.dc ?? 12;
             fore.push(trayLine(draws, { dc: dcNow, her: u, herRolls, herShift: fx.tiltDc ?? 0 }));
             if (forGeneration) run.trayGen = { s: `${run.diceSalt ?? 0}|${diceAt}`, draws, dc: dcNow, rolls: (dice.rolls ?? []).map(r => ({ kind: r.kind, a: r.a, skill: r.skill, level: r.level, roll: r.roll, total: r.total, tier: r.tier ?? '', win: r.win ?? null })) };
@@ -475,7 +494,7 @@ async function buildNote(forGeneration = false, chat = null, type = '') {
         const orients = [orientLine(state, n, gs.n), mine?.enabled !== false ? orientLine(mine, u, gs.u) : '', ...getCast(ch).filter(p => p.inScene && p.state?.orient).map(p => orientLine(p.state, shortName(p.name), p.state.gender || genderOfName(ch, p.name)))].filter(Boolean);
         const result = await budgetPrompt(noteC, name, settings().tokenBudget, count, { dynNames: settings().dynamicNames ?? 'one', trim: settings().budgetMode !== 'warn', always, cycle, sceneAware: settings().sceneAware === true, swiped, woven: settings().wovenMoods !== false, act: actUse, face5, aims, player: { state: noteU, name: player, knowledge: knows, condition: settings().youTrack ? react.condition : [] }, story: storyNote, cast: castForNote(getCast(ch)), pairs, board, blendPlan: settings().blendPlan, lit: react, patterns, craftHits: craftNow, british: story?.enabled ? britishIn(scene.ownLong ?? scene.own) : [], folksy: folksyIn(scene.ownLong ?? scene.own, [state.speech ?? '', ...cleanVoice(state.voice, state.speechLines).map(voiceText)].join(' ')), houseStyle: settings().houseStyle !== false, contrasts, tics, showsMode: settings().showsMode,
             standing: V5 ? null : firstRead && !bond.fixed && bond.start?.by !== 'you' && !/^the intro/.test(bond.start?.why ?? '') ? null : bondStanding({ bond, chatLength: history.length, n, u, axes: bondAxes(ch), list: bondList0, mood: { moods: state.moods, about: state.about, family: id => BY_ID[id]?.category ?? '', aimed: { c: aimedAt(state, userRelation(state)), u: aimedAt(mine, yourRelation(ch, mine)) }, player: mine?.enabled !== false }, plain: NEW && (settings().freedom === false || settings().deepPeople === false ? true : 'nopower') }),
-            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead, turn, NEW ? settledNew : null), ...(settings().history !== false && !firstRead && !V5 ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead && !V5 ? [reasonLine(ch, 'c', history, '', NEW ? fromOoc(history) : null), !NEW && mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: NEW ? threads.lines.filter(l => !/ lands this reply:/.test(l)) : threads.lines, newNote: NEW, settled: settledNew, v5: V5, v5under: V5 ? [...v5Under(ch, history, n, u, saidStory, react, forGeneration), ...combosFor5({ ch, state, mine, react, skillFolk, name, player, n, u, turn, history, eraAll: links.eraAll ?? [], touchNow, forGeneration })] : [], done: NEW ? doneLately(ch, history, n) : '', fore: NEW ? [...fore, ...threads.lines.filter(l => / lands this reply:/.test(l))] : [], threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidStory), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidStory), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, combosOn: V5 ? comboLevel(settings().combos5?.[`char:${ch.avatar}`]) !== 'off' : settings().combosOn !== false, ...proseFor(V5, story, turn), lead: V5 ? sceneLead(ch, history) : null, turn, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on || V5, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
+            between: [...betweenLines(ch, bond, bd, n, u, links.links, bondList0, story, firstRead, turn, NEW ? settledNew : null), ...(settings().history !== false && !firstRead && !V5 ? [ownHistoryLine(ch, history, [...threads.lines, ...threads.between].join(' '))].filter(Boolean) : []), ...(!firstRead && !V5 ? [reasonLine(ch, 'c', history, '', NEW ? fromOoc(history) : null), !NEW && mine?.enabled !== false && bond.sides?.user !== 'steer' ? reasonLine(ch, 'u', history) : ''].filter(Boolean) : []), ...threads.between], threads: NEW ? threads.lines.filter(l => !/ lands this reply:/.test(l)) : threads.lines, newNote: NEW, settled: settledNew, v5: V5, v5under: V5 ? [...v5Under(ch, history, n, u, saidStory, react, forGeneration), ...combosFor5({ ch, state, mine, react, skillFolk, name, player, n, u, turn, history, eraAll: links.eraAll ?? [], touchNow, forGeneration })] : [], done: NEW ? doneLately(ch, history, n) : '', fore: NEW ? [...fore, ...threads.lines.filter(l => / lands this reply:/.test(l))] : [], threadRules: threads.rules, weave, skills, skillsSet, lenses: links.lenses, away: awayNames(ch, saidStory), year: yearOfStory(), pronounLine: [whoLine(ch, n, u, saidStory), pronounLine(ch, bond, n, u), ...orients].filter(Boolean).join(' '), signs: chatSigns(ch, bond), seed: history.length, combosOn: V5 ? comboLevel(settings().combos5?.[`char:${ch.avatar}`]) !== 'off' : settings().combosOn !== false, ...proseFor(V5, story, turn), lead: V5 ? sceneLead(ch, history) : null, atOdds, skillList5: V5 ? skillListLine(skillPeople(ch, state, mine)) : '', turn, scene: skillScene0.scene, touch: touchNow, factsWhenRelevant: settings().factsWhenRelevant !== false, turnsWhenRelevant: settings().turnsWhenRelevant !== false, turnsSend: settings().turnsSend, turnsStrong: settings().turnsStrong === true, turnsEvery: settings().turnsEvery, turnsNudge: settings().turnsNudge, traitFocus: settings().traitFocus !== false, split, echoes, order: settings().noteOrder, card: cardText(ch), persona: personaText(), arcLines: arcLines(arcOn ? arc : null, story?.arcMarks ?? []), bondOn: bond.on || V5, wantsOn: settings().wantsTab !== false, lingering: settleNow ?? [], habitBudget: habitBudget(), noSeeds: !gate.open, wild: iv.send?.kind === 'wild' ? iv.send.text : '', pace, continuing: type === 'continue' && !c.chat?.at(-1)?.is_user && hasWeave(c.chat?.at(-1)?.mes) });
         if (version !== run.promptVersion || id !== identity(target(forGeneration))) return;
         // Music \u203a "Let the story feel the music": one line on the music's feel, sent fresh (off by default).
         const musicLine = run.musicLine?.() ?? '';
@@ -826,7 +845,8 @@ function combosFor5({ ch, state, mine, react, skillFolk = [], name, player, n, u
     if (level === 'off') { if (!forGeneration) run.combosNow = { avatar: ch.avatar, level, items: [] }; return []; }
     // 5.1.49 (her ask: only when it makes sense right now): a trait pair or an opposite wakes on a telling word of its
     // own, never on everyday ones (tell, look, smile, time), which woke about nineteen pairs in an ordinary scene.
-    const scene = readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo ?? '', t = sceneText(scene);
+    // 5.1.58: and on what Claude's own report says happened (subtle writing rarely names the thing; the report does).
+    const W0 = worldFor(ch, history), scene = readScene(effectiveChat(ctx().chat ?? []), () => false, 'all').lastTwo ?? '', t = sceneText(`${scene}\n${reportText(W0?.moments?.at(-1))}`);
     const touched = words => wakes(words, t);
     const swap = l => String(l).split(name).join(n).split(player).join(u), say = l => pronounize(swap(l), n, u), cands = [];
     const word = id => (BY_ID[id]?.label ?? id).split('/')[0].trim().toLowerCase();
@@ -1008,7 +1028,7 @@ const OUTSIDERS = /\b(bar|diner|restaurant|party|street|office|hospital|ward|nur
 function periodNow5(ch, history, react, said) {
     const W = worldFor(ch, history), moment = W?.moments?.at(-1), me5 = person5(W, 'char'), ids = list => new Set(list.map(f => feelingIdOf(f.feeling)).filter(Boolean));
     const keep = settings().periodKeep?.[`char:${ch.avatar}`] ?? {};
-    return { v5: true, lit: { n: react?.lit ?? new Set(), u: new Set() },
+    return { v5: true, said: `${said ?? ''}\n${reportText(moment)}`, lit: { n: react?.lit ?? new Set(), u: new Set() },
         landed: { n: ids((moment?.feelings ?? []).filter(f => f.delta > 0 && (!me5 || f.who === me5.name))), u: ids(moment?.her ?? []) },
         keep: { n: new Set(keep.n ?? []), u: new Set(keep.u ?? []) }, everyReply: settings().periodEvery?.[`char:${ch.avatar}`] === 'every',
         outsiders: getCast(ch).some(p => p.inScene && p.name) || OUTSIDERS.test(String(said ?? '')),

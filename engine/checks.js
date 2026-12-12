@@ -124,14 +124,22 @@ export const dcFor = (name, { dc = DC, tiltDc = 0, player = '', char = '' } = {}
 // 5: v5 (her rule): when the player's character is on the receiving end of a social contest, the roll says how well the
 // attempt goes (c.her), never what she believes, feels or does. noDo: a name whose own attempts aren't rolled (her
 // "Roll for your character" switch off); she can still be on the receiving end.
-export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0, worse = 0, cost = false, v5 = false, noDo = '', moodWake = true } = {}) {
+// Skills in play this reply: on 5 not the ones only to hand (5.1.57).
+const inPlay = (lit, v5) => (lit ?? []).filter(x => !v5 || x.why !== 'context');
+export function checkLines(people = [], seed = 0, { max = 3, player = '', char = '', edge = 1, dc = DC, swing = 0, tilt = 0, tiltDc = 0, sharp = 0, worse = 0, cost = false, v5 = false, noDo = '', moodWake = true, persuadeWake = true } = {}) {
     const rolls = [], used = new Set(), bar = name => dcFor(name, { dc, tiltDc, player, char });
     const lean = (a, d) => (a === char && d === player ? tilt : a === player && d === char ? -tilt : 0);
     const [p, q] = people;
     const pairs = q ? [[p, q], [q, p]] : [];
     for (const c of CONTESTS) for (const [a, d] of pairs) {
         if (noDo && a.name === noDo) continue;
-        const litA = best(a.lit ?? [], c.att), hasA = best(a.all ?? [], c.att);
+        // 5.1.57: on 5 a skill only to hand (lit by the place or the dynamic, not by the moment) never rolls: charm was to
+        // hand in every tender scene, so "If he tries to win over or persuade Lamb... at his most persuasive" went out
+        // in a quiet bedtime moment and Claude's thinking planned "calculated warmth to make her give more".
+        const litA = best(inPlay(a.lit, v5), c.att), hasA = best(a.all ?? [], c.att);
+        // Persuading her rolls on 5 only when the moment is about getting her to agree to something (persuadeWake), or
+        // he used it last reply.
+        if (v5 && c.what === 'persuading' && d.name === player && !persuadeWake && litA?.why !== 'used') continue;
         // 5.1.55: a standing mood (secretive, guarded, a mask) alone rolled "If he deceives her (manipulation...)" every
         // reply on 5. Now on 5 it only rolls when the moment touches lying or hiding (moodWake), and the fallback skill
         // is a plain one, never a skill for working on someone (those need the moment to call them).
@@ -148,7 +156,7 @@ export function checkLines(people = [], seed = 0, { max = 3, player = '', char =
             hide: win && d.name === player && c.what === 'deceiving',
             text: `If ${a.name} ${c.verb} ${d.name} (${sk.prompt ?? sk.id} against ${dk.prompt ?? dk.id}), ${(v5 && c.her && d.name === player ? `${c.her[win ? 0 : 1]}. What {d} makes of it is the player\u2019s to write` : win ? c.win : c.lose).replaceAll('{d}', d.name).replaceAll('{a}', a.name)}.${c.oa && litA ? ` ${openContest(seed, a.name, sk, c, 'a', edge).text}` : ''}` });
     }
-    for (const person of people.slice(0, 2)) for (const sk of noDo && person.name === noDo ? [] : person.lit ?? []) {
+    for (const person of people.slice(0, 2)) for (const sk of noDo && person.name === noDo ? [] : inPlay(person.lit, v5)) {
         if (used.has(`${person.name}:${sk.id}`) || rolls.some(r => r.a === person.name && r.skill === sk.prompt)) continue;
         const c = contestOf(sk.id);
         if (c) {
